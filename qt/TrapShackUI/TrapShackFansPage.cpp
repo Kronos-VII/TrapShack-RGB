@@ -55,7 +55,7 @@ namespace
         { "quiet",       "Quiet",       "Near silent, cool enough",  1 },
         { "balanced",    "Balanced",    "Quiet idle, cool gaming",   2 },
         { "performance", "Performance", "Coolest under load",        3 },
-        { "full",        "Full speed",  "Every fan at 100%",         4 },
+        { "full",        "Full speed",  "Every case fan at 100%",    4 },
         { "custom",      "Custom",      "Your own curves",    0 },
     };
 
@@ -947,12 +947,12 @@ void TrapShackFansPage::onReply(QJsonObject status)
     }
     else if(preset == "full")
     {
-        mode_note->setText("Every fan runs flat out. Loud, but as cool as it gets.");
+        mode_note->setText("Every fan runs flat out, except the graphics card, which keeps its own. Loud, but as cool as it gets.");
     }
     else
     {
         mode_note->setText((preset == "performance")
-            ? QString("Case fans follow whichever runs hotter, the CPU or the graphics card. Graphics card fans follow the card's temperature. Pumps stay at full speed.")
+            ? QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans. Pumps stay at full speed.")
             : QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans, so they can rest at idle. Pumps run at a steady speed."));
     }
 

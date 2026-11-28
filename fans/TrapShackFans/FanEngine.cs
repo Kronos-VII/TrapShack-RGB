@@ -509,6 +509,9 @@ namespace TrapShackFans
             SimFan cpu  = add("cpu", "CPU Fan",    1800, 1.0, 0,  false);
             SimFan pump = add("p", "AIO Pump",     3000, 1.0, 0,  true);
             SimFan st   = add("s", "System Fan 4", 1400, 1.0, 30, false);
+            SimFan gpu  = add("g", "GPU Fan 1",    3000, 1.0, 0,  false);
+            gpu.Fan.IsGpu = true;
+            var    others = sims.Where(x => x != gpu).ToList();
 
             Action<int, double, double> run = (steps, cpuT, gpuT) =>
             {
@@ -568,11 +571,16 @@ namespace TrapShackFans
 
             // Safety
             run(1, 96, 40);
-            check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "CPU past 95 C: every fan to 100% at once");
+            check(others.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "CPU past 95 C: every fan to 100% at once");
+            check(gpu.Fan.Applied < 0 && !gpu.Fan.Software, "graphics card fans stay with the card, even when hot");
 
             engine.Apply(cmd("{\"preset\":\"full\"}"));
             run(1, 40, 40);
-            check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "full speed preset");
+            check(others.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "full speed preset");
+            check(gpu.Fan.Applied < 0, "graphics card fans stay with the card on Full speed");
+            engine.Apply(cmd("{\"preset\":\"performance\"}"));
+            run(5, 70, 80);
+            check(gpu.Fan.Applied < 0, "graphics card fans stay with the card on Performance");
 
             // Per-fan settings
             engine.Apply(cmd("{\"fan\":{\"id\":\"b\",\"mode\":\"fixed\",\"fixed\":40,\"name\":\"Front intake\"}}"));
@@ -621,6 +629,15 @@ namespace TrapShackFans
                 return double.NaN;
             }
 
+            // Graphics card fans stay with the card (NVIDIA / AMD) on every
+            // preset, Full speed and the safety step included: the card runs
+            // its own thermal protection. Only a fan the user sets to a fixed
+            // speed or their own curve is taken over.
+            if(fan.IsGpu && s.Mode == "preset")
+            {
+                return double.NaN;
+            }
+
             double target;
 
             if(critical || preset == "full")
@@ -637,12 +654,6 @@ namespace TrapShackFans
                 double level = PumpLevels.TryGetValue(preset, out double l) ? l : 75.0;
                 double cpu   = double.IsNaN(cpuTemp) ? 0 : cpuTemp;
                 target = Math.Max(level, Evaluate(new[] { new[] { 80.0, level }, new[] { 90.0, 100.0 } }, cpu));
-            }
-            else if(fan.IsGpu && s.Mode == "preset" && (preset == "quiet" || preset == "balanced"))
-            {
-                // Graphics cards tune their own fans well (including stopping
-                // them at idle): only Performance and above take them over
-                return double.NaN;
             }
             else
             {
@@ -1187,7 +1198,7 @@ namespace TrapShackFans
                         ["mode"]     = s.Mode,
                         ["source"]   = SourceFor(fan, s),
                         ["pump"]     = IsPump(fan, s),
-                        ["card_auto"]= fan.IsGpu && s.Mode == "preset" && (preset == "quiet" || preset == "balanced"),
+                        ["card_auto"]= fan.IsGpu && s.Mode == "preset",
                         ["synced"]   = !double.IsNaN(fan.SyncTargetRpm),
                         ["target_rpm"] = double.IsNaN(fan.SyncTargetRpm) ? -1 : Math.Round(fan.SyncTargetRpm),
                         ["max_rpm"]  = s.MaxRpm > 0 ? Math.Round(s.MaxRpm) : -1,
