@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstring>
 #include <hidapi.h>
+#include <chrono>
 #include <map>
 #include "RGBController.h"
 #include "GigabyteFusion2USB_Devices.h"
@@ -373,6 +374,14 @@ public:
     std::vector<Gen2StripInfo> ExportGen2Strips() const;
     Gen2StripInfo           g2_strip_info[4];
 
+    /*-----------------------------------------------------*\
+    | Take the headers back from Windows Dynamic Lighting.  |
+    | Windows grabs LampArray-capable boards again when a   |
+    | user logs in, so this is re-sent before mode changes  |
+    | (rate-limited), not just once at startup.             |
+    \*-----------------------------------------------------*/
+    void                    ReclaimFromWindows();
+
 private:
     std::string             DecodeCalibrationBuffer(uint32_t value) const;
     bool                    EnableLampArray(bool enable);
@@ -387,6 +396,7 @@ private:
     hid_device*             dev;
     uint8_t                 device_num;
     uint8_t                 fw_id               = 0;
+    std::chrono::steady_clock::time_point last_reclaim{};
     uint16_t                product_id;
     uint32_t                effect_zone_mask    = 0;
     int                     mode;

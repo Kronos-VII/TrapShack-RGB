@@ -181,6 +181,7 @@ static void ReportServiceStatus(DWORD dwCurrentState, DWORD dwWin32ExitCode, DWO
             service_status.dwCheckPoint = 0;
             service_status.dwControlsAccepted =
                 SERVICE_ACCEPT_POWEREVENT   |
+                SERVICE_ACCEPT_SESSIONCHANGE|
                 SERVICE_ACCEPT_STOP         |
                 SERVICE_ACCEPT_PRESHUTDOWN;
             break;
@@ -258,6 +259,57 @@ static void ServiceResumeThreadFunction()
     service_resume_running = false;
 }
 
+/*---------------------------------------------------------*\
+| Logon / unlock                                            |
+|                                                           |
+|   Windows Dynamic Lighting (and some vendor apps) take    |
+|   motherboards, keyboards and other LampArray devices     |
+|   when a user signs in, which wipes the lighting this     |
+|   service set at boot. Take them back a few times as the  |
+|   desktop settles. Each pass is one profile write.        |
+\*---------------------------------------------------------*/
+#ifndef WTS_CONSOLE_CONNECT
+#define WTS_CONSOLE_CONNECT 0x1
+#endif
+#ifndef WTS_SESSION_LOGON
+#define WTS_SESSION_LOGON   0x5
+#endif
+#ifndef WTS_SESSION_UNLOCK
+#define WTS_SESSION_UNLOCK  0x8
+#endif
+
+static std::atomic<bool> service_reclaim_running(false);
+
+static void ServiceReclaimThreadFunction()
+{
+    const unsigned int delays_ms[] = { 3000, 7000, 15000, 30000 };
+
+    for(unsigned int delay : delays_ms)
+    {
+        if(!ServiceSleepInterruptible(delay))
+        {
+            break;
+        }
+
+        LOG_INFO("[TrapShack] Re-applying lighting after sign-in");
+        ServiceApplyResumeLighting();
+    }
+
+    service_reclaim_running = false;
+}
+
+static void ServiceOnSessionChange(DWORD event_type)
+{
+    if((event_type == WTS_SESSION_LOGON) || (event_type == WTS_SESSION_UNLOCK) || (event_type == WTS_CONSOLE_CONNECT))
+    {
+        if(!service_reclaim_running.exchange(true))
+        {
+            std::thread reclaim_thread(ServiceReclaimThreadFunction);
+            reclaim_thread.detach();
+        }
+    }
+}
+
 static void ServiceOnPowerEvent(DWORD event_type)
 {
     switch(event_type)
@@ -306,6 +358,10 @@ static DWORD WINAPI ServiceControlHandler(DWORD dwControl, DWORD dwEventType, LP
         \*-------------------------------------------------*/
         case SERVICE_CONTROL_POWEREVENT:
             ServiceOnPowerEvent(dwEventType);
+            break;
+
+        case SERVICE_CONTROL_SESSIONCHANGE:
+            ServiceOnSessionChange(dwEventType);
             break;
 
         case SERVICE_CONTROL_INTERROGATE:

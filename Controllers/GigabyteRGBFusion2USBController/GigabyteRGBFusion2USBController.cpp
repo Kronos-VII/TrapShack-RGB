@@ -568,6 +568,24 @@ bool RGBFusion2USBController::EnableBeat(bool e)
 /*---------------------------------------------------------*\
 | Set Lamp Array mode                                       |
 \*---------------------------------------------------------*/
+void RGBFusion2USBController::ReclaimFromWindows()
+{
+    if(!report_loaded || (report.support_cmd_flag < 0x02))
+    {
+        return;
+    }
+
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
+    if((now - last_reclaim) < std::chrono::milliseconds(250))
+    {
+        return;
+    }
+
+    last_reclaim = now;
+    EnableLampArray(false);
+}
+
 bool RGBFusion2USBController::EnableLampArray(bool enable)
 {
     return SendCCReport(0x48, enable ? 1 : 0);

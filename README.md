@@ -6,12 +6,12 @@ One app for all your RGB. Pick a colour, pick an effect, done. Your lighting com
 
 ## What you get
 
-- **One-click lighting.** A colour wheel, quick picks and eight effects (Static, Breathing, Flash, Color Cycle, Rainbow Wave, Comet, Starlight, Off) that apply to every device at once.
+- **One-click lighting.** A colour wheel, pure LED-true quick colours and eight effects (Static, Breathing, Flash, Color Cycle, Rainbow Wave, Comet, Starlight, Off) that apply to every device at once, with a live preview of exactly what you picked.
 - **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU.
 - **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
-- **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later.
-- **Profiles.** Save looks like "Gaming" or "Night" and switch in one click, from the app or the tray menu.
-- **Per-device control when you want it.** Open any device for its own modes, zones and single-LED colours.
+- **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.
+- **Profiles.** One-click Quick looks (Crimson, Ice, Toxic, Rainbow, Stealth and more), plus your own saved looks like "Gaming" or "Night", from the app or the tray menu.
+- **Per-device control when you want it.** Open any device for its own effects, colour, brightness, speed and LED counts, with the full single-LED editor under "Advanced controls".
 - **Your colours.** Black and red by default, with ten accent themes or any custom colour.
 
 ## Lian Li wireless fans and Strimers

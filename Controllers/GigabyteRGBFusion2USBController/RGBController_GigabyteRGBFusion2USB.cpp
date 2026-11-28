@@ -1707,6 +1707,12 @@ void RGBController_RGBFusion2USB::DeviceUpdateSingleLED(int led)
 
 void RGBController_RGBFusion2USB::DeviceUpdateMode()
 {
+    /*-----------------------------------------------------*\
+    | Windows Dynamic Lighting may have taken the board     |
+    | back since the last change (it does at every login)   |
+    \*-----------------------------------------------------*/
+    controller->ReclaimFromWindows();
+
     DeviceUpdateLEDs();
 }
 
