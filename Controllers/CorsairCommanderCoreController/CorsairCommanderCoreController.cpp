@@ -10,6 +10,8 @@
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
+#include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <iomanip>
 #include <iostream>
@@ -53,10 +55,22 @@ CorsairCommanderCoreController::CorsairCommanderCoreController(hid_device* dev_h
     | Start keepalive thread                                |
     \*-----------------------------------------------------*/
     keepalive_thread = new std::thread(&CorsairCommanderCoreController::KeepaliveThread, this);
+
+    /*-----------------------------------------------------*\
+    | Offer the fans to TrapShack Fan Control               |
+    \*-----------------------------------------------------*/
+    TrapShackFanRegistry::Register(this);
 }
 
 CorsairCommanderCoreController::~CorsairCommanderCoreController()
 {
+    /*-----------------------------------------------------*\
+    | No more fan calls (waits for any in progress). The    |
+    | hardware mode below hands the fans back to their own  |
+    | curves.                                               |
+    \*-----------------------------------------------------*/
+    TrapShackFanRegistry::Unregister(this);
+
     /*-----------------------------------------------------*\
     | Hardware mode                                         |
     \*-----------------------------------------------------*/
@@ -231,6 +245,7 @@ void CorsairCommanderCoreController::WriteData(unsigned char endpoint[2], unsign
     /*---------------------------------------------------------*\
     | Private function to write data to an endpoint             |
     \*---------------------------------------------------------*/
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
 
     /*---------------------------------------------------------*\
     | Open endpoint                                             |
@@ -306,6 +321,7 @@ void CorsairCommanderCoreController::ReadData(unsigned char endpoint[2], unsigne
     | Note: Right now we only know how to read the first packet.|
     |       It is not currently know how to read more.          |
     \*---------------------------------------------------------*/
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
 
     /*---------------------------------------------------------*\
     | Open endpoint                                             |
@@ -386,6 +402,12 @@ void CorsairCommanderCoreController::SetDirectColor
 void CorsairCommanderCoreController::SetFanMode(bool external_rgb_port)
 {
     controller_ready    = 0;
+
+    /*-----------------------------------------------------*\
+    | Same lock order as every other transaction:           |
+    | transaction first, then the device guard              |
+    \*-----------------------------------------------------*/
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
     DeviceGuardLock _   = guard_manager_ptr->AwaitExclusiveAccess();
 
     /*-----------------------------------------------------*\
@@ -462,6 +484,12 @@ void CorsairCommanderCoreController::SetFanMode(bool external_rgb_port)
 void CorsairCommanderCoreController::SetLedAmount(int led_amount)
 {
     controller_ready    = 0;
+
+    /*-----------------------------------------------------*\
+    | Same lock order as every other transaction:           |
+    | transaction first, then the device guard              |
+    \*-----------------------------------------------------*/
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
     DeviceGuardLock _   = guard_manager_ptr->AwaitExclusiveAccess();
 
     unsigned char buf[15];
@@ -479,4 +507,180 @@ void CorsairCommanderCoreController::SetLedAmount(int led_amount)
 
     WriteData(endpoint, data_type, buf, 15);
     controller_ready    = 1;
+}
+
+/*---------------------------------------------------------*\
+| TrapShack Fan Control                                     |
+|                                                           |
+|   Commander Core: channel 0 is the AIO pump, 1-6 fans.    |
+|   Commander Core XT: channels 0-5 are fans.               |
+|   Endpoints: 0x17 speeds, 0x1A connected, 0x18 software   |
+|   fixed percent ([count] then channel, 0, percent, 0).    |
+\*---------------------------------------------------------*/
+bool CorsairCommanderCoreController::HasPump() const
+{
+    return(pid != CORSAIR_COMMANDER_CORE_XT_PID);
+}
+
+int CorsairCommanderCoreController::FanChannelFromId(const std::string& id) const
+{
+    std::string prefix = "corsaircore:" + location + ":";
+
+    if(id.compare(0, prefix.size(), prefix) != 0)
+    {
+        return(-1);
+    }
+
+    int channel = atoi(id.c_str() + prefix.size());
+    return((channel >= 0 && channel < 7) ? channel : -1);
+}
+
+std::vector<TrapShackFanChannel> CorsairCommanderCoreController::FanChannels()
+{
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
+
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
+    if(!controller_ready || (!fan_cache.empty() && (now - fan_cache_time) < std::chrono::milliseconds(900)))
+    {
+        return(fan_cache);
+    }
+
+    DeviceGuardLock _ = guard_manager_ptr->AwaitExclusiveAccess();
+
+    std::vector<unsigned char> res(command_res_size + 8, 0);
+
+    /*-----------------------------------------------------*\
+    | Which ports have a fan (re-checked every 30 s)        |
+    \*-----------------------------------------------------*/
+    if(fan_connected.empty() || (now - fan_connected_time) > std::chrono::seconds(30))
+    {
+        unsigned char endpoint[2] = { 0x1A, 0x00 };
+        ReadData(endpoint, res.data());
+
+        unsigned int count = (std::min)((unsigned int)res[2], 7u);
+        fan_connected.assign(count, false);
+
+        for(unsigned int i = 0; i < count; i++)
+        {
+            fan_connected[i] = (res[3 + i] == 0x07);
+        }
+
+        fan_connected_time = now;
+    }
+
+    unsigned char endpoint[2] = { 0x17, 0x00 };
+    std::fill(res.begin(), res.end(), 0);
+    ReadData(endpoint, res.data());
+
+    unsigned int count = (std::min)((unsigned int)res[2], 7u);
+
+    fan_cache.clear();
+
+    for(unsigned int i = 0; i < count && i < fan_connected.size(); i++)
+    {
+        if(!fan_connected[i])
+        {
+            continue;
+        }
+
+        TrapShackFanChannel channel;
+        bool                pump = HasPump() && (i == 0);
+
+        channel.id          = "corsaircore:" + location + ":" + std::to_string(i);
+        channel.hardware    = name;
+        channel.pump        = pump;
+        channel.name        = pump ? std::string("Pump") : ("Fan " + std::to_string(HasPump() ? i : i + 1));
+        channel.rpm         = res[3 + i * 2] | (res[4 + i * 2] << 8);
+        channel.percent     = fan_written[i];
+        channel.min_percent = pump ? 50 : 20;
+
+        fan_cache.push_back(channel);
+    }
+
+    fan_cache_time = now;
+    return(fan_cache);
+}
+
+void CorsairCommanderCoreController::WriteFanSpeeds(int extra_channel, int extra_percent)
+{
+    unsigned char data[1 + 7 * 4];
+    unsigned int  count = 0;
+
+    memset(data, 0, sizeof(data));
+
+    for(int channel = 0; channel < 7; channel++)
+    {
+        int percent = (channel == extra_channel) ? extra_percent : fan_wanted[channel];
+
+        if(percent < 0)
+        {
+            continue;
+        }
+
+        data[1 + count * 4]     = (unsigned char)channel;
+        data[1 + count * 4 + 2] = (unsigned char)percent;
+        fan_written[channel]    = percent;
+        count++;
+    }
+
+    if(count == 0)
+    {
+        return;
+    }
+
+    data[0] = (unsigned char)count;
+
+    unsigned char endpoint[2]  = { 0x18, 0x00 };
+    unsigned char data_type[2] = { 0x07, 0x00 };
+
+    DeviceGuardLock _ = guard_manager_ptr->AwaitExclusiveAccess();
+    WriteData(endpoint, data_type, data, (unsigned short int)(1 + count * 4));
+
+    fan_last_write = std::chrono::steady_clock::now();
+}
+
+void CorsairCommanderCoreController::SetFanPercent(const std::string& id, unsigned int percent)
+{
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
+
+    int channel = FanChannelFromId(id);
+
+    if(channel < 0 || !controller_ready)
+    {
+        return;
+    }
+
+    percent = (std::min)(percent, 100u);
+
+    /*-----------------------------------------------------*\
+    | Only write on a change, or every few seconds so the   |
+    | device never drops back on its own                    |
+    \*-----------------------------------------------------*/
+    bool changed = (fan_wanted[channel] != (int)percent);
+    fan_wanted[channel] = (int)percent;
+
+    if(changed || (std::chrono::steady_clock::now() - fan_last_write) > std::chrono::seconds(5))
+    {
+        WriteFanSpeeds(-1, 0);
+    }
+}
+
+void CorsairCommanderCoreController::ReleaseFan(const std::string& id)
+{
+    std::lock_guard<std::recursive_mutex> transaction(transaction_mutex);
+
+    int channel = FanChannelFromId(id);
+
+    if(channel < 0 || fan_wanted[channel] < 0)
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | Software mode has no fan curve of its own: leave the  |
+    | fan at a safe speed (pump flat out)                   |
+    \*-----------------------------------------------------*/
+    fan_wanted[channel] = -1;
+    WriteFanSpeeds(channel, (HasPump() && channel == 0) ? 100 : 70);
 }

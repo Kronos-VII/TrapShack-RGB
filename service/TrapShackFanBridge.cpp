@@ -7,10 +7,12 @@
 
 #include "TrapShackFanBridge.h"
 #include "LianLiWirelessDongle.h"
+#include "TrapShackFanRegistry.h"
 #include "LogManager.h"
 #include "nlohmann/json.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <map>
 #include <mutex>
@@ -22,6 +24,7 @@
 #endif
 #include <windows.h>
 #include <sddl.h>
+#include "TrapShackUniHubFans.h"
 #endif
 
 using json = nlohmann::json;
@@ -46,6 +49,63 @@ namespace
 
     std::mutex                              wanted_mutex;
     std::map<LianLiWireless::Mac, Wanted>   wanted;
+
+    /*-----------------------------------------------------*\
+    | Driver fans (Corsair, UNI HUB): when each was last    |
+    | asked for, so a silent engine never leaves one stuck  |
+    \*-----------------------------------------------------*/
+    std::mutex                                                      driven_mutex;
+    std::map<std::string, std::chrono::steady_clock::time_point>    driven;
+    const std::chrono::seconds                                      DRIVEN_TIMEOUT(10);
+
+    json ListProviders()
+    {
+        json fans = json::array();
+
+        TrapShackFanRegistry::ForEach([&](TrapShackFanProvider* provider)
+        {
+            for(const TrapShackFanChannel& channel : provider->FanChannels())
+            {
+                fans.push_back({
+                    { "id",       channel.id },
+                    { "name",     channel.name },
+                    { "hardware", channel.hardware },
+                    { "rpm",      channel.rpm },
+                    { "percent",  channel.percent },
+                    { "min",      channel.min_percent },
+                    { "pump",     channel.pump },
+                });
+            }
+        });
+
+        return(fans);
+    }
+
+    void DriveProvider(const std::string& id, bool release, unsigned int percent)
+    {
+        TrapShackFanRegistry::ForEach([&](TrapShackFanProvider* provider)
+        {
+            if(release)
+            {
+                provider->ReleaseFan(id);
+            }
+            else
+            {
+                provider->SetFanPercent(id, percent);
+            }
+        });
+
+        std::lock_guard<std::mutex> lock(driven_mutex);
+
+        if(release)
+        {
+            driven.erase(id);
+        }
+        else
+        {
+            driven[id] = std::chrono::steady_clock::now();
+        }
+    }
 
     std::string MacText(const LianLiWireless::Mac& mac)
     {
@@ -200,6 +260,11 @@ std::string Handle(const std::string& request)
         json reply;
         reply["ok"]   = true;
         reply["fans"] = ListLianLi();
+
+        for(const json& fan : ListProviders())
+        {
+            reply["fans"].push_back(fan);
+        }
         return(reply.dump());
     }
 
@@ -210,17 +275,48 @@ std::string Handle(const std::string& request)
         LianLiWireless::Mac mac;
         bool                pump    = false;
 
-        if(!ParseId(id, mac, pump))
+        percent = (percent < 0) ? 0 : ((percent > 100) ? 100 : percent);
+
+        if(ParseId(id, mac, pump))
+        {
+            DriveLianLi(mac, pump, cmd == "release", (unsigned int)percent);
+            return("{\"ok\":true}");
+        }
+
+        if(id.find(':') == std::string::npos)
         {
             return("{\"ok\":false,\"error\":\"unknown fan\"}");
         }
 
-        percent = (percent < 0) ? 0 : ((percent > 100) ? 100 : percent);
-        DriveLianLi(mac, pump, cmd == "release", (unsigned int)percent);
+        DriveProvider(id, cmd == "release", (unsigned int)percent);
         return("{\"ok\":true}");
     }
 
     return("{\"ok\":false,\"error\":\"unknown command\"}");
+}
+
+void Housekeeping()
+{
+    std::vector<std::string>              stale;
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
+    {
+        std::lock_guard<std::mutex> lock(driven_mutex);
+
+        for(const std::pair<const std::string, std::chrono::steady_clock::time_point>& entry : driven)
+        {
+            if(now - entry.second > DRIVEN_TIMEOUT)
+            {
+                stale.push_back(entry.first);
+            }
+        }
+    }
+
+    for(const std::string& id : stale)
+    {
+        LOG_WARNING("[TrapShack Fans] Fan Control went quiet, handing %s back", id.c_str());
+        DriveProvider(id, true, 0);
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -232,6 +328,38 @@ namespace
     const wchar_t* const    PIPE_NAME   = L"\\\\.\\pipe\\TrapShackFanBridge";
     std::atomic<bool>       stopping(false);
     std::thread*            server      = nullptr;
+    std::thread*            keeper      = nullptr;
+
+    /*-----------------------------------------------------*\
+    | Every 2 s: hand back silent fans. Every 30 s: look    |
+    | for UNI HUBs plugged in or out. Sleeps otherwise.     |
+    \*-----------------------------------------------------*/
+    void Keep()
+    {
+        unsigned int ticks = 0;
+
+        TrapShackUniHub::Rescan();
+
+        while(!stopping)
+        {
+            for(int i = 0; i < 20 && !stopping; i++)
+            {
+                Sleep(100);
+            }
+
+            if(stopping)
+            {
+                break;
+            }
+
+            Housekeeping();
+
+            if(++ticks % 15 == 0)
+            {
+                TrapShackUniHub::Rescan();
+            }
+        }
+    }
 
     void Serve()
     {
@@ -307,6 +435,7 @@ void Start()
 
     stopping = false;
     server   = new std::thread(Serve);
+    keeper   = new std::thread(Keep);
 }
 
 void Stop()
@@ -332,6 +461,18 @@ void Stop()
 
     delete server;
     server = nullptr;
+
+    if(keeper != nullptr)
+    {
+        keeper->join();
+        delete keeper;
+        keeper = nullptr;
+    }
+
+    /*-----------------------------------------------------*\
+    | Wired hubs back to motherboard PWM                    |
+    \*-----------------------------------------------------*/
+    TrapShackUniHub::CloseAll();
 }
 #else
 void Start() {}

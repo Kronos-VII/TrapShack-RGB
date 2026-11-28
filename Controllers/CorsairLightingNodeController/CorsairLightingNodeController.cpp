@@ -14,6 +14,8 @@
 #include <iostream>
 #include <string>
 #include "CorsairLightingNodeController.h"
+#include <cstdlib>
+#include <cstring>
 #include "CorsairDeviceGuard.h"
 #include "StringUtils.h"
 
@@ -36,10 +38,25 @@ CorsairLightingNodeController::CorsairLightingNodeController(hid_device* dev_han
     \*-----------------------------------------------------*/
     keepalive_thread_run = 1;
     keepalive_thread = new std::thread(&CorsairLightingNodeController::KeepaliveThread, this);
+
+    /*-----------------------------------------------------*\
+    | The Commander Pro also runs fans                      |
+    \*-----------------------------------------------------*/
+    has_fans = (name.find("Commander Pro") != std::string::npos);
+
+    if(has_fans)
+    {
+        TrapShackFanRegistry::Register(this);
+    }
 }
 
 CorsairLightingNodeController::~CorsairLightingNodeController()
 {
+    if(has_fans)
+    {
+        TrapShackFanRegistry::Unregister(this);
+    }
+
     keepalive_thread_run = 0;
     keepalive_thread->join();
     delete keepalive_thread;
@@ -533,4 +550,131 @@ int CorsairLightingNodeController::WriteAndRead
     \*---------------------------------------------------------*/
 
     return hid_read_ret;
+}
+
+/*---------------------------------------------------------*\
+| TrapShack Fan Control (Commander Pro)                     |
+\*---------------------------------------------------------*/
+int CorsairLightingNodeController::FanFromId(const std::string& id) const
+{
+    std::string prefix = "corsairpro:" + location + ":";
+
+    if(id.compare(0, prefix.size(), prefix) != 0)
+    {
+        return(-1);
+    }
+
+    int fan = atoi(id.c_str() + prefix.size());
+    return((fan >= 0 && fan < 6) ? fan : -1);
+}
+
+std::vector<TrapShackFanChannel> CorsairLightingNodeController::FanChannels()
+{
+    std::lock_guard<std::mutex> lock(fan_mutex);
+
+    std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+
+    if(!has_fans || (!fan_cache.empty() && (now - fan_cache_time) < std::chrono::milliseconds(900)))
+    {
+        return(fan_cache);
+    }
+
+    unsigned char usb_buf[CORSAIR_LIGHTING_NODE_WRITE_PACKET_SIZE];
+
+    /*-----------------------------------------------------*\
+    | Which ports have a fan (DC or PWM), every 30 s        |
+    \*-----------------------------------------------------*/
+    if((now - fan_modes_time) > std::chrono::seconds(30))
+    {
+        memset(usb_buf, 0x00, sizeof(usb_buf));
+        usb_buf[0x01] = 0x20;
+
+        if(WriteAndRead(usb_buf) > 6)
+        {
+            memcpy(fan_modes, &usb_buf[1], 6);
+        }
+
+        fan_modes_time = now;
+    }
+
+    fan_cache.clear();
+
+    for(int fan = 0; fan < 6; fan++)
+    {
+        if(fan_modes[fan] != 0x01 && fan_modes[fan] != 0x02)
+        {
+            continue;
+        }
+
+        memset(usb_buf, 0x00, sizeof(usb_buf));
+        usb_buf[0x01] = 0x21;
+        usb_buf[0x02] = (unsigned char)fan;
+
+        TrapShackFanChannel channel;
+        channel.id          = "corsairpro:" + location + ":" + std::to_string(fan);
+        channel.name        = "Fan " + std::to_string(fan + 1);
+        channel.hardware    = name;
+        channel.rpm         = (WriteAndRead(usb_buf) > 2) ? ((usb_buf[1] << 8) | usb_buf[2]) : -1;
+        channel.percent     = fan_duty[fan];
+        channel.min_percent = 20;
+
+        fan_cache.push_back(channel);
+    }
+
+    fan_cache_time = now;
+    return(fan_cache);
+}
+
+void CorsairLightingNodeController::SendFanDuty(int fan, int duty)
+{
+    unsigned char usb_buf[CORSAIR_LIGHTING_NODE_WRITE_PACKET_SIZE];
+
+    memset(usb_buf, 0x00, sizeof(usb_buf));
+    usb_buf[0x01] = 0x23;
+    usb_buf[0x02] = (unsigned char)fan;
+    usb_buf[0x03] = (unsigned char)duty;
+
+    WriteAndRead(usb_buf);
+}
+
+void CorsairLightingNodeController::SetFanPercent(const std::string& id, unsigned int percent)
+{
+    std::lock_guard<std::mutex> lock(fan_mutex);
+
+    int fan = FanFromId(id);
+
+    if(fan < 0)
+    {
+        return;
+    }
+
+    int duty = (int)((percent > 100) ? 100 : percent);
+
+    /*-----------------------------------------------------*\
+    | The Commander Pro holds a duty: write on change only  |
+    \*-----------------------------------------------------*/
+    if(fan_duty[fan] != duty)
+    {
+        SendFanDuty(fan, duty);
+        fan_duty[fan] = duty;
+    }
+}
+
+void CorsairLightingNodeController::ReleaseFan(const std::string& id)
+{
+    std::lock_guard<std::mutex> lock(fan_mutex);
+
+    int fan = FanFromId(id);
+
+    if(fan < 0 || fan_duty[fan] < 0)
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | No curve of its own to go back to without iCUE: a     |
+    | safe, steady speed                                    |
+    \*-----------------------------------------------------*/
+    SendFanDuty(fan, 70);
+    fan_duty[fan] = -1;
 }

@@ -15,6 +15,8 @@
 #include <vector>
 #include <hidapi.h>
 #include "DeviceGuardManager.h"
+#include "TrapShackFanRegistry.h"
+#include <mutex>
 #include "RGBController.h"
 
 #define CORSAIR_LIGHTING_NODE_WRITE_PACKET_SIZE      65          /* First byte is the report number      */
@@ -86,7 +88,7 @@ enum
     CORSAIR_LIGHTING_NODE_MODE_DIRECT                = 0xFFFF    /* Dummy mode ID for direct mode        */
 };
 
-class CorsairLightingNodeController
+class CorsairLightingNodeController : public TrapShackFanProvider
 {
 public:
     CorsairLightingNodeController(hid_device* dev_handle, const char* path, std::string dev_name);
@@ -122,6 +124,14 @@ public:
 
     void            KeepaliveThread();
 
+    /*-----------------------------------------------------*\
+    | TrapShack Fan Control (Commander Pro only: 6 fan      |
+    | ports; commands 0x20 modes, 0x21 RPM, 0x23 duty)      |
+    \*-----------------------------------------------------*/
+    std::vector<TrapShackFanChannel> FanChannels() override;
+    void            SetFanPercent(const std::string& id, unsigned int percent) override;
+    void            ReleaseFan(const std::string& id) override;
+
 private:
     hid_device*                                         dev;
     std::string                                         firmware_version;
@@ -131,6 +141,17 @@ private:
     std::atomic<bool>                                   keepalive_thread_run;
     std::chrono::time_point<std::chrono::steady_clock>  last_commit_time;
     DeviceGuardManager*                                 guard_manager_ptr;
+
+    bool                                                has_fans        = false;
+    std::mutex                                          fan_mutex;
+    std::vector<TrapShackFanChannel>                    fan_cache;
+    unsigned char                                       fan_modes[6]    = { 0, 0, 0, 0, 0, 0 };
+    int                                                 fan_duty[6]     = { -1, -1, -1, -1, -1, -1 };
+    std::chrono::time_point<std::chrono::steady_clock>  fan_cache_time;
+    std::chrono::time_point<std::chrono::steady_clock>  fan_modes_time;
+
+    int             FanFromId(const std::string& id) const;
+    void            SendFanDuty(int fan, int duty);
 
     void            SendFirmwareRequest();
 

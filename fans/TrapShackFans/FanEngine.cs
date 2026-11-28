@@ -176,9 +176,17 @@ namespace TrapShackFans
         //--------------------------------------------------------------------//
         // Main loop: once a second                                           //
         //--------------------------------------------------------------------//
+        //--------------------------------------------------------------------//
+        // Light by design: every second while the app is watching, temps     //
+        // are climbing or fans are still ramping; every two seconds when     //
+        // everything has settled. Start-up memory is handed back too.        //
+        //--------------------------------------------------------------------//
         public void Run(WaitHandle stop)
         {
-            while(!stop.WaitOne(1000))
+            int      interval = 1000;
+            DateTime nextTrim = DateTime.UtcNow.AddSeconds(20);
+
+            while(!stop.WaitOne(interval))
             {
                 try
                 {
@@ -188,6 +196,35 @@ namespace TrapShackFans
                 {
                     log.Write("Tick failed: " + e);
                 }
+
+                interval = Busy() ? 1000 : 2000;
+
+                if(DateTime.UtcNow >= nextTrim)
+                {
+                    Memory.Trim();
+                    nextTrim = DateTime.UtcNow.AddMinutes(10);
+                }
+            }
+        }
+
+        DateTime lastWatched = DateTime.MinValue;
+        double   lastCpu = double.NaN, lastGpu = double.NaN;
+
+        bool Busy()
+        {
+            lock(sync)
+            {
+                bool watched  = (DateTime.UtcNow - lastWatched).TotalSeconds < 5;
+                bool rising   = (!double.IsNaN(cpuTemp) && !double.IsNaN(lastCpu) && cpuTemp - lastCpu > 0.8)
+                             || (!double.IsNaN(gpuTemp) && !double.IsNaN(lastGpu) && gpuTemp - lastGpu > 0.8);
+                bool ramping  = fans.Any(f => f.Software && f.Target >= 0 && Math.Abs(f.Applied - f.Target) >= 1.0);
+                bool finding  = fans.Any(f => f.IdentifyUntil > DateTime.UtcNow);
+                bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical - 10) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical - 10);
+
+                lastCpu = cpuTemp;
+                lastGpu = gpuTemp;
+
+                return watched || rising || ramping || finding || critical;
             }
         }
 
@@ -556,6 +593,8 @@ namespace TrapShackFans
         {
             lock(sync)
             {
+                lastWatched = DateTime.UtcNow;
+
                 var list = new JsonArray();
 
                 foreach(Fan fan in fans)
@@ -845,6 +884,27 @@ namespace TrapShackFans
             {
                 return null;
             }
+        }
+    }
+
+    //------------------------------------------------------------------------//
+    // Hand unused memory back to Windows (the hardware scan at start-up is    //
+    // the heaviest moment; afterwards the engine needs very little)           //
+    //------------------------------------------------------------------------//
+    static class Memory
+    {
+        [System.Runtime.InteropServices.DllImport("psapi.dll")]
+        static extern bool EmptyWorkingSet(IntPtr process);
+
+        public static void Trim()
+        {
+            try
+            {
+                GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
+                GC.WaitForPendingFinalizers();
+                EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
+            }
+            catch { }
         }
     }
 

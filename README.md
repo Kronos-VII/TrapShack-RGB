@@ -39,7 +39,9 @@ Off by default (Settings → Effects). Every brand runs hardware effects on its 
 
 TrapShack Fan Control lives on its own page: Quiet, Balanced, Performance and Full speed presets, or your own curve, fixed speed or BIOS control per fan. It runs in the background service, so your fans keep their settings with the app closed. If the CPU passes 95 °C or the GPU 88 °C, every fan goes to full speed. If the service stops or crashes, the fans go back to the BIOS.
 
-It drives motherboard fan headers, graphics card fans, USB fan controllers LibreHardwareMonitor supports (NZXT Kraken and Grid, Aqua Computer, Razer PWM hub and more) and Lian Li wireless fans and HydroShift pumps through your Lian Li receiver. The lighting side already owns the receiver, so it passes the speeds on and the two never fight over the device.
+It drives motherboard fan headers, graphics card fans, Lian Li wireless fans and HydroShift pumps, wired Lian Li UNI HUBs (SL, AL, SL V2, AL V2, SL-Infinity), Corsair Commander Core / Core XT (fans and pump) and Commander Pro, and the USB fan controllers LibreHardwareMonitor supports (NZXT Kraken and Grid, Aqua Computer, Razer PWM hub and more). Devices the lighting side already owns pass speeds on through it, so lighting and fan commands never fight over a device.
+
+It stays light: temperatures are checked every two seconds once things settle (every second while you watch the page or temperatures climb), and it hands its start-up memory back to Windows.
 
 Temperatures and fans are read through [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0), using the PawnIO driver. Building it needs the .NET SDK, which `6 - Build on this PC.bat` installs for you.
 

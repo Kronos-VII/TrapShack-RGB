@@ -17,6 +17,8 @@
 #include <hidapi.h>
 #include "RGBController.h"
 #include "DeviceGuardManager.h"
+#include "TrapShackFanRegistry.h"
+#include <mutex>
 
 /*-----------------------------------------------------*\
 | Packet size per device                                |
@@ -45,7 +47,7 @@ enum
     CORSAIR_COMMANDER_CORE_MODE_DIRECT          = 0x00,
 };
 
-class CorsairCommanderCoreController
+class CorsairCommanderCoreController : public TrapShackFanProvider
 {
 public:
     CorsairCommanderCoreController(hid_device* dev_handle, const char* path, int pid, std::string dev_name);
@@ -65,6 +67,14 @@ public:
 
     void        KeepaliveThread();
     void        SetFanMode(bool external_rgb_port);
+
+    /*-----------------------------------------------------*\
+    | TrapShack Fan Control: speeds in software mode (the   |
+    | mode this driver keeps the device in for lighting)    |
+    \*-----------------------------------------------------*/
+    std::vector<TrapShackFanChannel> FanChannels() override;
+    void        SetFanPercent(const std::string& id, unsigned int percent) override;
+    void        ReleaseFan(const std::string& id) override;
     void        SetLedAmount(int led_amount);
 
 private:
@@ -82,6 +92,23 @@ private:
     int                                                 pid;
     std::chrono::time_point<std::chrono::steady_clock>  last_commit_time;
     DeviceGuardManager*                                 guard_manager_ptr;
+
+    /*-----------------------------------------------------*\
+    | One endpoint open/read/write/close at a time, so fan  |
+    | and lighting transactions never interleave            |
+    \*-----------------------------------------------------*/
+    std::recursive_mutex                                transaction_mutex;
+    std::vector<TrapShackFanChannel>                    fan_cache;
+    std::vector<bool>                                   fan_connected;
+    std::chrono::time_point<std::chrono::steady_clock>  fan_cache_time;
+    std::chrono::time_point<std::chrono::steady_clock>  fan_connected_time;
+    int                                                 fan_wanted[7]   = { -1, -1, -1, -1, -1, -1, -1 };
+    int                                                 fan_written[7]  = { -1, -1, -1, -1, -1, -1, -1 };
+    std::chrono::time_point<std::chrono::steady_clock>  fan_last_write;
+
+    bool        HasPump() const;
+    int         FanChannelFromId(const std::string& id) const;
+    void        WriteFanSpeeds(int extra_channel, int extra_percent);
 
     void        SendCommand(unsigned char command[2], unsigned char data[], unsigned short int data_len, unsigned char res[], bool dev_read = true);
     void        WriteData(unsigned char endpoint[2], unsigned char data_type[2], unsigned char data[], unsigned short int data_len);

@@ -29,4 +29,9 @@ namespace TrapShackFanBridge
     | Request handling, separate from the pipe for tests    |
     \*-----------------------------------------------------*/
     std::string     Handle(const std::string& request);
+
+    /*-----------------------------------------------------*\
+    | Hand back fans the engine stopped asking for (10 s)   |
+    \*-----------------------------------------------------*/
+    void            Housekeeping();
 }
