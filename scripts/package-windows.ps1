@@ -36,6 +36,9 @@ Get-ChildItem $release -File | Where-Object { $_.Extension -in ".dll", ".bin" } 
 & windeployqt --release --no-translations --no-system-d3d-compiler --no-compiler-runtime --no-opengl-sw --no-network (Join-Path $out "TrapShack RGB.exe")
 if ($LASTEXITCODE -ne 0) { throw "windeployqt failed" }
 
+# Also put Qt next to release\TrapShackRGB.exe so the raw build runs too
+& windeployqt --release --no-translations --no-system-d3d-compiler --no-compiler-runtime --no-opengl-sw --no-network $built | Out-Null
+
 #-----------------------------------------------------------------------------#
 # Visual C++ runtime next to the app, so nothing else has to be installed     #
 #-----------------------------------------------------------------------------#

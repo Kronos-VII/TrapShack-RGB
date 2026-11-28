@@ -150,7 +150,12 @@ echo   =============================================
 echo     Done!  Your files are in the "dist" folder.
 echo   =============================================
 echo.
-pause
+echo   Run this one:  dist\TrapShack RGB\TrapShack RGB.exe
+if defined ISCC echo   Or install:    dist\TrapShack-RGB-Setup.exe  (adds the background service)
+echo.
+start "" explorer "%~dp0dist"
+choice /C YN /N /M "  Start TrapShack RGB now? [Y/N] "
+if not errorlevel 2 start "" "%~dp0dist\TrapShack RGB\TrapShack RGB.exe"
 exit /b 0
 
 :fail
