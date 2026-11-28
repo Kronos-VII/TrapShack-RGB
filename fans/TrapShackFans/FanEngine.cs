@@ -78,6 +78,7 @@ namespace TrapShackFans
         public const double GpuCritical = 88.0;
         const double StepUp   = 8.0;    // % per second
         const double StepDown = 2.0;    // % per second: slow, so fans don't hunt
+        const double HoldBand = 2.0;    // % : smaller drops than this are ignored
 
         //--------------------------------------------------------------------//
         // Presets, tuned for today's CPUs and graphics cards. CPUs (Ryzen    //
@@ -136,7 +137,12 @@ namespace TrapShackFans
         string  preset  = "balanced";
         Dictionary<string, FanSettings> settings = new Dictionary<string, FanSettings>();
 
-        double  cpuTemp = double.NaN, gpuTemp = double.NaN;
+        double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
+        double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
+        double  clock;                                               // seconds of control time
+        readonly Queue<KeyValuePair<double, double>> cpuWindow = new Queue<KeyValuePair<double, double>>();
+        readonly Queue<KeyValuePair<double, double>> gpuWindow = new Queue<KeyValuePair<double, double>>();
+        DateTime lastWall = DateTime.MinValue;
         string  cpuName = "", gpuName = "";
         bool    released;
         bool    opened;
@@ -350,6 +356,12 @@ namespace TrapShackFans
 
             JsonArray external = bridge.List();
 
+            // A long gap between ticks means the PC slept. The motherboard
+            // hands its fans back to the BIOS on wake, so take every fan back
+            DateTime wall    = DateTime.UtcNow;
+            bool     resumed = lastWall != DateTime.MinValue && (wall - lastWall).TotalSeconds > 20;
+            lastWall = wall;
+
             List<KeyValuePair<string, int>> sets;
             List<string>                    releases;
 
@@ -361,6 +373,11 @@ namespace TrapShackFans
                 }
 
                 ReadTemperatures();
+
+                if(resumed)
+                {
+                    Resumed();
+                }
 
                 if(external != null)
                 {
@@ -387,6 +404,33 @@ namespace TrapShackFans
         }
 
         //--------------------------------------------------------------------//
+        // After sleep: forget what we think each fan is set to, so the next  //
+        // step writes every fan again, and start the smoothing afresh.       //
+        // Caller holds sync.                                                 //
+        //--------------------------------------------------------------------//
+        void Resumed()
+        {
+            log.Write("Woke from sleep: taking the fans back");
+
+            foreach(Fan fan in fans)
+            {
+                fan.Software      = false;
+                fan.Applied       = -1;
+                fan.StableSeconds = 0;
+                fan.StallSeconds  = 0;
+                fan.LastApplied   = -1;
+                fan.SmoothRpm     = double.NaN;
+                fan.ClearSync();
+            }
+
+            cpuWindow.Clear();
+            gpuWindow.Clear();
+            cpuControl = double.NaN;
+            gpuControl = double.NaN;
+            lastTick   = DateTime.MinValue;
+        }
+
+        //--------------------------------------------------------------------//
         // One control step on the current temperatures. Caller holds sync.   //
         //--------------------------------------------------------------------//
         void Step()
@@ -396,6 +440,10 @@ namespace TrapShackFans
             double   dt  = testSeconds > 0 ? testSeconds
                          : (lastTick == DateTime.MinValue) ? 1.0 : Math.Max(0.2, Math.Min(5.0, (now - lastTick).TotalSeconds));
             lastTick = now;
+            clock   += dt;
+
+            cpuControl = Settle(cpuWindow, cpuControl, cpuTemp, dt);
+            gpuControl = Settle(gpuWindow, gpuControl, gpuTemp, dt);
 
             bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical);
 
@@ -542,6 +590,18 @@ namespace TrapShackFans
             check(Math.Abs(pump.Fan.Applied - 60) < 0.5, $"pump steady at 60% on quiet (got {pump.Fan.Applied:0.0})");
             check(st.Fan.Applied >= 30 && st.Rpm() > 0, $"a fan that stalls below 30% learns a higher minimum (got {st.Fan.Applied:0.0}%)");
 
+            // Noise smoothing: a short CPU spike (a game or app opening) is ignored...
+            double calm = a.Fan.Applied;
+            run(3, 85, 40);
+            check(a.Fan.Applied - calm < 1.0, $"a 3 second CPU spike doesn't rev the fans ({calm:0.0}% -> {a.Fan.Applied:0.0}%)");
+            run(5, 50, 40);
+            check(Math.Abs(a.Fan.Applied - calm) < 1.0, $"fans stay put after the spike (got {a.Fan.Applied:0.0}%)");
+
+            // ...but real, lasting heat is followed
+            run(30, 80, 40);
+            check(a.Fan.Applied > 50, $"lasting heat is followed (got {a.Fan.Applied:0.0}%)");
+            run(30, 50, 40);
+
             // Gaming: hot graphics card, cool CPU
             run(30, 45, 80);
             check(a.Fan.Applied > 70, $"case fans follow the hot graphics card (got {a.Fan.Applied:0.0})");
@@ -600,6 +660,12 @@ namespace TrapShackFans
             check(again.syncRpm && again.preset == "custom" && again.enabled, "settings kept after a restart");
             check(again.settings.ContainsKey("s") && again.settings["s"].StallFloor >= 30, "learned minimums kept after a restart");
 
+            // Waking from sleep: every fan is written again
+            lock(engine.sync) { engine.Resumed(); }
+            check(a.Fan.Applied < 0 && !a.Fan.Software, "after sleep the engine forgets the old fan settings");
+            run(1, 60, 40);
+            check(a.Fan.Software && a.Fan.Applied > 0, $"after sleep the fans are taken back (got {a.Fan.Applied:0.0}%)");
+
             // Off: everything back to the BIOS
             engine.Apply(cmd("{\"enabled\":false}"));
             run(1, 60, 40);
@@ -652,7 +718,7 @@ namespace TrapShackFans
             {
                 // Steady pump, stepping up only when the CPU runs really hot
                 double level = PumpLevels.TryGetValue(preset, out double l) ? l : 75.0;
-                double cpu   = double.IsNaN(cpuTemp) ? 0 : cpuTemp;
+                double cpu   = double.IsNaN(cpuControl) ? 0 : cpuControl;
                 target = Math.Max(level, Evaluate(new[] { new[] { 80.0, level }, new[] { 90.0, 100.0 } }, cpu));
             }
             else
@@ -688,15 +754,15 @@ namespace TrapShackFans
 
             if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2)
             {
-                double temp = source == "gpu" ? gpuTemp
-                            : source == "cpu" ? cpuTemp
-                            : MaxOf(cpuTemp, gpuTemp);
+                double temp = source == "gpu" ? gpuControl
+                            : source == "cpu" ? cpuControl
+                            : MaxOf(cpuControl, gpuControl);
                 return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
             }
 
             string key = IsPreset(preset) ? preset : "balanced";
-            double cpu = double.IsNaN(cpuTemp) ? double.NaN : Evaluate(CpuPresets[key], cpuTemp);
-            double gpu = double.IsNaN(gpuTemp) ? double.NaN : Evaluate(GpuPresets[key], gpuTemp);
+            double cpu = double.IsNaN(cpuControl) ? double.NaN : Evaluate(CpuPresets[key], cpuControl);
+            double gpu = double.IsNaN(gpuControl) ? double.NaN : Evaluate(GpuPresets[key], gpuControl);
 
             switch(source)
             {
@@ -918,6 +984,11 @@ namespace TrapShackFans
             {
                 next = Math.Min(target, fan.Applied + StepUp * dt);
             }
+            else if(fan.Applied - target < HoldBand)
+            {
+                // A tiny drop isn't worth the change in sound
+                next = fan.Applied;
+            }
             else
             {
                 next = Math.Max(target, fan.Applied - StepDown * dt);
@@ -1079,17 +1150,56 @@ namespace TrapShackFans
                 }
             }
 
-            cpuTemp = Smooth(cpuTemp, cpu);
-            gpuTemp = Smooth(gpuTemp, gpu);
+            cpuTemp = cpu;
+            gpuTemp = gpu;
         }
 
-        static double Smooth(double previous, double current)
+        //--------------------------------------------------------------------//
+        // Noise smoothing. CPUs jump 20-30 C for a second or two whenever a  //
+        // game, tab or app opens; chasing that is what makes fans rev up and //
+        // down. Rising heat only counts once it has lasted the whole window  //
+        // (the lowest reading in it), then eases in. Falling heat is followed //
+        // straight away; the fans themselves slow down gently. Safety never  //
+        // waits: it reads the real temperature.                              //
+        //--------------------------------------------------------------------//
+        double SpikeWindow()
         {
-            if(double.IsNaN(current)) return double.NaN;
-            if(double.IsNaN(previous)) return current;
-            // Rising heat is followed quickly, falling heat slowly
-            double alpha = current > previous ? 0.6 : 0.25;
-            return previous + (current - previous) * alpha;
+            switch(preset)
+            {
+                case "quiet":       return 8.0;
+                case "performance": return 2.0;
+                default:            return 5.0;
+            }
+        }
+
+        double Settle(Queue<KeyValuePair<double, double>> window, double control, double measured, double dt)
+        {
+            if(double.IsNaN(measured))
+            {
+                window.Clear();
+                return double.NaN;
+            }
+
+            window.Enqueue(new KeyValuePair<double, double>(clock, measured));
+
+            double span = SpikeWindow();
+            while(window.Count > 1 && window.Peek().Key < clock - span) window.Dequeue();
+
+            if(double.IsNaN(control))
+            {
+                return measured;
+            }
+
+            // Only heat that held for the whole window
+            double held = window.Min(x => x.Value);
+
+            if(held > control)
+            {
+                double tau = (preset == "performance") ? 2.0 : 4.0;
+                return control + (held - control) * (1.0 - Math.Exp(-dt / tau));
+            }
+
+            return Math.Min(control, Math.Max(measured, control - (control - measured) * (1.0 - Math.Exp(-dt / 2.0))));
         }
 
         static double PickTemp(IHardware hardware, string[] preferred, out string name)
