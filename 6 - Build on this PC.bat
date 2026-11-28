@@ -3,6 +3,37 @@ setlocal EnableDelayedExpansion
 title TrapShack RGB - Build
 cd /d "%~dp0"
 
+:: ---------------------------------------------------------------------------
+:: Everything below is also saved to build-log.txt, so there is always a log
+:: to paste. The build runs as a child; this part only shows the result.
+:: ---------------------------------------------------------------------------
+if not "%~1"=="--logged" (
+    if exist "build-failed.flag" del "build-failed.flag"
+    if exist "build-ok.flag" del "build-ok.flag"
+    cmd /c ""%~f0" --logged" 2>&1 | powershell -NoProfile -ExecutionPolicy Bypass -Command "$input | Tee-Object -FilePath 'build-log.txt'"
+    echo.
+    if exist "build-ok.flag" (
+        del "build-ok.flag"
+        echo   Log saved: build-log.txt
+        echo.
+        echo   Run this one:  dist\TrapShack RGB\TrapShack RGB.exe
+        echo.
+        start "" explorer "%~dp0dist"
+        choice /C YN /N /M "  Start TrapShack RGB now? [Y/N] "
+        if not errorlevel 2 start "" "%~dp0dist\TrapShack RGB\TrapShack RGB.exe"
+        exit /b 0
+    )
+    if exist "build-failed.flag" del "build-failed.flag"
+    echo   =============================================
+    echo     Build failed. The log is open in Notepad:
+    echo     copy all of it and paste it to Claude.
+    echo   =============================================
+    start "" notepad "%~dp0build-log.txt"
+    echo.
+    pause
+    exit /b 1
+)
+
 echo.
 echo   =============================================
 echo     TrapShack RGB - one click build
@@ -150,19 +181,14 @@ echo   =============================================
 echo     Done!  Your files are in the "dist" folder.
 echo   =============================================
 echo.
-echo   Run this one:  dist\TrapShack RGB\TrapShack RGB.exe
-if defined ISCC echo   Or install:    dist\TrapShack-RGB-Setup.exe  (adds the background service)
-echo.
-start "" explorer "%~dp0dist"
-choice /C YN /N /M "  Start TrapShack RGB now? [Y/N] "
-if not errorlevel 2 start "" "%~dp0dist\TrapShack RGB\TrapShack RGB.exe"
+if defined ISCC echo   Installer:     dist\TrapShack-RGB-Setup.exe  (adds the background service)
+echo.> "build-ok.flag"
 exit /b 0
 
 :fail
 echo.
-echo   Build failed - scroll up to see why.
-echo.
-pause
+echo   Build failed - see above.
+echo.> "build-failed.flag"
 exit /b 1
 
 :: ---------------------------------------------------------------------------

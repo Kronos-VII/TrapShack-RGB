@@ -54,3 +54,5 @@ last-error-log.txt
 smoke-output/
 build-tests/
 .ccache/
+build-log.txt
+build-*.flag
