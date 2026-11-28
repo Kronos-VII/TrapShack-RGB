@@ -162,10 +162,16 @@ echo [..] Building TrapShack Fan Control...
 if exist "release\fans" rmdir /s /q "release\fans"
 "!DOTNET!" publish "fans\TrapShackFans\TrapShackFans.csproj" -c Release -o "release\fans" --nologo
 if errorlevel 1 (
-    echo [WARN] Fan Control did not build - the rest of the app still will. Paste this log to Claude.
-) else (
-    echo [OK] Fan Control built.
+    echo [X] Fan Control did not build. Paste this log to Claude.
+    goto :fail
 )
+"release\fans\TrapShackFans.exe" --self-test > "release\fans-selftest.txt" 2>&1
+if errorlevel 1 (
+    type "release\fans-selftest.txt"
+    echo [X] Fan Control built but failed its self-test. Paste this log to Claude.
+    goto :fail
+)
+echo [OK] Fan Control built and passed its self-test.
 echo.
 :fans_done
 
