@@ -98,6 +98,7 @@ namespace TrapShackFans
 
         bool syncRpm;
         bool dirty;
+        double testSeconds;     // self-test: simulated tick length
         DateTime lastSave = DateTime.MinValue;
         DateTime lastTick = DateTime.MinValue;
 
@@ -105,6 +106,17 @@ namespace TrapShackFans
         readonly string      configPath;
         readonly Log         log;
         readonly Computer    computer;
+
+        // USB fan controllers LibreHardwareMonitor knows (NZXT Kraken/Grid, Aqua Computer,
+        // Razer PWM hub, ...): scanned on their own, in the background and with a time
+        // limit, so one slow USB device can never hold up the motherboard and GPU fans.
+        // Lian Li and Corsair come through the TrapShack service instead.
+        readonly Computer    controllers = new Computer { IsControllerEnabled = true };
+        volatile bool        controllersOpened;
+
+        // Service calls are made outside the lock, after each tick
+        readonly List<KeyValuePair<string, int>> pendingSets     = new List<KeyValuePair<string, int>>();
+        readonly List<string>                    pendingReleases = new List<string>();
         readonly List<Fan>   fans = new List<Fan>();
         readonly UpdateVisitor visitor = new UpdateVisitor();
         readonly ServiceBridge bridge  = new ServiceBridge();
@@ -130,9 +142,8 @@ namespace TrapShackFans
                 IsCpuEnabled         = true,
                 IsGpuEnabled         = true,
                 IsMotherboardEnabled = true,
-                // USB fan controllers LibreHardwareMonitor knows (NZXT Kraken/Grid, Aqua Computer,
-                // Razer PWM hub, ...). Lian Li wireless comes through the service bridge instead.
-                IsControllerEnabled  = true,
+                // USB fan controllers are scanned separately (see OpenControllers)
+                IsControllerEnabled  = false,
                 IsMemoryEnabled      = false,
                 IsStorageEnabled     = false,
                 IsNetworkEnabled     = false,
@@ -161,39 +172,79 @@ namespace TrapShackFans
 
             lock(sync)
             {
-                foreach(IHardware top in computer.Hardware)
-                foreach(IHardware hardware in new[] { top }.Concat(top.SubHardware))
-                {
-                    foreach(ISensor sensor in hardware.Sensors)
-                    {
-                        if(sensor.SensorType != SensorType.Control || sensor.Control == null)
-                        {
-                            continue;
-                        }
-
-                        ISensor rpm = hardware.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Fan && s.Index == sensor.Index)
-                                   ?? hardware.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Fan && s.Name == sensor.Name.Replace(" Control", ""));
-
-                        bool isGpu = IsGpu(hardware.HardwareType) || IsGpu(top.HardwareType);
-
-                        fans.Add(new Fan
-                        {
-                            Id            = sensor.Control.Identifier.ToString(),
-                            Control       = sensor.Control,
-                            ControlSensor = sensor,
-                            Rpm           = rpm,
-                            HardwareName  = hardware.Name,
-                            AutoName      = rpm != null ? rpm.Name : sensor.Name.Replace(" Control", ""),
-                            IsGpu         = isGpu,
-                        });
-                    }
-                }
+                AddFans(computer);
 
                 log.Write($"Found {fans.Count} controllable fan(s): " + string.Join(", ", fans.Select(f => f.HardwareName + " / " + f.AutoName)));
 
                 if(fans.Count == 0 && string.IsNullOrEmpty(error))
                 {
                     error = "No controllable fans found. Motherboard fans need the PawnIO driver (Settings in TrapShack RGB can install it).";
+                }
+            }
+
+            OpenControllers();
+        }
+
+        void OpenControllers()
+        {
+            var scan = new Thread(() =>
+            {
+                try
+                {
+                    controllers.Open();
+                    controllers.Accept(visitor);
+
+                    lock(sync)
+                    {
+                        int before = fans.Count;
+                        AddFans(controllers);
+                        controllersOpened = true;
+
+                        if(fans.Count > before)
+                        {
+                            log.Write($"Found {fans.Count - before} fan(s) on USB controllers");
+                            if(error.StartsWith("No controllable fans")) error = "";
+                        }
+                    }
+                }
+                catch(Exception e)
+                {
+                    log.Write("USB fan controllers skipped: " + e.Message);
+                }
+            }) { IsBackground = true, Name = "USB fan controllers" };
+
+            // Motherboard and GPU fans don't wait for it; if a device hangs
+            // the scan, everything else keeps working without it
+            scan.Start();
+        }
+
+        void AddFans(Computer source)
+        {
+            foreach(IHardware top in source.Hardware)
+            foreach(IHardware hardware in new[] { top }.Concat(top.SubHardware))
+            {
+                foreach(ISensor sensor in hardware.Sensors)
+                {
+                    if(sensor.SensorType != SensorType.Control || sensor.Control == null)
+                    {
+                        continue;
+                    }
+
+                    ISensor rpm = hardware.Sensors.FirstOrDefault(x => x.SensorType == SensorType.Fan && x.Index == sensor.Index)
+                               ?? hardware.Sensors.FirstOrDefault(x => x.SensorType == SensorType.Fan && x.Name == sensor.Name.Replace(" Control", ""));
+
+                    bool isGpu = IsGpu(hardware.HardwareType) || IsGpu(top.HardwareType);
+
+                    fans.Add(new Fan
+                    {
+                        Id            = sensor.Control.Identifier.ToString(),
+                        Control       = sensor.Control,
+                        ControlSensor = sensor,
+                        Rpm           = rpm,
+                        HardwareName  = hardware.Name,
+                        AutoName      = rpm != null ? rpm.Name : sensor.Name.Replace(" Control", ""),
+                        IsGpu         = isGpu,
+                    });
                 }
             }
         }
@@ -278,7 +329,19 @@ namespace TrapShackFans
                 return;
             }
 
+            // Hardware and service reads happen outside the lock, so the app
+            // always gets an answer straight away
             computer.Accept(visitor);
+
+            if(controllersOpened)
+            {
+                controllers.Accept(visitor);
+            }
+
+            JsonArray external = bridge.List();
+
+            List<KeyValuePair<string, int>> sets;
+            List<string>                    releases;
 
             lock(sync)
             {
@@ -287,58 +350,224 @@ namespace TrapShackFans
                     return;
                 }
 
-                // Ramps are per second, whatever the tick length
-                DateTime now = DateTime.UtcNow;
-                double   dt  = (lastTick == DateTime.MinValue) ? 1.0 : Math.Max(0.2, Math.Min(5.0, (now - lastTick).TotalSeconds));
-                lastTick = now;
-
                 ReadTemperatures();
-                RefreshExternal();
 
-                bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical);
-
-                foreach(Fan fan in fans)
+                if(external != null)
                 {
-                    try
-                    {
-                        Learn(fan, dt);
-                        fan.Instant = critical;
-                        fan.Planned = Plan(fan, critical);
-                    }
-                    catch(Exception e)
-                    {
-                        log.Write($"{fan.AutoName}: {e.Message}");
-                        fan.Planned = double.NaN;
-                    }
+                    RefreshExternal(external);
                 }
 
-                if(syncRpm && enabled && !critical && preset != "full")
-                {
-                    SyncRpm(dt);
-                }
-                else
-                {
-                    foreach(Fan fan in fans) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
-                }
+                Step();
 
-                foreach(Fan fan in fans)
-                {
-                    try
-                    {
-                        if(double.IsNaN(fan.Planned)) HandBack(fan);
-                        else                          Write(fan, fan.Planned, fan.Instant, dt);
-                    }
-                    catch(Exception e)
-                    {
-                        log.Write($"{fan.AutoName}: {e.Message}");
-                    }
-                }
+                sets     = new List<KeyValuePair<string, int>>(pendingSets);
+                releases = new List<string>(pendingReleases);
+                pendingSets.Clear();
+                pendingReleases.Clear();
+            }
 
-                if(dirty && (now - lastSave).TotalSeconds > 60)
+            foreach(KeyValuePair<string, int> set in sets)
+            {
+                bridge.Set(set.Key, set.Value);
+            }
+
+            foreach(string id in releases)
+            {
+                bridge.Release(id);
+            }
+        }
+
+        //--------------------------------------------------------------------//
+        // One control step on the current temperatures. Caller holds sync.   //
+        //--------------------------------------------------------------------//
+        void Step()
+        {
+            // Ramps are per second, whatever the tick length
+            DateTime now = DateTime.UtcNow;
+            double   dt  = testSeconds > 0 ? testSeconds
+                         : (lastTick == DateTime.MinValue) ? 1.0 : Math.Max(0.2, Math.Min(5.0, (now - lastTick).TotalSeconds));
+            lastTick = now;
+
+            bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical);
+
+            foreach(Fan fan in fans)
+            {
+                try
                 {
-                    SaveConfig();
+                    Learn(fan, dt);
+                    fan.Instant = critical;
+                    fan.Planned = Plan(fan, critical);
+                }
+                catch(Exception e)
+                {
+                    log.Write($"{fan.AutoName}: {e.Message}");
+                    fan.Planned = double.NaN;
                 }
             }
+
+            if(syncRpm && enabled && !critical && preset != "full")
+            {
+                SyncRpm(dt);
+            }
+            else
+            {
+                foreach(Fan fan in fans) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
+            }
+
+            foreach(Fan fan in fans)
+            {
+                try
+                {
+                    if(double.IsNaN(fan.Planned)) HandBack(fan);
+                    else                          Write(fan, fan.Planned, fan.Instant, dt);
+                }
+                catch(Exception e)
+                {
+                    log.Write($"{fan.AutoName}: {e.Message}");
+                }
+            }
+
+            if(dirty && (now - lastSave).TotalSeconds > 60)
+            {
+                SaveConfig();
+            }
+        }
+
+
+        //--------------------------------------------------------------------//
+        // Self-test (TrapShackFans.exe --self-test): the real control logic  //
+        // on simulated fans, no hardware or service needed. Run by CI.       //
+        //--------------------------------------------------------------------//
+        sealed class SimFan
+        {
+            public Fan    Fan;
+            public double Max, Gamma, Stall;
+
+            public double Rpm()
+            {
+                double applied = Fan.Applied;
+                if(applied < 0)     return Max * 0.5;           // BIOS speed
+                if(applied < Stall) return 0;
+                return Max * Math.Pow(applied / 100.0, Gamma);
+            }
+        }
+
+        public static int SelfTest(Log log)
+        {
+            int failures = 0;
+            Action<bool, string> check = (ok, what) =>
+            {
+                Console.WriteLine((ok ? "PASS " : "FAIL ") + what);
+                if(!ok) failures++;
+            };
+
+            string config = Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest.json");
+            if(File.Exists(config)) File.Delete(config);
+
+            var engine = new FanEngine(config, log);
+            engine.bridge.Offline = true;
+            engine.opened         = true;
+            engine.testSeconds    = 1.0;
+
+            var sims = new List<SimFan>();
+            Func<string, string, double, double, double, bool, SimFan> add = (id, name, max, gamma, stall, pump) =>
+            {
+                var fan = new Fan { Id = id, External = true, HardwareName = "Simulated", AutoName = name, ExternalPump = pump };
+                engine.fans.Add(fan);
+                var sim = new SimFan { Fan = fan, Max = max, Gamma = gamma, Stall = stall };
+                sims.Add(sim);
+                return sim;
+            };
+
+            SimFan a    = add("a", "System Fan 1", 2000, 0.8, 0,  false);
+            SimFan b    = add("b", "System Fan 2", 1500, 1.0, 0,  false);
+            SimFan c    = add("c", "System Fan 3", 1200, 1.3, 0,  false);
+            SimFan cpu  = add("cpu", "CPU Fan",    1800, 1.0, 0,  false);
+            SimFan pump = add("p", "AIO Pump",     3000, 1.0, 0,  true);
+            SimFan st   = add("s", "System Fan 4", 1400, 1.0, 30, false);
+
+            Action<int, double, double> run = (steps, cpuT, gpuT) =>
+            {
+                for(int i = 0; i < steps; i++)
+                {
+                    foreach(SimFan sim in sims) sim.Fan.ExternalRpm = sim.Rpm();
+                    lock(engine.sync)
+                    {
+                        engine.cpuTemp = cpuT;
+                        engine.gpuTemp = gpuT;
+                        engine.Step();
+                        engine.pendingSets.Clear();
+                        engine.pendingReleases.Clear();
+                    }
+                }
+            };
+
+            Func<string, JsonObject> cmd = text => JsonNode.Parse(text) as JsonObject;
+
+            // First run: BIOS keeps control until a preset is picked
+            run(3, 50, 40);
+            check(a.Fan.Applied < 0 && !a.Fan.Software, "first run leaves fans to the BIOS");
+
+            // Quiet, cool PC
+            engine.Apply(cmd("{\"preset\":\"quiet\"}"));
+            run(30, 50, 40);
+            check(Math.Abs(a.Fan.Applied - 27.5) < 1.5, $"quiet, CPU 50 C: case fans near 27.5% (got {a.Fan.Applied:0.0})");
+            check(Math.Abs(pump.Fan.Applied - 60) < 0.5, $"pump steady at 60% on quiet (got {pump.Fan.Applied:0.0})");
+            check(st.Fan.Applied >= 30 && st.Rpm() > 0, $"a fan that stalls below 30% learns a higher minimum (got {st.Fan.Applied:0.0}%)");
+
+            // Gaming: hot graphics card, cool CPU
+            run(30, 45, 80);
+            check(a.Fan.Applied > 70, $"case fans follow the hot graphics card (got {a.Fan.Applied:0.0})");
+            check(cpu.Fan.Applied < 35, $"the CPU cooler follows the CPU only (got {cpu.Fan.Applied:0.0})");
+
+            // Fans slow down gently, never in a jump
+            double before = a.Fan.Applied;
+            run(1, 45, 40);
+            check(before - a.Fan.Applied <= 2.01 && a.Fan.Applied < before, "slows down at no more than 2% a second");
+
+            // Safety
+            run(1, 96, 40);
+            check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "CPU past 95 C: every fan to 100% at once");
+
+            engine.Apply(cmd("{\"preset\":\"full\"}"));
+            run(1, 40, 40);
+            check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "full speed preset");
+
+            // RPM sync across different fans
+            engine.Apply(cmd("{\"preset\":\"balanced\",\"sync_rpm\":true}"));
+            run(60, 60, 40);
+            double[] rpms = new[] { a.Rpm(), b.Rpm(), c.Rpm() };
+            double   mean = rpms.Average();
+            check(rpms.All(r => Math.Abs(r - mean) <= mean * 0.06), $"match fan speeds: {rpms[0]:0} / {rpms[1]:0} / {rpms[2]:0} RPM");
+            check(!double.IsNaN(a.Fan.SyncTargetRpm), $"case fans are in the matched group (target {a.Fan.SyncTargetRpm:0} RPM)");
+            check(double.IsNaN(pump.Fan.SyncTargetRpm), "pumps are never speed-matched");
+
+            // Per-fan settings
+            engine.Apply(cmd("{\"fan\":{\"id\":\"b\",\"mode\":\"fixed\",\"fixed\":40,\"name\":\"Front intake\"}}"));
+            run(40, 60, 40);
+            check(Math.Abs(b.Fan.Applied - 40) < 0.5, $"fixed speed (got {b.Fan.Applied:0.0})");
+            engine.Apply(cmd("{\"fan\":{\"id\":\"b\",\"mode\":\"auto\"}}"));
+            run(1, 60, 40);
+            check(b.Fan.Applied < 0 && !b.Fan.Software, "a fan set to BIOS is handed back");
+
+            // Status answers and survives JSON
+            string status = engine.Status().ToJsonString();
+            check(status.Contains("\"sync_rpm\":true") && status.Contains("Front intake"), "status reply");
+
+            // Settings and learned data survive a restart
+            lock(engine.sync) { engine.SaveConfig(); }
+            var again = new FanEngine(config, log);
+            check(again.syncRpm && again.preset == "custom" && again.enabled, "settings kept after a restart");
+            check(again.settings.ContainsKey("s") && again.settings["s"].StallFloor >= 30, "learned minimums kept after a restart");
+
+            // Off: everything back to the BIOS
+            engine.Apply(cmd("{\"enabled\":false}"));
+            run(1, 60, 40);
+            check(sims.All(x => x.Fan.Applied < 0 && !x.Fan.Software), "turning fan control off hands every fan back");
+
+            try { File.Delete(config); } catch { }
+
+            Console.WriteLine(failures == 0 ? "All fan control self-tests passed" : $"{failures} self-test(s) failed");
+            return failures == 0 ? 0 : 1;
         }
 
         //--------------------------------------------------------------------//
@@ -497,7 +726,7 @@ namespace TrapShackFans
                         // Start from this fan's own estimate of the speed needed
                         fan.SyncPercent = Math.Max(floor, Math.Min(100.0, target / max * 100.0));
                     }
-                    else if(Math.Abs(error) > Math.Max(40.0, target * 0.03))
+                    else if(Math.Abs(error) > Math.Max(25.0, target * 0.025))
                     {
                         double step = error / max * 100.0 * 0.5;
                         step = Math.Max(-StepDown * 2 * dt, Math.Min(StepUp * dt, step));
@@ -617,7 +846,7 @@ namespace TrapShackFans
             if(fan.External)
             {
                 // Sent every tick: the service hands a fan back if we go quiet
-                bridge.Set(fan.Id, (int)Math.Round(next));
+                pendingSets.Add(new KeyValuePair<string, int>(fan.Id, (int)Math.Round(next)));
                 fan.Software = true;
             }
             else if(!fan.Software || Math.Abs(next - fan.Applied) >= 0.5)
@@ -633,7 +862,7 @@ namespace TrapShackFans
         {
             if(fan.Software)
             {
-                if(fan.External) bridge.Release(fan.Id);
+                if(fan.External) pendingReleases.Add(fan.Id);
                 else             fan.Control.SetDefault();
                 fan.Software = false;
             }
@@ -692,15 +921,8 @@ namespace TrapShackFans
         // Fans driven through the TrapShack service (Lian Li wireless):      //
         // picked up when they appear, dropped when they go away              //
         //--------------------------------------------------------------------//
-        void RefreshExternal()
+        void RefreshExternal(JsonArray list)
         {
-            JsonArray list = bridge.List();
-
-            if(list == null)
-            {
-                return;     // service busy: keep what we have for now
-            }
-
             var present = new HashSet<string>();
 
             foreach(JsonNode node in list)
@@ -855,6 +1077,7 @@ namespace TrapShackFans
                 }
 
                 try { computer.Close(); } catch { }
+                if(controllersOpened) { try { controllers.Close(); } catch { } }
 
                 log.Write("Fans handed back to the BIOS");
             }
@@ -1131,6 +1354,9 @@ namespace TrapShackFans
     {
         const string PipeName = "TrapShackFanBridge";
 
+        // Self-test: no service to talk to
+        public bool Offline;
+
         public JsonArray List()
         {
             JsonObject reply = Call(new JsonObject { ["cmd"] = "list" });
@@ -1147,29 +1373,50 @@ namespace TrapShackFans
             Call(new JsonObject { ["cmd"] = "release", ["id"] = id });
         }
 
-        static JsonObject Call(JsonObject request)
+        //--------------------------------------------------------------------//
+        // Never waits long: a busy or missing service just means "no answer" //
+        //--------------------------------------------------------------------//
+        JsonObject Call(JsonObject request)
         {
+            if(Offline)
+            {
+                return null;
+            }
+
             try
             {
-                using(var pipe = new System.IO.Pipes.NamedPipeClientStream(".", PipeName, System.IO.Pipes.PipeDirection.InOut))
+                using(var pipe = new System.IO.Pipes.NamedPipeClientStream(".", PipeName, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous))
                 {
-                    pipe.Connect(300);
+                    pipe.Connect(250);
                     pipe.ReadMode = System.IO.Pipes.PipeTransmissionMode.Message;
 
                     byte[] bytes = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
-                    pipe.Write(bytes, 0, bytes.Length);
-                    pipe.Flush();
 
-                    var buffer = new byte[8192];
+                    if(!pipe.WriteAsync(bytes, 0, bytes.Length).Wait(1000))
+                    {
+                        return null;
+                    }
+
+                    var buffer = new byte[16384];
                     var data   = new MemoryStream();
 
                     do
                     {
-                        int read = pipe.Read(buffer, 0, buffer.Length);
-                        if(read <= 0) break;
-                        data.Write(buffer, 0, read);
+                        var read = pipe.ReadAsync(buffer, 0, buffer.Length);
+
+                        if(!read.Wait(1500) || read.Result <= 0)
+                        {
+                            break;
+                        }
+
+                        data.Write(buffer, 0, read.Result);
                     }
                     while(!pipe.IsMessageComplete && data.Length < 1024 * 1024);
+
+                    if(data.Length == 0)
+                    {
+                        return null;
+                    }
 
                     return JsonNode.Parse(System.Text.Encoding.UTF8.GetString(data.ToArray())) as JsonObject;
                 }

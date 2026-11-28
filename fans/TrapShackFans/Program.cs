@@ -33,6 +33,11 @@ namespace TrapShackFans
                 else if(args[i] == "--parent" && i + 1 < args.Length) int.TryParse(args[++i], out parent);
             }
 
+            if(args.Length > 0 && args[0] == "--self-test")
+            {
+                return FanEngine.SelfTest(new Log(Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest.log")));
+            }
+
             if(config == null)
             {
                 config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fans.json");

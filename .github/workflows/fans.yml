@@ -1,0 +1,26 @@
+name: Fan Control
+
+on:
+  push:
+    paths:
+      - "fans/**"
+      - ".github/workflows/fans.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build TrapShack Fan Control
+        shell: pwsh
+        run: |
+          dotnet --list-sdks
+          dotnet publish fans/TrapShackFans/TrapShackFans.csproj -c Release -o out/fans --nologo -warnaserror:CS8600 2>&1 | Tee-Object build.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem out/fans | Select-Object Name, Length
+      - name: Smoke run (no hardware access needed)
+        shell: pwsh
+        run: |
+          $p = Start-Process out/fans/TrapShackFans.exe -ArgumentList "--self-test" -PassThru -Wait -NoNewWindow
+          exit $p.ExitCode
