@@ -414,7 +414,7 @@ namespace
 
         QDir().mkpath(to_dir);
 
-        const char* names[] = { "TrapShackRGB.json", "Configuration.json" };
+        const char* names[] = { "TrapShackRGB.json", "Configuration.json", "fans.json", "fans.log", "fans.log.old" };
         for(const char* name : names)
         {
             QString source = config_dir + "/" + name;

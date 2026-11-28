@@ -76,10 +76,12 @@ namespace TrapShackFans
                 }
 
                 log.Write("TrapShack Fan Control starting");
-                engine.Open();
 
+                // Answer the app straight away ("starting") while the sensors are scanned
                 var server = new Thread(() => Serve(engine, stop, log)) { IsBackground = true };
                 server.Start();
+
+                engine.Open();
 
                 engine.Run(stop);
                 engine.Release();

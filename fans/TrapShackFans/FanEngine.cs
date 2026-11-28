@@ -498,6 +498,7 @@ namespace TrapShackFans
                 return new JsonObject
                 {
                     ["ok"]        = true,
+                    ["ready"]     = opened || !string.IsNullOrEmpty(error),
                     ["enabled"]   = enabled,
                     ["preset"]    = preset,
                     ["cpu"]       = double.IsNaN(cpuTemp) ? (JsonNode)null : Math.Round(cpuTemp, 1),

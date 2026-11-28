@@ -747,7 +747,7 @@ void TrapShackFansPage::onUnreachable()
 {
     misses++;
 
-    if(misses >= 4)
+    if(misses >= 8)
     {
         ShowUnavailable("Fan Control isn't running",
                         "The background service couldn't start TrapShack Fan Control. Try again, or use Collect diagnostics in Settings and send the result.",
@@ -848,6 +848,16 @@ void TrapShackFansPage::onReply(QJsonObject status)
     }
 
     misses = 0;
+
+    /*-----------------------------------------------------*\
+    | The first scan of the sensors takes a few seconds     |
+    \*-----------------------------------------------------*/
+    if(!status.value("ready").toBool(true))
+    {
+        ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+        return;
+    }
+
     ShowContent();
 
     enabled = status.value("enabled").toBool(true);
