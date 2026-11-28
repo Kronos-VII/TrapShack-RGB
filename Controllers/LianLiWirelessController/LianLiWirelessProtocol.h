@@ -157,7 +157,7 @@ namespace LianLiWireless
 
         uint8_t raw_fans    = data[19];
         info.right_attach   = raw_fans >= 10;
-        info.fan_count      = (uint8_t)std::min<int>(info.right_attach ? raw_fans - 10 : raw_fans, 4);
+        info.fan_count      = (uint8_t)(std::min<int>)(info.right_attach ? raw_fans - 10 : raw_fans, 4);
 
         for(size_t i = 0; i < 4; i++)
         {

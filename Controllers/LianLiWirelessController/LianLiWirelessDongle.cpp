@@ -447,7 +447,7 @@ bool Dongle::Poll(std::vector<DeviceInfo>& devices, std::vector<Mac>& masters)
         return(false);
     }
 
-    uint8_t pages = std::max<uint8_t>(1, std::min<uint8_t>(26, rx_pages));
+    uint8_t pages = (std::max<uint8_t>)(1, (std::min<uint8_t>)(26, rx_pages));
 
     uint8_t cmd[USB_PACKET_SIZE] = {};
     cmd[0] = USB_CMD_SEND_RF;
@@ -478,7 +478,7 @@ bool Dongle::Poll(std::vector<DeviceInfo>& devices, std::vector<Mac>& masters)
             break;
         }
 
-        size_t n = std::min((size_t)len, response.size() - total);
+        size_t n = (std::min)((size_t)len, response.size() - total);
         memcpy(response.data() + total, chunk, n);
         total  += n;
         timeout = 10;
@@ -489,14 +489,14 @@ bool Dongle::Poll(std::vector<DeviceInfo>& devices, std::vector<Mac>& masters)
         return(false);
     }
 
-    size_t records = std::min<size_t>(response[1], (size_t)pages * 10);
+    size_t records = (std::min<size_t>)(response[1], (size_t)pages * 10);
 
     if(total < 4 + records * DEVICE_RECORD_SIZE)
     {
         return(false);
     }
 
-    rx_pages = (uint8_t)std::max(1, (response[1] + 9) / 10);
+    rx_pages = (uint8_t)(std::max)(1, (response[1] + 9) / 10);
 
     for(size_t i = 0; i < records; i++)
     {
@@ -1313,7 +1313,7 @@ void Dongle::WorkerThread()
                 auto backoff = std::chrono::milliseconds(1500);
                 if(t.second.attempts > 3)
                 {
-                    unsigned int shift = std::min(4u, t.second.attempts - 3);
+                    unsigned int shift = (std::min)(4u, t.second.attempts - 3);
                     backoff = std::chrono::milliseconds(5000u << shift);
                 }
                 t.second.next_try = now + (info.mb_light_sync ? std::chrono::duration_cast<std::chrono::milliseconds>(MB_SYNC_RETRY) : backoff);

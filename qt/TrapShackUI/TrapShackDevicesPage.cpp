@@ -378,8 +378,8 @@ void TrapShackDevicesPage::RebuildCards()
 
 void TrapShackDevicesPage::RelayoutCards()
 {
-    int width   = std::max(1, cards_container->width());
-    int columns = std::max(1, std::min(3, (width + 14) / (300 + 14)));
+    int width   = (std::max)(1, cards_container->width());
+    int columns = (std::max)(1, (std::min)(3, (width + 14) / (300 + 14)));
 
     if(columns == card_columns)
     {

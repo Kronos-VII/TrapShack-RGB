@@ -38,7 +38,7 @@ namespace
 
     Color Scale(const Color& c, float k)
     {
-        k = std::max(0.0f, std::min(1.0f, k));
+        k = (std::max)(0.0f, (std::min)(1.0f, k));
         return(Color{ (uint8_t)std::lround(c[0] * k),
                       (uint8_t)std::lround(c[1] * k),
                       (uint8_t)std::lround(c[2] * k) });
@@ -83,13 +83,13 @@ namespace
     \*-----------------------------------------------------*/
     void PlanLoop(float period_ms, unsigned int max_frames, unsigned int min_interval_ms, unsigned int& frames, unsigned int& interval_ms)
     {
-        frames = std::max(2u, max_frames);
+        frames = (std::max)(2u, max_frames);
         interval_ms = (unsigned int)std::lround(period_ms / frames);
 
         if(interval_ms < min_interval_ms)
         {
             interval_ms = min_interval_ms;
-            frames      = std::max(2u, (unsigned int)std::lround(period_ms / min_interval_ms));
+            frames      = (std::max)(2u, (unsigned int)std::lround(period_ms / min_interval_ms));
         }
     }
 }
@@ -97,7 +97,7 @@ namespace
 unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, std::vector<Frame>& frames, unsigned int frame_budget)
 {
     const unsigned int  leds        = info.total_leds;
-    const float         bright      = std::min(100u, params.brightness) / 100.0f;
+    const float         bright      = (std::min)(100u, params.brightness) / 100.0f;
     const float         s           = Speed01(params.speed);
     const Color         base        = params.color;
 
@@ -105,12 +105,12 @@ unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, st
     unsigned int groups = 1;
     for(const LedPosition& p : pos)
     {
-        groups = std::max(groups, p.group + 1);
+        groups = (std::max)(groups, p.group + 1);
     }
 
     auto budget = [&](unsigned int wanted)
     {
-        return(frame_budget > 0 ? std::min(wanted, frame_budget) : wanted);
+        return(frame_budget > 0 ? (std::min)(wanted, frame_budget) : wanted);
     };
 
     frames.clear();
@@ -251,7 +251,7 @@ unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, st
                     | Period divides the loop so it repeats |
                     | seamlessly                            |
                     \*-------------------------------------*/
-                    unsigned int period = (h & 1) ? n : std::max(2u, n / 2);
+                    unsigned int period = (h & 1) ? n : (std::max)(2u, n / 2);
                     unsigned int start  = (h >> 8) % period;
                     float        x      = (float)((f + period - start) % period) / period;
                     float        spark  = (x < 0.35f) ? std::sin(PI_F * x / 0.35f) : 0.0f;
@@ -282,7 +282,7 @@ bool BuildUpload(const std::vector<Frame>& frames, unsigned int interval_ms, uns
         return(false);
     }
 
-    interval_ms = std::max(1u, std::min(40959u, interval_ms));
+    interval_ms = (std::max)(1u, (std::min)(40959u, interval_ms));
 
     std::vector<uint8_t> raw;
     raw.reserve(frames.size() * led_count * 3);
@@ -389,7 +389,7 @@ bool BuildEffectUpload(const EffectParams& params, const DeviceInfo& info, RgbUp
         {
             break;
         }
-        budget = (unsigned int)std::max<size_t>(2, frames.size() / 2);
+        budget = (unsigned int)(std::max<size_t>)(2, frames.size() / 2);
     }
 
     return(false);
@@ -424,7 +424,7 @@ std::array<uint8_t, RF_DATA_SIZE> BuildUploadPacket(const RgbUpload& upload, con
     else
     {
         size_t offset = (index - 1) * RGB_CHUNK_BYTES;
-        size_t end    = std::min(upload.compressed.size(), offset + RGB_CHUNK_BYTES);
+        size_t end    = (std::min)(upload.compressed.size(), offset + RGB_CHUNK_BYTES);
         if(offset < end)
         {
             std::copy(upload.compressed.begin() + offset, upload.compressed.begin() + end, packet.begin() + 20);

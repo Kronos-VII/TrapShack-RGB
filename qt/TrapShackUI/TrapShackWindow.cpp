@@ -267,10 +267,10 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
         if(screen != nullptr)
         {
             QRect available = screen->availableGeometry();
-            int   width     = std::min(1200, available.width() - 40);
-            int   height    = std::min(790,  available.height() - 40);
+            int   width     = (std::min)(1200, available.width() - 40);
+            int   height    = (std::min)(790,  available.height() - 40);
 
-            resize(std::max(width, minimumWidth()), std::max(height, minimumHeight()));
+            resize(std::max(width, minimumWidth()), (std::max)(height, minimumHeight()));
             move(available.center() - rect().center());
         }
     }

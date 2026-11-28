@@ -41,7 +41,7 @@ namespace
 
     RGBColor Scale(RGBColor c, double k)
     {
-        k = std::max(0.0, std::min(1.0, k));
+        k = (std::max)(0.0, (std::min)(1.0, k));
         return(ToRGBColor((unsigned char)std::lround(RGBGetRValue(c) * k),
                           (unsigned char)std::lround(RGBGetGValue(c) * k),
                           (unsigned char)std::lround(RGBGetBValue(c) * k)));
@@ -98,8 +98,8 @@ Config ConfigFromJson(const json& j)
     config.enabled              = j.value("enabled", false);
     config.state.effect         = TrapShackLighting::EffectFromKey(j.value("effect", std::string("static")));
     config.state.color          = (RGBColor)j.value("color", (unsigned int)ToRGBColor(0xE3, 0x17, 0x1E));
-    config.state.brightness     = std::max(0, std::min(100, j.value("brightness", 100)));
-    config.state.speed          = std::max(0, std::min(100, j.value("speed", 50)));
+    config.state.brightness     = (std::max)(0, (std::min)(100, j.value("brightness", 100)));
+    config.state.speed          = (std::max)(0, (std::min)(100, j.value("speed", 50)));
 
     if(j.contains("excluded") && j["excluded"].is_array())
     {
@@ -192,8 +192,8 @@ bool Handles(RGBController* controller)
 \*---------------------------------------------------------*/
 RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int device_index, unsigned int led_index, float position)
 {
-    const double s      = std::max(0, std::min(100, state.speed)) / 100.0;
-    const double bright = std::max(0, std::min(100, state.brightness)) / 100.0;
+    const double s      = (std::max)(0, (std::min)(100, state.speed)) / 100.0;
+    const double bright = (std::max)(0, (std::min)(100, state.brightness)) / 100.0;
     const RGBColor base = state.color;
 
     switch(state.effect)

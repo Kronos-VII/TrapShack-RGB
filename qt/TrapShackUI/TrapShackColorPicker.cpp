@@ -27,7 +27,7 @@ namespace
 
     qreal Clamp01(qreal v)
     {
-        return(std::max<qreal>(0.0, std::min<qreal>(1.0, v)));
+        return(std::max<qreal>(0.0, (std::min<qreal>)(1.0, v)));
     }
 
     void DrawHandle(QPainter& painter, const QPointF& center, const QColor& fill)
@@ -116,11 +116,11 @@ void TrapShackColorPicker::RebuildField()
     for(int y = 0; y < h; y++)
     {
         QRgb* line = reinterpret_cast<QRgb*>(field_image.scanLine(y));
-        qreal v    = 1.0 - (qreal)y / std::max(1, h - 1);
+        qreal v    = 1.0 - (qreal)y / (std::max)(1, h - 1);
 
         for(int x = 0; x < w; x++)
         {
-            qreal s = (qreal)x / std::max(1, w - 1);
+            qreal s = (qreal)x / (std::max)(1, w - 1);
             line[x] = QColor::fromHsvF(hue, s, v).rgb();
         }
     }
@@ -143,7 +143,7 @@ void TrapShackColorPicker::RebuildHue()
 
     for(int x = 0; x < size.width(); x++)
     {
-        QRgb c = QColor::fromHsvF(std::min<qreal>(0.9999, (qreal)x / std::max(1, size.width() - 1)), 1.0, 1.0).rgb();
+        QRgb c = QColor::fromHsvF(std::min<qreal>(0.9999, (qreal)x / (std::max)(1, size.width() - 1)), 1.0, 1.0).rgb();
         for(int y = 0; y < size.height(); y++)
         {
             reinterpret_cast<QRgb*>(hue_image.scanLine(y))[x] = c;
@@ -213,7 +213,7 @@ void TrapShackColorPicker::HandleDrag(const QPointF& pos)
     else if(drag == DRAG_HUE)
     {
         const QRectF bar = HueRect();
-        hue = std::min<qreal>(0.9999, Clamp01((pos.x() - bar.left()) / bar.width()));
+        hue = (std::min<qreal>)(0.9999, Clamp01((pos.x() - bar.left()) / bar.width()));
     }
     else
     {

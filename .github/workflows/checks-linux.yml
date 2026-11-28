@@ -17,7 +17,10 @@ jobs:
   tests:
     name: Unit tests (sanitizers)
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container:
+      image: debian:trixie
+      # Needed so the ThreadSanitizer step can adjust address randomisation
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
@@ -27,7 +30,11 @@ jobs:
       - name: Tests with AddressSanitizer + UBSan
         run: bash tests/run_tests.sh
       - name: Tests with ThreadSanitizer
-        run: SANITIZER=thread bash tests/run_tests.sh
+        # GitHub's kernels randomise memory layout more than ThreadSanitizer
+        # supports ("unexpected memory mapping"), so turn it down for this step.
+        run: |
+          sysctl -w vm.mmap_rnd_bits=28 || true
+          SANITIZER=thread setarch "$(uname -m)" -R bash tests/run_tests.sh
 
   build-and-smoke:
     name: Full build + headless app run

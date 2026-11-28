@@ -335,7 +335,7 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
 
             if(color_count == 0)
             {
-                unsigned int wanted = std::max(1u, controller->GetModeColorsMin((unsigned int)mode));
+                unsigned int wanted = (std::max)(1u, controller->GetModeColorsMin((unsigned int)mode));
 
                 if(wanted <= controller->GetModeColorsMax((unsigned int)mode))
                 {

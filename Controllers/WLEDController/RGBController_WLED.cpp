@@ -240,7 +240,7 @@ void RGBController_WLED::DeviceUpdateMode()
 
     unsigned int brightness = (m.flags & MODE_FLAG_HAS_BRIGHTNESS) ? m.brightness : 100;
     state["on"]  = brightness > 0;
-    state["bri"] = std::max(1u, brightness * 255u / 100u);
+    state["bri"] = (std::max)(1u, brightness * 255u / 100u);
 
     json segments = json::array();
     for(int id : info.segments)
