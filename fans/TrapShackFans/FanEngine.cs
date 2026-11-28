@@ -60,6 +60,16 @@ namespace TrapShackFans
         // RPM sync
         public double   SyncPercent = double.NaN;
         public double   SyncTargetRpm = double.NaN;
+        public bool     SyncLeader;                 // runs at the plain preset speed; the others match it
+        public double   SyncLagSeconds;             // at its preset speed and still slower than the leader
+
+        public void ClearSync()
+        {
+            SyncPercent    = double.NaN;
+            SyncTargetRpm  = double.NaN;
+            SyncLeader     = false;
+            SyncLagSeconds = 0;
+        }
     }
 
     sealed class FanEngine
@@ -410,7 +420,7 @@ namespace TrapShackFans
             }
             else
             {
-                foreach(Fan fan in fans) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
+                foreach(Fan fan in fans) { fan.ClearSync(); }
             }
 
             foreach(Fan fan in fans)
@@ -440,14 +450,14 @@ namespace TrapShackFans
         sealed class SimFan
         {
             public Fan    Fan;
-            public double Max, Gamma, Stall;
+            public double Max, Gamma, Stall, Offset = 0.2;
 
             public double Rpm()
             {
                 double applied = Fan.Applied;
                 if(applied < 0)     return Max * 0.5;           // BIOS speed
                 if(applied < Stall) return 0;
-                return Max * Math.Pow(applied / 100.0, Gamma);
+                return Max * (Offset + (1.0 - Offset) * Math.Pow(applied / 100.0, Gamma));
             }
         }
 
@@ -478,9 +488,9 @@ namespace TrapShackFans
                 return sim;
             };
 
-            SimFan a    = add("a", "System Fan 1", 2000, 0.8, 0,  false);
+            SimFan a    = add("a", "System Fan 1", 1600, 0.9, 0,  false);
             SimFan b    = add("b", "System Fan 2", 1500, 1.0, 0,  false);
-            SimFan c    = add("c", "System Fan 3", 1200, 1.3, 0,  false);
+            SimFan c    = add("c", "System Fan 3", 1400, 1.3, 0,  false);
             SimFan cpu  = add("cpu", "CPU Fan",    1800, 1.0, 0,  false);
             SimFan pump = add("p", "AIO Pump",     3000, 1.0, 0,  true);
             SimFan st   = add("s", "System Fan 4", 1400, 1.0, 30, false);
@@ -524,6 +534,23 @@ namespace TrapShackFans
             run(1, 45, 40);
             check(before - a.Fan.Applied <= 2.01 && a.Fan.Applied < before, "slows down at no more than 2% a second");
 
+            // RPM sync, switched on straight from Balanced with no full-speed
+            // run first, so top speeds are unknown (this is how people use it)
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            run(60, 60, 40);
+            var plain = sims.ToDictionary(x => x, x => x.Fan.Applied);
+            engine.Apply(cmd("{\"sync_rpm\":true}"));
+            run(120, 60, 40);
+            var synced  = sims.Where(x => !double.IsNaN(x.Fan.SyncTargetRpm)).ToList();
+            var matched = synced.Where(x => x.Fan.Applied > Floor(x.Fan, engine.SettingsFor(x.Fan)) + 0.5).ToList();
+            check(sims.All(x => x.Fan.Applied <= plain[x] + 0.5), "match fan speeds never speeds a fan up: " + string.Join(" / ", sims.Select(x => $"{plain[x]:0}->{x.Fan.Applied:0}%")));
+            check(sims.All(x => x.Fan.Applied < 90), "match fan speeds never sends fans to full");
+            check(synced.Count >= 3 && matched.Count >= 2, $"case fans are in the matched group ({synced.Count} synced, {matched.Count} eased down)");
+            double matchRpm = synced.Count > 0 ? synced[0].Fan.SyncTargetRpm : double.NaN;
+            check(synced.All(x => x.Fan.Applied <= Floor(x.Fan, engine.SettingsFor(x.Fan)) + 0.5 || Math.Abs(x.Rpm() - x.Fan.SyncTargetRpm) <= Math.Max(25, x.Fan.SyncTargetRpm * 0.05)),
+                  "matched fans spin together: " + string.Join(" / ", synced.Select(x => $"{x.Rpm():0}")) + $" RPM (target {matchRpm:0})");
+            check(double.IsNaN(pump.Fan.SyncTargetRpm), "pumps are never speed-matched");
+
             // Safety
             run(1, 96, 40);
             check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "CPU past 95 C: every fan to 100% at once");
@@ -531,15 +558,6 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"preset\":\"full\"}"));
             run(1, 40, 40);
             check(sims.All(x => Math.Abs(x.Fan.Applied - 100) < 0.01), "full speed preset");
-
-            // RPM sync across different fans
-            engine.Apply(cmd("{\"preset\":\"balanced\",\"sync_rpm\":true}"));
-            run(60, 60, 40);
-            double[] rpms = new[] { a.Rpm(), b.Rpm(), c.Rpm() };
-            double   mean = rpms.Average();
-            check(rpms.All(r => Math.Abs(r - mean) <= mean * 0.06), $"match fan speeds: {rpms[0]:0} / {rpms[1]:0} / {rpms[2]:0} RPM");
-            check(!double.IsNaN(a.Fan.SyncTargetRpm), $"case fans are in the matched group (target {a.Fan.SyncTargetRpm:0} RPM)");
-            check(double.IsNaN(pump.Fan.SyncTargetRpm), "pumps are never speed-matched");
 
             // Per-fan settings
             engine.Apply(cmd("{\"fan\":{\"id\":\"b\",\"mode\":\"fixed\",\"fixed\":40,\"name\":\"Front intake\"}}"));
@@ -677,6 +695,12 @@ namespace TrapShackFans
         //--------------------------------------------------------------------//
         void SyncRpm(double dt)
         {
+            // Matching only ever slows fans down. The slowest fan in a group
+            // (the one spinning slowest at the preset speed) stays exactly on
+            // the preset; the faster ones ease down until they spin at the
+            // same RPM. No fan ever runs faster than its preset asks, so this
+            // can never be louder than leaving it off, and it needs no guess
+            // at anyone's top speed.
             var groups = new Dictionary<long, List<Fan>>();
 
             foreach(Fan fan in fans)
@@ -684,12 +708,11 @@ namespace TrapShackFans
                 FanSettings s = SettingsFor(fan);
                 bool eligible = !double.IsNaN(fan.Planned) && !fan.Instant && !fan.IsGpu && !IsPump(fan, s)
                              && (s.Mode == "preset" || s.Mode == "curve")
-                             && !double.IsNaN(fan.SmoothRpm) && fan.EverSpun && !double.IsNaN(MaxRpmOf(fan, s));
+                             && fan.EverSpun && !double.IsNaN(fan.SmoothRpm) && fan.SmoothRpm > 0;
 
                 if(!eligible)
                 {
-                    fan.SyncPercent   = double.NaN;
-                    fan.SyncTargetRpm = double.NaN;
+                    fan.ClearSync();
                     continue;
                 }
 
@@ -702,40 +725,71 @@ namespace TrapShackFans
             {
                 if(group.Count < 2)
                 {
-                    foreach(Fan fan in group) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
+                    foreach(Fan fan in group) { fan.ClearSync(); }
                     continue;
                 }
 
-                double percent = group[0].Planned;
-                double reach   = group.Min(f => MaxRpmOf(f, SettingsFor(f)));      // the slowest fan's top speed
-                double target  = reach * percent / 100.0;
+                double cap = group[0].Planned;
 
-                // No fan can go below its own lowest speed: the others match it
-                double lowest  = group.Max(f => SettingsFor(f).MinRpm);
-                target = Math.Min(reach, Math.Max(target, lowest));
+                // Keep the leader; a new group starts from its slowest fan
+                Fan leader = group.FirstOrDefault(f => f.SyncLeader) ?? group.OrderBy(f => f.SmoothRpm).First();
+
+                foreach(Fan fan in group)
+                {
+                    fan.SyncLeader = (fan == leader);
+
+                    // Start from where the fan already is, so turning this on never jumps
+                    if(double.IsNaN(fan.SyncPercent)) fan.SyncPercent = fan.Applied >= 0 ? Math.Min(fan.Applied, 100.0) : cap;
+                }
+
+                // The leader follows the preset at the normal gentle pace
+                double lead = leader.SyncPercent;
+                lead = (cap > lead) ? Math.Min(cap, lead + StepUp * dt) : Math.Max(cap, lead - StepDown * dt);
+                leader.SyncPercent    = lead;
+                leader.SyncLagSeconds = 0;
+
+                double target   = leader.SmoothRpm;
+                double deadband = Math.Max(25.0, target * 0.025);
+                Fan    slower   = null;
 
                 foreach(Fan fan in group)
                 {
                     FanSettings s     = SettingsFor(fan);
-                    double      max   = MaxRpmOf(fan, s);
-                    double      floor = Floor(fan, s);
-                    double      error = target - fan.SmoothRpm;
+                    double      floor = Math.Min(lead, Floor(fan, s));
 
-                    if(double.IsNaN(fan.SyncPercent))
+                    if(fan != leader)
                     {
-                        // Start from this fan's own estimate of the speed needed
-                        fan.SyncPercent = Math.Max(floor, Math.Min(100.0, target / max * 100.0));
-                    }
-                    else if(Math.Abs(error) > Math.Max(25.0, target * 0.025))
-                    {
-                        double step = error / max * 100.0 * 0.5;
-                        step = Math.Max(-StepDown * 2 * dt, Math.Min(StepUp * dt, step));
-                        fan.SyncPercent = Math.Max(floor, Math.Min(100.0, fan.SyncPercent + step));
+                        double error = target - fan.SmoothRpm;
+
+                        if(Math.Abs(error) > deadband)
+                        {
+                            double step = error / Math.Max(target, 300.0) * Math.Max(fan.SyncPercent, 10.0) * 0.5;
+                            step = Math.Max(-StepDown * 2 * dt, Math.Min(StepUp * dt, step));
+                            fan.SyncPercent = fan.SyncPercent + step;
+                        }
+
+                        fan.SyncPercent = Math.Max(floor, Math.Min(lead, fan.SyncPercent));
+
+                        // Level with the leader and still slower: it is the real slowest fan
+                        bool lagging = fan.SyncPercent >= lead - 0.5 && fan.SmoothRpm < target - deadband;
+                        fan.SyncLagSeconds = lagging ? fan.SyncLagSeconds + dt : 0;
+
+                        if(fan.SyncLagSeconds >= 4 && (slower == null || fan.SmoothRpm < slower.SmoothRpm))
+                        {
+                            slower = fan;
+                        }
                     }
 
                     fan.SyncTargetRpm = target;
                     fan.Planned       = fan.SyncPercent;
                     fan.Instant       = true;      // the loop above is already gentle
+                }
+
+                if(slower != null)
+                {
+                    leader.SyncLeader     = false;
+                    slower.SyncLeader     = true;
+                    slower.SyncLagSeconds = 0;
                 }
             }
         }
@@ -869,8 +923,7 @@ namespace TrapShackFans
 
             fan.Applied       = -1;
             fan.Target        = -1;
-            fan.SyncPercent   = double.NaN;
-            fan.SyncTargetRpm = double.NaN;
+            fan.ClearSync();
         }
 
         static bool IsPump(Fan fan, FanSettings s)

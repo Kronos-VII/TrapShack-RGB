@@ -639,7 +639,7 @@ QWidget* TrapShackFansPage::BuildModeCard()
     sync_texts->addWidget(TrapShackUi::MakeLabel("Match fan speeds", "CardTitle", card));
 
     QLabel* sync_text = TrapShackUi::MakeLabel("Case fans spin at the same real RPM, whatever they're plugged into "
-                                               "(motherboard, Lian Li or Corsair), so they look and sound like one set.", "CardText", card);
+                                               "(motherboard, Lian Li or Corsair). Faster fans slow down to match the slowest, so it's never louder.", "CardText", card);
     sync_text->setWordWrap(true);
     sync_texts->addWidget(sync_text);
 
