@@ -54,15 +54,15 @@ TrapShackTheme::TrapShackTheme() : QObject(nullptr)
 /*---------------------------------------------------------*\
 | Fixed palette                                             |
 \*---------------------------------------------------------*/
-QColor TrapShackTheme::Window()         { return(QColor(0x0A, 0x0A, 0x0C)); }
-QColor TrapShackTheme::Sidebar()        { return(QColor(0x0E, 0x0E, 0x11)); }
-QColor TrapShackTheme::Surface()        { return(QColor(0x14, 0x14, 0x18)); }
-QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1B, 0x1B, 0x20)); }
-QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x23, 0x23, 0x29)); }
-QColor TrapShackTheme::Border()         { return(QColor(0x26, 0x26, 0x2D)); }
+QColor TrapShackTheme::Window()         { return(QColor(0x08, 0x08, 0x0A)); }
+QColor TrapShackTheme::Sidebar()        { return(QColor(0x0C, 0x0C, 0x0F)); }
+QColor TrapShackTheme::Surface()        { return(QColor(0x13, 0x13, 0x17)); }
+QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1C, 0x1C, 0x22)); }
+QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x26, 0x26, 0x2E)); }
+QColor TrapShackTheme::Border()         { return(QColor(0x24, 0x24, 0x2B)); }
 QColor TrapShackTheme::TextPrimary()    { return(QColor(0xF3, 0xF3, 0xF6)); }
-QColor TrapShackTheme::TextSecondary()  { return(QColor(0xA4, 0xA4, 0xAF)); }
-QColor TrapShackTheme::TextMuted()      { return(QColor(0x6E, 0x6E, 0x79)); }
+QColor TrapShackTheme::TextSecondary()  { return(QColor(0xB2, 0xB2, 0xBC)); }
+QColor TrapShackTheme::TextMuted()      { return(QColor(0x7C, 0x7C, 0x88)); }
 QColor TrapShackTheme::Success()        { return(QColor(0x2E, 0xCC, 0x71)); }
 QColor TrapShackTheme::Warning()        { return(QColor(0xF5, 0xA5, 0x24)); }
 
@@ -231,7 +231,7 @@ void TrapShackTheme::ApplyToApplication()
     if(!style_set)
     {
         app->setStyle(QStyleFactory::create("Fusion"));
-        app->setFont(UiFont(9.75));
+        app->setFont(UiFont(10.0));
         style_set = true;
     }
 
@@ -300,37 +300,46 @@ QFrame#Sidebar {
     border-right: 1px solid {BORDER};
 }
 
-QWidget#PageHost, QStackedWidget#PageStack, QScrollArea#PageScroll, QWidget#PageScrollBody {
-    background: {WINDOW};
+/* A soft accent glow at the top of every page: painted once by Qt,
+   costs nothing while idle */
+QWidget#PageHost {
+    background: qradialgradient(cx:0.30, cy:-0.25, radius:1.05, fx:0.30, fy:-0.25,
+                                stop:0 {ACCENT_GLOW}, stop:0.55 {WINDOW}, stop:1 {WINDOW});
+    border: none;
+}
+
+QStackedWidget#PageStack, QScrollArea#PageScroll, QWidget#PageScrollBody, QWidget#DetailPage,
+QScrollArea#PageScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
     border: none;
 }
 
 QLabel#PageTitle {
     font-family: "{DISPLAY}";
-    font-size: 24px;
-    font-weight: 600;
+    font-size: 30px;
+    font-weight: 700;
     color: {TEXT};
 }
 
 QLabel#PageSubtitle {
-    font-size: 13px;
+    font-size: 14px;
     color: {TEXT2};
 }
 
 QLabel#SectionLabel {
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
     color: {MUTED};
 }
 
 QLabel#CardTitle {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     color: {TEXT};
 }
 
 QLabel#CardText, QLabel#Muted {
-    font-size: 12px;
+    font-size: 13px;
     color: {TEXT2};
 }
 
@@ -351,9 +360,10 @@ QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
 QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
 
 QFrame#Card {
-    background: {SURFACE};
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #17171C, stop:1 #111114);
     border: 1px solid {BORDER};
-    border-radius: 14px;
+    border-top-color: #2E2E36;
+    border-radius: 16px;
 }
 
 QFrame#Divider {
@@ -374,12 +384,12 @@ QFrame#Banner {
 QPushButton, QToolButton {
     background: {RAISED};
     color: {TEXT};
-    border: 1px solid {BORDER};
-    border-radius: 8px;
-    padding: 7px 16px;
+    border: 1px solid #2C2C34;
+    border-radius: 10px;
+    padding: 8px 18px;
     min-height: 20px;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
 }
 
 QPushButton:hover, QToolButton:hover {
@@ -398,10 +408,10 @@ QPushButton:disabled, QToolButton:disabled {
 }
 
 QPushButton[variant="primary"] {
-    background: {ACCENT};
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT_HOVER}, stop:1 {ACCENT});
     color: {ACCENT_TEXT};
     border: 1px solid {ACCENT};
-    font-weight: 600;
+    font-weight: 700;
 }
 
 QPushButton[variant="primary"]:hover {
@@ -475,9 +485,9 @@ QPushButton::menu-indicator {
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
     background: {RAISED};
     color: {TEXT};
-    border: 1px solid {BORDER};
-    border-radius: 8px;
-    padding: 7px 10px;
+    border: 1px solid #2C2C34;
+    border-radius: 10px;
+    padding: 8px 12px;
     font-size: 13px;
 }
 
@@ -571,11 +581,11 @@ QSlider::add-page:horizontal {
 
 QSlider::handle:horizontal {
     background: #FFFFFF;
-    border: 3px solid {ACCENT};
+    border: 4px solid {ACCENT};
     width: 12px;
     height: 12px;
-    margin: -6px 0px;
-    border-radius: 9px;
+    margin: -7px 0px;
+    border-radius: 10px;
 }
 
 QSlider::handle:horizontal:hover {
@@ -765,6 +775,7 @@ QMessageBox QLabel {
     qss.replace("{ACCENT_TEXT}",    AccentText().name());
     qss.replace("{ACCENT_SOFT}",    QString("rgba(%1, %2, %3, 0.15)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT_BORDER}",  QString("rgba(%1, %2, %3, 0.45)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+    qss.replace("{ACCENT_GLOW}",    QString("rgba(%1, %2, %3, 0.16)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT}",         accent.name());
 
     return(qss);

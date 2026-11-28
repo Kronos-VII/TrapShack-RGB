@@ -7,6 +7,7 @@
 
 #include "TrapShackSmokeTest.h"
 #include "TrapShackLightingPage.h"
+#include "TrapShackDevicesPage.h"
 #include "TrapShackPairingDialog.h"
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackWindow.h"
@@ -122,6 +123,18 @@ void TrapShackSmokeTest::Run()
     }
 
     /*-----------------------------------------------------*\
+    | A device's own page                                   |
+    \*-----------------------------------------------------*/
+    window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+    bool opened = window->DevicesPage()->OpenDeviceAt(0);
+    Step("open a device page", opened);
+    if(opened)
+    {
+        Shot(window, "page-device-detail");
+        window->DevicesPage()->ShowList();
+    }
+
+    /*-----------------------------------------------------*\
     | Every effect, then colours                            |
     \*-----------------------------------------------------*/
     window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
@@ -158,6 +171,7 @@ void TrapShackSmokeTest::Run()
     | Sync engine on and off                                |
     \*-----------------------------------------------------*/
     lighting->ApplyEffectId(EFFECT_RAINBOW);
+    Shot(window, "lighting-rainbow");
     lighting->SetSyncEnabled(true);
     Settle(1500);
     Step("sync on", lighting->SyncEnabled());

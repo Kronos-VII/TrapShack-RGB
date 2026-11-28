@@ -32,6 +32,7 @@ class TrapShackWindow;
 class TrapShackEffectTile;
 class TrapShackSwatch;
 class TrapShackFlowLayout;
+class TrapShackGlowPreview;
 
 class TrapShackLightingPage : public QWidget
 {
@@ -64,6 +65,7 @@ public:
     QVariantMap                 ExportLook() const;
     bool                        LookIsSynced(const QVariantMap& look) const;
     void                        RestoreLook(const QVariantMap& look);
+    void                        ApplyLook(const QVariantMap& look);   /* restore + send to devices */
     void                        ReleaseSync();
 
 protected:
@@ -91,6 +93,7 @@ private:
 
     void                        LoadState();
     void                        SaveState();
+    void                        UpdateHero();
 
     void                        SetColor(const QColor& color, bool from_wheel);
     void                        SelectEffect(int effect_id);
@@ -126,6 +129,7 @@ private:
     QLabel*                     speed_value         = nullptr;
     QLabel*                     speed_label         = nullptr;
     QLabel*                     saved_label         = nullptr;
+    TrapShackGlowPreview*       hero                = nullptr;
     QLabel*                     devices_hint        = nullptr;
     QLabel*                     empty_label         = nullptr;
     QProgressBar*               detection_bar       = nullptr;

@@ -26,6 +26,7 @@ class QVBoxLayout;
 class TrapShackWindow;
 class TrapShackDeviceCard;
 class TrapShackRGBDevicePage;
+class TrapShackDeviceView;
 
 class TrapShackDevicesPage : public QWidget
 {
@@ -33,6 +34,12 @@ class TrapShackDevicesPage : public QWidget
 
 public:
     explicit TrapShackDevicesPage(TrapShackWindow* window);
+
+    /*-----------------------------------------------------*\
+    | Opens the n-th device's page (smoke test)             |
+    \*-----------------------------------------------------*/
+    bool                            OpenDeviceAt(int index);
+    void                            ShowList()              { CloseDevice(); }
 
 protected:
     bool                            eventFilter(QObject* watched, QEvent* event) override;
@@ -51,6 +58,7 @@ private:
     void                            OpenDevice(RGBController* controller);
     void                            CloseDevice();
     void                            ShowDeviceInfo();
+    void                            ShowAdvancedControls();
     void                            UpdateNotice();
 
     TrapShackWindow*                window;
@@ -80,6 +88,6 @@ private:
     QLabel*                         detail_title        = nullptr;
     QLabel*                         detail_subtitle     = nullptr;
     QVBoxLayout*                    detail_host         = nullptr;
-    TrapShackRGBDevicePage*         device_page         = nullptr;
+    TrapShackDeviceView*            device_view         = nullptr;
     RGBController*                  open_controller     = nullptr;
 };

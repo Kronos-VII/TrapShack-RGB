@@ -88,6 +88,7 @@ public:
     void                            SetKeepInTray(bool enabled);
 
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
+    TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }
 
     void                            RescanDevices();
     void                            OpenAdvancedPage(int page);

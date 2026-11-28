@@ -235,7 +235,7 @@ TrapShackNavButton::TrapShackNavButton(int glyph_value, const QString& label, QW
 
 QSize TrapShackNavButton::sizeHint() const
 {
-    return(QSize(200, 44));
+    return(QSize(200, 48));
 }
 
 void TrapShackNavButton::SetBadge(const QString& new_badge)
@@ -258,12 +258,26 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
     \*-----------------------------------------------------*/
     if(isChecked())
     {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(theme->AccentSoft(34));
-        painter.drawRoundedRect(body, 10.0, 10.0);
+        QColor          a   = theme->Accent();
+        QLinearGradient fill(body.left(), 0.0, body.right(), 0.0);
+        fill.setColorAt(0.0, QColor(a.red(), a.green(), a.blue(), 58));
+        fill.setColorAt(1.0, QColor(a.red(), a.green(), a.blue(), 8));
 
-        painter.setBrush(theme->Accent());
-        painter.drawRoundedRect(QRectF(0.0, 12.0, 4.0, height() - 24.0), 2.0, 2.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(fill);
+        painter.drawRoundedRect(body, 11.0, 11.0);
+
+        /*-------------------------------------------------*\
+        | Indicator bar with a soft glow                    |
+        \*-------------------------------------------------*/
+        QRadialGradient glow(QPointF(0.0, height() / 2.0), 22.0);
+        glow.setColorAt(0.0, QColor(a.red(), a.green(), a.blue(), 90));
+        glow.setColorAt(1.0, QColor(a.red(), a.green(), a.blue(), 0));
+        painter.setBrush(glow);
+        painter.drawEllipse(QPointF(0.0, height() / 2.0), 22.0, 22.0);
+
+        painter.setBrush(a);
+        painter.drawRoundedRect(QRectF(0.0, 13.0, 4.0, height() - 26.0), 2.0, 2.0);
     }
     else if(hovered)
     {
@@ -286,7 +300,7 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
     \*-----------------------------------------------------*/
     QRectF text_rect(icon_rect.right() + 12.0, body.top(), body.width() - 60.0, body.height());
 
-    painter.setFont(TrapShackTheme::UiFont(10.0, isChecked() ? 600 : 500));
+    painter.setFont(TrapShackTheme::UiFont(10.5, isChecked() ? 600 : 500));
     painter.setPen((isChecked() || hovered) ? TrapShackTheme::TextPrimary() : TrapShackTheme::TextSecondary());
     painter.drawText(text_rect, Qt::AlignVCenter | Qt::AlignLeft, text());
 
@@ -720,12 +734,12 @@ void TrapShackDeviceCard::SetSwatch(const QColor& color)
 
 QSize TrapShackDeviceCard::sizeHint() const
 {
-    return(QSize(300, 92));
+    return(QSize(300, 108));
 }
 
 QSize TrapShackDeviceCard::minimumSizeHint() const
 {
-    return(QSize(240, 92));
+    return(QSize(240, 108));
 }
 
 void TrapShackDeviceCard::paintEvent(QPaintEvent*)
@@ -736,63 +750,117 @@ void TrapShackDeviceCard::paintEvent(QPaintEvent*)
 
     TrapShackTheme* theme = TrapShackTheme::Get();
     QRectF          body(1.0, 1.0, width() - 2.0, height() - 2.0);
+    const qreal     radius = 16.0;
 
-    painter.setPen(QPen(hovered ? theme->AccentSoft(140) : TrapShackTheme::Border(), 1.0));
-    painter.setBrush(hovered ? TrapShackTheme::SurfaceHover() : TrapShackTheme::Surface());
-    painter.drawRoundedRect(body, 14.0, 14.0);
+    /*-----------------------------------------------------*\
+    | The device's own colour drives the glow; the accent   |
+    | stands in when its colour isn't known                 |
+    \*-----------------------------------------------------*/
+    bool    lit  = swatch.isValid() && ((swatch.red() + swatch.green() + swatch.blue()) > 24);
+    QColor  tint = lit ? swatch : theme->Accent();
+
+    QPainterPath shape;
+    shape.addRoundedRect(body, radius, radius);
+
+    QLinearGradient fill(body.topLeft(), body.bottomLeft());
+    fill.setColorAt(0.0, hovered ? QColor(0x1F, 0x1F, 0x26) : QColor(0x18, 0x18, 0x1D));
+    fill.setColorAt(1.0, hovered ? QColor(0x17, 0x17, 0x1C) : QColor(0x11, 0x11, 0x14));
+    painter.fillPath(shape, fill);
+
+    /*-----------------------------------------------------*\
+    | Light strip along the bottom edge                     |
+    \*-----------------------------------------------------*/
+    if(lit)
+    {
+        painter.save();
+        painter.setClipPath(shape);
+
+        QRadialGradient glow(QPointF(body.center().x(), body.bottom() + 6.0), body.width() * 0.55);
+        QColor g0 = tint; g0.setAlpha(hovered ? 95 : 70);
+        QColor g1 = tint; g1.setAlpha(0);
+        glow.setColorAt(0.0, g0);
+        glow.setColorAt(1.0, g1);
+        painter.fillRect(body, glow);
+
+        QLinearGradient line(body.left(), 0.0, body.right(), 0.0);
+        QColor l0 = tint; l0.setAlpha(0);
+        QColor l1 = tint; l1.setAlpha(230);
+        line.setColorAt(0.0, l0);
+        line.setColorAt(0.5, l1);
+        line.setColorAt(1.0, l0);
+        painter.fillRect(QRectF(body.left() + 18.0, body.bottom() - 2.5, body.width() - 36.0, 2.0), line);
+
+        painter.restore();
+    }
+
+    painter.setPen(QPen(hovered ? QColor(tint.red(), tint.green(), tint.blue(), 150) : TrapShackTheme::Border(), 1.0));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(shape);
 
     /*-----------------------------------------------------*\
     | Icon tile                                             |
     \*-----------------------------------------------------*/
-    QRectF icon_box(body.left() + 16.0, body.center().y() - 22.0, 44.0, 44.0);
+    QRectF icon_box(body.left() + 18.0, body.top() + 18.0, 48.0, 48.0);
 
     painter.setPen(Qt::NoPen);
-    painter.setBrush(theme->AccentSoft(36));
-    painter.drawRoundedRect(icon_box, 12.0, 12.0);
+    painter.setBrush(QColor(tint.red(), tint.green(), tint.blue(), 34));
+    painter.drawRoundedRect(icon_box, 13.0, 13.0);
 
-    painter.setFont(IconFont(22));
-    painter.setPen(theme->Accent());
+    painter.setFont(IconFont(23));
+    painter.setPen(lit ? tint.lighter(115) : theme->Accent());
     painter.drawText(icon_box, Qt::AlignCenter, TrapShackRGBFont::icon(glyph));
 
     /*-----------------------------------------------------*\
     | Texts                                                 |
     \*-----------------------------------------------------*/
-    qreal   text_left   = icon_box.right() + 14.0;
-    qreal   text_width  = body.right() - text_left - 40.0;
+    qreal   text_left   = icon_box.right() + 16.0;
+    qreal   text_width  = body.right() - text_left - 42.0;
 
-    QFont   title_font  = TrapShackTheme::UiFont(10.0, 600);
-    QFont   sub_font    = TrapShackTheme::UiFont(8.75);
-    QFont   detail_font = TrapShackTheme::UiFont(8.0);
+    QFont   title_font  = TrapShackTheme::UiFont(10.75, 600);
+    QFont   sub_font    = TrapShackTheme::UiFont(9.0);
+    QFont   detail_font = TrapShackTheme::UiFont(8.5);
 
     painter.setFont(title_font);
     painter.setPen(TrapShackTheme::TextPrimary());
-    painter.drawText(QRectF(text_left, body.top() + 16.0, text_width, 22.0), Qt::AlignLeft | Qt::AlignVCenter,
+    painter.drawText(QRectF(text_left, body.top() + 16.0, text_width, 24.0), Qt::AlignLeft | Qt::AlignVCenter,
                      QFontMetrics(title_font).elidedText(title, Qt::ElideRight, (int)text_width));
 
     painter.setFont(sub_font);
     painter.setPen(TrapShackTheme::TextSecondary());
-    painter.drawText(QRectF(text_left, body.top() + 38.0, text_width, 18.0), Qt::AlignLeft | Qt::AlignVCenter,
+    painter.drawText(QRectF(text_left, body.top() + 40.0, text_width, 18.0), Qt::AlignLeft | Qt::AlignVCenter,
                      QFontMetrics(sub_font).elidedText(subtitle, Qt::ElideRight, (int)text_width));
 
     painter.setFont(detail_font);
     painter.setPen(TrapShackTheme::TextMuted());
-    painter.drawText(QRectF(text_left, body.top() + 56.0, text_width, 18.0), Qt::AlignLeft | Qt::AlignVCenter,
+    painter.drawText(QRectF(text_left, body.top() + 60.0, text_width, 18.0), Qt::AlignLeft | Qt::AlignVCenter,
                      QFontMetrics(detail_font).elidedText(detail, Qt::ElideRight, (int)text_width));
 
     /*-----------------------------------------------------*\
-    | Current colour dot + chevron                          |
+    | Current colour + chevron                              |
     \*-----------------------------------------------------*/
     if(swatch.isValid())
     {
-        painter.setPen(QPen(QColor(255, 255, 255, 40), 1.0));
-        painter.setBrush(swatch);
-        painter.drawEllipse(QRectF(body.right() - 30.0, body.top() + 16.0, 12.0, 12.0));
+        QPointF dot(body.right() - 24.0, body.top() + 26.0);
+        if(lit)
+        {
+            QRadialGradient halo(dot, 12.0);
+            QColor h0 = swatch; h0.setAlpha(120);
+            QColor h1 = swatch; h1.setAlpha(0);
+            halo.setColorAt(0.0, h0);
+            halo.setColorAt(1.0, h1);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(halo);
+            painter.drawEllipse(dot, 12.0, 12.0);
+        }
+        painter.setPen(QPen(QColor(255, 255, 255, 50), 1.0));
+        painter.setBrush(lit ? swatch : QColor(0x22, 0x22, 0x28));
+        painter.drawEllipse(dot, 6.0, 6.0);
     }
 
     QPen chevron(hovered ? TrapShackTheme::TextPrimary() : TrapShackTheme::TextMuted(), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(chevron);
 
-    QPointF tip(body.right() - 20.0, body.center().y() + 6.0);
+    QPointF tip(body.right() - 20.0, body.center().y() + 8.0);
     painter.drawLine(QPointF(tip.x() - 4.0, tip.y() - 5.0), tip);
     painter.drawLine(tip, QPointF(tip.x() - 4.0, tip.y() + 5.0));
 }

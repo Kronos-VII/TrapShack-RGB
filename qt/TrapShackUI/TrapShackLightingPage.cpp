@@ -7,6 +7,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackLightingPage.h"
+#include "TrapShackGlowPreview.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
@@ -92,6 +93,13 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     header->addWidget(saved_label, 0, Qt::AlignBottom | Qt::AlignRight);
 
     /*-----------------------------------------------------*\
+    | Live preview of the current look                      |
+    \*-----------------------------------------------------*/
+    hero = new TrapShackGlowPreview(this);
+    body->addWidget(hero);
+    body->addSpacing(4);
+
+    /*-----------------------------------------------------*\
     | Two columns: colour on the left, effect + adjust +    |
     | devices on the right                                  |
     \*-----------------------------------------------------*/
@@ -144,6 +152,57 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     speed_value->setText(QString("%1%").arg(state.speed));
 
     UpdateAdjustAvailability();
+    UpdateHero();
+}
+
+/*---------------------------------------------------------*\
+| Live preview banner                                       |
+\*---------------------------------------------------------*/
+void TrapShackLightingPage::UpdateHero()
+{
+    if(hero == nullptr)
+    {
+        return;
+    }
+
+    QColor  color   = ToQColor(state.color);
+    QString effect  = QString::fromStdString(TrapShackLighting::Effect(state.effect).name);
+    QString color_name;
+
+    for(const QuickPick& pick : quick_picks)
+    {
+        if(pick.color == color)
+        {
+            color_name = pick.name;
+        }
+    }
+
+    if(color_name.isEmpty())
+    {
+        color_name = color.name().toUpper();
+    }
+
+    std::size_t count   = window->Controllers().size();
+    QString     devices = (count == 0) ? QString("Looking for devices") : QString("%1 device%2").arg(count).arg(count == 1 ? QString() : QString("s"));
+
+    QString title;
+    if(state.effect == EFFECT_OFF)
+    {
+        title = "Lights off";
+    }
+    else if(TrapShackLighting::Effect(state.effect).uses_color)
+    {
+        title = QString("%1  ·  %2").arg(effect, color_name);
+    }
+    else
+    {
+        title = effect;
+    }
+
+    hero->SetTexts(title,
+                   QString("%1  ·  Brightness %2%  ·  Restores by itself at startup").arg(devices).arg(state.brightness),
+                   sync_enabled ? QString("SYNCED") : QString("LIVE"));
+    hero->SetState(state.effect, color, state.brightness, state.speed);
 }
 
 /*---------------------------------------------------------*\
@@ -557,6 +616,8 @@ void TrapShackLightingPage::onDevicesChanged()
 {
     RebuildDeviceChips();
     UpdateSupportNotes();
+
+    UpdateHero();
 }
 
 void TrapShackLightingPage::onDetectionStateChanged(bool running, int percent, QString text)
@@ -622,6 +683,8 @@ void TrapShackLightingPage::SetColor(const QColor& color, bool from_wheel)
         wheel->setColor(rgb);
         wheel->blockSignals(false);
     }
+
+    UpdateHero();
 }
 
 void TrapShackLightingPage::onWheelColorChanged(const QColor& color)
@@ -713,6 +776,8 @@ void TrapShackLightingPage::SelectEffect(int effect_id)
     }
 
     UpdateAdjustAvailability();
+
+    UpdateHero();
 }
 
 void TrapShackLightingPage::onEffectClicked()
@@ -750,6 +815,8 @@ void TrapShackLightingPage::onBrightnessChanged(int value)
     state.brightness = value;
     brightness_value->setText(QString("%1%").arg(value));
     QueueApply(false);
+
+    UpdateHero();
 }
 
 void TrapShackLightingPage::onSpeedChanged(int value)
@@ -757,6 +824,8 @@ void TrapShackLightingPage::onSpeedChanged(int value)
     state.speed = value;
     speed_value->setText(QString("%1%").arg(value));
     QueueApply(false);
+
+    UpdateHero();
 }
 
 /*---------------------------------------------------------*\
@@ -870,6 +939,8 @@ void TrapShackLightingPage::SetSyncEnabled(bool enabled)
     \*-----------------------------------------------------*/
     ApplyNow(TrapShackLighting::APPLY_FINAL);
     window->ScheduleBootSave();
+
+    UpdateHero();
 }
 
 QVariantMap TrapShackLightingPage::ExportLook() const
@@ -920,6 +991,16 @@ void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
     | engine needs telling                                  |
     \*-----------------------------------------------------*/
     PushSyncConfig(true);
+}
+
+/*---------------------------------------------------------*\
+| One-click looks (Profiles page presets)                   |
+\*---------------------------------------------------------*/
+void TrapShackLightingPage::ApplyLook(const QVariantMap& look)
+{
+    RestoreLook(look);
+    ApplyNow(TrapShackLighting::APPLY_FINAL);
+    window->ScheduleBootSave();
 }
 
 void TrapShackLightingPage::ReleaseSync()

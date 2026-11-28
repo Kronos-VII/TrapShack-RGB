@@ -13,6 +13,7 @@
 #include "TrapShackWindow.h"
 
 #include "TrapShackRGBDevicePage.h"
+#include "TrapShackDeviceView.h"
 #include "TrapShackRGBDeviceInfoPage.h"
 #include "TrapShackRGBFont.h"
 #include "TrapShackPairingDialog.h"
@@ -249,7 +250,7 @@ QWidget* TrapShackDevicesPage::BuildDetailView()
     QWidget*        page    = new QWidget(this);
     QVBoxLayout*    layout  = new QVBoxLayout(page);
 
-    page->setObjectName("PageHost");
+    page->setObjectName("DetailPage");
     layout->setContentsMargins(36, 22, 36, 24);
     layout->setSpacing(14);
 
@@ -280,14 +281,10 @@ QWidget* TrapShackDevicesPage::BuildDetailView()
     layout->addWidget(detail_subtitle);
 
     /*-----------------------------------------------------*\
-    | The full device controls live in a scrollable card    |
+    | The device's own controls, scrollable                 |
     \*-----------------------------------------------------*/
-    QFrame*         card        = TrapShackUi::MakeCard(page);
-    QVBoxLayout*    card_layout = new QVBoxLayout(card);
-    QScrollArea*    scroll      = new QScrollArea(card);
+    QScrollArea*    scroll      = new QScrollArea(page);
     QWidget*        host        = new QWidget(scroll);
-
-    card_layout->setContentsMargins(14, 14, 14, 14);
 
     scroll->setObjectName("DetailScroll");
     scroll->setWidgetResizable(true);
@@ -296,10 +293,9 @@ QWidget* TrapShackDevicesPage::BuildDetailView()
     host->setObjectName("DetailHost");
 
     detail_host = new QVBoxLayout(host);
-    detail_host->setContentsMargins(4, 4, 4, 4);
+    detail_host->setContentsMargins(0, 6, 6, 6);
 
-    card_layout->addWidget(scroll);
-    layout->addWidget(card, 1);
+    layout->addWidget(scroll, 1);
 
     return(page);
 }
@@ -438,48 +434,113 @@ void TrapShackDevicesPage::OpenDevice(RGBController* controller)
     detail_title->setText(QString::fromStdString(controller->GetDisplayName()));
     detail_subtitle->setText(vendor.isEmpty() ? type : QString("%1  ·  %2").arg(vendor, type));
 
-    device_page = new TrapShackRGBDevicePage(controller);
+    device_view = new TrapShackDeviceView(controller);
 
     /*-----------------------------------------------------*\
-    | "Apply to all devices" from inside a device page      |
+    | "Use this colour on every device" goes through the    |
+    | Lighting page so the sync engine and saved startup    |
+    | lighting stay in step                                 |
     \*-----------------------------------------------------*/
-    connect(device_page, &TrapShackRGBDevicePage::SetAllDevices, this, [this](unsigned char red, unsigned char green, unsigned char blue)
+    connect(device_view, &TrapShackDeviceView::ApplyColorEverywhere, this, [this](const QColor& color)
     {
-        /*-------------------------------------------------*\
-        | Goes through the Lighting page so the sync engine |
-        | and saved startup lighting stay in step           |
-        \*-------------------------------------------------*/
-        window->LightingPage()->ApplyStaticToAll(QColor(red, green, blue));
+        window->LightingPage()->ApplyStaticToAll(color);
+    });
+
+    connect(device_view, &TrapShackDeviceView::LightingChanged, this, [this]()
+    {
+        window->MarkLightingDirty();
+        window->ScheduleBootSave();
     });
 
     /*-----------------------------------------------------*\
-    | Hiding a device from its page refreshes the lists     |
+    | Queued: the editor reopens this page afterwards, which |
+    | deletes the view whose button was just clicked        |
     \*-----------------------------------------------------*/
-    connect(device_page, &TrapShackRGBDevicePage::RefreshList, this, [this]()
+    connect(device_view, &TrapShackDeviceView::AdvancedRequested, this, [this]()
     {
-        QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::QueuedConnection);
-    });
+        ShowAdvancedControls();
+    }, Qt::QueuedConnection);
 
-    detail_host->addWidget(device_page);
-    device_page->ShowDeviceView();
+    detail_host->addWidget(device_view);
 
     views->setCurrentIndex(1);
 
     window->MarkLightingDirty();
 }
 
+/*---------------------------------------------------------*\
+| Full editor (single LEDs, zones, every device option) in  |
+| its own window                                            |
+\*---------------------------------------------------------*/
+void TrapShackDevicesPage::ShowAdvancedControls()
+{
+    RGBController* controller = open_controller;
+
+    if(controller == nullptr)
+    {
+        return;
+    }
+
+    QDialog         dialog(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
+
+    dialog.setWindowTitle(QString("%1 - Advanced controls").arg(QString::fromStdString(controller->GetDisplayName())));
+    dialog.resize(980, 680);
+    layout->setContentsMargins(16, 16, 16, 16);
+
+    TrapShackRGBDevicePage* page = new TrapShackRGBDevicePage(controller, &dialog);
+
+    connect(page, &TrapShackRGBDevicePage::SetAllDevices, this, [this](unsigned char red, unsigned char green, unsigned char blue)
+    {
+        window->LightingPage()->ApplyStaticToAll(QColor(red, green, blue));
+    });
+
+    connect(page, &TrapShackRGBDevicePage::RefreshList, this, [this]()
+    {
+        QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::QueuedConnection);
+    });
+
+    layout->addWidget(page);
+    page->ShowDeviceView();
+
+    dialog.exec();
+
+    /*-----------------------------------------------------*\
+    | Show what changed in there on the simple page         |
+    \*-----------------------------------------------------*/
+    delete page;
+    window->MarkLightingDirty();
+    window->ScheduleBootSave();
+
+    if(open_controller == controller)
+    {
+        OpenDevice(controller);
+    }
+}
+
+bool TrapShackDevicesPage::OpenDeviceAt(int index)
+{
+    if((index < 0) || (index >= card_controllers.size()))
+    {
+        return(false);
+    }
+
+    OpenDevice(card_controllers[index]);
+    return(true);
+}
+
 void TrapShackDevicesPage::CloseDevice()
 {
-    if(device_page != nullptr)
+    if(device_view != nullptr)
     {
-        detail_host->removeWidget(device_page);
+        detail_host->removeWidget(device_view);
 
         /*-------------------------------------------------*\
-        | Delete right away: the page must unhook from its  |
+        | Delete right away: the page must let go of its    |
         | controller before the controller can go away      |
         \*-------------------------------------------------*/
-        delete device_page;
-        device_page = nullptr;
+        delete device_view;
+        device_view = nullptr;
 
         window->ScheduleBootSave();
     }
