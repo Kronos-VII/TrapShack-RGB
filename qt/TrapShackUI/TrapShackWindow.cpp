@@ -1002,30 +1002,68 @@ void TrapShackWindow::onDetectionEnded()
     \*-----------------------------------------------------*/
     if(first_detection)
     {
-        first_detection = false;
-
-        CheckServiceBuild();
-        MakeLean();
-
         /*-------------------------------------------------*\
-        | Health checks every 30 s from here on (cheap: a   |
-        | registry read and one tiny request)               |
+        | The background service may have found its devices |
+        | long ago (at boot, before USB was ready, or before |
+        | sleep). Ask it for one fresh scan whenever the app |
+        | opens, so every device answers straight away.     |
         \*-------------------------------------------------*/
-        RememberDevices();
-        health_timer.start();
-
-        /*-------------------------------------------------*\
-        | First run: a short setup guide                    |
-        \*-------------------------------------------------*/
-        if(!TrapShackTheme::Settings()->value("setup/done", false).toBool() && !TrapShackSmokeTest::Enabled() && !service_outdated)
+        if(IsServiceMode() && !launch_rescan && !TrapShackSmokeTest::Enabled())
         {
-            QTimer::singleShot(500, this, &TrapShackWindow::ShowSetup);
+            launch_rescan = true;
+            emit DetectionStateChanged(true, 0, QString("Checking your devices..."));
+            RescanDevices();
+
+            /*---------------------------------------------*\
+            | Never wait forever on a scan that never ends  |
+            \*---------------------------------------------*/
+            QTimer::singleShot(30000, this, [this]()
+            {
+                if(first_detection)
+                {
+                    LOG_WARNING("[TrapShack] Launch rescan did not finish in 30 s, carrying on");
+                    detecting = false;
+                    emit DetectionStateChanged(false, 100, QString());
+                    FinishFirstDetection();
+                }
+            });
+            return;
         }
 
-        if(!IsServiceMode())
-        {
-            ResourceManager::get()->GetProfileManager()->LoadAutoProfileOpen();
-        }
+        FinishFirstDetection();
+    }
+}
+
+void TrapShackWindow::FinishFirstDetection()
+{
+    if(!first_detection)
+    {
+        return;
+    }
+
+    first_detection = false;
+
+    CheckServiceBuild();
+    MakeLean();
+
+    /*-------------------------------------------------*\
+    | Health checks every 30 s from here on (cheap: a   |
+    | registry read and one tiny request)               |
+    \*-------------------------------------------------*/
+    RememberDevices();
+    health_timer.start();
+
+    /*-------------------------------------------------*\
+    | First run: a short setup guide                    |
+    \*-------------------------------------------------*/
+    if(!TrapShackTheme::Settings()->value("setup/done", false).toBool() && !TrapShackSmokeTest::Enabled() && !service_outdated)
+    {
+        QTimer::singleShot(500, this, &TrapShackWindow::ShowSetup);
+    }
+
+    if(!IsServiceMode())
+    {
+        ResourceManager::get()->GetProfileManager()->LoadAutoProfileOpen();
     }
 }
 
