@@ -18,6 +18,7 @@
 #include "NetworkClient.h"
 #include "ResourceManager.h"
 #include "SettingsManager.h"
+#include "AtomicFile.h"
 #include "StringUtils.h"
 
 /*---------------------------------------------------------*\
@@ -357,36 +358,16 @@ void SettingsManager::LoadSettings(const filesystem::path& filename)
     /*-----------------------------------------------------*\
     | Open input file in binary mode                        |
     \*-----------------------------------------------------*/
-    config_found = filesystem::exists(filename);
-    if(config_found)
+    /*-----------------------------------------------------*\
+    | Read settings, falling back to the backup copy if the |
+    | file is missing or was damaged (see AtomicFile.h)     |
+    \*-----------------------------------------------------*/
+    config_found = AtomicFile::ReadJson(settings_filename, settings_data);
+
+    if(!config_found && filesystem::exists(filename))
     {
-        std::ifstream settings_file(settings_filename, std::ios::in | std::ios::binary);
-
-        /*-------------------------------------------------*\
-        | Read settings into JSON store                     |
-        \*-------------------------------------------------*/
-        if(settings_file)
-        {
-            try
-            {
-                settings_file >> settings_data;
-            }
-            catch(const std::exception& e)
-            {
-                /*-----------------------------------------*\
-                | If an exception was caught, that means    |
-                | the JSON parsing failed.  Clear out any   |
-                | data in the store as it is corrupt.  We   |
-                | could attempt a reload for backup         |
-                | location                                  |
-                \*-----------------------------------------*/
-                LOG_ERROR("[SettingsManager] JSON parsing failed: %s", e.what());
-
-                settings_data.clear();
-            }
-        }
-
-        settings_file.close();
+        LOG_ERROR("[SettingsManager] Settings file could not be read and no backup was usable");
+        settings_data.clear();
     }
 
     mutex.unlock();
@@ -404,21 +385,12 @@ void SettingsManager::SaveSettings()
     }
 
     mutex.lock();
-    std::ofstream settings_file(settings_filename, std::ios::out | std::ios::binary);
 
-    if(settings_file)
+    if(!AtomicFile::WriteJson(settings_filename, settings_data))
     {
-        try
-        {
-            settings_file << settings_data.dump(4);
-        }
-        catch(const std::exception& e)
-        {
-            LOG_ERROR("[%s] Cannot write to file: %s", SETTINGSMANAGER, e.what());
-        }
-
-        settings_file.close();
+        LOG_ERROR("[%s] Cannot write to file: %s", SETTINGSMANAGER, settings_filename.generic_u8string().c_str());
     }
+
     mutex.unlock();
 }
 

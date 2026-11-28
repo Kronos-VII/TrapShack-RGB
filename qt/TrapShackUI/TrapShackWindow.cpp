@@ -11,6 +11,7 @@
 #include "TrapShackWidgets.h"
 #include "TrapShackLighting.h"
 #include "TrapShackLightingPage.h"
+#include "TrapShackEffectsPage.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
 #include "TrapShackProfilesPage.h"
@@ -399,11 +400,13 @@ void TrapShackWindow::BuildInterface()
     page_stack->setObjectName("PageStack");
 
     lighting_page   = new TrapShackLightingPage(this);
+    effects_page    = new TrapShackEffectsPage(this);
     devices_page    = new TrapShackDevicesPage(this);
     profiles_page   = new TrapShackProfilesPage(this);
     settings_page   = new TrapShackSettingsPage(this);
 
     page_stack->addWidget(lighting_page);
+    page_stack->addWidget(effects_page);
     page_stack->addWidget(devices_page);
     page_stack->addWidget(profiles_page);
     page_stack->addWidget(settings_page);
@@ -465,6 +468,7 @@ QWidget* TrapShackWindow::BuildSidebar()
     \*-----------------------------------------------------*/
 
     nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Lighting", sidebar);
+    nav_buttons[PAGE_EFFECTS]  = new TrapShackNavButton(TrapShackRGBFont::ledstrip,           "Effects",  sidebar);
     nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",  sidebar);
     nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Profiles", sidebar);
     nav_buttons[PAGE_SETTINGS] = new TrapShackNavButton(TrapShackRGBFont::options,            "Settings", sidebar);
@@ -479,31 +483,34 @@ QWidget* TrapShackWindow::BuildSidebar()
 
     /*-----------------------------------------------------*\
     | Status: is the background service keeping the look?   |
+    | Plain text under a hairline, no indicator lights.     |
     \*-----------------------------------------------------*/
     QWidget*        status          = new QWidget(sidebar);
-    QHBoxLayout*    status_layout   = new QHBoxLayout(status);
+    QVBoxLayout*    status_layout   = new QVBoxLayout(status);
 
-    status_layout->setContentsMargins(24, 0, 16, 0);
-    status_layout->setSpacing(10);
+    status->setObjectName("SidebarStatus");
+    status_box = status;
 
-    status_dot  = new QLabel(status);
-    status_dot->setObjectName("StatusDot");
-    status_dot->setFixedSize(8, 8);
+    status_layout->setContentsMargins(24, 16, 20, 4);
+    status_layout->setSpacing(3);
 
     status_text = new QLabel(status);
-    status_text->setObjectName("Hint");
+    status_text->setObjectName("StatusTitle");
     status_text->setWordWrap(true);
-    status_text->setTextFormat(Qt::RichText);
 
-    status_layout->addWidget(status_dot, 0, Qt::AlignTop | Qt::AlignHCenter);
-    status_layout->addWidget(status_text, 1);
+    status_detail = new QLabel(status);
+    status_detail->setObjectName("StatusDetail");
+    status_detail->setWordWrap(true);
 
-    /*-----------------------------------------------------*\
-    | Keep the dot aligned with the first text line         |
-    \*-----------------------------------------------------*/
-    status_dot->setContentsMargins(0, 0, 0, 0);
-    status_layout->setAlignment(status_dot, Qt::AlignTop);
-    status->setContentsMargins(0, 0, 0, 0);
+    status_action = new QPushButton("Turn on", status);
+    status_action->setObjectName("StatusAction");
+    status_action->setCursor(Qt::PointingHandCursor);
+    status_action->setFlat(true);
+    connect(status_action, &QPushButton::clicked, this, [this]() { NavigateTo(PAGE_SETTINGS); });
+
+    status_layout->addWidget(status_text);
+    status_layout->addWidget(status_detail);
+    status_layout->addWidget(status_action, 0, Qt::AlignLeft);
 
     layout->addWidget(status);
 
@@ -512,42 +519,39 @@ QWidget* TrapShackWindow::BuildSidebar()
 
 void TrapShackWindow::UpdateSidebarStatus()
 {
-    if(status_dot == nullptr)
+    if(status_box == nullptr)
     {
         return;
     }
 
     std::size_t device_count = Controllers().size();
-    QString     state;
+    QString     devices      = (device_count == 0) ? QString("No devices yet")
+                             : QString("%1 device%2 connected").arg(device_count).arg(device_count == 1 ? QString() : QString("s"));
+    bool        needs_action = false;
     QString     title;
-    QString     detail;
 
     if(IsServiceMode())
     {
-        state   = "on";
-        title   = "Background service on";
-        detail  = "Your lighting comes back at startup";
+        title = "Lighting restores at startup";
     }
     else if(ServiceSupported() && ServiceInstalled())
     {
-        state   = "warn";
-        title   = "Service not running";
-        detail  = "Restart the PC or turn it on in Settings";
+        title        = "Startup restore is paused";
+        needs_action = true;
+    }
+    else if(ServiceSupported())
+    {
+        title        = "Startup restore is off";
+        needs_action = true;
     }
     else
     {
-        state   = "off";
-        title   = "App mode";
-        detail  = "Turn on startup restore in Settings";
+        title = "Running in app mode";
     }
 
-    status_dot->setProperty("state", state);
-    status_dot->style()->unpolish(status_dot);
-    status_dot->style()->polish(status_dot);
-
-    status_text->setText(QString("<span style=\"color:#F3F3F6; font-size:12px; font-weight:600;\">%1</span><br>"
-                                 "<span style=\"color:#6E6E79; font-size:11px;\">%2 &middot; %3 device%4</span>")
-                         .arg(title, detail).arg(device_count).arg(device_count == 1 ? QString() : QString("s")));
+    status_text->setText(title);
+    status_detail->setText(devices);
+    status_action->setVisible(needs_action);
 
     nav_buttons[PAGE_DEVICES]->SetBadge(device_count > 0 ? QString::number(device_count) : QString());
 }

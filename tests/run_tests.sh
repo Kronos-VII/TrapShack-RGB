@@ -67,6 +67,9 @@ export TSAN_OPTIONS="halt_on_error=0"
 #--- Engine -----------------------------------------------------------------#
 build engine $ROOT/tests/engine/test_engine.cpp $CORE_INC $CORE_SRC && run engine 120
 
+#--- Crash-safe settings files ----------------------------------------------#
+build atomic $ROOT/tests/atomic/test_atomic.cpp $CORE_INC && run atomic 30
+
 #--- Automatic LED counts --------------------------------------------------#
 build autozones $ROOT/tests/autozones/test_autozones.cpp $ROOT/qt/TrapShackUI/TrapShackAutoZones.cpp $CORE_INC $CORE_SRC && run autozones 60
 

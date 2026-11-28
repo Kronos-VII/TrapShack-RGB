@@ -836,31 +836,13 @@ void TrapShackDeviceCard::paintEvent(QPaintEvent*)
                      QFontMetrics(detail_font).elidedText(detail, Qt::ElideRight, (int)text_width));
 
     /*-----------------------------------------------------*\
-    | Current colour + chevron                              |
+    | Chevron (the icon tint and light strip already show   |
+    | the device's colour)                                  |
     \*-----------------------------------------------------*/
-    if(swatch.isValid())
-    {
-        QPointF dot(body.right() - 24.0, body.top() + 26.0);
-        if(lit)
-        {
-            QRadialGradient halo(dot, 12.0);
-            QColor h0 = swatch; h0.setAlpha(120);
-            QColor h1 = swatch; h1.setAlpha(0);
-            halo.setColorAt(0.0, h0);
-            halo.setColorAt(1.0, h1);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(halo);
-            painter.drawEllipse(dot, 12.0, 12.0);
-        }
-        painter.setPen(QPen(QColor(255, 255, 255, 50), 1.0));
-        painter.setBrush(lit ? swatch : QColor(0x22, 0x22, 0x28));
-        painter.drawEllipse(dot, 6.0, 6.0);
-    }
-
     QPen chevron(hovered ? TrapShackTheme::TextPrimary() : TrapShackTheme::TextMuted(), 1.8, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     painter.setPen(chevron);
 
-    QPointF tip(body.right() - 20.0, body.center().y() + 8.0);
+    QPointF tip(body.right() - 20.0, body.center().y());
     painter.drawLine(QPointF(tip.x() - 4.0, tip.y() - 5.0), tip);
     painter.drawLine(tip, QPointF(tip.x() - 4.0, tip.y() + 5.0));
 }

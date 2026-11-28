@@ -8,6 +8,7 @@
 #include "TrapShackPairingDialog.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
+#include "TrapShackRGBFont.h"
 #include "LianLiWirelessManager.h"
 #include "ResourceManager.h"
 #include "SettingsManager.h"
@@ -37,7 +38,7 @@ json TrapShackPairingDialog::ReadState()
 TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle("Wireless devices");
-    setMinimumSize(520, 460);
+    setMinimumSize(560, 500);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(28, 26, 28, 24);
@@ -45,9 +46,8 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
 
     layout->addWidget(TrapShackUi::MakeLabel("Wireless devices", "PageTitle", this));
 
-    QLabel* intro = TrapShackUi::MakeLabel("Pair Lian Li wireless fans and Strimers to this PC. "
-                                           "Make sure they are powered on. Pairing takes a few seconds, "
-                                           "and paired devices pick up your current lighting straight away.", "PageSubtitle", this);
+    QLabel* intro = TrapShackUi::MakeLabel("Pair Lian Li wireless fans and Strimers to this PC. Paired devices pick up "
+                                           "your lighting straight away and remember this PC from then on.", "PageSubtitle", this);
     intro->setWordWrap(true);
     layout->addWidget(intro);
     layout->addSpacing(14);
@@ -82,7 +82,19 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     status_label->setWordWrap(true);
     footer->addWidget(status_label, 1);
 
+    pair_all = new QPushButton("Pair all", this);
+    TrapShackUi::SetVariant(pair_all, "ghost");
+    pair_all->setCursor(Qt::PointingHandCursor);
+    pair_all->setVisible(false);
+    connect(pair_all, &QPushButton::clicked, this, [this]()
+    {
+        pair_queue = available_macs;
+        PairNextQueued();
+    });
+    footer->addWidget(pair_all, 0, Qt::AlignBottom);
+
     QPushButton* done = new QPushButton("Done", this);
+    TrapShackUi::SetVariant(done, "primary");
     done->setCursor(Qt::PointingHandCursor);
     connect(done, &QPushButton::clicked, this, &QDialog::accept);
     footer->addWidget(done, 0, Qt::AlignBottom);
@@ -142,6 +154,15 @@ void TrapShackPairingDialog::Refresh()
 
         status_label->setText(ok ? message : QString("<span style=\"color:%1;\">%2</span>").arg(TrapShackTheme::Warning().name(), message.toHtmlEscaped()));
         last_dump.clear();
+
+        if(!ok)
+        {
+            pair_queue.clear();
+        }
+        else if(!pair_queue.isEmpty())
+        {
+            PairNextQueued();
+        }
     }
 
     if(dump == last_dump)
@@ -151,6 +172,31 @@ void TrapShackPairingDialog::Refresh()
 
     last_dump = dump;
     Rebuild(state);
+}
+
+QWidget* TrapShackPairingDialog::MakeGroupLabel(const QString& text)
+{
+    QLabel* label = TrapShackUi::MakeSectionLabel(text, nullptr);
+    label->setContentsMargins(2, 10, 0, 2);
+    return(label);
+}
+
+void TrapShackPairingDialog::PairNextQueued()
+{
+    while(!pair_queue.isEmpty())
+    {
+        QString mac = pair_queue.takeFirst();
+
+        if(available_macs.contains(mac))
+        {
+            int done  = available_macs.size() - pair_queue.size();
+            status_label->setText(QString("Pairing device %1 of %2...").arg(done).arg(available_macs.size()));
+            SendCommand("pair", mac.toStdString());
+            last_dump.clear();
+            Refresh();
+            return;
+        }
+    }
 }
 
 void TrapShackPairingDialog::Rebuild(const json& state)
@@ -168,39 +214,67 @@ void TrapShackPairingDialog::Rebuild(const json& state)
         delete item;
     }
 
+    available_macs.clear();
+
     bool receiver = state.value("receiver", false);
 
     if(!receiver)
     {
         std::string status = state.value("status", std::string());
-        empty_label->setText(status.empty() ? QString("No Lian Li wireless receiver found. Plug in both the TX and RX dongles.")
-                                            : QString::fromStdString(status));
+
+        empty_label->setText(status.empty()
+            ? QString("No Lian Li wireless receiver found.\n\n"
+                      "1.  Plug the wireless receiver into a USB port (older kits have two small dongles: plug in both).\n"
+                      "2.  Close L-Connect if it is open: only one app can use the receiver.\n"
+                      "3.  This window updates by itself as soon as the receiver appears.")
+            : QString::fromStdString(status));
         empty_label->setWordWrap(true);
+        empty_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         empty_label->setVisible(true);
+        pair_all->setVisible(false);
         return;
     }
 
-    const bool busy    = pending_id != 0;
+    const bool busy    = (pending_id != 0) || !pair_queue.isEmpty();
     int        shown   = 0;
 
     /*-----------------------------------------------------*\
     | Paired first, then available, then other PCs          |
     \*-----------------------------------------------------*/
-    const char* order[] = { "paired", "available", "other" };
+    struct Group
+    {
+        const char* key;
+        const char* title;
+    };
 
-    for(const char* group : order)
+    const Group groups[] =
+    {
+        { "paired",    "On this PC"           },
+        { "available", "Ready to pair"        },
+        { "other",     "Paired to another PC" },
+    };
+
+    for(const Group& group : groups)
     {
         if(!state.contains("devices") || !state["devices"].is_array())
         {
             break;
         }
 
+        bool titled = false;
+
         for(const json& device : state["devices"])
         {
             std::string pair_state = device.value("state", std::string());
-            if(pair_state != group)
+            if(pair_state != group.key)
             {
                 continue;
+            }
+
+            if(!titled)
+            {
+                list_layout->insertWidget(list_layout->count() - 1, MakeGroupLabel(group.title));
+                titled = true;
             }
 
             std::string mac  = device.value("mac", std::string());
@@ -208,10 +282,28 @@ void TrapShackPairingDialog::Rebuild(const json& state)
             int         fans = device.value("fans", 0);
             int         leds = device.value("leds", 0);
 
+            if(pair_state == "available")
+            {
+                available_macs.append(QString::fromStdString(mac));
+            }
+
             QFrame*      row        = TrapShackUi::MakeCard(nullptr);
             QHBoxLayout* row_layout = new QHBoxLayout(row);
-            row_layout->setContentsMargins(18, 14, 14, 14);
-            row_layout->setSpacing(12);
+            row_layout->setContentsMargins(16, 12, 14, 12);
+            row_layout->setSpacing(14);
+
+            /*---------------------------------------------*\
+            | Icon tile                                     |
+            \*---------------------------------------------*/
+            QLabel* icon = new QLabel(row);
+            icon->setObjectName("PairIcon");
+            icon->setFixedSize(40, 40);
+            icon->setAlignment(Qt::AlignCenter);
+            QFont icon_font = TrapShackRGBFont::GetFont();
+            icon_font.setPixelSize(20);
+            icon->setFont(icon_font);
+            icon->setText(TrapShackRGBFont::icon((fans > 0) ? TrapShackRGBFont::cooler : TrapShackRGBFont::ledstrip));
+            row_layout->addWidget(icon, 0, Qt::AlignVCenter);
 
             QVBoxLayout* text = new QVBoxLayout();
             text->setSpacing(2);
@@ -224,9 +316,6 @@ void TrapShackPairingDialog::Rebuild(const json& state)
 
             if(pair_state == "paired")
             {
-                QLabel* pill = TrapShackUi::MakeLabel("Paired", "Hint", row);
-                row_layout->addWidget(pill, 0, Qt::AlignVCenter);
-
                 QPushButton* unpair = new QPushButton("Unpair", row);
                 TrapShackUi::SetVariant(unpair, "ghost");
                 unpair->setCursor(Qt::PointingHandCursor);
@@ -257,8 +346,9 @@ void TrapShackPairingDialog::Rebuild(const json& state)
             }
             else
             {
-                QLabel* other = TrapShackUi::MakeLabel("Paired to another PC", "Hint", row);
-                other->setToolTip("This device is paired to another Lian Li receiver that is switched on. Unpair it there first, or switch that PC off.");
+                QLabel* other = TrapShackUi::MakeLabel("Unpair it there first", "Hint", row);
+                row->setToolTip("This device is paired to another Lian Li receiver that is switched on. "
+                                "Unpair it on that PC, or switch that PC off, and it will move to Ready to pair.");
                 row_layout->addWidget(other, 0, Qt::AlignVCenter);
             }
 
@@ -267,9 +357,16 @@ void TrapShackPairingDialog::Rebuild(const json& state)
         }
     }
 
+    pair_all->setVisible(available_macs.size() > 1);
+    pair_all->setEnabled(!busy);
+
     empty_label->setVisible(shown == 0);
     if(shown == 0)
     {
-        empty_label->setText("Looking for wireless devices... Make sure they are powered on.");
+        empty_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        empty_label->setText("Looking for wireless devices...\n\n"
+                             "1.  Make sure the fans or Strimers are powered on.\n"
+                             "2.  Devices show up here within a few seconds of the receiver hearing them.\n"
+                             "3.  New devices that have never been paired appear under Ready to pair.");
     }
 }

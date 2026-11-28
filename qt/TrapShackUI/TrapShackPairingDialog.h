@@ -12,10 +12,12 @@
 #pragma once
 
 #include <QDialog>
+#include <QStringList>
 #include <QTimer>
 #include "nlohmann/json.hpp"
 
 class QLabel;
+class QPushButton;
 class QVBoxLayout;
 
 class TrapShackPairingDialog : public QDialog
@@ -36,10 +38,15 @@ private slots:
 private:
     void                    SendCommand(const std::string& action, const std::string& mac);
     void                    Rebuild(const nlohmann::json& state);
+    void                    PairNextQueued();
+    QWidget*                MakeGroupLabel(const QString& text);
 
     QVBoxLayout*            list_layout     = nullptr;
     QLabel*                 status_label    = nullptr;
     QLabel*                 empty_label     = nullptr;
+    QPushButton*            pair_all        = nullptr;
+    QStringList             pair_queue;     /* "Pair all": one at a time            */
+    QStringList             available_macs;
     QTimer                  refresh_timer;
     std::string             last_dump;
     long long               pending_id      = 0;

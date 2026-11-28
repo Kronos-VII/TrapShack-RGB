@@ -12,8 +12,20 @@
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
 #include "TrapShackLightingPage.h"
+#include "ResourceManager.h"
+#include "RGBController.h"
 
 #include <QColorDialog>
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QSysInfo>
+#include <QTextStream>
+#include <QUrl>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -228,13 +240,15 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     status_row->setContentsMargins(0, 0, 0, 10);
     status_row->setSpacing(8);
 
+    /*-----------------------------------------------------*\
+    | Status is plain text: the toggle already shows on/off |
+    \*-----------------------------------------------------*/
     service_dot = new QLabel(card);
-    service_dot->setObjectName("StatusDot");
-    service_dot->setFixedSize(8, 8);
+    service_dot->hide();
 
     service_status = TrapShackUi::MakeLabel("", "Hint", card);
+    service_status->setWordWrap(true);
 
-    status_row->addWidget(service_dot, 0, Qt::AlignVCenter);
     status_row->addWidget(service_status, 1);
     layout->addLayout(status_row);
 
@@ -252,7 +266,6 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     if(!window->ServiceSupported())
     {
         service_row->setVisible(false);
-        service_dot->setVisible(false);
         service_status->setVisible(false);
     }
     else
@@ -341,6 +354,91 @@ void TrapShackSettingsPage::RefreshServiceRow()
 /*---------------------------------------------------------*\
 | Devices & advanced                                        |
 \*---------------------------------------------------------*/
+
+/*---------------------------------------------------------*\
+| Diagnostics: recent logs, settings and a device summary   |
+| copied into one folder on the Desktop, ready to send      |
+\*---------------------------------------------------------*/
+namespace
+{
+    void CopyNewest(const QString& from_dir, const QString& to_dir, int count)
+    {
+        QDir            dir(from_dir);
+        QFileInfoList   files = dir.entryInfoList(QDir::Files, QDir::Time);
+
+        QDir().mkpath(to_dir);
+
+        for(int i = 0; (i < files.size()) && (i < count); i++)
+        {
+            QFile::copy(files[i].absoluteFilePath(), to_dir + "/" + files[i].fileName());
+        }
+    }
+
+    void CopyConfig(const QString& config_dir, const QString& to_dir)
+    {
+        if(!QDir(config_dir).exists())
+        {
+            return;
+        }
+
+        QDir().mkpath(to_dir);
+
+        const char* names[] = { "TrapShackRGB.json", "Configuration.json" };
+        for(const char* name : names)
+        {
+            QString source = config_dir + "/" + name;
+            if(QFile::exists(source))
+            {
+                QFile::copy(source, to_dir + "/" + name);
+            }
+        }
+
+        CopyNewest(config_dir + "/logs", to_dir + "/logs", 3);
+    }
+
+    QString CollectDiagnostics(const std::vector<RGBController*>& controllers)
+    {
+        QString desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
+        QString folder  = desktop + "/TrapShack RGB diagnostics " + QDateTime::currentDateTime().toString("yyyy-MM-dd hh-mm-ss");
+
+        if(!QDir().mkpath(folder))
+        {
+            return(QString());
+        }
+
+        /*-------------------------------------------------*\
+        | The app's own settings, and the background        |
+        | service's (kept next to the program)              |
+        \*-------------------------------------------------*/
+        CopyConfig(QString::fromStdString(ResourceManager::get()->GetConfigurationDirectory().generic_u8string()), folder + "/app");
+        CopyConfig(QCoreApplication::applicationDirPath() + "/service_config", folder + "/service");
+
+        QFile summary(folder + "/summary.txt");
+        if(summary.open(QIODevice::WriteOnly | QIODevice::Text))
+        {
+            QTextStream out(&summary);
+
+            out << "TrapShack RGB diagnostics\n";
+            out << "Created: " << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n";
+            out << "System:  " << QSysInfo::prettyProductName() << " (" << QSysInfo::currentCpuArchitecture() << ")\n\n";
+            out << "Devices (" << controllers.size() << "):\n";
+
+            for(RGBController* controller : controllers)
+            {
+                int mode = controller->GetActiveMode();
+
+                out << "  - " << QString::fromStdString(controller->GetName())
+                    << "  |  " << QString::fromStdString(controller->GetVendor())
+                    << "  |  " << controller->GetLEDCount() << " LEDs, " << controller->GetZoneCount() << " zones"
+                    << "  |  mode: " << ((mode >= 0) ? QString::fromStdString(controller->GetModeName((unsigned int)mode)) : QString("-"))
+                    << "  |  " << QString::fromStdString(controller->GetLocation()) << "\n";
+            }
+        }
+
+        return(folder);
+    }
+}
+
 QWidget* TrapShackSettingsPage::BuildDevicesCard()
 {
     QFrame*         card    = TrapShackUi::MakeCard(this);
@@ -389,6 +487,20 @@ QWidget* TrapShackSettingsPage::BuildDevicesCard()
     layout->addWidget(MakeSettingRow("Log",
         "What the engine is doing right now. Handy when a device is not behaving.",
         make_button("View log", [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_LOG); })));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    layout->addWidget(MakeSettingRow("Collect diagnostics",
+        "Puts recent logs, your device list and settings in one folder on your Desktop, ready to send if you need help.",
+        make_button("Collect", [this]()
+        {
+            QString folder = CollectDiagnostics(window->Controllers());
+
+            if(!folder.isEmpty())
+            {
+                QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+            }
+        })));
 
     return(card);
 }

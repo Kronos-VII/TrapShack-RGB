@@ -111,6 +111,7 @@ void TrapShackSmokeTest::Run()
     const struct { int page; const char* name; } pages[] =
     {
         { TrapShackWindow::PAGE_LIGHTING, "lighting" },
+        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
         { TrapShackWindow::PAGE_DEVICES,  "devices"  },
         { TrapShackWindow::PAGE_PROFILES, "profiles" },
         { TrapShackWindow::PAGE_SETTINGS, "settings" },
@@ -172,6 +173,9 @@ void TrapShackSmokeTest::Run()
     \*-----------------------------------------------------*/
     lighting->ApplyEffectId(EFFECT_RAINBOW);
     Shot(window, "lighting-rainbow");
+    window->NavigateTo(TrapShackWindow::PAGE_EFFECTS);
+    Shot(window, "effects-rainbow");
+    window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
     lighting->SetSyncEnabled(true);
     Settle(1500);
     Step("sync on", lighting->SyncEnabled());

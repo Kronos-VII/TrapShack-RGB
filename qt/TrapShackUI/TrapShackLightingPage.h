@@ -66,6 +66,11 @@ public:
     bool                        LookIsSynced(const QVariantMap& look) const;
     void                        RestoreLook(const QVariantMap& look);
     void                        ApplyLook(const QVariantMap& look);   /* restore + send to devices */
+
+    /*-----------------------------------------------------*\
+    | Effect grid + speed, shown on the Effects page        |
+    \*-----------------------------------------------------*/
+    QWidget*                    EffectsPanel()      { return(effects_panel); }
     void                        ReleaseSync();
 
 protected:
@@ -88,7 +93,9 @@ private slots:
 private:
     QWidget*                    BuildColorCard();
     QWidget*                    BuildEffectCard();
-    QWidget*                    BuildAdjustCard();
+    QWidget*                    BuildCurrentEffectCard();
+    QWidget*                    BuildBrightnessCard();
+    QWidget*                    BuildSpeedCard();
     QWidget*                    BuildDevicesCard();
 
     void                        LoadState();
@@ -130,6 +137,10 @@ private:
     QLabel*                     speed_label         = nullptr;
     QLabel*                     saved_label         = nullptr;
     TrapShackGlowPreview*       hero                = nullptr;
+    TrapShackGlowPreview*       effects_hero        = nullptr;
+    QWidget*                    effects_panel       = nullptr;
+    QLabel*                     current_effect_label = nullptr;
+    QLabel*                     current_effect_note = nullptr;
     QLabel*                     devices_hint        = nullptr;
     QLabel*                     empty_label         = nullptr;
     QProgressBar*               detection_bar       = nullptr;

@@ -28,11 +28,13 @@ typedef long    TrapShackNativeResult;
 #endif
 
 class QLabel;
+class QPushButton;
 class QMenu;
 class QStackedWidget;
 class TrapShackNavButton;
 class TrapShackLightingPage;
 class TrapShackDevicesPage;
+class TrapShackEffectsPage;
 class TrapShackProfilesPage;
 class TrapShackSettingsPage;
 
@@ -99,6 +101,7 @@ public:
     enum
     {
         PAGE_LIGHTING,
+        PAGE_EFFECTS,
         PAGE_DEVICES,
         PAGE_PROFILES,
         PAGE_SETTINGS,
@@ -164,11 +167,14 @@ private:
     QStackedWidget*                 page_stack          = nullptr;
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
     TrapShackLightingPage*          lighting_page       = nullptr;
+    TrapShackEffectsPage*           effects_page        = nullptr;
     TrapShackDevicesPage*           devices_page        = nullptr;
     TrapShackProfilesPage*          profiles_page       = nullptr;
     TrapShackSettingsPage*          settings_page       = nullptr;
-    QLabel*                         status_dot          = nullptr;
+    QWidget*                        status_box          = nullptr;
     QLabel*                         status_text         = nullptr;
+    QLabel*                         status_detail       = nullptr;
+    QPushButton*                    status_action       = nullptr;
 
     /*-----------------------------------------------------*\
     | Tray                                                  |

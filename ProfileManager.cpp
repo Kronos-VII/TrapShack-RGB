@@ -20,6 +20,7 @@
 #include "NetworkServer.h"
 #include "PluginManagerInterface.h"
 #include "ProfileManager.h"
+#include "AtomicFile.h"
 #include "ResourceManager.h"
 #include "RGBController_Dummy.h"
 #include "SettingsManager.h"
@@ -214,6 +215,12 @@ void ProfileManager::DeleteProfile(std::string profile_name)
         filename.concat(".json");
 
         filesystem::remove(filename);
+
+        /*-------------------------------------------------*\
+        | And its crash-safe backup, so it can't come back  |
+        \*-------------------------------------------------*/
+        std::error_code ignore;
+        filesystem::remove(AtomicFile::WithSuffix(filename, ".bak"), ignore);
     }
 
     UpdateProfileList();
@@ -837,17 +844,14 @@ bool ProfileManager::SaveProfileFromJSON(nlohmann::json profile_json)
         | Open an output file in the profile directory      |
         \*-------------------------------------------------*/
         filesystem::path profile_path = profile_directory / profile_filename;
-        std::ofstream profile_file(profile_path, std::ios::out );
 
         /*-------------------------------------------------*\
-        | Write the JSON data to the file                   |
+        | Crash-safe write (see AtomicFile.h)               |
         \*-------------------------------------------------*/
-        profile_file << std::setw(4) << profile_json << std::endl;
-
-        /*-------------------------------------------------*\
-        | Close the file when done                          |
-        \*-------------------------------------------------*/
-        profile_file.close();
+        if(!AtomicFile::WriteJson(profile_path, profile_json))
+        {
+            LOG_ERROR("[ProfileManager] Cannot write profile %s", profile_path.generic_u8string().c_str());
+        }
 
         /*-------------------------------------------------*\
         | Update the profile list                           |
@@ -924,7 +928,6 @@ bool ProfileManager::SaveConfiguration()
     | Open an output file in the profile directory          |
     \*-----------------------------------------------------*/
     filesystem::path profile_path = configuration_directory / "Configuration.json";
-    std::ofstream controller_file(profile_path, std::ios::out );
 
     /*-----------------------------------------------------*\
     | Start filling in profile json data                    |
@@ -1015,12 +1018,13 @@ bool ProfileManager::SaveConfiguration()
         }
     }
 
-    controller_file << std::setw(4) << profile_json << std::endl;
-
     /*-----------------------------------------------------*\
-    | Close the file when done                              |
+    | Crash-safe write (see AtomicFile.h)                   |
     \*-----------------------------------------------------*/
-    controller_file.close();
+    if(!AtomicFile::WriteJson(profile_path, profile_json))
+    {
+        LOG_ERROR("[ProfileManager] Cannot write %s", profile_path.generic_u8string().c_str());
+    }
 
     configuration_save_mutex.unlock();
 
@@ -1240,7 +1244,11 @@ void ProfileManager::UpdateProfileList()
         {
             std::string filename = entry.path().filename().string();
 
-            if(filename.find(".json") != std::string::npos)
+            /*---------------------------------------------*\
+            | Only real profiles: not the .json.bak / .tmp  |
+            | copies the crash-safe save keeps alongside    |
+            \*---------------------------------------------*/
+            if(entry.path().extension() == ".json")
             {
                 LOG_INFO("[ProfileManager] Found file: %s attempting to validate header", filename.c_str());
 
@@ -1685,34 +1693,21 @@ bool ProfileManager::LoadProfileWithOptions
 
 nlohmann::json ProfileManager::ReadProfileFileJSON(filesystem::path profile_filepath)
 {
-    std::ifstream   profile_file(profile_filepath, std::ios::in);
     nlohmann::json  profile_json;
 
     /*-------------------------------------------------*\
-    | Read settings into JSON store                     |
+    | Falls back to the backup copy if the file was     |
+    | damaged (see AtomicFile.h)                        |
     \*-------------------------------------------------*/
-    if(profile_file)
+    if(!AtomicFile::ReadJson(profile_filepath, profile_json))
     {
-        try
+        if(filesystem::exists(profile_filepath))
         {
-            profile_file >> profile_json;
+            LOG_ERROR("[ProfileManager] Could not read %s", profile_filepath.generic_u8string().c_str());
         }
-        catch(const std::exception& e)
-        {
-            /*-----------------------------------------*\
-            | If an exception was caught, that means    |
-            | the JSON parsing failed.  Clear out any   |
-            | data in the store as it is corrupt.  We   |
-            | could attempt a reload for backup         |
-            | location                                  |
-            \*-----------------------------------------*/
-            LOG_ERROR("[ProfileManager] JSON parsing failed: %s", e.what());
 
-            profile_json.clear();
-        }
+        profile_json.clear();
     }
-
-    profile_file.close();
 
     return(profile_json);
 }

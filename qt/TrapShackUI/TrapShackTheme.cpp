@@ -314,6 +314,43 @@ QScrollArea#PageScroll > QWidget#qt_scrollarea_viewport {
     border: none;
 }
 
+/* Sidebar status: text only, under a hairline */
+QWidget#SidebarStatus {
+    border-top: 1px solid {BORDER};
+}
+
+QLabel#StatusTitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: {TEXT2};
+}
+
+QLabel#StatusDetail {
+    font-size: 11px;
+    color: {MUTED};
+}
+
+QPushButton#StatusAction {
+    background: transparent;
+    border: none;
+    padding: 2px 0px;
+    min-height: 0px;
+    font-size: 12px;
+    font-weight: 600;
+    color: {ACCENT};
+    text-align: left;
+}
+
+QPushButton#StatusAction:hover {
+    color: {ACCENT_HOVER};
+}
+
+QLabel#PairIcon {
+    background: {ACCENT_SOFT};
+    color: {ACCENT};
+    border-radius: 11px;
+}
+
 QLabel#PageTitle {
     font-family: "{DISPLAY}";
     font-size: 30px;

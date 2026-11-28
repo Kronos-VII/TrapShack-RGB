@@ -114,10 +114,14 @@ QWidget* TrapShackDevicesPage::BuildListView()
     QWidget*        page    = new QWidget(this);
     QVBoxLayout*    body    = TrapShackUi::MakeScrollPage(page);
     QHBoxLayout*    header  = TrapShackUi::MakePageHeader(body, "Devices",
-                                "Everything TrapShack RGB found on this PC. Open a device for its own modes, zones and single-LED control.");
+                                "Everything TrapShack RGB found on this PC. Open a device for its own effects, colour and LED counts.");
 
+    /*-----------------------------------------------------*\
+    | The count already shows on the Devices tab badge and  |
+    | in the sidebar, so it isn't repeated here             |
+    \*-----------------------------------------------------*/
     count_label = TrapShackUi::MakeLabel("", "Hint", page);
-    header->addWidget(count_label, 0, Qt::AlignBottom);
+    count_label->hide();
 
     QPushButton* rescan = new QPushButton("Rescan", page);
     rescan->setToolTip("Look for devices again (only needed if you plugged something in that did not show up)");

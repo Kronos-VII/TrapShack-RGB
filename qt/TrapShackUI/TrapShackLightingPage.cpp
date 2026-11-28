@@ -85,7 +85,7 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
 
     QVBoxLayout* body   = TrapShackUi::MakeScrollPage(this);
     QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Lighting",
-                            "Pick a colour and an effect. It goes to every device at once and comes back by itself next time you start your PC.");
+                            "Pick a colour and it goes to every device at once. It comes back by itself every time you start your PC.");
 
     saved_label = new QLabel(this);
     saved_label->setObjectName("Hint");
@@ -100,8 +100,9 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     body->addSpacing(4);
 
     /*-----------------------------------------------------*\
-    | Two columns: colour on the left, effect + adjust +    |
-    | devices on the right                                  |
+    | Two columns: colour on the left; current effect,      |
+    | brightness and devices on the right. The effect grid  |
+    | itself lives on the Effects page.                     |
     \*-----------------------------------------------------*/
     QHBoxLayout* columns = new QHBoxLayout();
     columns->setSpacing(20);
@@ -111,12 +112,30 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
 
     QVBoxLayout* right = new QVBoxLayout();
     right->setSpacing(20);
-    right->addWidget(BuildEffectCard());
-    right->addWidget(BuildAdjustCard());
+    right->addWidget(BuildCurrentEffectCard());
+    right->addWidget(BuildBrightnessCard());
     right->addWidget(BuildDevicesCard());
     right->addStretch(1);
 
     columns->addLayout(right, 1);
+
+    /*-----------------------------------------------------*\
+    | Effects page content: built here so there is one      |
+    | source of truth, shown by TrapShackEffectsPage        |
+    \*-----------------------------------------------------*/
+    effects_panel = new QWidget(this);
+    effects_panel->setObjectName("EffectsPanel");
+
+    QVBoxLayout* effects_layout = new QVBoxLayout(effects_panel);
+    effects_layout->setContentsMargins(0, 0, 0, 0);
+    effects_layout->setSpacing(20);
+
+    effects_hero = new TrapShackGlowPreview(effects_panel);
+    effects_layout->addWidget(effects_hero);
+    effects_layout->addWidget(BuildEffectCard());
+    effects_layout->addWidget(BuildSpeedCard());
+    effects_layout->addStretch(1);
+    effects_panel->hide();
 
     body->addLayout(columns);
     body->addStretch(1);
@@ -203,6 +222,20 @@ void TrapShackLightingPage::UpdateHero()
                    QString("%1  ·  Brightness %2%  ·  Restores by itself at startup").arg(devices).arg(state.brightness),
                    sync_enabled ? QString("SYNCED") : QString("LIVE"));
     hero->SetState(state.effect, color, state.brightness, state.speed);
+
+    if(effects_hero != nullptr)
+    {
+        effects_hero->SetTexts(title, QString("Speed %1%  ·  Brightness %2%").arg(state.speed).arg(state.brightness), QString());
+        effects_hero->SetState(state.effect, color, state.brightness, state.speed);
+    }
+
+    if(current_effect_label != nullptr)
+    {
+        const TrapShackEffect& current = TrapShackLighting::Effect(state.effect);
+
+        current_effect_label->setText(effect);
+        current_effect_note->setText(QString::fromStdString(current.description));
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -289,7 +322,7 @@ QWidget* TrapShackLightingPage::BuildEffectCard()
     layout->setSpacing(14);
 
     QHBoxLayout*    title_row   = new QHBoxLayout();
-    QLabel*         note        = TrapShackUi::MakeLabel("Runs on the devices themselves, so it costs your PC nothing", "Hint", card);
+    QLabel*         note        = TrapShackUi::MakeLabel("Runs on the devices themselves wherever possible, so it costs your PC nothing", "Hint", card);
 
     note->setWordWrap(false);
     title_row->addWidget(TrapShackUi::MakeSectionLabel("Effect", card));
@@ -320,18 +353,44 @@ QWidget* TrapShackLightingPage::BuildEffectCard()
     return(card);
 }
 
-QWidget* TrapShackLightingPage::BuildAdjustCard()
+QWidget* TrapShackLightingPage::BuildCurrentEffectCard()
 {
     QFrame*         card    = TrapShackUi::MakeCard(this);
-    QGridLayout*    grid    = new QGridLayout(card);
+    QHBoxLayout*    layout  = new QHBoxLayout(card);
+    QVBoxLayout*    text    = new QVBoxLayout();
 
-    grid->setContentsMargins(24, 20, 24, 20);
-    grid->setHorizontalSpacing(18);
-    grid->setVerticalSpacing(16);
+    layout->setContentsMargins(24, 18, 20, 18);
+    layout->setSpacing(16);
+    text->setSpacing(4);
+
+    text->addWidget(TrapShackUi::MakeSectionLabel("Effect", card));
+
+    current_effect_label = TrapShackUi::MakeLabel("", "CardTitle", card);
+    current_effect_note  = TrapShackUi::MakeLabel("", "Hint", card);
+    current_effect_note->setWordWrap(true);
+
+    text->addWidget(current_effect_label);
+    text->addWidget(current_effect_note);
+
+    QPushButton* change = new QPushButton("Change effect", card);
+    change->setCursor(Qt::PointingHandCursor);
+    connect(change, &QPushButton::clicked, this, [this]() { window->NavigateTo(TrapShackWindow::PAGE_EFFECTS); });
+
+    layout->addLayout(text, 1);
+    layout->addWidget(change, 0, Qt::AlignVCenter);
+
+    return(card);
+}
+
+QWidget* TrapShackLightingPage::BuildBrightnessCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QHBoxLayout*    row     = new QHBoxLayout(card);
+
+    row->setContentsMargins(24, 18, 24, 18);
+    row->setSpacing(18);
 
     QLabel* brightness_label = TrapShackUi::MakeLabel("Brightness", "CardTitle", card);
-    speed_label              = TrapShackUi::MakeLabel("Speed", "CardTitle", card);
-
     brightness_label->setMinimumWidth(92);
 
     brightness_slider = new QSlider(Qt::Horizontal, card);
@@ -339,29 +398,44 @@ QWidget* TrapShackLightingPage::BuildAdjustCard()
     brightness_slider->setPageStep(10);
     brightness_slider->setCursor(Qt::PointingHandCursor);
 
+    brightness_value = TrapShackUi::MakeLabel("100%", "Value", card);
+    brightness_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    brightness_value->setMinimumWidth(42);
+
+    row->addWidget(brightness_label);
+    row->addWidget(brightness_slider, 1);
+    row->addWidget(brightness_value);
+
+    connect(brightness_slider, &QSlider::valueChanged, this, &TrapShackLightingPage::onBrightnessChanged);
+
+    return(card);
+}
+
+QWidget* TrapShackLightingPage::BuildSpeedCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QHBoxLayout*    row     = new QHBoxLayout(card);
+
+    row->setContentsMargins(24, 18, 24, 18);
+    row->setSpacing(18);
+
+    speed_label = TrapShackUi::MakeLabel("Speed", "CardTitle", card);
+    speed_label->setMinimumWidth(92);
+
     speed_slider = new QSlider(Qt::Horizontal, card);
     speed_slider->setRange(0, 100);
     speed_slider->setPageStep(10);
     speed_slider->setCursor(Qt::PointingHandCursor);
 
-    brightness_value = TrapShackUi::MakeLabel("100%", "Value", card);
-    speed_value      = TrapShackUi::MakeLabel("50%",  "Value", card);
-
-    brightness_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    speed_value = TrapShackUi::MakeLabel("50%", "Value", card);
     speed_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    brightness_value->setMinimumWidth(42);
     speed_value->setMinimumWidth(42);
 
-    grid->addWidget(brightness_label,  0, 0);
-    grid->addWidget(brightness_slider, 0, 1);
-    grid->addWidget(brightness_value,  0, 2);
-    grid->addWidget(speed_label,       1, 0);
-    grid->addWidget(speed_slider,      1, 1);
-    grid->addWidget(speed_value,       1, 2);
-    grid->setColumnStretch(1, 1);
+    row->addWidget(speed_label);
+    row->addWidget(speed_slider, 1);
+    row->addWidget(speed_value);
 
-    connect(brightness_slider, &QSlider::valueChanged, this, &TrapShackLightingPage::onBrightnessChanged);
-    connect(speed_slider,      &QSlider::valueChanged, this, &TrapShackLightingPage::onSpeedChanged);
+    connect(speed_slider, &QSlider::valueChanged, this, &TrapShackLightingPage::onSpeedChanged);
 
     return(card);
 }

@@ -49,7 +49,7 @@ TrapShackGlowPreview::TrapShackGlowPreview(QWidget* parent) : QWidget(parent)
     setAttribute(Qt::WA_OpaquePaintEvent, false);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
-    frame_timer.setInterval(33);
+    frame_timer.setInterval(40);     /* 25 fps: smooth, and light on the PC */
     connect(&frame_timer, &QTimer::timeout, this, [this]()
     {
         /*-------------------------------------------------*\
@@ -286,19 +286,16 @@ void TrapShackGlowPreview::paintEvent(QPaintEvent*)
     if(!badge.isEmpty())
     {
         QFontMetricsF   fm(badge_font);
-        double          w   = fm.horizontalAdvance(badge) + 22.0;
+        double          w   = fm.horizontalAdvance(badge) + 24.0;
         QRectF          pill(area.right() - 24.0 - w, area.top() + 22.0, w, 24.0);
 
         painter.setPen(Qt::NoPen);
         painter.setBrush(QColor(255, 255, 255, 18));
         painter.drawRoundedRect(pill, 12.0, 12.0);
 
-        painter.setBrush(TrapShackTheme::Success());
-        painter.drawEllipse(QPointF(pill.left() + 11.0, pill.center().y()), 3.0, 3.0);
-
         painter.setPen(TrapShackTheme::TextSecondary());
         painter.setFont(badge_font);
-        painter.drawText(pill.adjusted(18.0, 0.0, -4.0, 0.0), Qt::AlignLeft | Qt::AlignVCenter, badge);
+        painter.drawText(pill, Qt::AlignCenter, badge);
     }
 
     /*-----------------------------------------------------*\
