@@ -37,6 +37,14 @@ namespace TrapShackService
     bool                    IsInstalled();
 
     /*-----------------------------------------------------*\
+    | Whether the installed service runs this same build.   |
+    | An older service doesn't know newer effects, so the   |
+    | app offers to update it.                              |
+    \*-----------------------------------------------------*/
+    std::wstring            InstalledBinaryPath();
+    bool                    IsCurrentBuild();
+
+    /*-----------------------------------------------------*\
     | Start the service and wait for it to report running.  |
     | Works without admin rights because Install() grants  |
     | interactive users start permission.                   |
@@ -64,6 +72,12 @@ namespace TrapShackService
     | code, or -1 if the user cancelled the UAC prompt.     |
     \*-----------------------------------------------------*/
     int                     RunElevated(const std::wstring& arguments);
+
+    /*-----------------------------------------------------*\
+    | (admin) Stop the service and point it at this build.  |
+    | The app then restarts it through the hand-off.        |
+    \*-----------------------------------------------------*/
+    int                     Update();
 
     /*-----------------------------------------------------*\
     | Wait for a process to exit (used for the hand-over    |

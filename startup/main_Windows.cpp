@@ -599,6 +599,8 @@ int main(int argc, char* argv[])
     |   --service-install           (admin) install + start |
     |   --service-install-nostart   (admin) install only    |
     |   --service-uninstall         (admin) stop + remove   |
+    |   --service-update            (admin) stop + re-point |
+    |                               the service at this exe |
     |   --install-pawnio            (admin) install driver  |
     |   --disable-conflicts <a,b>   (admin) turn off other  |
     |                               lighting services       |
@@ -628,6 +630,10 @@ int main(int argc, char* argv[])
         else if(arg == "--service-uninstall")
         {
             return(TrapShackService::Uninstall());
+        }
+        else if(arg == "--service-update")
+        {
+            return(TrapShackService::Update());
         }
         else if(arg == "--install-pawnio")
         {

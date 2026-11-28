@@ -8,6 +8,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackService.h"
+#include <cwchar>
+#include <vector>
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -405,6 +407,142 @@ int Install(bool start_now)
     return(0);
 }
 
+/*---------------------------------------------------------*\
+| Stop the service and give it time to save and let go of   |
+| the hardware                                              |
+\*---------------------------------------------------------*/
+static void StopAndWait(SC_HANDLE svc)
+{
+    SERVICE_STATUS status;
+
+    if(QueryServiceStatus(svc, &status) && (status.dwCurrentState != SERVICE_STOPPED))
+    {
+        ControlService(svc, SERVICE_CONTROL_STOP, &status);
+
+        for(int waited = 0; waited < 20000; waited += 250)
+        {
+            if(!QueryServiceStatus(svc, &status) || (status.dwCurrentState == SERVICE_STOPPED))
+            {
+                break;
+            }
+
+            Sleep(250);
+        }
+    }
+}
+
+int Update()
+{
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+
+    if(scm == NULL)
+    {
+        return((int)GetLastError());
+    }
+
+    SC_HANDLE svc = OpenServiceW(scm, SERVICE_NAME_W, SERVICE_STOP | SERVICE_QUERY_STATUS);
+
+    if(svc != NULL)
+    {
+        StopAndWait(svc);
+        CloseServiceHandle(svc);
+
+        /*-------------------------------------------------*\
+        | The service has the newest lighting: bring it to  |
+        | the user folder first, Install copies it back     |
+        \*-------------------------------------------------*/
+        CopyServiceDataToUser();
+    }
+
+    CloseServiceHandle(scm);
+
+    return(Install(false));
+}
+
+/*---------------------------------------------------------*\
+| Build check                                               |
+\*---------------------------------------------------------*/
+std::wstring InstalledBinaryPath()
+{
+    std::wstring path;
+    SC_HANDLE    scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+
+    if(scm == NULL)
+    {
+        return(path);
+    }
+
+    SC_HANDLE svc = OpenServiceW(scm, SERVICE_NAME_W, SERVICE_QUERY_CONFIG);
+
+    if(svc != NULL)
+    {
+        DWORD needed = 0;
+
+        QueryServiceConfigW(svc, NULL, 0, &needed);
+
+        if(needed > 0)
+        {
+            std::vector<unsigned char> buffer(needed);
+            QUERY_SERVICE_CONFIGW*     config = (QUERY_SERVICE_CONFIGW*)buffer.data();
+
+            if(QueryServiceConfigW(svc, config, needed, &needed) && (config->lpBinaryPathName != NULL))
+            {
+                path = config->lpBinaryPathName;
+            }
+        }
+
+        CloseServiceHandle(svc);
+    }
+
+    CloseServiceHandle(scm);
+
+    /*-----------------------------------------------------*\
+    | "C:\path\app.exe" --args  ->  C:\path\app.exe         |
+    \*-----------------------------------------------------*/
+    if(!path.empty() && (path[0] == L'"'))
+    {
+        std::size_t end = path.find(L'"', 1);
+        path = path.substr(1, (end == std::wstring::npos) ? std::wstring::npos : end - 1);
+    }
+
+    return(path);
+}
+
+static bool SameFileContents(const std::wstring& a, const std::wstring& b)
+{
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    WIN32_FILE_ATTRIBUTE_DATA fb;
+
+    if(!GetFileAttributesExW(a.c_str(), GetFileExInfoStandard, &fa) || !GetFileAttributesExW(b.c_str(), GetFileExInfoStandard, &fb))
+    {
+        return(false);
+    }
+
+    return((fa.nFileSizeHigh == fb.nFileSizeHigh) && (fa.nFileSizeLow == fb.nFileSizeLow)
+        && (CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) == 0));
+}
+
+bool IsCurrentBuild()
+{
+    std::wstring service_path = InstalledBinaryPath();
+    std::wstring own_path     = GetExePath();
+
+    if(service_path.empty())
+    {
+        return(true);
+    }
+
+    if(_wcsicmp(service_path.c_str(), own_path.c_str()) == 0)
+    {
+        return(true);
+    }
+
+    /*-----------------------------------------------------*\
+    | Another copy of the same build (the installed one)    |
+    \*-----------------------------------------------------*/
+    return(SameFileContents(service_path, own_path));
+}
+
 int Uninstall()
 {
     SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
@@ -423,26 +561,7 @@ int Uninstall()
         return((error == ERROR_SERVICE_DOES_NOT_EXIST) ? 0 : (int)error);
     }
 
-    /*-----------------------------------------------------*\
-    | Stop it and give it time to save and let go of the    |
-    | hardware                                              |
-    \*-----------------------------------------------------*/
-    SERVICE_STATUS status;
-
-    if(QueryServiceStatus(svc, &status) && (status.dwCurrentState != SERVICE_STOPPED))
-    {
-        ControlService(svc, SERVICE_CONTROL_STOP, &status);
-
-        for(int waited = 0; waited < 20000; waited += 250)
-        {
-            if(!QueryServiceStatus(svc, &status) || (status.dwCurrentState == SERVICE_STOPPED))
-            {
-                break;
-            }
-
-            Sleep(250);
-        }
-    }
+    StopAndWait(svc);
 
     /*-----------------------------------------------------*\
     | Keep the user's lighting for the app-only mode        |

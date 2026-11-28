@@ -18,6 +18,29 @@ if (-not (Test-Path $built)) {
     throw "release\TrapShackRGB.exe was not found - build the project first."
 }
 
+#-----------------------------------------------------------------------------#
+# Free the old copy: close the app, and stop the background service if it     #
+# runs from this folder (it is started again on the new build at the end)     #
+#-----------------------------------------------------------------------------#
+$serviceName    = "TrapShackRGB"
+$restartService = $false
+$service        = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue
+
+Get-Process -Name "TrapShack RGB" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
+if ($service -and $service.PathName -and ($service.PathName -like "*$out*")) {
+    if ($service.State -eq "Running") {
+        Write-Host "Stopping the background service to update it..."
+        & sc.exe stop $serviceName | Out-Null
+        for ($i = 0; $i -lt 80; $i++) {
+            Start-Sleep -Milliseconds 250
+            if ((Get-Service $serviceName).Status -eq "Stopped") { break }
+        }
+        $restartService = $true
+    }
+}
+
+Start-Sleep -Milliseconds 500
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
@@ -59,5 +82,19 @@ if ($crt) {
 #-----------------------------------------------------------------------------#
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $out "LICENSE.txt")
 
+if ($restartService) {
+    & sc.exe start $serviceName | Out-Null
+    Write-Host "Background service restarted on the new build."
+}
+
 Write-Host ""
 Write-Host "Packaged: $out" -ForegroundColor Green
+
+#-----------------------------------------------------------------------------#
+# Tell the user when the service runs a different copy (it gets an update    #
+# prompt in the app)                                                          #
+#-----------------------------------------------------------------------------#
+if ($service -and $service.PathName -and -not ($service.PathName -like "*$out*")) {
+    Write-Host "Note: the background service runs another copy: $($service.PathName)"
+    Write-Host "      The app will offer to update it when it opens."
+}

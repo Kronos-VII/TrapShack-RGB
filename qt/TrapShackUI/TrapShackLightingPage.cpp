@@ -705,7 +705,7 @@ void TrapShackLightingPage::UpdateSupportNotes()
         {
             for(RGBController* controller : included)
             {
-                if(!TrapShackSync::IsNative(controller, effect_id) && !TrapShackSync::Drives(controller, config))
+                if(!TrapShackSync::IsNative(controller, effect_id) && !(window->EngineAvailable() && TrapShackSync::Drives(controller, config)))
                 {
                     closest++;
                 }
@@ -1034,7 +1034,7 @@ void TrapShackLightingPage::ApplyToController(RGBController* controller, TrapSha
     | Devices the engine draws (synced, scenes, or effects  |
     | the device lacks) are left to it                      |
     \*-----------------------------------------------------*/
-    if(TrapShackSync::Drives(controller, CurrentSyncConfig()))
+    if(window->EngineAvailable() && TrapShackSync::Drives(controller, CurrentSyncConfig()))
     {
         return;
     }

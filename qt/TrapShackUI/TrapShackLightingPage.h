@@ -50,6 +50,12 @@ public:
     void                        ApplyEffectId(int effect_id);
 
     /*-----------------------------------------------------*\
+    | Send the current look again (e.g. once it is known    |
+    | the background service can't draw newer effects)      |
+    \*-----------------------------------------------------*/
+    void                        Reapply()           { QueueApply(true); }
+
+    /*-----------------------------------------------------*\
     | Used by "Apply to all devices" on a device page       |
     \*-----------------------------------------------------*/
     void                        ApplyStaticToAll(const QColor& color);

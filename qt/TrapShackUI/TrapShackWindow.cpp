@@ -506,7 +506,17 @@ QWidget* TrapShackWindow::BuildSidebar()
     status_action->setObjectName("StatusAction");
     status_action->setCursor(Qt::PointingHandCursor);
     status_action->setFlat(true);
-    connect(status_action, &QPushButton::clicked, this, [this]() { NavigateTo(PAGE_SETTINGS); });
+    connect(status_action, &QPushButton::clicked, this, [this]()
+    {
+        if(IsServiceMode() && service_outdated)
+        {
+            UpdateService();
+        }
+        else
+        {
+            NavigateTo(PAGE_SETTINGS);
+        }
+    });
 
     status_layout->addWidget(status_text);
     status_layout->addWidget(status_detail);
@@ -530,7 +540,15 @@ void TrapShackWindow::UpdateSidebarStatus()
     bool        needs_action = false;
     QString     title;
 
-    if(IsServiceMode())
+    QString     action       = "Turn on";
+
+    if(IsServiceMode() && service_outdated)
+    {
+        title        = service_busy ? QString("Updating background service...") : QString("Background service needs an update");
+        action       = "Update now";
+        needs_action = !service_busy;
+    }
+    else if(IsServiceMode())
     {
         title = "Lighting restores at startup";
     }
@@ -551,6 +569,7 @@ void TrapShackWindow::UpdateSidebarStatus()
 
     status_text->setText(title);
     status_detail->setText(devices);
+    status_action->setText(action);
     status_action->setVisible(needs_action);
 
     nav_buttons[PAGE_DEVICES]->SetBadge(device_count > 0 ? QString::number(device_count) : QString());
@@ -963,6 +982,8 @@ void TrapShackWindow::onDetectionEnded()
     {
         first_detection = false;
 
+        CheckServiceBuild();
+
         if(!IsServiceMode())
         {
             ResourceManager::get()->GetProfileManager()->LoadAutoProfileOpen();
@@ -1321,6 +1342,106 @@ bool TrapShackWindow::ServiceInstalled()
 bool TrapShackWindow::ServiceBusy()
 {
     return(service_busy);
+}
+
+/*---------------------------------------------------------*\
+| Older background service                                  |
+\*---------------------------------------------------------*/
+void TrapShackWindow::CheckServiceBuild()
+{
+#ifdef _WIN32
+    if(service_checked || !IsServiceMode())
+    {
+        return;
+    }
+
+    service_checked  = true;
+    service_outdated = !TrapShackService::IsCurrentBuild();
+
+    if(!service_outdated)
+    {
+        return;
+    }
+
+    LOG_WARNING("[TrapShack] Background service runs an older build: %ls", TrapShackService::InstalledBinaryPath().c_str());
+
+    UpdateSidebarStatus();
+
+    /*-----------------------------------------------------*\
+    | Re-apply with the closest built-in effects until the  |
+    | service is updated, so nothing is left dark           |
+    \*-----------------------------------------------------*/
+    emit DevicesChanged();
+    lighting_page->Reapply();
+
+    if(TrapShackSmokeTest::Enabled())
+    {
+        return;
+    }
+
+    QTimer::singleShot(600, this, [this]()
+    {
+        QMessageBox box(this);
+        box.setWindowTitle("TrapShack RGB");
+        box.setIcon(QMessageBox::Information);
+        box.setText("Your background service is from an older version.");
+        box.setInformativeText("Update it so the new effects work and your lighting keeps running with the app closed. "
+                               "Windows will ask for permission once.");
+        QPushButton* update = box.addButton("Update now", QMessageBox::AcceptRole);
+        box.addButton("Later", QMessageBox::RejectRole);
+        box.setDefaultButton(update);
+        box.exec();
+
+        if(box.clickedButton() == update)
+        {
+            UpdateService();
+        }
+    });
+#endif
+}
+
+void TrapShackWindow::UpdateService()
+{
+#ifdef _WIN32
+    if(service_busy)
+    {
+        return;
+    }
+
+    service_busy = true;
+    UpdateSidebarStatus();
+    emit ServiceStateChanged();
+
+    boot_save_timer.stop();
+    SaveBootLightingNow();
+
+    std::thread worker([this]()
+    {
+        int result = TrapShackService::RunElevated(L"--service-update");
+
+        QMetaObject::invokeMethod(this, [this, result]()
+        {
+            service_busy = false;
+
+            if(result == 0)
+            {
+                RestartApplication(true);
+                return;
+            }
+
+            if(result != -1)
+            {
+                QMessageBox::warning(this, "TrapShack RGB",
+                    QString("Windows did not allow the background service to be updated (error %1).").arg(result));
+            }
+
+            UpdateSidebarStatus();
+            emit ServiceStateChanged();
+        }, Qt::QueuedConnection);
+    });
+
+    worker.detach();
+#endif
 }
 
 void TrapShackWindow::SetServiceEnabled(bool enabled)

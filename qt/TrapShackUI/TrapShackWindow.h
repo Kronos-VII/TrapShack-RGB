@@ -84,6 +84,20 @@ public:
     bool                            ServiceBusy();
     void                            SetServiceEnabled(bool enabled);
 
+    /*-----------------------------------------------------*\
+    | The background service runs an older build: it does   |
+    | not know newer effects. Update re-points it at this   |
+    | build (one UAC prompt) and hands the hardware over.   |
+    \*-----------------------------------------------------*/
+    bool                            ServiceOutdated() const { return(service_outdated); }
+    void                            UpdateService();
+
+    /*-----------------------------------------------------*\
+    | Whether the effect engine that owns the devices can   |
+    | draw what this app asks for                           |
+    \*-----------------------------------------------------*/
+    bool                            EngineAvailable() const { return(!service_outdated); }
+
     bool                            LaunchAtLogin();
     void                            SetLaunchAtLogin(bool enabled);
     bool                            KeepInTray();
@@ -152,6 +166,7 @@ private:
     void                            UpdateTrayMenu();
     void                            UpdateTrayVisibility();
     void                            UpdateSidebarStatus();
+    void                            CheckServiceBuild();
     void                            SetStartupProfile(const std::string& name);
     void                            RestartApplication(bool service_handoff);
     void                            TrimMemory();
@@ -193,4 +208,6 @@ private:
     bool                            detecting           = false;
     bool                            exiting             = false;
     bool                            service_busy        = false;
+    bool                            service_outdated    = false;
+    bool                            service_checked     = false;
 };
