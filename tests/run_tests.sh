@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+#-----------------------------------------------------------------------------#
+# TrapShack RGB - run every test                                              #
+#                                                                             #
+#   ./tests/run_tests.sh            AddressSanitizer + UBSan (memory bugs)    #
+#   SANITIZER=thread ./tests/...    ThreadSanitizer (data races)              #
+#   QUICK=1 ./tests/...             skip the slow startup-retry test (~70 s)  #
+#                                                                             #
+#   Needs g++ (C++17), python3. Runs on Linux; used by GitHub Actions.        #
+#-----------------------------------------------------------------------------#
+set -u
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+OUT=${OUT:-$ROOT/build-tests}
+SANITIZER=${SANITIZER:-address}
+mkdir -p "$OUT"
+
+if [ "$SANITIZER" = "thread" ]; then
+    SAN="-fsanitize=thread"
+else
+    SAN="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+fi
+
+CXX=${CXX:-g++}
+CXXFLAGS="-std=c++17 -O1 -g $SAN -D_IS_USED_MULTITHREAD=0"
+STRUTIL=$(dirname "$(find "$ROOT" -name StringUtils.cpp -not -path "*/build-tests/*" | head -1)")
+CORE_INC="-I$ROOT -I$ROOT/RGBController -I$ROOT/qt/TrapShackUI -I$ROOT/dependencies/json -I$STRUTIL"
+CORE_SRC="$ROOT/RGBController/RGBController.cpp $ROOT/qt/TrapShackUI/TrapShackLighting.cpp $STRUTIL/StringUtils.cpp"
+TUZ=$ROOT/dependencies/tinyuz
+TUZ_SRC="$TUZ/tinyuz/compress/tuz_enc.cpp $TUZ/tinyuz/compress/tuz_enc_private/*.cpp $TUZ/HDiffPatch/libHDiffPatch/HDiff/private_diff/libdivsufsort/divsufsort.cpp"
+LL=$ROOT/Controllers/LianLiWirelessController
+LL_SRC="$LL/LianLiWirelessDongle.cpp $LL/LianLiWirelessEffects.cpp $LL/LianLiTinyuz.cpp"
+LL_INC="-I$ROOT/tests/lianli/inc -I$LL -I$TUZ -I$ROOT/dependencies/libusb-1.0.27/include"
+
+PASSED=0
+FAILED=()
+
+build() {   # name, then compiler arguments
+    local name=$1; shift
+    echo "--- building $name"
+    if ! $CXX $CXXFLAGS "$@" -lpthread -o "$OUT/$name" 2> "$OUT/$name.build.log"; then
+        grep -m 20 "error" "$OUT/$name.build.log"
+        FAILED+=("$name (build)")
+        return 1
+    fi
+}
+
+run() {     # name, timeout seconds
+    local name=$1 limit=$2
+    echo "--- running $name"
+    if timeout "$limit" "$OUT/$name" > "$OUT/$name.log" 2>&1 && ! grep -q "WARNING: ThreadSanitizer\|ERROR: AddressSanitizer\|runtime error" "$OUT/$name.log"; then
+        grep -E "^(PASS|FAIL)" "$OUT/$name.log" | sed 's/^/    /' | head -40
+        PASSED=$((PASSED + 1))
+    else
+        sed 's/^/    /' "$OUT/$name.log" | tail -40
+        FAILED+=("$name")
+    fi
+}
+
+# The engine and upstream code have a few benign UBSan reports in code we
+# didn't write (zone matrix memset on empty vectors); tests opt out of
+# halting on those via UBSAN_OPTIONS and only fail on real errors above.
+export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=0"
+export ASAN_OPTIONS="detect_leaks=0"
+export TSAN_OPTIONS="halt_on_error=0"
+
+#--- Engine -----------------------------------------------------------------#
+build engine $ROOT/tests/engine/test_engine.cpp $CORE_INC $CORE_SRC && run engine 120
+
+#--- Sync engine ------------------------------------------------------------#
+build sync -I$ROOT/tests/mocks $CORE_INC $ROOT/tests/sync/test_sync.cpp $ROOT/qt/TrapShackUI/TrapShackSync.cpp $CORE_SRC && run sync 120
+
+#--- Reliability (startup retry waits ~60 s by design) ----------------------#
+if [ -z "${QUICK:-}" ]; then
+    rm -rf /tmp/reltest
+    build reliability -I$ROOT/tests/mocks $CORE_INC $ROOT/tests/reliability/test_reliability.cpp $ROOT/qt/TrapShackUI/TrapShackReliability.cpp $CORE_SRC && run reliability 180
+fi
+
+#--- Lian Li wireless -------------------------------------------------------#
+gcc -c -O1 -g $SAN -I$TUZ $TUZ/tinyuz/decompress/tuz_dec.c -o "$OUT/tuz_dec.o"
+build lianli_tinyuz -DFIXTURE_DIR="\"$ROOT/tests/lianli/fixtures\"" -I$LL -I$TUZ $ROOT/tests/lianli/test_tinyuz.cpp $LL/LianLiTinyuz.cpp $TUZ_SRC -w && run lianli_tinyuz 60
+build lianli_effects -I$LL -I$TUZ $ROOT/tests/lianli/test_effects.cpp $LL/LianLiWirelessEffects.cpp $LL/LianLiTinyuz.cpp $TUZ_SRC -w && run lianli_effects 300
+build lianli_wireless $LL_INC $ROOT/tests/lianli/test_wireless.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_wireless 120
+build lianli_pairing $LL_INC $ROOT/tests/lianli/test_pairing.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_pairing 120
+
+#--- WLED (needs ports 80, 4048 and 5353: uses sudo if not root) ------------#
+SUDO=""
+if [ "$(id -u)" != "0" ]; then SUDO="sudo -n"; fi
+rm -f /tmp/wled_log.txt
+$SUDO python3 -I "$ROOT/tests/wled/fake_wled.py" > "$OUT/fake_wled.log" 2>&1 &
+FAKE=$!
+sleep 1.5
+build wled -I$ROOT/Controllers/WLEDController -I$ROOT/Controllers/DDPController -I$ROOT/net_port -I$ROOT/dependencies/httplib -I$ROOT/dependencies/mdns $CORE_INC \
+    $ROOT/tests/wled/test_wled.cpp $ROOT/Controllers/WLEDController/WLEDController.cpp $ROOT/Controllers/WLEDController/RGBController_WLED.cpp \
+    $ROOT/Controllers/DDPController/DDPController.cpp $ROOT/net_port/net_port.cpp $CORE_SRC && run wled 60
+$SUDO kill $FAKE 2>/dev/null; $SUDO pkill -f fake_wled.py 2>/dev/null
+
+#--- Summary ----------------------------------------------------------------#
+echo
+echo "================================================================"
+if [ ${#FAILED[@]} -eq 0 ]; then
+    echo " All $PASSED test suites passed ($SANITIZER sanitizer)"
+    echo "================================================================"
+    exit 0
+fi
+echo " $PASSED passed, ${#FAILED[@]} failed: ${FAILED[*]}"
+echo " Logs: $OUT"
+echo "================================================================"
+exit 1

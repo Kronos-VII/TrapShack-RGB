@@ -1,0 +1,35 @@
+name: CodeQL
+
+# GitHub's security scanner. Findings show up under the repo's
+# Security > Code scanning tab. GitHub only offers this free on public
+# repos, so it skips itself on a private one.
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  analyze:
+    if: github.event.repository.private != true
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: c-cpp
+          build-mode: none
+          queries: security-and-quality
+          config: |
+            paths-ignore:
+              - dependencies
+              - tests
+              - upstream/.cache
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:c-cpp"

@@ -1,0 +1,793 @@
+/*---------------------------------------------------------*\
+| TrapShackDevicesPage.cpp                                  |
+|                                                           |
+|   Device list and per-device controls                     |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackDevicesPage.h"
+#include "TrapShackLighting.h"
+#include "TrapShackTheme.h"
+#include "TrapShackWidgets.h"
+#include "TrapShackWindow.h"
+
+#include "TrapShackRGBDevicePage.h"
+#include "TrapShackRGBDeviceInfoPage.h"
+#include "TrapShackRGBFont.h"
+#include "TrapShackPairingDialog.h"
+#include "TrapShackSmartLightsDialog.h"
+#include "TrapShackReliability.h"
+#include "ResourceManager.h"
+#include "SettingsManager.h"
+#ifdef _WIN32
+#include "TrapShackHealth.h"
+#include "TrapShackService.h"
+#endif
+#include <functional>
+#include <thread>
+#include "TrapShackLightingPage.h"
+#include <QTimer>
+
+#include <QDialog>
+#include <QEvent>
+#include <QShowEvent>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QStackedWidget>
+#include <QVBoxLayout>
+
+#include <algorithm>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <tlhelp32.h>
+#endif
+
+namespace
+{
+    /*-----------------------------------------------------*    | L-Connect 3 locks the Lian Li wireless receivers      |
+    \*-----------------------------------------------------*/
+    bool IsLConnectRunning()
+    {
+#ifdef _WIN32
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if(snapshot == INVALID_HANDLE_VALUE)
+        {
+            return(false);
+        }
+
+        PROCESSENTRY32W entry;
+        entry.dwSize = sizeof(entry);
+        bool found   = false;
+
+        for(BOOL ok = Process32FirstW(snapshot, &entry); ok && !found; ok = Process32NextW(snapshot, &entry))
+        {
+            QString exe = QString::fromWCharArray(entry.szExeFile);
+            if(exe.startsWith("L-Connect", Qt::CaseInsensitive))
+            {
+                found = true;
+            }
+        }
+
+        CloseHandle(snapshot);
+        return(found);
+#else
+        return(false);
+#endif
+    }
+}
+
+TrapShackDevicesPage::TrapShackDevicesPage(TrapShackWindow* parent_window) : QWidget(parent_window)
+{
+    window = parent_window;
+
+    QVBoxLayout* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(0, 0, 0, 0);
+
+    views = new QStackedWidget(this);
+    views->addWidget(BuildListView());
+    views->addWidget(BuildDetailView());
+
+    layout->addWidget(views);
+
+    connect(window, &TrapShackWindow::DevicesChanged,        this, &TrapShackDevicesPage::onDevicesChanged);
+    connect(window, &TrapShackWindow::DetectionStateChanged, this, &TrapShackDevicesPage::onDetectionStateChanged);
+}
+
+/*---------------------------------------------------------*\
+| List view                                                 |
+\*---------------------------------------------------------*/
+QWidget* TrapShackDevicesPage::BuildListView()
+{
+    QWidget*        page    = new QWidget(this);
+    QVBoxLayout*    body    = TrapShackUi::MakeScrollPage(page);
+    QHBoxLayout*    header  = TrapShackUi::MakePageHeader(body, "Devices",
+                                "Everything TrapShack RGB found on this PC. Open a device for its own modes, zones and single-LED control.");
+
+    count_label = TrapShackUi::MakeLabel("", "Hint", page);
+    header->addWidget(count_label, 0, Qt::AlignBottom);
+
+    QPushButton* rescan = new QPushButton("Rescan", page);
+    rescan->setToolTip("Look for devices again (only needed if you plugged something in that did not show up)");
+    rescan->setCursor(Qt::PointingHandCursor);
+    connect(rescan, &QPushButton::clicked, this, [this]() { window->RescanDevices(); });
+
+    pair_button = new QPushButton("Wireless pairing", page);
+    pair_button->setToolTip("Pair Lian Li wireless fans and Strimers to this PC");
+    pair_button->setCursor(Qt::PointingHandCursor);
+    pair_button->setVisible(false);
+    connect(pair_button, &QPushButton::clicked, this, [this]()
+    {
+        TrapShackPairingDialog dialog(window);
+        dialog.exec();
+        UpdateNotice();
+    });
+    header->addWidget(pair_button, 0, Qt::AlignBottom);
+
+    QPushButton* smart = new QPushButton("Smart lights", page);
+    smart->setToolTip("WLED, Philips Hue, Nanoleaf and other lights on your network");
+    smart->setCursor(Qt::PointingHandCursor);
+    connect(smart, &QPushButton::clicked, this, [this]()
+    {
+        TrapShackSmartLightsDialog dialog(window);
+        dialog.exec();
+    });
+    header->addWidget(smart, 0, Qt::AlignBottom);
+    header->addWidget(rescan, 0, Qt::AlignBottom);
+
+    /*-----------------------------------------------------*\
+    | Detection progress                                    |
+    \*-----------------------------------------------------*/
+    QHBoxLayout* progress_row = new QHBoxLayout();
+    progress_row->setSpacing(12);
+
+    detection_label = TrapShackUi::MakeLabel("Looking for devices...", "Hint", page);
+    detection_bar   = new QProgressBar(page);
+    detection_bar->setRange(0, 100);
+    detection_bar->setFixedHeight(6);
+    detection_bar->setTextVisible(false);
+
+    progress_row->addWidget(detection_label);
+    progress_row->addWidget(detection_bar, 1);
+    body->addLayout(progress_row);
+
+    detection_label->setVisible(false);
+    detection_bar->setVisible(false);
+
+    /*-----------------------------------------------------*\
+    | Notice (only shown when something needs attention)    |
+    \*-----------------------------------------------------*/
+    notice = new QFrame(page);
+    notice->setObjectName("Banner");
+    notice_layout = new QVBoxLayout(notice);
+    notice_layout->setContentsMargins(16, 10, 16, 10);
+    notice_layout->setSpacing(0);
+    notice->setVisible(false);
+    body->addWidget(notice);
+
+    /*-----------------------------------------------------*\
+    | Cards                                                 |
+    \*-----------------------------------------------------*/
+    cards_container = new QWidget(page);
+    cards_grid      = new QGridLayout(cards_container);
+    cards_grid->setContentsMargins(0, 0, 0, 0);
+    cards_grid->setHorizontalSpacing(14);
+    cards_grid->setVerticalSpacing(14);
+    cards_container->installEventFilter(this);
+
+    body->addWidget(cards_container);
+
+    /*-----------------------------------------------------*\
+    | Empty state                                           |
+    \*-----------------------------------------------------*/
+    QFrame*         empty           = TrapShackUi::MakeCard(page);
+    QVBoxLayout*    empty_layout    = new QVBoxLayout(empty);
+
+    empty_layout->setContentsMargins(32, 30, 32, 30);
+    empty_layout->setSpacing(10);
+
+    QLabel* empty_icon = new QLabel(empty);
+    QFont   icon_font  = TrapShackRGBFont::GetFont();
+    icon_font.setPixelSize(34);
+    empty_icon->setFont(icon_font);
+    empty_icon->setText(TrapShackRGBFont::icon(TrapShackRGBFont::controller));
+    empty_icon->setStyleSheet(QString("color: %1;").arg(TrapShackTheme::TextMuted().name()));
+
+    QLabel* empty_title = TrapShackUi::MakeLabel("No devices found yet", "CardTitle", empty);
+    QLabel* empty_text  = TrapShackUi::MakeLabel(
+        "Keyboards, mice, headsets, coolers and LED controllers on USB are picked up automatically. "
+        "Motherboard, RAM and some graphics card lighting needs the background service, turn on "
+        "\"Restore lighting at startup\" in Settings and they will appear here.", "CardText", empty);
+    empty_text->setWordWrap(true);
+
+    QHBoxLayout*    empty_buttons   = new QHBoxLayout();
+    QPushButton*    open_settings   = new QPushButton("Open Settings", empty);
+    QPushButton*    empty_rescan    = new QPushButton("Rescan", empty);
+
+    TrapShackUi::SetVariant(open_settings, "primary");
+    open_settings->setCursor(Qt::PointingHandCursor);
+    empty_rescan->setCursor(Qt::PointingHandCursor);
+
+    connect(open_settings, &QPushButton::clicked, this, [this]() { window->NavigateTo(TrapShackWindow::PAGE_SETTINGS); });
+    connect(empty_rescan,  &QPushButton::clicked, this, [this]() { window->RescanDevices(); });
+
+    empty_buttons->addWidget(open_settings);
+    empty_buttons->addWidget(empty_rescan);
+    empty_buttons->addStretch(1);
+
+    empty_layout->addWidget(empty_icon);
+    empty_layout->addWidget(empty_title);
+    empty_layout->addWidget(empty_text);
+    empty_layout->addSpacing(6);
+    empty_layout->addLayout(empty_buttons);
+
+    empty_state = empty;
+    empty_state->setVisible(false);
+    body->addWidget(empty_state);
+
+    body->addStretch(1);
+
+    return(page);
+}
+
+/*---------------------------------------------------------*\
+| Detail view                                               |
+\*---------------------------------------------------------*/
+QWidget* TrapShackDevicesPage::BuildDetailView()
+{
+    QWidget*        page    = new QWidget(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(page);
+
+    page->setObjectName("PageHost");
+    layout->setContentsMargins(36, 22, 36, 24);
+    layout->setSpacing(14);
+
+    /*-----------------------------------------------------*\
+    | Top bar                                               |
+    \*-----------------------------------------------------*/
+    QHBoxLayout*    top     = new QHBoxLayout();
+    QPushButton*    back    = new QPushButton(QString::fromUtf8("‹  All devices"), page);
+    QPushButton*    info    = new QPushButton("Device info", page);
+
+    TrapShackUi::SetVariant(back, "ghost");
+    back->setCursor(Qt::PointingHandCursor);
+    info->setCursor(Qt::PointingHandCursor);
+
+    connect(back, &QPushButton::clicked, this, [this]() { CloseDevice(); });
+    connect(info, &QPushButton::clicked, this, [this]() { ShowDeviceInfo(); });
+
+    top->addWidget(back);
+    top->addStretch(1);
+    top->addWidget(info);
+    layout->addLayout(top);
+
+    detail_title    = TrapShackUi::MakeLabel("", "PageTitle", page);
+    detail_subtitle = TrapShackUi::MakeLabel("", "PageSubtitle", page);
+    detail_subtitle->setWordWrap(true);
+
+    layout->addWidget(detail_title);
+    layout->addWidget(detail_subtitle);
+
+    /*-----------------------------------------------------*\
+    | The full device controls live in a scrollable card    |
+    \*-----------------------------------------------------*/
+    QFrame*         card        = TrapShackUi::MakeCard(page);
+    QVBoxLayout*    card_layout = new QVBoxLayout(card);
+    QScrollArea*    scroll      = new QScrollArea(card);
+    QWidget*        host        = new QWidget(scroll);
+
+    card_layout->setContentsMargins(14, 14, 14, 14);
+
+    scroll->setObjectName("DetailScroll");
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidget(host);
+    host->setObjectName("DetailHost");
+
+    detail_host = new QVBoxLayout(host);
+    detail_host->setContentsMargins(4, 4, 4, 4);
+
+    card_layout->addWidget(scroll);
+    layout->addWidget(card, 1);
+
+    return(page);
+}
+
+/*---------------------------------------------------------*\
+| Cards                                                     |
+\*---------------------------------------------------------*/
+static QColor CurrentColor(RGBController* controller)
+{
+    if(controller->GetModeCount() == 0)
+    {
+        return(QColor());
+    }
+
+    int             mode        = controller->GetActiveMode();
+    unsigned int    color_mode  = controller->GetModeColorMode((unsigned int)mode);
+    RGBColor        color       = 0;
+
+    if((color_mode == MODE_COLORS_PER_LED) && (controller->GetLEDCount() > 0))
+    {
+        color = controller->GetColor(0);
+    }
+    else if((color_mode == MODE_COLORS_MODE_SPECIFIC) && (controller->GetModeColorsCount((unsigned int)mode) > 0))
+    {
+        color = controller->GetModeColor((unsigned int)mode, 0);
+    }
+    else
+    {
+        return(QColor());
+    }
+
+    return(QColor(RGBGetRValue(color), RGBGetGValue(color), RGBGetBValue(color)));
+}
+
+void TrapShackDevicesPage::RebuildCards()
+{
+    for(TrapShackDeviceCard* card : cards)
+    {
+        cards_grid->removeWidget(card);
+        delete card;
+    }
+
+    cards.clear();
+    card_controllers.clear();
+    card_columns = 0;
+
+    std::vector<RGBController*> controllers = window->Controllers();
+
+    for(RGBController* controller : controllers)
+    {
+        QString vendor      = QString::fromStdString(controller->GetVendor());
+        QString type        = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
+        QString subtitle    = vendor.isEmpty() ? type : QString("%1  ·  %2").arg(vendor, type);
+        QString mode_name   = (controller->GetModeCount() > 0) ? QString::fromStdString(controller->GetModeName((unsigned int)controller->GetActiveMode())) : QString("No modes");
+        QString detail      = QString("%1 LED%2  ·  %3").arg(controller->GetLEDCount()).arg(controller->GetLEDCount() == 1 ? QString() : QString("s")).arg(mode_name);
+
+        TrapShackDeviceCard* card = new TrapShackDeviceCard(TrapShackRGBFont::GetIconIDFromDeviceType(controller->GetDeviceType()),
+                                                            QString::fromStdString(controller->GetDisplayName()),
+                                                            subtitle, detail, cards_container);
+
+        card->SetSwatch(CurrentColor(controller));
+
+        connect(card, &QAbstractButton::clicked, this, [this, controller]()
+        {
+            OpenDevice(controller);
+        });
+
+        cards.append(card);
+        card_controllers.append(controller);
+    }
+
+    RelayoutCards();
+
+    std::size_t count = controllers.size();
+
+    count_label->setText(count == 0 ? QString() : QString("%1 device%2").arg(count).arg(count == 1 ? QString() : QString("s")));
+    empty_state->setVisible((count == 0) && !window->IsDetecting());
+}
+
+void TrapShackDevicesPage::RelayoutCards()
+{
+    int width   = std::max(1, cards_container->width());
+    int columns = std::max(1, std::min(3, (width + 14) / (300 + 14)));
+
+    if(columns == card_columns)
+    {
+        return;
+    }
+
+    card_columns = columns;
+
+    for(TrapShackDeviceCard* card : cards)
+    {
+        cards_grid->removeWidget(card);
+    }
+
+    for(int index = 0; index < cards.size(); index++)
+    {
+        cards_grid->addWidget(cards[index], index / columns, index % columns);
+    }
+
+    for(int column = 0; column < 3; column++)
+    {
+        cards_grid->setColumnStretch(column, (column < columns) ? 1 : 0);
+    }
+}
+
+void TrapShackDevicesPage::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    UpdateNotice();
+}
+
+bool TrapShackDevicesPage::eventFilter(QObject* watched, QEvent* event)
+{
+    if((watched == cards_container) && (event->type() == QEvent::Resize))
+    {
+        RelayoutCards();
+    }
+
+    return(QWidget::eventFilter(watched, event));
+}
+
+/*---------------------------------------------------------*\
+| Detail                                                    |
+\*---------------------------------------------------------*/
+void TrapShackDevicesPage::OpenDevice(RGBController* controller)
+{
+    CloseDevice();
+
+    open_controller = controller;
+
+    QString vendor = QString::fromStdString(controller->GetVendor());
+    QString type   = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
+
+    detail_title->setText(QString::fromStdString(controller->GetDisplayName()));
+    detail_subtitle->setText(vendor.isEmpty() ? type : QString("%1  ·  %2").arg(vendor, type));
+
+    device_page = new TrapShackRGBDevicePage(controller);
+
+    /*-----------------------------------------------------*\
+    | "Apply to all devices" from inside a device page      |
+    \*-----------------------------------------------------*/
+    connect(device_page, &TrapShackRGBDevicePage::SetAllDevices, this, [this](unsigned char red, unsigned char green, unsigned char blue)
+    {
+        /*-------------------------------------------------*\
+        | Goes through the Lighting page so the sync engine |
+        | and saved startup lighting stay in step           |
+        \*-------------------------------------------------*/
+        window->LightingPage()->ApplyStaticToAll(QColor(red, green, blue));
+    });
+
+    /*-----------------------------------------------------*\
+    | Hiding a device from its page refreshes the lists     |
+    \*-----------------------------------------------------*/
+    connect(device_page, &TrapShackRGBDevicePage::RefreshList, this, [this]()
+    {
+        QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::QueuedConnection);
+    });
+
+    detail_host->addWidget(device_page);
+    device_page->ShowDeviceView();
+
+    views->setCurrentIndex(1);
+
+    window->MarkLightingDirty();
+}
+
+void TrapShackDevicesPage::CloseDevice()
+{
+    if(device_page != nullptr)
+    {
+        detail_host->removeWidget(device_page);
+
+        /*-------------------------------------------------*\
+        | Delete right away: the page must unhook from its  |
+        | controller before the controller can go away      |
+        \*-------------------------------------------------*/
+        delete device_page;
+        device_page = nullptr;
+
+        window->ScheduleBootSave();
+    }
+
+    open_controller = nullptr;
+    views->setCurrentIndex(0);
+}
+
+void TrapShackDevicesPage::ShowDeviceInfo()
+{
+    if(open_controller == nullptr)
+    {
+        return;
+    }
+
+    QDialog         dialog(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
+    QPushButton*    done    = new QPushButton("Done", &dialog);
+
+    layout->setContentsMargins(22, 20, 22, 18);
+    layout->setSpacing(14);
+
+    layout->addWidget(TrapShackUi::MakeLabel(QString::fromStdString(open_controller->GetDisplayName()), "PageTitle", &dialog));
+    layout->addWidget(new TrapShackRGBDeviceInfoPage(open_controller, &dialog), 1);
+
+    TrapShackUi::SetVariant(done, "primary");
+    connect(done, &QPushButton::clicked, &dialog, &QDialog::accept);
+
+    QHBoxLayout* footer = new QHBoxLayout();
+    footer->addStretch(1);
+    footer->addWidget(done);
+    layout->addLayout(footer);
+
+    dialog.setWindowTitle("TrapShack RGB - Device info");
+    dialog.resize(640, 460);
+    dialog.exec();
+}
+
+/*---------------------------------------------------------*\
+| Engine events                                             |
+\*---------------------------------------------------------*/
+void TrapShackDevicesPage::onDevicesChanged()
+{
+    /*-----------------------------------------------------*\
+    | Close the open device if it is no longer there        |
+    \*-----------------------------------------------------*/
+    if(open_controller != nullptr)
+    {
+        std::vector<RGBController*> controllers = window->Controllers();
+
+        if(std::find(controllers.begin(), controllers.end(), open_controller) == controllers.end())
+        {
+            CloseDevice();
+        }
+    }
+
+    RebuildCards();
+    UpdateNotice();
+}
+
+void TrapShackDevicesPage::UpdateNotice()
+{
+    struct Notice
+    {
+        QString                 text;
+        QString                 action;
+        std::function<void()>   run;
+    };
+
+    std::vector<Notice> notices;
+    SettingsManager*    settings = ResourceManager::get()->GetSettingsManager();
+
+    /*-----------------------------------------------------*\
+    | Lian Li wireless (from whichever process owns it)     |
+    \*-----------------------------------------------------*/
+    nlohmann::json wireless = TrapShackPairingDialog::ReadState();
+    bool           receiver = wireless.value("receiver", false);
+
+    if(IsLConnectRunning())
+    {
+        notices.push_back({ "L-Connect 3 is running. It locks Lian Li wireless receivers, so your wireless fans and Strimers "
+                            "can't be controlled here while it's open. Quit L-Connect 3 (including its tray icon) and they "
+                            "will show up here by themselves within a few seconds.", QString(), nullptr });
+    }
+    else if(!wireless.value("status", std::string()).empty())
+    {
+        notices.push_back({ QString::fromStdString(wireless.value("status", std::string())), QString(), nullptr });
+    }
+
+    pair_button->setVisible(receiver);
+
+    /*-----------------------------------------------------*\
+    | Detectors skipped after crashing or freezing          |
+    \*-----------------------------------------------------*/
+    if(settings != nullptr)
+    {
+        nlohmann::json safety = settings->GetSettings(TrapShackSafety::SETTINGS_KEY);
+
+        if(safety.is_object() && safety.contains("quarantined") && safety["quarantined"].is_object() && !safety["quarantined"].empty())
+        {
+            QStringList names;
+            bool        froze = false;
+
+            for(nlohmann::json::const_iterator it = safety["quarantined"].begin(); it != safety["quarantined"].end(); ++it)
+            {
+                names.append(QString::fromStdString(it.key()));
+                if(it.value() == "froze")
+                {
+                    froze = true;
+                }
+            }
+
+            notices.push_back({ QString("To keep everything else working, TrapShack RGB skipped %1 because it %2 during an earlier scan. "
+                                        "That's usually a driver or firmware problem with that device.")
+                                    .arg(names.join(", "), froze ? "froze" : "crashed"),
+                                "Try again",
+                                [this, settings]()
+                                {
+                                    nlohmann::json cleared;
+                                    cleared["quarantined"] = nlohmann::json::object();
+                                    cleared["strikes"]     = nlohmann::json::object();
+                                    settings->SetSettings(TrapShackSafety::SETTINGS_KEY, cleared);
+                                    settings->SaveSettings();
+                                    window->RescanDevices();
+                                    UpdateNotice();
+                                } });
+        }
+    }
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Motherboard and RAM lighting health                   |
+    \*-----------------------------------------------------*/
+    if(settings != nullptr)
+    {
+        nlohmann::json health = settings->GetSettings(TrapShackHealth::SETTINGS_KEY);
+
+        if(health.is_object())
+        {
+            bool smbus_failed = health.value("smbus_failed", false);
+            bool pawnio_ok    = health.value("pawnio", std::string("installed")) == "installed";
+
+            auto run_elevated = [this](const std::wstring& args)
+            {
+                std::thread([this, args]()
+                {
+                    TrapShackService::RunElevated(args);
+                    QMetaObject::invokeMethod(this, [this]()
+                    {
+                        window->RescanDevices();
+                        UpdateNotice();
+                    }, Qt::QueuedConnection);
+                }).detach();
+            };
+
+            if(smbus_failed && !pawnio_ok)
+            {
+                if(health.value("pawnio_bundled", false))
+                {
+                    notices.push_back({ "Motherboard and RAM lighting needs the PawnIO driver, which isn't installed yet.",
+                                        "Install driver",
+                                        [run_elevated]() { run_elevated(L"--install-pawnio"); } });
+                }
+                else
+                {
+                    notices.push_back({ "Motherboard and RAM lighting needs the PawnIO driver, which isn't installed. "
+                                        "Run the TrapShack RGB installer again with the driver option ticked.", QString(), nullptr });
+                }
+            }
+
+            QStringList labels;
+            QStringList services;
+
+            if(health.contains("conflicts") && health["conflicts"].is_array())
+            {
+                for(const nlohmann::json& conflict : health["conflicts"])
+                {
+                    QString label   = QString::fromStdString(conflict.value("label", std::string()));
+                    QString service = QString::fromStdString(conflict.value("service", std::string()));
+
+                    if(!labels.contains(label))
+                    {
+                        labels.append(label);
+                    }
+                    services.append(service);
+                }
+            }
+
+            if(!services.isEmpty())
+            {
+                std::wstring args = L"--disable-conflicts " + services.join(",").toStdWString();
+
+                notices.push_back({ QString("%1 is running in the background and uses the same connection as your motherboard and RAM "
+                                            "lighting. That can stop RAM lighting being found, or make it flicker. Turning it off sets it "
+                                            "to manual start; uninstalling TrapShack RGB puts it back.").arg(labels.join(", ")),
+                                    "Turn off",
+                                    [run_elevated, args]() { run_elevated(args); } });
+            }
+            else if(smbus_failed && pawnio_ok)
+            {
+                notices.push_back({ "Motherboard and RAM lighting couldn't be reached. Check SMBus isn't turned off in your BIOS, "
+                                    "then restart the PC.", QString(), nullptr });
+            }
+
+            if(health.value("hwinfo", false))
+            {
+                notices.push_back({ "HWiNFO is running. It reads the same connection as your RAM lighting, which can make it flicker. "
+                                    "If you see that, turn off SMBus support in HWiNFO's settings.", QString(), nullptr });
+            }
+        }
+    }
+#endif
+
+    /*-----------------------------------------------------*\
+    | Rebuild only when something changed                   |
+    \*-----------------------------------------------------*/
+    QString signature;
+    for(const Notice& n : notices)
+    {
+        signature += n.text + "|" + n.action + "\n";
+    }
+
+    if(signature != notice_signature)
+    {
+        notice_signature = signature;
+
+        while(QLayoutItem* item = notice_layout->takeAt(0))
+        {
+            if(item->widget() != nullptr)
+            {
+                item->widget()->deleteLater();
+            }
+            delete item;
+        }
+
+        for(size_t i = 0; i < notices.size(); i++)
+        {
+            if(i > 0)
+            {
+                notice_layout->addWidget(TrapShackUi::MakeDivider(notice));
+            }
+
+            QWidget*     row        = new QWidget(notice);
+            QHBoxLayout* row_layout = new QHBoxLayout(row);
+            row_layout->setContentsMargins(0, 6, 0, 6);
+            row_layout->setSpacing(16);
+
+            QLabel* text = TrapShackUi::MakeLabel(notices[i].text, "CardText", row);
+            text->setWordWrap(true);
+            row_layout->addWidget(text, 1);
+
+            if(!notices[i].action.isEmpty() && notices[i].run)
+            {
+                QPushButton* button = new QPushButton(notices[i].action, row);
+                button->setCursor(Qt::PointingHandCursor);
+                std::function<void()> run = notices[i].run;
+                connect(button, &QPushButton::clicked, this, [button, run]()
+                {
+                    button->setEnabled(false);
+                    run();
+                });
+                row_layout->addWidget(button, 0, Qt::AlignVCenter);
+            }
+
+            notice_layout->addWidget(row);
+        }
+    }
+
+    notice->setVisible(!notices.empty());
+
+    /*-----------------------------------------------------*\
+    | Re-check every few seconds only while there is a      |
+    | problem to clear and the page is on screen            |
+    \*-----------------------------------------------------*/
+    if(notice_timer == nullptr)
+    {
+        notice_timer = new QTimer(this);
+        notice_timer->setInterval(5000);
+        connect(notice_timer, &QTimer::timeout, this, [this]()
+        {
+            if(isVisible())
+            {
+                UpdateNotice();
+            }
+        });
+    }
+
+    if(!notices.empty())
+    {
+        notice_timer->start();
+    }
+    else
+    {
+        notice_timer->stop();
+    }
+}
+
+void TrapShackDevicesPage::onDetectionStateChanged(bool running, int percent, QString text)
+{
+    detection_bar->setVisible(running);
+    detection_label->setVisible(running);
+
+    if(running)
+    {
+        detection_bar->setValue(percent);
+        detection_label->setText(text.isEmpty() ? QString("Looking for devices...") : QString("Looking for devices: %1").arg(text));
+        empty_state->setVisible(false);
+    }
+    else
+    {
+        empty_state->setVisible(cards.isEmpty());
+        UpdateNotice();
+    }
+}

@@ -1,0 +1,54 @@
+/*---------------------------------------------------------*\
+| TrapShackSettingsPage.h                                   |
+|                                                           |
+|   Appearance, startup / background service, devices,      |
+|   advanced tools and about                                |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <QVector>
+#include <QWidget>
+
+class QLabel;
+class QVBoxLayout;
+class TrapShackWindow;
+class TrapShackSwatch;
+class TrapShackToggle;
+
+class TrapShackSettingsPage : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit TrapShackSettingsPage(TrapShackWindow* window);
+
+protected:
+    void                        showEvent(QShowEvent* event) override;
+
+private slots:
+    void                        RefreshServiceRow();
+    void                        RefreshAccentSwatches();
+
+private:
+    QWidget*                    BuildAppearanceCard();
+    QWidget*                    BuildStartupCard();
+    QWidget*                    BuildEffectsCard();
+    QWidget*                    BuildDevicesCard();
+    QWidget*                    BuildAboutCard();
+
+    QWidget*                    MakeSettingRow(const QString& title, const QString& description, QWidget* control);
+
+    TrapShackWindow*            window;
+
+    QVector<TrapShackSwatch*>   accent_swatches;
+
+    TrapShackToggle*            service_toggle      = nullptr;
+    QLabel*                     service_dot         = nullptr;
+    QLabel*                     service_status      = nullptr;
+    TrapShackToggle*            login_toggle        = nullptr;
+    TrapShackToggle*            tray_toggle         = nullptr;
+    TrapShackToggle*            sync_toggle         = nullptr;
+};

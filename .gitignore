@@ -1,0 +1,55 @@
+# TrapShack RGB - files that should not be pushed
+# ----------------------------------------------------------------------------
+
+# Build output
+release/
+debug/
+_intermediate_*/
+dist/
+tools/
+installer/redist/
+build/
+Makefile*
+.qmake.stash
+.qmake.cache
+object_script.*
+
+# Qt generated
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.moc
+*.pro.user
+*.pro.user.*
+*.autosave
+
+# Compiler leftovers
+*.obj
+*.o
+*.pdb
+*.ilk
+*.idb
+*.exp
+!dependencies/**/*.exp
+*.lib
+!dependencies/**/*.lib
+
+# Editors / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Upstream sync cache
+upstream/.cache/
+*.upstream
+build-tests/
+
+# Files the double-click scripts create on your PC
+downloads/
+screenshots/
+last-error-log.txt
+smoke-output/
+build-tests/

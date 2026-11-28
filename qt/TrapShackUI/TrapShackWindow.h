@@ -1,0 +1,189 @@
+/*---------------------------------------------------------*\
+| TrapShackWindow.h                                         |
+|                                                           |
+|   Main window of TrapShack RGB: sidebar navigation,       |
+|   Lighting / Devices / Profiles / Settings pages, tray    |
+|   icon, boot-lighting persistence and service hand-over   |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include <QtGlobal>
+#include <QMainWindow>
+#include <QSystemTrayIcon>
+#include <QTimer>
+
+#include "RGBController.h"
+#include "SuspendResume.h"
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+typedef qintptr TrapShackNativeResult;
+#else
+typedef long    TrapShackNativeResult;
+#endif
+
+class QLabel;
+class QMenu;
+class QStackedWidget;
+class TrapShackNavButton;
+class TrapShackLightingPage;
+class TrapShackDevicesPage;
+class TrapShackProfilesPage;
+class TrapShackSettingsPage;
+
+class TrapShackWindow : public QMainWindow, private SuspendResumeListener
+{
+    Q_OBJECT
+
+public:
+    explicit TrapShackWindow(QWidget* parent = nullptr);
+    ~TrapShackWindow();
+
+    /*-----------------------------------------------------*\
+    | Name of the hidden profile that holds "whatever you   |
+    | applied last".  The service loads it at boot.         |
+    \*-----------------------------------------------------*/
+    static const char*              BootProfileName();
+    static bool                     IsBootProfile(const std::string& name);
+
+    /*-----------------------------------------------------*\
+    | Single instance: returns true if another window was   |
+    | found and brought to the front (caller should exit)   |
+    \*-----------------------------------------------------*/
+    static bool                     ActivateExistingInstance();
+
+    void                            StartMinimized();
+
+    /*-----------------------------------------------------*\
+    | Shared state for the pages                            |
+    \*-----------------------------------------------------*/
+    std::vector<RGBController*>     Controllers();
+    bool                            IsServiceMode();
+    bool                            IsDetecting();
+
+    void                            ScheduleBootSave();
+    void                            SaveBootLightingNow();
+    void                            MarkLightingDirty();
+
+    void                            ApplyProfile(const std::string& name);
+    bool                            SaveCurrentAsProfile(const std::string& name, QString* error);
+    void                            DeleteProfile(const std::string& name);
+    std::vector<std::string>        UserProfiles();
+    std::string                     ActiveProfile();
+    std::string                     StartupProfile();
+
+    bool                            ServiceSupported();
+    bool                            ServiceInstalled();
+    bool                            ServiceBusy();
+    void                            SetServiceEnabled(bool enabled);
+
+    bool                            LaunchAtLogin();
+    void                            SetLaunchAtLogin(bool enabled);
+    bool                            KeepInTray();
+    void                            SetKeepInTray(bool enabled);
+
+    TrapShackLightingPage*          LightingPage() { return(lighting_page); }
+
+    void                            RescanDevices();
+    void                            OpenAdvancedPage(int page);
+
+    void                            ShowFromTray();
+    void                            NavigateTo(int page);
+
+    enum
+    {
+        PAGE_LIGHTING,
+        PAGE_DEVICES,
+        PAGE_PROFILES,
+        PAGE_SETTINGS,
+        PAGE_COUNT
+    };
+
+    enum
+    {
+        ADVANCED_ENGINE,
+        ADVANCED_MANUAL_DEVICES,
+        ADVANCED_SUPPORTED_DEVICES,
+        ADVANCED_LOG
+    };
+
+signals:
+    void                            DevicesChanged();
+    void                            ProfilesChanged();
+    void                            DetectionStateChanged(bool running, int percent, QString text);
+    void                            BootLightingSaved();
+    void                            ServiceStateChanged();
+
+public slots:
+    /*-----------------------------------------------------*\
+    | Invoked (queued) from engine callbacks                |
+    \*-----------------------------------------------------*/
+    void                            onDeviceListUpdated();
+    void                            onDetectionStarted();
+    void                            onDetectionProgressUpdated();
+    void                            onDetectionEnded();
+    void                            onProfileListUpdated();
+    void                            onShowDialogMessage(QString message);
+
+protected:
+    void                            closeEvent(QCloseEvent* event) override;
+    void                            changeEvent(QEvent* event) override;
+    bool                            nativeEvent(const QByteArray& event_type, void* message, TrapShackNativeResult* result) override;
+
+private slots:
+    void                            onBootSaveTimer();
+    void                            onTrayActivated(QSystemTrayIcon::ActivationReason reason);
+    void                            onAccentChanged();
+
+private:
+    void                            RegisterSettingsSchemas();
+    void                            BuildInterface();
+    QWidget*                        BuildSidebar();
+    void                            BuildTray();
+    void                            UpdateTrayMenu();
+    void                            UpdateTrayVisibility();
+    void                            UpdateSidebarStatus();
+    void                            SetStartupProfile(const std::string& name);
+    void                            RestartApplication(bool service_handoff);
+    void                            TrimMemory();
+    void                            ExitApplication();
+    void                            ApplyWindowChrome();
+
+    void                            OnSuspend() override;
+    void                            OnResume() override;
+
+    /*-----------------------------------------------------*\
+    | Interface                                             |
+    \*-----------------------------------------------------*/
+    QStackedWidget*                 page_stack          = nullptr;
+    TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
+    TrapShackLightingPage*          lighting_page       = nullptr;
+    TrapShackDevicesPage*           devices_page        = nullptr;
+    TrapShackProfilesPage*          profiles_page       = nullptr;
+    TrapShackSettingsPage*          settings_page       = nullptr;
+    QLabel*                         status_dot          = nullptr;
+    QLabel*                         status_text         = nullptr;
+
+    /*-----------------------------------------------------*\
+    | Tray                                                  |
+    \*-----------------------------------------------------*/
+    QSystemTrayIcon*                tray_icon           = nullptr;
+    QMenu*                          tray_menu           = nullptr;
+    QMenu*                          tray_profiles_menu  = nullptr;
+    bool                            started_minimized   = false;
+
+    /*-----------------------------------------------------*\
+    | State                                               |
+    \*-----------------------------------------------------*/
+    QTimer                          boot_save_timer;
+    bool                            lighting_dirty      = false;
+    bool                            first_detection     = true;
+    bool                            detecting           = false;
+    bool                            exiting             = false;
+    bool                            service_busy        = false;
+};

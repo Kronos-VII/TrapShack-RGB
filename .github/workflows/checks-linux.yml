@@ -1,0 +1,79 @@
+name: Checks
+
+# Every push and pull request: build the whole app on Linux, run every test
+# suite under AddressSanitizer and ThreadSanitizer, scan the code with
+# clang-tidy, then run the real app headless and keep the screenshots.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit tests (sanitizers)
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential clang python3 sudo ca-certificates
+      - name: Tests with AddressSanitizer + UBSan
+        run: bash tests/run_tests.sh
+      - name: Tests with ThreadSanitizer
+        run: SANITIZER=thread bash tests/run_tests.sh
+
+  build-and-smoke:
+    name: Full build + headless app run
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential pkg-config git python3 ca-certificates \
+            qt6-base-dev qt6-base-dev-tools qmake6 libqt6dbus6 \
+            qt6-qpa-plugins libgl-dev fonts-dejavu-core \
+            libusb-1.0-0-dev libhidapi-dev libmbedtls-dev
+      - name: Build
+        run: |
+          mkdir build && cd build
+          qmake6 ../TrapShackRGB.pro CONFIG+=release
+          make -j"$(nproc)" 2>&1 | tee build.log
+          # Surface compiler warnings from our own code in the job summary
+          grep -E "warning:" build.log | grep -E "qt/TrapShackUI|service/|LianLiWireless|WLEDController" \
+            | sort -u > ../our-warnings.txt || true
+          echo "### Compiler warnings in TrapShack code: $(wc -l < ../our-warnings.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Headless app run
+        run: OUT=smoke-output bash tests/smoke/run_smoke.sh build/trapshackrgb
+      - name: Keep screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: |
+            smoke-output/
+            our-warnings.txt
+          if-no-files-found: warn
+
+  clang-tidy:
+    name: Code scan (clang-tidy)
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends clang-tidy clang \
+            libusb-1.0-0-dev libhidapi-dev ca-certificates
+      - name: Scan TrapShack code
+        run: bash tests/scan.sh

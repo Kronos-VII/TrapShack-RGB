@@ -1,0 +1,84 @@
+/*---------------------------------------------------------*\
+| TrapShackLighting.h                                       |
+|                                                           |
+|   One-click lighting engine.  Maps simple effects         |
+|   (Static, Breathing, Rainbow...) onto each device's own  |
+|   hardware modes so the lighting runs on the devices      |
+|   themselves and costs the PC nothing once applied.       |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <string>
+#include <vector>
+#include "RGBController.h"
+
+enum TrapShackEffectId
+{
+    EFFECT_STATIC,
+    EFFECT_BREATHING,
+    EFFECT_FLASH,
+    EFFECT_SPECTRUM,
+    EFFECT_RAINBOW,
+    EFFECT_COMET,
+    EFFECT_STARLIGHT,
+    EFFECT_OFF,
+    EFFECT_COUNT
+};
+
+struct TrapShackEffect
+{
+    int                         id;
+    std::string                 key;            /* stable id for settings   */
+    std::string                 name;           /* label on the tile        */
+    std::string                 description;    /* tooltip                  */
+    bool                        uses_color;
+    bool                        uses_speed;
+    int                         fallback;       /* effect to try next, -1   */
+    std::vector<std::string>    candidates;     /* hardware mode names      */
+};
+
+struct TrapShackLightingState
+{
+    int                         effect      = EFFECT_STATIC;
+    RGBColor                    color       = ToRGBColor(0xE3, 0x17, 0x1E);
+    int                         brightness  = 100;  /* 0-100 */
+    int                         speed       = 50;   /* 0-100 */
+};
+
+class TrapShackLighting
+{
+public:
+    enum ApplyPhase
+    {
+        APPLY_LIVE,     /* while dragging: skip modes that write flash  */
+        APPLY_FINAL     /* on release / click: apply everything         */
+    };
+
+    static const std::vector<TrapShackEffect>&  Effects();
+    static const TrapShackEffect&               Effect(int effect_id);
+    static int                                  EffectFromKey(const std::string& key);
+
+    /*-----------------------------------------------------*\
+    | Find the hardware mode a device should use for an     |
+    | effect.  Falls back to the closest effect the device  |
+    | does have.  Returns -1 if nothing usable exists.      |
+    \*-----------------------------------------------------*/
+    static int                                  FindMode(RGBController* controller, int effect_id, int* resolved_effect);
+
+    static void                                 Apply(RGBController* controller, const TrapShackLightingState& state, ApplyPhase phase);
+
+    /*-----------------------------------------------------*\
+    | Number of devices that run an effect natively         |
+    \*-----------------------------------------------------*/
+    static int                                  NativeSupportCount(const std::vector<RGBController*>& controllers, int effect_id);
+
+    /*-----------------------------------------------------*\
+    | Stable-ish key used to remember excluded devices      |
+    \*-----------------------------------------------------*/
+    static std::string                          ControllerKey(RGBController* controller);
+
+    static RGBColor                             ScaleColor(RGBColor color, int percent);
+};

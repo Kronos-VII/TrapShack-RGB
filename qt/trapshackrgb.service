@@ -1,0 +1,22 @@
+[Unit]
+Description=TrapShackRGB SDK Server
+After=network.target lm_sensors.service
+
+[Service]
+ExecStart=/usr/bin/trapshackrgb --server --config /etc/trapshackrgb
+Restart=always
+RuntimeDirectory=trapshackrgb
+WorkingDirectory=/run/trapshackrgb
+
+ProtectSystem=strict
+ProtectHome=true
+
+PrivateDevices=false
+ProtectKernelTunables=false
+ProtectControlGroups=false
+
+ReadWritePaths=/etc/trapshackrgb
+ReadWritePaths=/run/trapshackrgb
+
+[Install]
+WantedBy=multi-user.target

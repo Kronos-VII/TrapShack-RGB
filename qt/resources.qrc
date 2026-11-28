@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>images/logo.png</file>
+        <file>images/logo_small.png</file>
+        <file>fonts/TrapShackRGB.ttf</file>
+    </qresource>
+</RCC>

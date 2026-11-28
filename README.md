@@ -1,0 +1,130 @@
+# TrapShack RGB
+
+One app for all your RGB. Pick a colour, pick an effect, done. Your lighting comes back by itself every time your PC starts, without the app being open, and costs your PC next to nothing while it runs.
+
+![TrapShack RGB](qt/images/logo.png)
+
+## What you get
+
+- **One-click lighting.** A colour wheel, quick picks and eight effects (Static, Breathing, Flash, Color Cycle, Rainbow Wave, Comet, Starlight, Off) that apply to every device at once.
+- **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU.
+- **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
+- **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later.
+- **Profiles.** Save looks like "Gaming" or "Night" and switch in one click, from the app or the tray menu.
+- **Per-device control when you want it.** Open any device for its own modes, zones and single-LED colours.
+- **Your colours.** Black and red by default, with ten accent themes or any custom colour.
+
+## Lian Li wireless fans and Strimers
+
+UNI FAN SL Wireless, TL Wireless, SL-INF, SL V4, CL Wireless and Strimer Wireless cables work through Lian Li's two USB dongles (TX and RX).
+
+- **Pairing is built in.** Devices → Wireless pairing lists every Lian Li wireless device in range. Press Pair and it joins this PC and takes your current lighting. Devices already paired in L-Connect 3 just work. You don't need L-Connect 3 at all.
+- **Devices that turn on later show up by themselves**, within about ten seconds, with your current lighting. So do the dongles if you plug them in later.
+- **L-Connect 3 must be closed** (tray icon too) because it locks the dongles. The Devices page tells you if it is running, and your devices appear on their own a few seconds after you quit it.
+
+Each effect is rendered once, compressed and uploaded to the devices, which play it on their own. A running effect uses no CPU. The background service checks on the devices every few seconds and re-sends the effect if a device ever drops it, for example after a power cut.
+
+## Sync effects across all devices
+
+Off by default (Settings → Effects). Every brand runs hardware effects on its own clock, so a rainbow on the motherboard, RAM and keyboard drifts apart. With sync on, moving effects are drawn by the background service and streamed to every device that supports direct control. That's 20 frames a second, or 10 for motherboard and RAM lighting, whose bus is slower. Everything moves together, even with the app closed.
+
+- It only writes to the volatile "Direct" mode, never to modes that save to device memory, so it can't wear anything out.
+- It uses a little CPU while a moving effect is on, and none at all for static colours, Off, or when sync is off.
+- Devices without direct control, and Lian Li wireless devices, keep their hardware effect at the same speed.
+- Saved profiles remember whether they were synced.
+
+## Smart lights
+
+**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Smart lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.
+
+## Dependable by design
+
+- **Late devices at boot.** The background service remembers which devices you normally have. If some aren't ready when Windows starts (the SMBus driver, USB hubs or the network still waking up), it looks again after about 20 and 60 seconds and lights them up.
+- **One bad driver can't take everything down.** If a device's driver crashes twice in a row, or freezes, it is skipped from then on and the Devices page tells you which one, with a Try again button. If one freezes inside the background service, the service restarts itself without it.
+- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If ASUS Aura, Armoury Crate, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB services are using the same connection, it says so and can turn them off for you (manual start, put back if you uninstall). It also warns when HWiNFO can cause flicker.
+- **New devices every month.** `upstream/` pulls new device support from upstream OpenRGB, rebrands it and merges it. GitHub does this automatically each month and opens a pull request with a fresh installer to try. See `upstream/README.md`.
+
+## Built to stay out of the way
+
+- The background service has no window and runs below normal priority, so games always win.
+- Device update threads sleep until there is actually something to send. The old engine woke every device up a thousand times a second just to check; now an idle device costs nothing. In a test with ten idle devices, CPU use went from about 9% of one core to about 0.04%.
+- Once the lighting is applied, the service hands its start-up memory back to Windows.
+- The app window is only needed to change things. Close it and the lighting stays.
+
+## Install
+
+Run **TrapShack-RGB-Setup.exe**. It installs:
+
+1. TrapShack RGB
+2. The PawnIO driver (needed for motherboard and RAM lighting)
+3. The background service that restores your lighting
+
+The installer also:
+
+- **Spots other RGB apps that are running** (L-Connect 3, iCUE, SignalRGB, Armoury Crate and others) and offers to close them, so nothing fights over your devices.
+- **Can stop L-Connect 3 starting with Windows**, since TrapShack RGB replaces it and it locks the Lian Li wireless receiver. Every change is recorded and put back if you uninstall TrapShack RGB.
+- **Upgrades cleanly.** It stops the background service and closes the app first, and keeps your settings and profiles.
+
+Uninstalling removes the service and the sign-in shortcut, and puts L-Connect 3's startup back. It also asks whether to keep your settings and saved profiles. The PawnIO driver stays, because other apps may use it too. You can remove it from Windows Settings if you want.
+
+## Build it yourself
+
+### Easiest: let GitHub build it
+
+Double-click the numbered scripts in the project folder:
+
+| Script | What it does |
+|---|---|
+| **1 - First time setup.bat** | Run once. Installs Git and the GitHub tool if needed, signs you in through your browser, uploads the project and turns on the monthly device update. |
+| **2 - Push my changes.bat** | Sends your changes to GitHub, which builds and tests them. |
+| **3 - Check build results.bat** | Shows whether everything passed. Can watch a build live, save the error log of a failed run, and download the app screenshots. |
+| **4 - Download latest installer.bat** | Downloads the newest finished installer and offers to install it. |
+| **5 - Get new device support.bat** | Optional. GitHub already does this monthly. Pulls new devices from upstream right now. |
+| **6 - Build on this PC.bat** | Optional. Builds everything locally (needs the tools below). |
+
+The first build takes about 20 to 30 minutes. Every push after that builds a fresh installer.
+
+### On your own PC
+
+You need:
+
+- **Visual Studio 2022** with the "Desktop development with C++" workload
+- **Qt 6.8** for **MSVC 2022 64-bit** (from the Qt Online Installer)
+- Optional: **Inno Setup 6** to build the installer
+
+Then double-click **6 - Build on this PC.bat**. The finished app ends up in `dist\TrapShack RGB`, and the installer in `dist\TrapShack-RGB-Setup.exe`.
+
+## Automatic testing
+
+Every push and pull request is checked on GitHub before anything ships:
+
+- the whole app is built from scratch
+- eight test suites run under memory and thread-race checkers
+- the code is scanned for crash and leak bugs (clang-tidy) and for security issues (CodeQL)
+- the real app is started headless with six virtual devices and clicked through every screen, effect, profile and dialog, with screenshots saved for you to look at
+
+Results are on the repo's **Actions** tab. See [tests/README.md](tests/README.md) to run any of it yourself.
+
+## Project layout
+
+| Folder | What's in it |
+|---|---|
+| `qt/TrapShackUI` | The new interface: window, Lighting, Devices, Profiles and Settings pages, theme, effect engine |
+| `qt/images`, `qt/fonts` | Logo, tray icon, brand font and icon font |
+| `service` | Installing, starting and removing the background service |
+| `startup` | Program entry, service mode, sleep / resume handling |
+| `Controllers` | Support for each device family |
+| `installer` | Inno Setup script and installer artwork |
+| `scripts` | Packaging script used by the local build and GitHub |
+
+## Command line
+
+| Switch | What it does |
+|---|---|
+| `--startminimized` | Start hidden in the tray |
+| `--service-install` | Install and start the background service (admin) |
+| `--service-uninstall` | Stop and remove the background service (admin) |
+
+## License
+
+TrapShack RGB is free software under the GNU General Public License v2 or later. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

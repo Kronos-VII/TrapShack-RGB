@@ -1,0 +1,15 @@
+TrapShack RGB - start here
+==========================
+
+First time only:
+  Double-click  "1 - First time setup.bat"
+  It installs what's needed, signs you in to GitHub in your browser,
+  and uploads the project. GitHub then builds and tests the app.
+
+After you change anything:
+  "2 - Push my changes.bat"        send it to GitHub
+  "3 - Check build results.bat"    did everything pass?
+  "4 - Download latest installer.bat"
+
+If something fails, open "3 - Check build results.bat", press E,
+and send the saved last-error-log.txt to Claude.

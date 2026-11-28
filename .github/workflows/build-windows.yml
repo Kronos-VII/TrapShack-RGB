@@ -1,0 +1,88 @@
+#-----------------------------------------------------------------------------#
+# TrapShack RGB - Windows build                                               #
+#                                                                             #
+#   Builds the app, packs it into a portable folder and an installer          #
+#   (TrapShack-RGB-Setup.exe).  Download both from the run's "Artifacts".     #
+#-----------------------------------------------------------------------------#
+name: Build TrapShack RGB
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+          cache: true
+
+      - name: Set up Visual Studio compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Get jom (parallel build tool)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://download.qt.io/official_releases/jom/jom.zip" -OutFile jom.zip
+          Expand-Archive jom.zip -DestinationPath "$env:RUNNER_TEMP\jom"
+          "$env:RUNNER_TEMP\jom" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Build
+        shell: cmd
+        run: |
+          qmake TrapShackRGB.pro CONFIG-=debug_and_release CONFIG+=release
+          if errorlevel 1 exit /b 1
+          jom /J %NUMBER_OF_PROCESSORS%
+          if errorlevel 1 exit /b 1
+
+      - name: Get the PawnIO driver installer
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Force -Path installer\redist | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe" -OutFile installer\redist\PawnIO_setup.exe
+
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+                    "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe", "$env:ProgramFiles\Inno Setup 7\ISCC.exe") |
+                  Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") |
+                    Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          & $iscc installer\TrapShackRGB.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrapShack-RGB-Setup
+          path: dist/TrapShack-RGB-Setup.exe
+
+      - name: Upload portable version
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrapShack-RGB-Portable
+          path: dist/TrapShack RGB/

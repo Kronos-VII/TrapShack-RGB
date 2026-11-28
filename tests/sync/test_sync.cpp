@@ -1,0 +1,73 @@
+// TrapShack RGB test: Sync engine: which devices are streamed, frame rates, exclusions, healing, safe device-list changes, and zero CPU when idle.
+// Part of the TrapShack RGB project. SPDX-License-Identifier: GPL-2.0-or-later
+#include <cassert>
+#include <cstdio>
+#include <atomic>
+#include <thread>
+#include <chrono>
+#include <sys/resource.h>
+#include "LogManager.h"
+#include "DetectionManager.h"
+#include "ResourceManager.h"
+#include "TrapShackSync.h"
+LogManager* LogManager::instance = nullptr; LogManager::LogManager() {} LogManager::~LogManager() {}
+LogManager* LogManager::get() { static LogManager m; return &m; } void LogManager::LogEntry(const char*, int, unsigned int, const char*, ...) {}
+class Dev : public RGBController { public:
+  std::atomic<int> led_writes{0}, mode_writes{0};
+  Dev(const char* n, const char* loc, std::vector<std::pair<std::string,unsigned>> ml, int leds){
+    name=n; location=loc; flags = CONTROLLER_FLAG_LOCAL;
+    for(auto&m:ml){ mode md; md.name=m.first; md.flags=m.second; md.color_mode = (m.second & MODE_FLAG_HAS_PER_LED_COLOR)?MODE_COLORS_PER_LED:MODE_COLORS_NONE; modes.push_back(md);} 
+    zone z; z.name="Z"; z.type=ZONE_TYPE_LINEAR; z.leds_min=z.leds_max=z.leds_count=leds; zones.push_back(z);
+    for(int i=0;i<leds;i++){ led l; l.name="L"; leds_push(l);} SetupColors(); active_mode = (int)modes.size()-1; }
+  void leds_push(const led& l){ this->leds.push_back(l); }
+  ~Dev(){ Shutdown(); AccessMutex.unlock(); }
+  void DeviceUpdateLEDs() override { led_writes++; } void DeviceUpdateMode() override { mode_writes++; }
+  void DeviceUpdateZoneLEDs(int) override {} void DeviceUpdateSingleLED(int) override {} };
+int fails=0; void expect(bool c,const char* m){ printf("%s %s\n",c?"PASS":"FAIL",m); if(!c) fails++; }
+double cpu(){ rusage u; getrusage(RUSAGE_SELF,&u); return u.ru_utime.tv_sec+u.ru_utime.tv_usec/1e6+u.ru_stime.tv_sec+u.ru_stime.tv_usec/1e6; }
+using namespace std::chrono_literals;
+int main(){
+  const unsigned PL=MODE_FLAG_HAS_PER_LED_COLOR, AS=MODE_FLAG_AUTOMATIC_SAVE, MS=MODE_FLAG_HAS_MODE_SPECIFIC_COLOR;
+  Dev* kb  = new Dev("Keyboard","HID: /dev/1",{{"Direct",PL},{"Wave",0}},100);
+  Dev* ram = new Dev("RAM","I2C: SMBus 0x58",{{"Direct",PL},{"Rainbow",0}},8);
+  Dev* flash = new Dev("Mouse","HID: /dev/2",{{"Custom",PL|AS},{"Static",MS}},2);          // only flash-saving per-LED mode
+  Dev* lian = new Dev("Lian Li UNI FAN SL Wireless","Lian Li Wireless: 01:02:03:04:05:06",{{"Direct",PL},{"Rainbow Wave",0}},120);
+  Dev* strip = new Dev("Strip","HID: /dev/3",{{"Direct",PL},{"Static",MS}},30);
+  auto* dm=DetectionManager::get(); dm->list={kb,ram,flash,lian,strip};
+  expect(TrapShackSync::Handles(kb) && TrapShackSync::Handles(ram),"keyboard and RAM are streamable");
+  expect(!TrapShackSync::Handles(flash),"never streams to a flash-saving mode");
+  expect(!TrapShackSync::Handles(lian),"Lian Li wireless keeps its hardware effect");
+  // pure maths: same moment -> same colour on every device for colour cycle/breathing
+  TrapShackLightingState st; st.effect=EFFECT_SPECTRUM; st.speed=50; st.brightness=100;
+  expect(TrapShackSync::LedColor(st,3.3,0,0,0)==TrapShackSync::LedColor(st,3.3,4,17,0.7f),"colour cycle identical across devices");
+  st.effect=EFFECT_BREATHING; double P=7.0+(1.6-7.0)*0.5;
+  expect(TrapShackSync::LedColor(st,1.0,0,0,0)==TrapShackSync::LedColor(st,1.0+P,2,5,0.3f),"breathing loops and is in phase");
+  st.effect=EFFECT_RAINBOW; expect(TrapShackSync::LedColor(st,1.0,0,0,0.0f)!=TrapShackSync::LedColor(st,1.0,0,1,0.5f),"rainbow varies across LEDs");
+  auto& sm=*ResourceManager::get()->GetSettingsManager();
+  TrapShackSync::Start();
+  double c0=cpu(); std::this_thread::sleep_for(1500ms); double idle=cpu()-c0;
+  expect(kb->led_writes==0,"nothing streamed while sync is off"); printf("  idle cpu %.4fs over 1.5s\n",idle); expect(idle<0.01,"zero CPU when off");
+  TrapShackSync::Config cfg; cfg.enabled=true; cfg.state.effect=EFFECT_RAINBOW; cfg.excluded={TrapShackLighting::ControllerKey(strip)};
+  sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  c0=cpu(); std::this_thread::sleep_for(2000ms); double busy=cpu()-c0;
+  printf("  kb writes=%d ram writes=%d strip=%d busy cpu=%.3fs/2s\n",(int)kb->led_writes,(int)ram->led_writes,(int)strip->led_writes,busy);
+  expect(kb->GetActiveMode()==0 && ram->GetActiveMode()==0,"streamed devices switched to Direct");
+  expect(kb->led_writes>=30 && kb->led_writes<=45,"keyboard ~20 fps");
+  expect(ram->led_writes>=15 && ram->led_writes<=26,"SMBus RAM ~10 fps");
+  expect(strip->led_writes==0 && strip->GetActiveMode()==1,"excluded device untouched");
+  expect(lian->led_writes==0 && flash->led_writes==0,"non-streamable devices untouched");
+  // heal: something switches the keyboard away
+  kb->SetActiveMode(1); std::this_thread::sleep_for(200ms); expect(kb->GetActiveMode()==0,"engine heals mode changes");
+  // device list cleared mid-stream then deleted: must not crash
+  { dm->m.lock(); dm->list.clear(); dm->m.unlock(); dm->Signal(DETECTIONMANAGER_UPDATE_REASON_RGBCONTROLLER_LIST_CLEARED); delete ram; }
+  std::this_thread::sleep_for(300ms); int k1=kb->led_writes; std::this_thread::sleep_for(300ms); expect(kb->led_writes==k1,"cleared list stops streaming safely");
+  dm->m.lock(); dm->list={kb,flash,lian,strip}; dm->m.unlock(); dm->Signal(DETECTIONMANAGER_UPDATE_REASON_DETECTION_COMPLETE);
+  std::this_thread::sleep_for(300ms); expect(kb->led_writes>k1,"resumes after re-detection");
+  // static effect -> engine stops completely
+  cfg.state.effect=EFFECT_STATIC; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(100ms); int k2=kb->led_writes; c0=cpu(); std::this_thread::sleep_for(1500ms);
+  expect(kb->led_writes==k2,"static effect: engine stops"); expect(cpu()-c0<0.01,"zero CPU after stopping");
+  // sync off with animated effect
+  cfg.state.effect=EFFECT_COMET; cfg.enabled=false; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(500ms); expect(kb->led_writes==k2,"sync off: engine idle");
+  printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

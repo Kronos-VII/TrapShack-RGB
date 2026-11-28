@@ -1,0 +1,436 @@
+/*---------------------------------------------------------*\
+| TrapShackSettingsPage.cpp                                 |
+|                                                           |
+|   Appearance, startup / background service, devices,      |
+|   advanced tools and about                                |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackSettingsPage.h"
+#include "TrapShackTheme.h"
+#include "TrapShackWidgets.h"
+#include "TrapShackWindow.h"
+#include "TrapShackLightingPage.h"
+
+#include <QColorDialog>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QShowEvent>
+#include <QStyle>
+#include <QVBoxLayout>
+
+#include <functional>
+
+TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : QWidget(parent_window)
+{
+    window = parent_window;
+
+    QVBoxLayout* body = TrapShackUi::MakeScrollPage(this);
+
+    TrapShackUi::MakePageHeader(body, "Settings", "Make TrapShack RGB yours. Everything here is saved straight away.");
+
+    body->addWidget(BuildAppearanceCard());
+    body->addWidget(BuildStartupCard());
+    body->addWidget(BuildEffectsCard());
+    body->addWidget(BuildDevicesCard());
+    body->addWidget(BuildAboutCard());
+    body->addStretch(1);
+
+    connect(window, &TrapShackWindow::ServiceStateChanged, this, &TrapShackSettingsPage::RefreshServiceRow);
+    connect(window, &TrapShackWindow::DevicesChanged,      this, &TrapShackSettingsPage::RefreshServiceRow);
+    connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackSettingsPage::RefreshAccentSwatches);
+
+    RefreshAccentSwatches();
+    RefreshServiceRow();
+}
+
+void TrapShackSettingsPage::showEvent(QShowEvent* event)
+{
+    /*-----------------------------------------------------*\
+    | Only ask Windows about the service when the page is   |
+    | actually looked at                                    |
+    \*-----------------------------------------------------*/
+    RefreshServiceRow();
+
+    login_toggle->blockSignals(true);
+    login_toggle->setChecked(window->LaunchAtLogin());
+    login_toggle->blockSignals(false);
+
+    QWidget::showEvent(event);
+}
+
+QWidget* TrapShackSettingsPage::MakeSettingRow(const QString& title, const QString& description, QWidget* control)
+{
+    QWidget*        row     = new QWidget(this);
+    QHBoxLayout*    layout  = new QHBoxLayout(row);
+    QVBoxLayout*    texts   = new QVBoxLayout();
+
+    layout->setContentsMargins(0, 12, 0, 12);
+    layout->setSpacing(24);
+    texts->setSpacing(3);
+
+    QLabel* title_label = TrapShackUi::MakeLabel(title, "CardTitle", row);
+    texts->addWidget(title_label);
+
+    if(!description.isEmpty())
+    {
+        QLabel* description_label = TrapShackUi::MakeLabel(description, "CardText", row);
+        description_label->setWordWrap(true);
+        texts->addWidget(description_label);
+    }
+
+    layout->addLayout(texts, 1);
+
+    if(control != nullptr)
+    {
+        control->setParent(row);
+        layout->addWidget(control, 0, Qt::AlignVCenter);
+    }
+
+    return(row);
+}
+
+/*---------------------------------------------------------*\
+| Effects                                                   |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildEffectsCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 16);
+    layout->setSpacing(0);
+
+    layout->addWidget(TrapShackUi::MakeSectionLabel("Effects", card));
+    layout->addSpacing(4);
+
+    sync_toggle = new TrapShackToggle();
+    sync_toggle->setChecked(window->LightingPage()->SyncEnabled());
+
+    connect(sync_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        window->LightingPage()->SetSyncEnabled(checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Sync effects across all devices",
+        "Keeps moving effects like Rainbow and Breathing in step on every device, whatever the brand. "
+        "Uses a little CPU while a moving effect is on, and nothing otherwise. "
+        "Lian Li wireless devices keep their own timing.", sync_toggle));
+
+    return(card);
+}
+
+/*---------------------------------------------------------*\
+| Appearance                                                |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildAppearanceCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 22);
+    layout->setSpacing(6);
+
+    layout->addWidget(TrapShackUi::MakeSectionLabel("Appearance", card));
+
+    layout->addWidget(MakeSettingRow("Accent colour",
+        "Colours the whole app. Black and red is the TrapShack default.", nullptr));
+
+    QHBoxLayout* swatch_row = new QHBoxLayout();
+    swatch_row->setSpacing(4);
+
+    for(const TrapShackAccentPreset& preset : TrapShackTheme::Presets())
+    {
+        TrapShackSwatch* swatch = new TrapShackSwatch(preset.color, preset.name, 28, card);
+        QColor           color  = preset.color;
+
+        connect(swatch, &QAbstractButton::clicked, this, [color]()
+        {
+            TrapShackTheme::Get()->SetAccent(color);
+        });
+
+        accent_swatches.append(swatch);
+        swatch_row->addWidget(swatch);
+    }
+
+    swatch_row->addSpacing(12);
+
+    QPushButton* custom = new QPushButton("Custom...", card);
+    QPushButton* reset  = new QPushButton("Reset", card);
+
+    custom->setCursor(Qt::PointingHandCursor);
+    reset->setCursor(Qt::PointingHandCursor);
+    TrapShackUi::SetVariant(reset, "ghost");
+
+    connect(custom, &QPushButton::clicked, this, [this]()
+    {
+        QColor chosen = QColorDialog::getColor(TrapShackTheme::Get()->Accent(), this, "Pick an accent colour");
+
+        if(chosen.isValid())
+        {
+            TrapShackTheme::Get()->SetAccent(chosen);
+        }
+    });
+
+    connect(reset, &QPushButton::clicked, this, []()
+    {
+        TrapShackTheme::Get()->SetAccent(TrapShackTheme::DefaultAccent());
+    });
+
+    swatch_row->addWidget(custom);
+    swatch_row->addWidget(reset);
+    swatch_row->addStretch(1);
+
+    layout->addLayout(swatch_row);
+
+    return(card);
+}
+
+void TrapShackSettingsPage::RefreshAccentSwatches()
+{
+    QColor accent = TrapShackTheme::Get()->Accent();
+
+    for(TrapShackSwatch* swatch : accent_swatches)
+    {
+        swatch->setChecked(swatch->SwatchColor().rgb() == accent.rgb());
+    }
+}
+
+/*---------------------------------------------------------*\
+| Startup & background                                      |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildStartupCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 16);
+    layout->setSpacing(0);
+
+    layout->addWidget(TrapShackUi::MakeSectionLabel("Startup & background", card));
+    layout->addSpacing(4);
+
+    /*-----------------------------------------------------*\
+    | Background service                                    |
+    \*-----------------------------------------------------*/
+    service_toggle = new TrapShackToggle();
+
+    QWidget* service_row = MakeSettingRow("Restore lighting at startup",
+        "Runs a tiny background service that puts your lighting back when the PC starts and after sleep, "
+        "without opening the app. It also unlocks motherboard and RAM lighting. Windows will ask for permission once.",
+        service_toggle);
+
+    layout->addWidget(service_row);
+
+    QHBoxLayout* status_row = new QHBoxLayout();
+    status_row->setContentsMargins(0, 0, 0, 10);
+    status_row->setSpacing(8);
+
+    service_dot = new QLabel(card);
+    service_dot->setObjectName("StatusDot");
+    service_dot->setFixedSize(8, 8);
+
+    service_status = TrapShackUi::MakeLabel("", "Hint", card);
+
+    status_row->addWidget(service_dot, 0, Qt::AlignVCenter);
+    status_row->addWidget(service_status, 1);
+    layout->addLayout(status_row);
+
+    connect(service_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        if(checked != window->ServiceInstalled())
+        {
+            service_toggle->setEnabled(false);
+            service_status->setText(checked ? "Waiting for Windows permission to install the service..."
+                                            : "Waiting for Windows permission to remove the service...");
+            window->SetServiceEnabled(checked);
+        }
+    });
+
+    if(!window->ServiceSupported())
+    {
+        service_row->setVisible(false);
+        service_dot->setVisible(false);
+        service_status->setVisible(false);
+    }
+    else
+    {
+        layout->addWidget(TrapShackUi::MakeDivider(card));
+    }
+
+    /*-----------------------------------------------------*\
+    | Open at sign-in                                       |
+    \*-----------------------------------------------------*/
+    login_toggle = new TrapShackToggle();
+    login_toggle->setChecked(window->LaunchAtLogin());
+
+    connect(login_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        window->SetLaunchAtLogin(checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Open TrapShack RGB when I sign in",
+        "Starts quietly in the tray. Not needed when the background service is on.", login_toggle));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    /*-----------------------------------------------------*\
+    | Tray                                                  |
+    \*-----------------------------------------------------*/
+    tray_toggle = new TrapShackToggle();
+    tray_toggle->setChecked(window->KeepInTray());
+
+    connect(tray_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        window->SetKeepInTray(checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Keep running in the tray when closed",
+        "The close button hides the window instead of exiting, so quick colours and profiles stay one click away.", tray_toggle));
+
+    return(card);
+}
+
+void TrapShackSettingsPage::RefreshServiceRow()
+{
+    if((service_toggle == nullptr) || !window->ServiceSupported())
+    {
+        return;
+    }
+
+    if(window->ServiceBusy())
+    {
+        service_toggle->setEnabled(false);
+        return;
+    }
+
+    bool        installed   = window->ServiceInstalled();
+    bool        connected   = window->IsServiceMode();
+    QString     state;
+    QString     text;
+
+    service_toggle->blockSignals(true);
+    service_toggle->setChecked(installed);
+    service_toggle->setEnabled(true);
+    service_toggle->blockSignals(false);
+
+    if(connected)
+    {
+        state   = "on";
+        text    = "Running. Your lighting is restored at startup and after sleep.";
+    }
+    else if(installed)
+    {
+        state   = "warn";
+        text    = "Installed but not running. It will start with Windows next time.";
+    }
+    else
+    {
+        state   = "off";
+        text    = "Off. Lighting is only restored while the app is open.";
+    }
+
+    service_dot->setProperty("state", state);
+    service_dot->style()->unpolish(service_dot);
+    service_dot->style()->polish(service_dot);
+    service_status->setText(text);
+}
+
+/*---------------------------------------------------------*\
+| Devices & advanced                                        |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildDevicesCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 16);
+    layout->setSpacing(0);
+
+    layout->addWidget(TrapShackUi::MakeSectionLabel("Devices & advanced", card));
+    layout->addSpacing(4);
+
+    auto make_button = [this](const QString& text, std::function<void()> action)
+    {
+        QPushButton* button = new QPushButton(text);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setMinimumWidth(150);
+        connect(button, &QPushButton::clicked, this, [action]() { action(); });
+        return(button);
+    };
+
+    layout->addWidget(MakeSettingRow("Rescan devices",
+        "Devices are found automatically when TrapShack RGB starts and when you plug them in. "
+        "Use this only if something you just connected did not show up.",
+        make_button("Rescan", [this]() { window->RescanDevices(); })));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    layout->addWidget(MakeSettingRow("Network and manual devices",
+        "Smart lights and LED controllers on your network or on a serial port (Philips Hue, Nanoleaf, WLED, E1.31 and more).",
+        make_button("Set up", [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES); })));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    layout->addWidget(MakeSettingRow("Supported device list",
+        "See every device family TrapShack RGB knows, and switch off any you never want it to touch.",
+        make_button("Open list", [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_SUPPORTED_DEVICES); })));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    layout->addWidget(MakeSettingRow("Engine settings",
+        "Detection, driver and logging options for troubleshooting. Most people never need these.",
+        make_button("Open", [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_ENGINE); })));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    layout->addWidget(MakeSettingRow("Log",
+        "What the engine is doing right now. Handy when a device is not behaving.",
+        make_button("View log", [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_LOG); })));
+
+    return(card);
+}
+
+/*---------------------------------------------------------*\
+| About                                                     |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildAboutCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QHBoxLayout*    layout  = new QHBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 22);
+    layout->setSpacing(18);
+
+    QLabel* logo = new QLabel(card);
+    logo->setFixedSize(72, 72);
+    logo->setPixmap(TrapShackUi::LoadLogo(72, devicePixelRatioF(), false));
+
+    QVBoxLayout* texts = new QVBoxLayout();
+    texts->setSpacing(4);
+
+    QLabel* name = new QLabel(card);
+    name->setTextFormat(Qt::RichText);
+    name->setText(TrapShackUi::WordmarkMarkup(22));
+
+    connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, name, [name](const QColor&)
+    {
+        name->setText(TrapShackUi::WordmarkMarkup(22));
+    });
+
+    QLabel* tagline = TrapShackUi::MakeLabel("One app for all your RGB.", "CardText", card);
+    QLabel* license = TrapShackUi::MakeLabel("Free software, licensed under the GNU General Public License v2 or later.", "Hint", card);
+
+    texts->addStretch(1);
+    texts->addWidget(name);
+    texts->addWidget(tagline);
+    texts->addWidget(license);
+    texts->addStretch(1);
+
+    layout->addWidget(logo);
+    layout->addLayout(texts, 1);
+
+    return(card);
+}

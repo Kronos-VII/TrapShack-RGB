@@ -1,0 +1,79 @@
+#-----------------------------------------------------------------------------#
+# TrapShack RGB - Upstream device sync                                        #
+#                                                                             #
+#   Once a month (or when you press "Run workflow"), pulls new device         #
+#   support from upstream OpenRGB, rebrands it, merges it, and opens a pull   #
+#   request with a report. The Windows build runs on that branch, so you can  #
+#   try the new installer before merging.                                     #
+#-----------------------------------------------------------------------------#
+name: Sync devices from upstream
+
+on:
+  schedule:
+    - cron: "17 9 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Merge upstream device support
+        id: sync
+        run: |
+          git config --global user.name  "TrapShack RGB bot"
+          git config --global user.email "actions@users.noreply.github.com"
+          set +e
+          python upstream/sync_upstream.py --apply
+          code=$?
+          set -e
+          if [ $code -gt 1 ]; then exit $code; fi
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open pull request
+        if: steps.sync.outputs.changed == 'true'
+        id: pr
+        uses: peter-evans/create-pull-request@v6
+        with:
+          branch: upstream-sync
+          delete-branch: true
+          commit-message: "Sync device support from upstream OpenRGB"
+          title: "New device support from upstream"
+          body-path: upstream/SYNC_REPORT.md
+          add-paths: |
+            Controllers/**
+            i2c_smbus/**
+            SPDAccessor/**
+            super_io/**
+            dmiinfo/**
+            pci_ids/**
+            KeyboardLayoutManager/**
+            hidapi_wrapper/**
+            serial_port/**
+            net_port/**
+            scsiapi/**
+            dependencies/**
+            upstream/UPSTREAM_COMMIT
+            upstream/SYNC_REPORT.md
+
+      - name: Build the pull request
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-windows.yml --ref upstream-sync

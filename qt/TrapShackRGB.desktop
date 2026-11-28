@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=TrapShackRGB
+Comment=Control RGB lighting
+Icon=TrapShackRGB
+StartupWMClass=trapshackrgb
+TryExec=trapshackrgb
+Exec=trapshackrgb
+Terminal=false
+Categories=Utility;

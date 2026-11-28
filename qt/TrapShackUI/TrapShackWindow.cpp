@@ -1,0 +1,1507 @@
+/*---------------------------------------------------------*\
+| TrapShackWindow.cpp                                       |
+|                                                           |
+|   Main window of TrapShack RGB                            |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackWindow.h"
+#include "TrapShackTheme.h"
+#include "TrapShackWidgets.h"
+#include "TrapShackLighting.h"
+#include "TrapShackLightingPage.h"
+#include "TrapShackSmokeTest.h"
+#include "TrapShackDevicesPage.h"
+#include "TrapShackProfilesPage.h"
+#include "TrapShackSettingsPage.h"
+
+#include "TrapShackRGBFont.h"
+#include "TrapShackRGBZoneInitializationDialog.h"
+#include "TrapShackRGBSettingsPage.h"
+#include "ManualDevicesSettingsPage.h"
+#include "TrapShackRGBSupportedDevicesPage.h"
+#include "TrapShackRGBLogConsolePage.h"
+
+#include "AutoStart.h"
+#include "JsonUtils.h"
+#include "LogManager.h"
+#include "ProfileManager.h"
+#include "ResourceManager.h"
+#include "SettingsManager.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QCloseEvent>
+#include <QDialog>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMenu>
+#include <QMessageBox>
+#include <QPainter>
+#include <QProcess>
+#include <QPushButton>
+#include <QScreen>
+#include <QSettings>
+#include <QStackedWidget>
+#include <QStyle>
+#include <QThread>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <cctype>
+#include <functional>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+#include "TrapShackService.h"
+#endif
+
+/*---------------------------------------------------------*\
+| Engine callbacks: always hop onto the interface thread    |
+\*---------------------------------------------------------*/
+static void TrapShackResourceManagerCallback(void* this_ptr, unsigned int update_reason)
+{
+    TrapShackWindow* window = (TrapShackWindow*)this_ptr;
+
+    switch(update_reason)
+    {
+        case RESOURCEMANAGER_UPDATE_REASON_DETECTION_STARTED:
+            QMetaObject::invokeMethod(window, "onDetectionStarted", Qt::QueuedConnection);
+            break;
+
+        case RESOURCEMANAGER_UPDATE_REASON_DETECTION_PROGRESS_CHANGED:
+            QMetaObject::invokeMethod(window, "onDetectionProgressUpdated", Qt::QueuedConnection);
+            break;
+
+        case RESOURCEMANAGER_UPDATE_REASON_DETECTION_COMPLETE:
+            QMetaObject::invokeMethod(window, "onDetectionEnded", Qt::QueuedConnection);
+            break;
+
+        case RESOURCEMANAGER_UPDATE_REASON_DEVICE_LIST_UPDATED:
+            /*---------------------------------------------*\
+            | Blocking so pages drop their controller       |
+            | pointers before old controllers are deleted   |
+            \*---------------------------------------------*/
+            if(QThread::currentThread() != qApp->thread())
+            {
+                QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::BlockingQueuedConnection);
+            }
+            else
+            {
+                QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::DirectConnection);
+            }
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void TrapShackProfileManagerCallback(void* this_ptr, unsigned int update_reason)
+{
+    TrapShackWindow* window = (TrapShackWindow*)this_ptr;
+
+    switch(update_reason)
+    {
+        case PROFILEMANAGER_UPDATE_REASON_PROFILE_LIST_UPDATED:
+        case PROFILEMANAGER_UPDATE_REASON_ACTIVE_PROFILE_CHANGED:
+            QMetaObject::invokeMethod(window, "onProfileListUpdated", Qt::QueuedConnection);
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void TrapShackLogManagerCallback(void* this_ptr, unsigned int update_reason, PLogMessage message)
+{
+    TrapShackWindow* window = (TrapShackWindow*)this_ptr;
+
+    if(update_reason == LOGMANAGER_UPDATE_REASON_SHOW_DIALOG)
+    {
+        QMetaObject::invokeMethod(window, "onShowDialogMessage", Qt::QueuedConnection, Q_ARG(QString, QString::fromStdString(message->text)));
+    }
+}
+
+/*---------------------------------------------------------*\
+| Single instance (Windows)                                 |
+\*---------------------------------------------------------*/
+#ifdef _WIN32
+static const wchar_t* MAIN_WINDOW_PROPERTY = L"TrapShackRGB.MainWindow";
+
+static UINT ActivateMessage()
+{
+    static UINT message = RegisterWindowMessageW(L"TrapShackRGB.Activate");
+    return(message);
+}
+
+static BOOL CALLBACK FindMainWindowProc(HWND hwnd, LPARAM lparam)
+{
+    if(GetPropW(hwnd, MAIN_WINDOW_PROPERTY) != NULL)
+    {
+        *((HWND*)lparam) = hwnd;
+        return(FALSE);
+    }
+
+    return(TRUE);
+}
+#endif
+
+bool TrapShackWindow::ActivateExistingInstance()
+{
+#ifdef _WIN32
+    static HANDLE instance_mutex = NULL;
+
+    instance_mutex = CreateMutexW(NULL, FALSE, L"Local\\TrapShackRGB.Interface");
+
+    if((instance_mutex != NULL) && (GetLastError() == ERROR_ALREADY_EXISTS))
+    {
+        HWND existing = NULL;
+
+        EnumWindows(FindMainWindowProc, (LPARAM)&existing);
+
+        if(existing != NULL)
+        {
+            DWORD process_id = 0;
+            GetWindowThreadProcessId(existing, &process_id);
+            AllowSetForegroundWindow(process_id);
+            PostMessageW(existing, ActivateMessage(), 0, 0);
+        }
+
+        return(true);
+    }
+#endif
+
+    return(false);
+}
+
+/*---------------------------------------------------------*\
+| Boot profile                                              |
+\*---------------------------------------------------------*/
+const char* TrapShackWindow::BootProfileName()
+{
+    return("TrapShack Startup Lighting");
+}
+
+bool TrapShackWindow::IsBootProfile(const std::string& name)
+{
+    std::string a = name;
+    std::string b = BootProfileName();
+
+    std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c){ return (char)std::tolower(c); });
+    std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c){ return (char)std::tolower(c); });
+
+    return(a == b);
+}
+
+/*---------------------------------------------------------*\
+| Construction                                              |
+\*---------------------------------------------------------*/
+TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
+{
+    setObjectName("TrapShackWindow");
+    setWindowTitle("TrapShack RGB");
+
+    QIcon window_icon;
+    window_icon.addFile(":/images/logo_small.png");
+    window_icon.addFile(":/images/logo.png");
+    setWindowIcon(window_icon);
+
+    TrapShackTheme::Get()->ApplyToApplication();
+    connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackWindow::onAccentChanged);
+
+    RegisterSettingsSchemas();
+
+    boot_save_timer.setSingleShot(true);
+    boot_save_timer.setInterval(1200);
+    connect(&boot_save_timer, &QTimer::timeout, this, &TrapShackWindow::onBootSaveTimer);
+
+    BuildInterface();
+    BuildTray();
+
+    /*-----------------------------------------------------*\
+    | Engine callbacks                                      |
+    \*-----------------------------------------------------*/
+    ResourceManager::get()->RegisterResourceManagerCallback(TrapShackResourceManagerCallback, this);
+    ResourceManager::get()->GetProfileManager()->RegisterProfileManagerCallback(TrapShackProfileManagerCallback, this);
+    LogManager::get()->RegisterLogManagerCallback(TrapShackLogManagerCallback, this);
+
+    connect(qApp, &QCoreApplication::aboutToQuit, this, [this]()
+    {
+        if(!exiting)
+        {
+            exiting = true;
+
+            if(lighting_dirty || boot_save_timer.isActive())
+            {
+                boot_save_timer.stop();
+                SaveBootLightingNow();
+            }
+        }
+
+        TrapShackTheme::Settings()->setValue("window/geometry", saveGeometry());
+        TrapShackTheme::Settings()->sync();
+    });
+
+    /*-----------------------------------------------------*\
+    | Window size: remember the last one, otherwise pick a  |
+    | comfortable size centred on the screen                |
+    \*-----------------------------------------------------*/
+    setMinimumSize(860, 600);
+
+    QByteArray geometry = TrapShackTheme::Settings()->value("window/geometry").toByteArray();
+
+    if(geometry.isEmpty() || !restoreGeometry(geometry))
+    {
+        resize(1200, 790);
+
+        QScreen* screen = QGuiApplication::primaryScreen();
+
+        if(screen != nullptr)
+        {
+            QRect available = screen->availableGeometry();
+            int   width     = std::min(1200, available.width() - 40);
+            int   height    = std::min(790,  available.height() - 40);
+
+            resize(std::max(width, minimumWidth()), std::max(height, minimumHeight()));
+            move(available.center() - rect().center());
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | Initial state.  Detection may already be running (or  |
+    | finished) by the time the window exists.              |
+    \*-----------------------------------------------------*/
+    onDeviceListUpdated();
+    onProfileListUpdated();
+
+    unsigned int percent = ResourceManager::get()->GetDetectionPercent();
+
+    if(percent < 100)
+    {
+        onDetectionStarted();
+        onDetectionProgressUpdated();
+    }
+    else
+    {
+        onDetectionEnded();
+    }
+
+    ApplyWindowChrome();
+
+#ifdef _WIN32
+    SetPropW((HWND)winId(), MAIN_WINDOW_PROPERTY, (HANDLE)1);
+#endif
+
+    NavigateTo(PAGE_LIGHTING);
+}
+
+TrapShackWindow::~TrapShackWindow()
+{
+#ifdef _WIN32
+    RemovePropW((HWND)winId(), MAIN_WINDOW_PROPERTY);
+#endif
+
+    ResourceManager::get()->UnregisterResourceManagerCallback(TrapShackResourceManagerCallback, this);
+    ResourceManager::get()->GetProfileManager()->UnregisterProfileManagerCallback(TrapShackProfileManagerCallback, this);
+    LogManager::get()->UnregisterLogManagerCallback(TrapShackLogManagerCallback, this);
+}
+
+/*---------------------------------------------------------*\
+| Settings schemas used by the device pages                 |
+\*---------------------------------------------------------*/
+void TrapShackWindow::RegisterSettingsSchemas()
+{
+    SettingsManager* settings_manager = ResourceManager::get()->GetSettingsManager();
+
+    json ui_schema;
+
+    ui_schema["hex_format"]["title"]                = QT_TRANSLATE_NOOP("Settings", "Hex Format");
+    ui_schema["hex_format"]["type"]                 = "string";
+    ui_schema["hex_format"]["description"]          = QT_TRANSLATE_NOOP("Settings", "Select #BBGGRR or #RRGGBB format for hex display and input");
+    ui_schema["hex_format"]["enum"][0]              = "BGR";
+    ui_schema["hex_format"]["enum"][1]              = "RGB";
+    ui_schema["hex_format"]["order"]                = 0;
+
+    ui_schema["show_led_view"]["title"]             = QT_TRANSLATE_NOOP("Settings", "Show LED View by Default");
+    ui_schema["show_led_view"]["type"]              = "bool";
+    ui_schema["show_led_view"]["order"]             = 1;
+
+    ui_schema["numerical_labels"]["title"]          = QT_TRANSLATE_NOOP("Settings", "Numerical Labels");
+    ui_schema["numerical_labels"]["description"]    = QT_TRANSLATE_NOOP("Settings", "Display numerical labels for otherwise non-labeled LEDs in the LED view");
+    ui_schema["numerical_labels"]["type"]           = "bool";
+    ui_schema["numerical_labels"]["order"]          = 2;
+
+    ui_schema["disable_key_expansion"]["title"]     = QT_TRANSLATE_NOOP("Settings", "Disable Key Expansion");
+    ui_schema["disable_key_expansion"]["type"]      = "bool";
+    ui_schema["disable_key_expansion"]["order"]     = 3;
+
+    ui_schema["run_zone_checks"]["title"]           = QT_TRANSLATE_NOOP("Settings", "Run Zone Checks on Rescan");
+    ui_schema["run_zone_checks"]["type"]            = "bool";
+    ui_schema["run_zone_checks"]["order"]           = 4;
+
+    ui_schema["hide_empty_zones"]["title"]          = QT_TRANSLATE_NOOP("Settings", "Hide Empty Zones");
+    ui_schema["hide_empty_zones"]["type"]           = "bool";
+    ui_schema["hide_empty_zones"]["description"]    = QT_TRANSLATE_NOOP("Settings", "Hides empty zones from the device view");
+    ui_schema["hide_empty_zones"]["order"]          = 5;
+
+    /*-----------------------------------------------------*\
+    | Legacy keys kept so existing files still validate     |
+    \*-----------------------------------------------------*/
+    const char* hidden_keys[] = { "language", "minimize_on_close", "monochrome_tray_icon", "compact_tabs", "tabs_on_top" };
+
+    for(const char* key : hidden_keys)
+    {
+        ui_schema[key]["type"]      = (std::string(key) == "language") ? "string" : "bool";
+        ui_schema[key]["visible"]   = false;
+    }
+
+    settings_manager->RegisterSettingsSchemaComplete("UserInterface", QT_TRANSLATE_NOOP("Settings", "Device Pages"), ui_schema, 0, true, false);
+
+#if defined(_WIN32)
+    json drivers_schema;
+
+    drivers_schema["shared_smbus_access"]["title"]          = QT_TRANSLATE_NOOP("Settings", "Shared SMBus Access (restart required)");
+    drivers_schema["shared_smbus_access"]["type"]           = "bool";
+    drivers_schema["shared_smbus_access"]["default"]        = true;
+
+    drivers_schema["smbus_sleep_mode"]["title"]             = QT_TRANSLATE_NOOP("Settings", "SMBus Sleep Mode (restart required)");
+    drivers_schema["smbus_sleep_mode"]["type"]              = "integer";
+    drivers_schema["smbus_sleep_mode"]["enum"][0]           = 0;
+    drivers_schema["smbus_sleep_mode"]["enumNames"][0]      = "Always Busy";
+    drivers_schema["smbus_sleep_mode"]["enum"][1]           = 1;
+    drivers_schema["smbus_sleep_mode"]["enumNames"][1]      = "Short Busy";
+    drivers_schema["smbus_sleep_mode"]["enum"][2]           = 2;
+    drivers_schema["smbus_sleep_mode"]["enumNames"][2]      = "Always Sleep";
+    drivers_schema["smbus_sleep_mode"]["default"]           = 2;
+
+    settings_manager->RegisterSettingsSchema("Drivers", QT_TRANSLATE_NOOP("Settings", "Drivers"), drivers_schema);
+#endif
+}
+
+/*---------------------------------------------------------*\
+| Interface                                                 |
+\*---------------------------------------------------------*/
+void TrapShackWindow::BuildInterface()
+{
+    QWidget*        central = new QWidget(this);
+    QHBoxLayout*    layout  = new QHBoxLayout(central);
+
+    central->setObjectName("PageHost");
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+
+    layout->addWidget(BuildSidebar());
+
+    page_stack      = new QStackedWidget(central);
+    page_stack->setObjectName("PageStack");
+
+    lighting_page   = new TrapShackLightingPage(this);
+    devices_page    = new TrapShackDevicesPage(this);
+    profiles_page   = new TrapShackProfilesPage(this);
+    settings_page   = new TrapShackSettingsPage(this);
+
+    page_stack->addWidget(lighting_page);
+    page_stack->addWidget(devices_page);
+    page_stack->addWidget(profiles_page);
+    page_stack->addWidget(settings_page);
+
+    layout->addWidget(page_stack, 1);
+
+    setCentralWidget(central);
+}
+
+/*---------------------------------------------------------*\
+| Where a saved look's lighting-page state is kept          |
+\*---------------------------------------------------------*/
+static QString LookKey(const std::string& profile_name)
+{
+    return(QString("looks/%1").arg(QString::fromLatin1(QByteArray::fromStdString(profile_name).toHex())));
+}
+
+static QString BrandMarkup()
+{
+    return(TrapShackUi::WordmarkMarkup(17));
+}
+
+QWidget* TrapShackWindow::BuildSidebar()
+{
+    QFrame*         sidebar = new QFrame(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(sidebar);
+
+    sidebar->setObjectName("Sidebar");
+    sidebar->setFixedWidth(236);
+    layout->setContentsMargins(0, 22, 0, 18);
+    layout->setSpacing(4);
+
+    /*-----------------------------------------------------*\
+    | Brand                                                 |
+    \*-----------------------------------------------------*/
+    QWidget*        brand        = new QWidget(sidebar);
+    QHBoxLayout*    brand_layout = new QHBoxLayout(brand);
+    QLabel*         logo         = new QLabel(brand);
+    QLabel*         wordmark     = new QLabel(brand);
+
+    brand_layout->setContentsMargins(20, 0, 16, 0);
+    brand_layout->setSpacing(10);
+
+    logo->setFixedSize(36, 36);
+    logo->setPixmap(TrapShackUi::LoadLogo(36, devicePixelRatioF(), false));
+
+    wordmark->setObjectName("Wordmark");
+    wordmark->setTextFormat(Qt::RichText);
+    wordmark->setText(BrandMarkup());
+
+    brand_layout->addWidget(logo);
+    brand_layout->addWidget(wordmark, 1);
+
+    layout->addWidget(brand);
+    layout->addSpacing(28);
+
+    /*-----------------------------------------------------*\
+    | Navigation                                            |
+    \*-----------------------------------------------------*/
+
+    nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Lighting", sidebar);
+    nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",  sidebar);
+    nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Profiles", sidebar);
+    nav_buttons[PAGE_SETTINGS] = new TrapShackNavButton(TrapShackRGBFont::options,            "Settings", sidebar);
+
+    for(int page = 0; page < PAGE_COUNT; page++)
+    {
+        layout->addWidget(nav_buttons[page]);
+        connect(nav_buttons[page], &QAbstractButton::clicked, this, [this, page]() { NavigateTo(page); });
+    }
+
+    layout->addStretch(1);
+
+    /*-----------------------------------------------------*\
+    | Status: is the background service keeping the look?   |
+    \*-----------------------------------------------------*/
+    QWidget*        status          = new QWidget(sidebar);
+    QHBoxLayout*    status_layout   = new QHBoxLayout(status);
+
+    status_layout->setContentsMargins(24, 0, 16, 0);
+    status_layout->setSpacing(10);
+
+    status_dot  = new QLabel(status);
+    status_dot->setObjectName("StatusDot");
+    status_dot->setFixedSize(8, 8);
+
+    status_text = new QLabel(status);
+    status_text->setObjectName("Hint");
+    status_text->setWordWrap(true);
+    status_text->setTextFormat(Qt::RichText);
+
+    status_layout->addWidget(status_dot, 0, Qt::AlignTop | Qt::AlignHCenter);
+    status_layout->addWidget(status_text, 1);
+
+    /*-----------------------------------------------------*\
+    | Keep the dot aligned with the first text line         |
+    \*-----------------------------------------------------*/
+    status_dot->setContentsMargins(0, 0, 0, 0);
+    status_layout->setAlignment(status_dot, Qt::AlignTop);
+    status->setContentsMargins(0, 0, 0, 0);
+
+    layout->addWidget(status);
+
+    return(sidebar);
+}
+
+void TrapShackWindow::UpdateSidebarStatus()
+{
+    if(status_dot == nullptr)
+    {
+        return;
+    }
+
+    std::size_t device_count = Controllers().size();
+    QString     state;
+    QString     title;
+    QString     detail;
+
+    if(IsServiceMode())
+    {
+        state   = "on";
+        title   = "Background service on";
+        detail  = "Your lighting comes back at startup";
+    }
+    else if(ServiceSupported() && ServiceInstalled())
+    {
+        state   = "warn";
+        title   = "Service not running";
+        detail  = "Restart the PC or turn it on in Settings";
+    }
+    else
+    {
+        state   = "off";
+        title   = "App mode";
+        detail  = "Turn on startup restore in Settings";
+    }
+
+    status_dot->setProperty("state", state);
+    status_dot->style()->unpolish(status_dot);
+    status_dot->style()->polish(status_dot);
+
+    status_text->setText(QString("<span style=\"color:#F3F3F6; font-size:12px; font-weight:600;\">%1</span><br>"
+                                 "<span style=\"color:#6E6E79; font-size:11px;\">%2 &middot; %3 device%4</span>")
+                         .arg(title, detail).arg(device_count).arg(device_count == 1 ? QString() : QString("s")));
+
+    nav_buttons[PAGE_DEVICES]->SetBadge(device_count > 0 ? QString::number(device_count) : QString());
+}
+
+void TrapShackWindow::NavigateTo(int page)
+{
+    if((page < 0) || (page >= PAGE_COUNT))
+    {
+        return;
+    }
+
+    page_stack->setCurrentIndex(page);
+    nav_buttons[page]->setChecked(true);
+}
+
+void TrapShackWindow::ApplyWindowChrome()
+{
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Dark native title bar (Windows 10 20H1+) and, on      |
+    | Windows 11, a caption that matches the sidebar        |
+    \*-----------------------------------------------------*/
+    HWND        hwnd        = (HWND)winId();
+    BOOL        dark        = TRUE;
+    COLORREF    caption     = RGB(0x0E, 0x0E, 0x11);
+    COLORREF    border      = RGB(0x26, 0x26, 0x2D);
+    COLORREF    text_color  = RGB(0xF3, 0xF3, 0xF6);
+
+    DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark,       sizeof(dark));
+    DwmSetWindowAttribute(hwnd, 35 /* DWMWA_CAPTION_COLOR */,           &caption,    sizeof(caption));
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */,            &border,     sizeof(border));
+    DwmSetWindowAttribute(hwnd, 36 /* DWMWA_TEXT_COLOR */,              &text_color, sizeof(text_color));
+#endif
+}
+
+void TrapShackWindow::onAccentChanged()
+{
+    QLabel* wordmark = findChild<QLabel*>("Wordmark");
+
+    if(wordmark != nullptr)
+    {
+        wordmark->setText(BrandMarkup());
+    }
+
+    const QWidgetList widgets = QApplication::allWidgets();
+
+    for(QWidget* widget : widgets)
+    {
+        widget->update();
+    }
+}
+
+/*---------------------------------------------------------*\
+| Tray                                                      |
+\*---------------------------------------------------------*/
+/*---------------------------------------------------------*\
+| Explicit QAction + connect works the same on every Qt     |
+| version (the functor addAction overloads moved in Qt 6)   |
+\*---------------------------------------------------------*/
+static QAction* AddMenuAction(QMenu* menu, const QIcon& icon, const QString& text, QObject* context, std::function<void()> handler)
+{
+    QAction* action = menu->addAction(icon, text);
+
+    QObject::connect(action, &QAction::triggered, context, [handler]() { handler(); });
+
+    return(action);
+}
+
+static QIcon SwatchIcon(const QColor& color)
+{
+    QPixmap pixmap(28, 28);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(QColor(255, 255, 255, 60), 1.5));
+    painter.setBrush(color);
+    painter.drawEllipse(QRectF(4.0, 4.0, 20.0, 20.0));
+
+    return(QIcon(pixmap));
+}
+
+void TrapShackWindow::BuildTray()
+{
+    tray_icon = new QSystemTrayIcon(this);
+    tray_icon->setIcon(QIcon(":/images/logo_small.png"));
+    tray_icon->setToolTip("TrapShack RGB");
+
+    tray_menu           = new QMenu(this);
+    tray_profiles_menu  = new QMenu("Profiles", tray_menu);
+
+    connect(tray_icon, &QSystemTrayIcon::activated, this, &TrapShackWindow::onTrayActivated);
+
+    UpdateTrayMenu();
+
+    tray_icon->setContextMenu(tray_menu);
+
+    UpdateTrayVisibility();
+}
+
+void TrapShackWindow::UpdateTrayMenu()
+{
+    if(tray_menu == nullptr)
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | Drop the old quick colour submenu before rebuilding   |
+    \*-----------------------------------------------------*/
+    const QList<QMenu*> submenus = tray_menu->findChildren<QMenu*>(QString(), Qt::FindDirectChildrenOnly);
+
+    for(QMenu* submenu : submenus)
+    {
+        if(submenu != tray_profiles_menu)
+        {
+            submenu->deleteLater();
+        }
+    }
+
+    tray_menu->clear();
+    tray_profiles_menu->clear();
+
+    AddMenuAction(tray_menu, QIcon(), "Open TrapShack RGB", this, [this]() { ShowFromTray(); });
+    tray_menu->addSeparator();
+
+    /*-----------------------------------------------------*\
+    | Profiles                                              |
+    \*-----------------------------------------------------*/
+    std::vector<std::string> profiles = UserProfiles();
+
+    for(const std::string& profile : profiles)
+    {
+        AddMenuAction(tray_profiles_menu, QIcon(), QString::fromStdString(profile), this, [this, profile]() { ApplyProfile(profile); });
+    }
+
+    if(profiles.empty())
+    {
+        QAction* none = tray_profiles_menu->addAction("No saved profiles yet");
+        none->setEnabled(false);
+    }
+
+    tray_menu->addMenu(tray_profiles_menu);
+
+    /*-----------------------------------------------------*\
+    | Quick colours                                         |
+    \*-----------------------------------------------------*/
+    QMenu* colors_menu = tray_menu->addMenu("Quick colours");
+
+    struct QuickColor { const char* name; QColor color; };
+
+    const QuickColor quick_colors[] =
+    {
+        { "TrapShack Red",  QColor(0xE3, 0x17, 0x1E) },
+        { "Orange",         QColor(0xFF, 0x6A, 0x00) },
+        { "Yellow",         QColor(0xFF, 0xD0, 0x00) },
+        { "Green",          QColor(0x00, 0xE0, 0x4A) },
+        { "Cyan",           QColor(0x00, 0xD5, 0xFF) },
+        { "Blue",           QColor(0x00, 0x4C, 0xFF) },
+        { "Purple",         QColor(0x8B, 0x2C, 0xFF) },
+        { "Pink",           QColor(0xFF, 0x2D, 0xA6) },
+        { "White",          QColor(0xFF, 0xFF, 0xFF) },
+    };
+
+    for(const QuickColor& quick : quick_colors)
+    {
+        QColor color = quick.color;
+        AddMenuAction(colors_menu, SwatchIcon(color), quick.name, this, [this, color]() { lighting_page->ApplyQuickColor(color); });
+    }
+
+    AddMenuAction(tray_menu, QIcon(), "Rainbow", this, [this]() { lighting_page->ApplyEffectId(EFFECT_RAINBOW); });
+    AddMenuAction(tray_menu, QIcon(), "Lights off", this, [this]() { lighting_page->ApplyEffectId(EFFECT_OFF); });
+
+    tray_menu->addSeparator();
+    AddMenuAction(tray_menu, QIcon(), "Exit", this, [this]() { ExitApplication(); });
+}
+
+void TrapShackWindow::UpdateTrayVisibility()
+{
+    if(tray_icon == nullptr)
+    {
+        return;
+    }
+
+    if(KeepInTray() || started_minimized)
+    {
+        tray_icon->show();
+    }
+    else
+    {
+        tray_icon->hide();
+    }
+}
+
+void TrapShackWindow::onTrayActivated(QSystemTrayIcon::ActivationReason reason)
+{
+    if((reason == QSystemTrayIcon::Trigger) || (reason == QSystemTrayIcon::DoubleClick))
+    {
+        if(isVisible() && !isMinimized())
+        {
+            hide();
+            TrimMemory();
+        }
+        else
+        {
+            ShowFromTray();
+        }
+    }
+}
+
+void TrapShackWindow::ShowFromTray()
+{
+    show();
+
+    if(isMinimized())
+    {
+        showNormal();
+    }
+
+    raise();
+    activateWindow();
+}
+
+void TrapShackWindow::StartMinimized()
+{
+    started_minimized = true;
+    UpdateTrayVisibility();
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Windows only delivers power (sleep/resume) messages   |
+    | to windows that have been shown once                  |
+    \*-----------------------------------------------------*/
+    showMinimized();
+#endif
+
+    hide();
+
+    QTimer::singleShot(4000, this, [this]() { TrimMemory(); });
+}
+
+void TrapShackWindow::TrimMemory()
+{
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Hand unused memory back to Windows while hidden       |
+    \*-----------------------------------------------------*/
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+#endif
+}
+
+bool TrapShackWindow::nativeEvent(const QByteArray& event_type, void* message, TrapShackNativeResult* result)
+{
+#ifdef _WIN32
+    if(event_type == "windows_generic_MSG")
+    {
+        MSG* msg = (MSG*)message;
+
+        if(msg->message == ActivateMessage())
+        {
+            ShowFromTray();
+
+            if(result != nullptr)
+            {
+                *result = 0;
+            }
+
+            return(true);
+        }
+    }
+#endif
+
+    return(QMainWindow::nativeEvent(event_type, message, result));
+}
+
+/*---------------------------------------------------------*\
+| Closing                                                   |
+\*---------------------------------------------------------*/
+void TrapShackWindow::ExitApplication()
+{
+    exiting = true;
+    close();
+}
+
+void TrapShackWindow::closeEvent(QCloseEvent* event)
+{
+    if(!exiting && KeepInTray() && event->spontaneous())
+    {
+        hide();
+        event->ignore();
+        TrimMemory();
+        return;
+    }
+
+    exiting = true;
+
+    if(lighting_dirty || boot_save_timer.isActive())
+    {
+        boot_save_timer.stop();
+        SaveBootLightingNow();
+    }
+
+    TrapShackTheme::Settings()->setValue("window/geometry", saveGeometry());
+    TrapShackTheme::Settings()->sync();
+
+    /*-----------------------------------------------------*\
+    | Never tear down halfway through talking to hardware   |
+    \*-----------------------------------------------------*/
+    ResourceManager::get()->WaitForDetection();
+    ResourceManager::get()->UnregisterResourceManagerCallback(TrapShackResourceManagerCallback, this);
+
+    if(tray_icon != nullptr)
+    {
+        tray_icon->hide();
+    }
+
+    event->accept();
+    QApplication::quit();
+}
+
+void TrapShackWindow::changeEvent(QEvent* event)
+{
+    QMainWindow::changeEvent(event);
+
+    if((event->type() == QEvent::WindowStateChange) && isMinimized())
+    {
+        QTimer::singleShot(1500, this, [this]()
+        {
+            if(isMinimized() || !isVisible())
+            {
+                TrimMemory();
+            }
+        });
+    }
+}
+
+/*---------------------------------------------------------*\
+| Sleep / resume when no background service is installed  |
+\*---------------------------------------------------------*/
+void TrapShackWindow::OnSuspend()
+{
+    if(!IsServiceMode())
+    {
+        ResourceManager::get()->GetProfileManager()->LoadAutoProfileSuspend();
+    }
+}
+
+void TrapShackWindow::OnResume()
+{
+    if(IsServiceMode())
+    {
+        return;
+    }
+
+    QTimer::singleShot(3000, this, []()
+    {
+        ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+        if(!profile_manager->LoadAutoProfileResume())
+        {
+            profile_manager->LoadAutoProfileOpen();
+        }
+    });
+}
+
+/*---------------------------------------------------------*\
+| Engine events                                             |
+\*---------------------------------------------------------*/
+void TrapShackWindow::onDeviceListUpdated()
+{
+    emit DevicesChanged();
+    UpdateSidebarStatus();
+}
+
+void TrapShackWindow::onDetectionStarted()
+{
+    detecting = true;
+    emit DetectionStateChanged(true, (int)ResourceManager::get()->GetDetectionPercent(), QString::fromStdString(ResourceManager::get()->GetDetectionString()));
+}
+
+void TrapShackWindow::onDetectionProgressUpdated()
+{
+    unsigned int percent = ResourceManager::get()->GetDetectionPercent();
+
+    detecting = (percent < 100);
+
+    emit DetectionStateChanged(detecting, (int)percent, QString::fromStdString(ResourceManager::get()->GetDetectionString()));
+}
+
+void TrapShackWindow::onDetectionEnded()
+{
+    detecting = false;
+
+    emit DetectionStateChanged(false, 100, QString());
+    emit DevicesChanged();
+
+    UpdateSidebarStatus();
+
+    /*-----------------------------------------------------*\
+    | Ask for LED counts on addressable headers that have   |
+    | not been set up yet                                   |
+    \*-----------------------------------------------------*/
+    if(!TrapShackSmokeTest::Enabled())
+    {
+        TrapShackRGBZoneInitializationDialog::RunChecks(this);
+    }
+
+    /*-----------------------------------------------------*\
+    | Without the service, the app restores the boot look   |
+    | itself the first time it finds the devices            |
+    \*-----------------------------------------------------*/
+    if(first_detection)
+    {
+        first_detection = false;
+
+        if(!IsServiceMode())
+        {
+            ResourceManager::get()->GetProfileManager()->LoadAutoProfileOpen();
+        }
+    }
+}
+
+void TrapShackWindow::onProfileListUpdated()
+{
+    emit ProfilesChanged();
+    UpdateTrayMenu();
+}
+
+void TrapShackWindow::onShowDialogMessage(QString message)
+{
+    /*-----------------------------------------------------*\
+    | Automated runs must never stop on a message box       |
+    \*-----------------------------------------------------*/
+    if(TrapShackSmokeTest::Enabled())
+    {
+        LOG_INFO("[Smoke test] Dialog suppressed: %s", message.toStdString().c_str());
+        return;
+    }
+
+    std::size_t         hash                = std::hash<std::string>{}(message.toStdString());
+    SettingsManager*    settings_manager    = ResourceManager::get()->GetSettingsManager();
+    json                log_settings        = settings_manager->GetSettings("LogManager");
+
+    if(log_settings.contains("dialog_no_show_hashes"))
+    {
+        for(unsigned int list_idx = 0; list_idx < log_settings["dialog_no_show_hashes"].size(); list_idx++)
+        {
+            if(log_settings["dialog_no_show_hashes"][list_idx] == hash)
+            {
+                return;
+            }
+        }
+    }
+
+    QMessageBox box(this);
+    box.setWindowTitle("TrapShack RGB");
+    box.setTextFormat(Qt::RichText);
+    box.setText(message);
+    box.setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextBrowserInteraction);
+
+    QCheckBox* dont_show = new QCheckBox("Don't show this again", &box);
+    box.setCheckBox(dont_show);
+
+    box.exec();
+
+    if(dont_show->isChecked())
+    {
+        log_settings["dialog_no_show_hashes"].push_back(hash);
+        settings_manager->SetSettings("LogManager", log_settings);
+        settings_manager->SaveSettings();
+    }
+}
+
+/*---------------------------------------------------------*\
+| Shared state                                              |
+\*---------------------------------------------------------*/
+std::vector<RGBController*> TrapShackWindow::Controllers()
+{
+    std::vector<RGBController*> visible;
+    std::vector<RGBController*> all = ResourceManager::get()->GetRGBControllers();
+
+    for(RGBController* controller : all)
+    {
+        if((controller != nullptr) && !controller->GetHidden())
+        {
+            visible.push_back(controller);
+        }
+    }
+
+    return(visible);
+}
+
+bool TrapShackWindow::IsServiceMode()
+{
+    return(ResourceManager::get()->IsLocalClient());
+}
+
+bool TrapShackWindow::IsDetecting()
+{
+    return(detecting);
+}
+
+/*---------------------------------------------------------*\
+| Boot lighting                                             |
+|                                                           |
+|   Whatever you apply last is saved to a hidden profile    |
+|   and set as the startup + resume profile, so the PC      |
+|   comes back to it without the app being open.            |
+\*---------------------------------------------------------*/
+void TrapShackWindow::ScheduleBootSave()
+{
+    lighting_dirty = true;
+    boot_save_timer.start();
+}
+
+void TrapShackWindow::MarkLightingDirty()
+{
+    lighting_dirty = true;
+}
+
+void TrapShackWindow::onBootSaveTimer()
+{
+    SaveBootLightingNow();
+}
+
+void TrapShackWindow::SaveBootLightingNow()
+{
+    if(ResourceManager::get()->GetRGBControllers().empty())
+    {
+        return;
+    }
+
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(profile_manager == nullptr)
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | A saved profile without devices would never pick up   |
+    | devices again, so start that one fresh                |
+    \*-----------------------------------------------------*/
+    json existing = profile_manager->ReadProfileJSON(BootProfileName());
+
+    if(!existing.empty() && (!existing.contains("controllers") || existing["controllers"].empty()))
+    {
+        profile_manager->DeleteProfile(BootProfileName());
+    }
+
+    profile_manager->SaveProfile(BootProfileName());
+
+    SetStartupProfile(BootProfileName());
+
+    lighting_dirty = false;
+
+    emit BootLightingSaved();
+}
+
+void TrapShackWindow::SetStartupProfile(const std::string& name)
+{
+    SettingsManager*    settings_manager    = ResourceManager::get()->GetSettingsManager();
+    json                settings            = settings_manager->GetSettings("ProfileManager");
+    bool                changed             = false;
+
+    auto set_entry = [&](const char* key, bool enabled)
+    {
+        std::string current_name    = "";
+        bool        current_enabled = false;
+
+        if(settings.contains(key))
+        {
+            current_name    = JsonUtils::JsonGetString(settings[key], "name");
+            current_enabled = JsonUtils::JsonGetBool(settings[key], "enabled");
+        }
+
+        if((current_name != name) || (current_enabled != enabled))
+        {
+            settings[key]["name"]       = name;
+            settings[key]["enabled"]    = enabled;
+            changed                     = true;
+        }
+    };
+
+    set_entry("service_startup_profile", true);
+    set_entry("resume_profile",          true);
+    set_entry("open_profile",            !IsServiceMode());
+
+    if(changed)
+    {
+        settings_manager->SetSettings("ProfileManager", settings);
+        settings_manager->SaveSettings();
+    }
+}
+
+std::string TrapShackWindow::StartupProfile()
+{
+    json settings = ResourceManager::get()->GetSettingsManager()->GetSettings("ProfileManager");
+
+    if(settings.contains("service_startup_profile") && JsonUtils::JsonGetBool(settings["service_startup_profile"], "enabled"))
+    {
+        return(JsonUtils::JsonGetString(settings["service_startup_profile"], "name"));
+    }
+
+    return("");
+}
+
+/*---------------------------------------------------------*\
+| Profiles                                                  |
+\*---------------------------------------------------------*/
+std::vector<std::string> TrapShackWindow::UserProfiles()
+{
+    std::vector<std::string>    profiles;
+    ProfileManager*             profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(profile_manager == nullptr)
+    {
+        return(profiles);
+    }
+
+    std::vector<std::string> all = profile_manager->GetProfileList();
+
+    for(const std::string& profile : all)
+    {
+        if(!IsBootProfile(profile))
+        {
+            profiles.push_back(profile);
+        }
+    }
+
+    std::sort(profiles.begin(), profiles.end(), [](const std::string& a, const std::string& b)
+    {
+        return(QString::fromStdString(a).compare(QString::fromStdString(b), Qt::CaseInsensitive) < 0);
+    });
+
+    return(profiles);
+}
+
+std::string TrapShackWindow::ActiveProfile()
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    return((profile_manager != nullptr) ? profile_manager->GetActiveProfile() : std::string());
+}
+
+void TrapShackWindow::ApplyProfile(const std::string& name)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if((profile_manager == nullptr) || name.empty())
+    {
+        return;
+    }
+
+    boot_save_timer.stop();
+    lighting_dirty = false;
+
+    /*-----------------------------------------------------*\
+    | A look saved with a synced effect brings the sync     |
+    | engine back; anything else must not be drawn over, so |
+    | the engine lets go before the profile loads           |
+    \*-----------------------------------------------------*/
+    QVariant    stored = TrapShackTheme::Settings()->value(LookKey(name));
+    QVariantMap look   = stored.toMap();
+    bool        synced = !look.isEmpty() && lighting_page->LookIsSynced(look);
+
+    if(!synced)
+    {
+        lighting_page->ReleaseSync();
+    }
+
+    profile_manager->LoadProfile(name);
+
+    if(!look.isEmpty())
+    {
+        lighting_page->RestoreLook(look);
+    }
+
+    SetStartupProfile(name);
+
+    emit ProfilesChanged();
+    emit BootLightingSaved();
+}
+
+bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+{
+    QString name = QString::fromStdString(raw_name).trimmed();
+
+    if(name.isEmpty())
+    {
+        if(error) *error = "Give your look a name first.";
+        return(false);
+    }
+
+    if(name.length() > 48)
+    {
+        if(error) *error = "Keep the name under 48 characters.";
+        return(false);
+    }
+
+    if(IsBootProfile(name.toStdString()))
+    {
+        if(error) *error = "That name is reserved, pick another one.";
+        return(false);
+    }
+
+    if(ResourceManager::get()->GetRGBControllers().empty())
+    {
+        if(error) *error = "No devices found yet, so there is nothing to save.";
+        return(false);
+    }
+
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if((profile_manager == nullptr) || !profile_manager->SaveProfile(name.toStdString()))
+    {
+        if(error) *error = "The profile could not be saved.";
+        return(false);
+    }
+
+    TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), lighting_page->ExportLook());
+    TrapShackTheme::Settings()->sync();
+
+    return(true);
+}
+
+void TrapShackWindow::DeleteProfile(const std::string& name)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(profile_manager == nullptr)
+    {
+        return;
+    }
+
+    bool was_startup = (StartupProfile() == name);
+
+    profile_manager->DeleteProfile(name);
+    TrapShackTheme::Settings()->remove(LookKey(name));
+
+    /*-----------------------------------------------------*\
+    | Keep startup pointing at something that exists        |
+    \*-----------------------------------------------------*/
+    if(was_startup)
+    {
+        SaveBootLightingNow();
+    }
+}
+
+/*---------------------------------------------------------*\
+| Background service                                        |
+\*---------------------------------------------------------*/
+bool TrapShackWindow::ServiceSupported()
+{
+#ifdef _WIN32
+    return(true);
+#else
+    return(false);
+#endif
+}
+
+bool TrapShackWindow::ServiceInstalled()
+{
+#ifdef _WIN32
+    return(TrapShackService::IsInstalled());
+#else
+    return(false);
+#endif
+}
+
+bool TrapShackWindow::ServiceBusy()
+{
+    return(service_busy);
+}
+
+void TrapShackWindow::SetServiceEnabled(bool enabled)
+{
+#ifdef _WIN32
+    if(service_busy)
+    {
+        return;
+    }
+
+    service_busy = true;
+    emit ServiceStateChanged();
+
+    /*-----------------------------------------------------*\
+    | Make sure the newest look goes along with the switch  |
+    \*-----------------------------------------------------*/
+    boot_save_timer.stop();
+    SaveBootLightingNow();
+
+    std::thread worker([this, enabled]()
+    {
+        int result = TrapShackService::RunElevated(enabled ? L"--service-install-nostart" : L"--service-uninstall");
+
+        QMetaObject::invokeMethod(this, [this, enabled, result]()
+        {
+            service_busy = false;
+
+            if(result == 0)
+            {
+                /*-----------------------------------------*\
+                | Hand the hardware over: this window       |
+                | closes, the service starts, and the app   |
+                | reopens connected to it (or on its own    |
+                | when the service was removed)             |
+                \*-----------------------------------------*/
+                RestartApplication(enabled);
+            }
+            else
+            {
+                if(result != -1)
+                {
+                    QMessageBox::warning(this, "TrapShack RGB",
+                        QString("Windows did not allow the background service to be %1 (error %2).")
+                        .arg(enabled ? "installed" : "removed").arg(result));
+                }
+
+                emit ServiceStateChanged();
+            }
+        }, Qt::QueuedConnection);
+    });
+
+    worker.detach();
+#else
+    (void)enabled;
+#endif
+}
+
+void TrapShackWindow::RestartApplication(bool service_handoff)
+{
+    QStringList arguments;
+
+    arguments << (service_handoff ? "--service-handoff" : "--wait-pid");
+    arguments << QString::number(QCoreApplication::applicationPid());
+
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), arguments);
+
+    ExitApplication();
+}
+
+/*---------------------------------------------------------*\
+| Start-up options                                          |
+\*---------------------------------------------------------*/
+bool TrapShackWindow::LaunchAtLogin()
+{
+    AutoStart auto_start("TrapShack RGB");
+
+    return(auto_start.IsAutoStartEnabled());
+}
+
+void TrapShackWindow::SetLaunchAtLogin(bool enabled)
+{
+    AutoStart auto_start("TrapShack RGB");
+
+    if(enabled)
+    {
+        AutoStartInfo info;
+
+        info.args       = "--startminimized";
+        info.category   = "Utility;";
+        info.desc       = "TrapShack RGB";
+        info.icon       = "TrapShackRGB";
+        info.path       = auto_start.GetExePath();
+
+        auto_start.EnableAutoStart(info);
+    }
+    else
+    {
+        auto_start.DisableAutoStart();
+    }
+}
+
+bool TrapShackWindow::KeepInTray()
+{
+    return(TrapShackTheme::Settings()->value("behavior/keep_in_tray", false).toBool());
+}
+
+void TrapShackWindow::SetKeepInTray(bool enabled)
+{
+    TrapShackTheme::Settings()->setValue("behavior/keep_in_tray", enabled);
+    TrapShackTheme::Settings()->sync();
+
+    UpdateTrayVisibility();
+}
+
+/*---------------------------------------------------------*\
+| Devices                                                   |
+\*---------------------------------------------------------*/
+void TrapShackWindow::RescanDevices()
+{
+    std::thread rescan_thread([]()
+    {
+        ResourceManager::get()->RescanDevices();
+    });
+
+    rescan_thread.detach();
+}
+
+void TrapShackWindow::OpenAdvancedPage(int page)
+{
+    QDialog         dialog(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
+    QWidget*        content = nullptr;
+    QString         title;
+
+    layout->setContentsMargins(22, 20, 22, 18);
+    layout->setSpacing(14);
+
+    switch(page)
+    {
+        case ADVANCED_ENGINE:
+            content = new TrapShackRGBSettingsPage(&dialog);
+            title   = "Engine settings";
+            break;
+
+        case ADVANCED_MANUAL_DEVICES:
+            content = new ManualDevicesSettingsPage(&dialog);
+            title   = "Network & manual devices";
+            break;
+
+        case ADVANCED_SUPPORTED_DEVICES:
+            content = new TrapShackRGBSupportedDevicesPage(&dialog);
+            title   = "Supported device list";
+            break;
+
+        case ADVANCED_LOG:
+        default:
+            content = new TrapShackRGBLogConsolePage(&dialog);
+            title   = "Log";
+            break;
+    }
+
+    QLabel*         heading = TrapShackUi::MakeLabel(title, "PageTitle", &dialog);
+    QPushButton*    done    = new QPushButton("Done", &dialog);
+
+    TrapShackUi::SetVariant(done, "primary");
+    connect(done, &QPushButton::clicked, &dialog, &QDialog::accept);
+
+    QHBoxLayout* footer = new QHBoxLayout();
+    footer->addStretch(1);
+    footer->addWidget(done);
+
+    layout->addWidget(heading);
+    layout->addWidget(content, 1);
+    layout->addLayout(footer);
+
+    dialog.setWindowTitle(QString("TrapShack RGB - %1").arg(title));
+    dialog.resize(960, 680);
+    dialog.exec();
+}

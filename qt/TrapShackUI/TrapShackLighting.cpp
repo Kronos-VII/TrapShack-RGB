@@ -1,0 +1,395 @@
+/*---------------------------------------------------------*\
+| TrapShackLighting.cpp                                     |
+|                                                           |
+|   One-click lighting engine                               |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackLighting.h"
+
+#include <algorithm>
+#include <cctype>
+
+/*---------------------------------------------------------*\
+| Effect table.  Candidate names are tried in order and     |
+| compared without case, spaces, dashes or underscores.     |
+\*---------------------------------------------------------*/
+static std::vector<TrapShackEffect> BuildEffects()
+{
+    std::vector<TrapShackEffect> effects;
+
+    effects.push_back({ EFFECT_STATIC,    "static",    "Static",
+                        "One solid colour on every device.",
+                        true,  false, -1,
+                        { "Direct", "Custom", "Static" } });
+
+    effects.push_back({ EFFECT_BREATHING, "breathing", "Breathing",
+                        "Your colour slowly fades in and out.",
+                        true,  true,  EFFECT_STATIC,
+                        { "Breathing", "Breath", "Breathe", "Pulse", "Pulsing", "Color Pulse", "Fading", "Fade", "Heartbeat" } });
+
+    effects.push_back({ EFFECT_FLASH,     "flash",     "Flash",
+                        "Your colour blinks on and off.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Flashing", "Flash", "Blink", "Blinking", "Strobe", "Strobing", "Double Flashing", "Double Flash" } });
+
+    effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Color Cycle",
+                        "Every device smoothly cycles through all colours.",
+                        false, true,  EFFECT_STATIC,
+                        { "Spectrum Cycle", "Color Cycle", "Colour Cycle", "Spectrum", "Color Shift", "Cycle", "Neon", "Rainbow Cycle", "Color Morph" } });
+
+    effects.push_back({ EFFECT_RAINBOW,   "rainbow",   "Rainbow",
+                        "A rainbow that flows across your devices.",
+                        false, true,  EFFECT_SPECTRUM,
+                        { "Rainbow Wave", "Rainbow", "Rainbow Flow", "Rainbow Morph", "Color Wave", "Wave", "Spiral", "Rainbow Cycle" } });
+
+    effects.push_back({ EFFECT_COMET,     "comet",     "Comet",
+                        "Your colour races along the LEDs.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Comet", "Meteor", "Chase", "Marquee", "Runway", "Snake", "Scan", "Visor", "Color Wave", "Wave" } });
+
+    effects.push_back({ EFFECT_STARLIGHT, "starlight", "Starlight",
+                        "Random LEDs twinkle in your colour.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Starry Night", "Starlight", "Star", "Stars", "Twinkle", "Sparkle", "Raindrop", "Raindrops", "Rain", "Random" } });
+
+    effects.push_back({ EFFECT_OFF,       "off",       "Off",
+                        "Turns all lighting off.",
+                        false, false, EFFECT_STATIC,
+                        { "Off", "Turn Off", "Disable", "Disabled", "Lights Off" } });
+
+    return(effects);
+}
+
+const std::vector<TrapShackEffect>& TrapShackLighting::Effects()
+{
+    static const std::vector<TrapShackEffect> effects = BuildEffects();
+
+    return(effects);
+}
+
+const TrapShackEffect& TrapShackLighting::Effect(int effect_id)
+{
+    const std::vector<TrapShackEffect>& effects = Effects();
+
+    if((effect_id < 0) || (effect_id >= (int)effects.size()))
+    {
+        return(effects[EFFECT_STATIC]);
+    }
+
+    return(effects[effect_id]);
+}
+
+int TrapShackLighting::EffectFromKey(const std::string& key)
+{
+    for(const TrapShackEffect& effect : Effects())
+    {
+        if(effect.key == key)
+        {
+            return(effect.id);
+        }
+    }
+
+    return(EFFECT_STATIC);
+}
+
+/*---------------------------------------------------------*\
+| Helpers                                                   |
+\*---------------------------------------------------------*/
+static std::string NormalizeName(const std::string& name)
+{
+    std::string out;
+
+    out.reserve(name.size());
+
+    for(char c : name)
+    {
+        if((c == ' ') || (c == '-') || (c == '_'))
+        {
+            continue;
+        }
+
+        out.push_back((char)std::tolower((unsigned char)c));
+    }
+
+    return(out);
+}
+
+static unsigned int Lerp(unsigned int min_value, unsigned int max_value, int percent)
+{
+    percent = std::clamp(percent, 0, 100);
+
+    long long range = (long long)max_value - (long long)min_value;
+    long long value = (long long)min_value + (range * percent) / 100;
+
+    return((unsigned int)value);
+}
+
+RGBColor TrapShackLighting::ScaleColor(RGBColor color, int percent)
+{
+    percent = std::clamp(percent, 0, 100);
+
+    unsigned int red    = RGBGetRValue(color) * (unsigned int)percent / 100;
+    unsigned int green  = RGBGetGValue(color) * (unsigned int)percent / 100;
+    unsigned int blue   = RGBGetBValue(color) * (unsigned int)percent / 100;
+
+    return(ToRGBColor(red, green, blue));
+}
+
+static bool ModeCanShowColor(RGBController* controller, int mode)
+{
+    unsigned int flags = controller->GetModeFlags((unsigned int)mode);
+
+    return((flags & MODE_FLAG_HAS_PER_LED_COLOR) || (flags & MODE_FLAG_HAS_MODE_SPECIFIC_COLOR));
+}
+
+static int FindModeForEffect(RGBController* controller, const TrapShackEffect& effect)
+{
+    unsigned int mode_count = controller->GetModeCount();
+
+    for(const std::string& candidate : effect.candidates)
+    {
+        std::string wanted = NormalizeName(candidate);
+
+        for(unsigned int mode_idx = 0; mode_idx < mode_count; mode_idx++)
+        {
+            if(NormalizeName(controller->GetModeName(mode_idx)) != wanted)
+            {
+                continue;
+            }
+
+            /*---------------------------------------------*\
+            | Solid colour needs a mode that can take one   |
+            \*---------------------------------------------*/
+            if((effect.id == EFFECT_STATIC) && !ModeCanShowColor(controller, (int)mode_idx))
+            {
+                continue;
+            }
+
+            return((int)mode_idx);
+        }
+    }
+
+    return(-1);
+}
+
+int TrapShackLighting::FindMode(RGBController* controller, int effect_id, int* resolved_effect)
+{
+    bool visited[EFFECT_COUNT] = { false };
+    int  current               = effect_id;
+
+    /*-----------------------------------------------------*\
+    | WLED: a static colour uses WLED's own Solid effect,   |
+    | so it holds with the PC off instead of needing a      |
+    | live stream                                           |
+    \*-----------------------------------------------------*/
+    if(effect_id == EFFECT_STATIC && controller->GetLocation().rfind("WLED:", 0) == 0)
+    {
+        for(unsigned int i = 0; i < controller->GetModeCount(); i++)
+        {
+            if(controller->GetModeName(i) == "Static")
+            {
+                if(resolved_effect != nullptr)
+                {
+                    *resolved_effect = EFFECT_STATIC;
+                }
+                return((int)i);
+            }
+        }
+    }
+
+    while((current >= 0) && (current < EFFECT_COUNT) && !visited[current])
+    {
+        visited[current] = true;
+
+        int mode = FindModeForEffect(controller, Effect(current));
+
+        if(mode >= 0)
+        {
+            if(resolved_effect != nullptr)
+            {
+                *resolved_effect = current;
+            }
+
+            return(mode);
+        }
+
+        current = Effect(current).fallback;
+    }
+
+    if(resolved_effect != nullptr)
+    {
+        *resolved_effect = -1;
+    }
+
+    return(-1);
+}
+
+int TrapShackLighting::NativeSupportCount(const std::vector<RGBController*>& controllers, int effect_id)
+{
+    int count = 0;
+
+    for(RGBController* controller : controllers)
+    {
+        int resolved = -1;
+
+        if((FindMode(controller, effect_id, &resolved) >= 0) && (resolved == effect_id))
+        {
+            count++;
+        }
+    }
+
+    return(count);
+}
+
+std::string TrapShackLighting::ControllerKey(RGBController* controller)
+{
+    std::string location = controller->GetLocation();
+
+    /*-----------------------------------------------------*\
+    | HID paths change between boots, the serial does not   |
+    \*-----------------------------------------------------*/
+    if(location.rfind("HID: ", 0) == 0)
+    {
+        location = controller->GetSerial();
+    }
+
+    return(controller->GetName() + "@" + location);
+}
+
+/*---------------------------------------------------------*\
+| Apply                                                     |
+\*---------------------------------------------------------*/
+void TrapShackLighting::Apply(RGBController* controller, const TrapShackLightingState& state, ApplyPhase phase)
+{
+    if((controller == nullptr) || (controller->GetModeCount() == 0))
+    {
+        return;
+    }
+
+    int resolved    = -1;
+    int mode        = FindMode(controller, state.effect, &resolved);
+
+    if(mode < 0)
+    {
+        return;
+    }
+
+    unsigned int flags = controller->GetModeFlags((unsigned int)mode);
+
+    /*-----------------------------------------------------*\
+    | Modes that save themselves to the device's memory are |
+    | only written on release, never while dragging, to     |
+    | avoid wearing out the device's flash                  |
+    \*-----------------------------------------------------*/
+    if((phase == APPLY_LIVE) && (flags & MODE_FLAG_AUTOMATIC_SAVE))
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | Off falls back to black on devices with no off mode   |
+    \*-----------------------------------------------------*/
+    RGBColor    color       = state.color;
+    bool        uses_color  = Effect(resolved).uses_color;
+
+    if(state.effect == EFFECT_OFF)
+    {
+        color       = ToRGBColor(0, 0, 0);
+        uses_color  = (resolved != EFFECT_OFF);
+    }
+
+    /*-----------------------------------------------------*\
+    | Brightness: use the device's own control when it has  |
+    | one, otherwise dim the colour itself                  |
+    \*-----------------------------------------------------*/
+    if(flags & MODE_FLAG_HAS_BRIGHTNESS)
+    {
+        controller->SetModeBrightness((unsigned int)mode,
+            Lerp(controller->GetModeBrightnessMin((unsigned int)mode), controller->GetModeBrightnessMax((unsigned int)mode), state.brightness));
+    }
+    else
+    {
+        color = ScaleColor(color, state.brightness);
+    }
+
+    if(flags & MODE_FLAG_HAS_SPEED)
+    {
+        controller->SetModeSpeed((unsigned int)mode,
+            Lerp(controller->GetModeSpeedMin((unsigned int)mode), controller->GetModeSpeedMax((unsigned int)mode), state.speed));
+    }
+
+    /*-----------------------------------------------------*\
+    | Colours                                               |
+    \*-----------------------------------------------------*/
+    unsigned int color_mode = controller->GetModeColorMode((unsigned int)mode);
+
+    if(uses_color)
+    {
+        if(flags & MODE_FLAG_HAS_MODE_SPECIFIC_COLOR)
+        {
+            color_mode = MODE_COLORS_MODE_SPECIFIC;
+
+            unsigned int color_count = controller->GetModeColorsCount((unsigned int)mode);
+
+            if(color_count == 0)
+            {
+                unsigned int wanted = std::max(1u, controller->GetModeColorsMin((unsigned int)mode));
+
+                if(wanted <= controller->GetModeColorsMax((unsigned int)mode))
+                {
+                    controller->SetModeColorsCount((unsigned int)mode, wanted);
+                }
+
+                color_count = controller->GetModeColorsCount((unsigned int)mode);
+            }
+
+            for(unsigned int color_idx = 0; color_idx < color_count; color_idx++)
+            {
+                controller->SetModeColor((unsigned int)mode, color_idx, color);
+            }
+        }
+        else if(flags & MODE_FLAG_HAS_PER_LED_COLOR)
+        {
+            color_mode = MODE_COLORS_PER_LED;
+            controller->SetAllColors(color);
+        }
+    }
+    else if(flags & MODE_FLAG_HAS_RANDOM_COLOR)
+    {
+        /*-------------------------------------------------*\
+        | Rainbow style effects: let the device pick its    |
+        | own colours when it can                           |
+        \*-------------------------------------------------*/
+        color_mode = MODE_COLORS_RANDOM;
+    }
+
+    controller->SetModeColorMode((unsigned int)mode, color_mode);
+
+    /*-----------------------------------------------------*\
+    | Per-zone overrides from the device page would fight   |
+    | the one-click look, put zones back on the device mode |
+    \*-----------------------------------------------------*/
+    if((phase == APPLY_FINAL) && controller->SupportsPerZoneModes())
+    {
+        for(unsigned int zone_idx = 0; zone_idx < controller->GetZoneCount(); zone_idx++)
+        {
+            if(controller->GetZoneActiveMode(zone_idx) != -1)
+            {
+                controller->SetZoneActiveMode(zone_idx, -1);
+            }
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | SetActiveMode queues the mode write on the device's   |
+    | own thread, so this never blocks the interface        |
+    \*-----------------------------------------------------*/
+    controller->SetActiveMode(mode);
+
+    if(color_mode == MODE_COLORS_PER_LED)
+    {
+        controller->UpdateLEDs();
+    }
+}

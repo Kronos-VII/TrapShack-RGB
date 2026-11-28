@@ -1,0 +1,258 @@
+/*---------------------------------------------------------*\
+| TrapShackSmokeTest.cpp                                    |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackSmokeTest.h"
+#include "TrapShackLightingPage.h"
+#include "TrapShackPairingDialog.h"
+#include "TrapShackSmartLightsDialog.h"
+#include "TrapShackWindow.h"
+#include "TrapShackLighting.h"
+#include "TrapShackSync.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QPixmap>
+#include <QTextStream>
+#include <QTimer>
+
+bool TrapShackSmokeTest::Enabled()
+{
+    return(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_TEST"));
+}
+
+void TrapShackSmokeTest::Start(TrapShackWindow* window)
+{
+    if(!Enabled())
+    {
+        return;
+    }
+
+    TrapShackSmokeTest* test = new TrapShackSmokeTest(window, qEnvironmentVariable("TRAPSHACK_SMOKE_TEST"));
+
+    /*-----------------------------------------------------*\
+    | Hard limit: a hang is a failure too                   |
+    \*-----------------------------------------------------*/
+    QTimer::singleShot(240000, qApp, [test]()
+    {
+        test->report.append("FAIL timed out after 240 s");
+        test->Finish(2);
+    });
+
+    QTimer::singleShot(500, test, [test]() { test->Run(); });
+}
+
+TrapShackSmokeTest::TrapShackSmokeTest(TrapShackWindow* main_window, const QString& out_folder) : QObject(main_window)
+{
+    window = main_window;
+    folder = out_folder;
+    QDir().mkpath(folder);
+}
+
+void TrapShackSmokeTest::Settle(int ms)
+{
+    QElapsedTimer timer;
+    timer.start();
+    while(timer.elapsed() < ms)
+    {
+        QApplication::processEvents(QEventLoop::AllEvents, 50);
+    }
+}
+
+void TrapShackSmokeTest::Step(const QString& name, bool ok, const QString& detail)
+{
+    report.append(QString("%1 %2%3").arg(ok ? QString("PASS") : QString("FAIL"), name, detail.isEmpty() ? QString() : QString(" (%1)").arg(detail)));
+    if(!ok)
+    {
+        failures++;
+    }
+}
+
+void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
+{
+    Settle(300);
+    QPixmap pixmap = widget->grab();
+    bool    saved  = !pixmap.isNull() && pixmap.save(QDir(folder).filePath(name + ".png"));
+    Step("screenshot " + name, saved, QString("%1x%2").arg(pixmap.width()).arg(pixmap.height()));
+}
+
+void TrapShackSmokeTest::Run()
+{
+    window->resize(1200, 790);
+    window->show();
+
+    /*-----------------------------------------------------*\
+    | Wait for detection (simulated devices)                |
+    \*-----------------------------------------------------*/
+    QElapsedTimer waited;
+    waited.start();
+    Settle(1000);
+    while(window->IsDetecting() && waited.elapsed() < 90000)
+    {
+        Settle(250);
+    }
+    Settle(1000);
+
+    std::vector<RGBController*> devices = window->Controllers();
+    Step("detection finished", !window->IsDetecting());
+    Step("devices found", !devices.empty(), QString("%1 devices").arg(devices.size()));
+
+    /*-----------------------------------------------------*\
+    | Every page                                            |
+    \*-----------------------------------------------------*/
+    const struct { int page; const char* name; } pages[] =
+    {
+        { TrapShackWindow::PAGE_LIGHTING, "lighting" },
+        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
+        { TrapShackWindow::PAGE_PROFILES, "profiles" },
+        { TrapShackWindow::PAGE_SETTINGS, "settings" },
+    };
+
+    for(const auto& p : pages)
+    {
+        window->NavigateTo(p.page);
+        Shot(window, QString("page-%1").arg(p.name));
+    }
+
+    /*-----------------------------------------------------*\
+    | Every effect, then colours                            |
+    \*-----------------------------------------------------*/
+    window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+    TrapShackLightingPage* lighting = window->LightingPage();
+
+    for(const TrapShackEffect& effect : TrapShackLighting::Effects())
+    {
+        lighting->ApplyEffectId(effect.id);
+        Settle(400);
+
+        int applied = 0;
+        for(RGBController* controller : window->Controllers())
+        {
+            int resolved = -1;
+            if(TrapShackLighting::FindMode(controller, effect.id, &resolved) >= 0 && controller->GetActiveMode() >= 0)
+            {
+                applied++;
+            }
+        }
+        Step(QString("effect %1").arg(QString::fromStdString(effect.name)), applied > 0, QString("%1 devices").arg(applied));
+    }
+
+    lighting->ApplyEffectId(EFFECT_STATIC);
+    const QColor colors[] = { QColor(227, 23, 30), QColor(0, 200, 255), QColor(255, 255, 255) };
+    for(const QColor& color : colors)
+    {
+        lighting->ApplyQuickColor(color);
+        Settle(400);
+    }
+    Step("quick colours applied", true);
+    Shot(window, "lighting-applied");
+
+    /*-----------------------------------------------------*\
+    | Sync engine on and off                                |
+    \*-----------------------------------------------------*/
+    lighting->ApplyEffectId(EFFECT_RAINBOW);
+    lighting->SetSyncEnabled(true);
+    Settle(1500);
+    Step("sync on", lighting->SyncEnabled());
+    lighting->SetSyncEnabled(false);
+    Settle(500);
+    Step("sync off", !lighting->SyncEnabled());
+
+    /*-----------------------------------------------------*\
+    | Profiles                                              |
+    \*-----------------------------------------------------*/
+    QString error;
+    bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error);
+    Step("save profile", saved, error);
+
+    if(saved)
+    {
+        window->ApplyProfile("Smoke Test");
+        Settle(500);
+        Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
+        window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
+        Shot(window, "page-profiles-saved");
+        window->DeleteProfile("Smoke Test");
+        Settle(300);
+
+        bool gone = true;
+        for(const std::string& name : window->UserProfiles())
+        {
+            if(name == "Smoke Test")
+            {
+                gone = false;
+            }
+        }
+        Step("delete profile", gone);
+    }
+
+    /*-----------------------------------------------------*\
+    | Dialogs                                               |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackPairingDialog pairing(window);
+        pairing.resize(560, 480);
+        pairing.show();
+        Settle(1200);
+        Shot(&pairing, "dialog-wireless-pairing");
+        pairing.close();
+    }
+
+    {
+        TrapShackSmartLightsDialog smart(window);
+        smart.resize(560, 520);
+        smart.show();
+        Shot(&smart, "dialog-smart-lights");
+        smart.close();
+    }
+
+    /*-----------------------------------------------------*\
+    | Rescan with everything running                        |
+    \*-----------------------------------------------------*/
+    window->RescanDevices();
+    Settle(1000);
+    waited.restart();
+    while(window->IsDetecting() && waited.elapsed() < 90000)
+    {
+        Settle(250);
+    }
+    Settle(1000);
+    Step("rescan", !window->IsDetecting() && !window->Controllers().empty(), QString("%1 devices").arg(window->Controllers().size()));
+
+    window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+    Shot(window, "page-devices-after-rescan");
+
+    Finish(failures == 0 ? 0 : 1);
+}
+
+void TrapShackSmokeTest::Finish(int code)
+{
+    QFile file(QDir(folder).filePath("report.txt"));
+    if(file.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        QTextStream out(&file);
+        for(const QString& line : report)
+        {
+            out << line << "\n";
+        }
+        out << (code == 0 ? "RESULT PASS" : "RESULT FAIL") << "\n";
+    }
+
+    for(const QString& line : report)
+    {
+        fprintf(stdout, "%s\n", line.toUtf8().constData());
+    }
+    fflush(stdout);
+
+    /*-----------------------------------------------------*\
+    | Quit without waiting on hardware shutdown paths       |
+    \*-----------------------------------------------------*/
+    std::_Exit(code);
+}

@@ -1,0 +1,45 @@
+/*---------------------------------------------------------*\
+| TrapShackSmokeTest.h                                      |
+|                                                           |
+|   Drives the real app end to end for automated testing.   |
+|   Enabled only when the TRAPSHACK_SMOKE_TEST environment  |
+|   variable names an output folder. It waits for device    |
+|   detection, visits every page and dialog, applies every  |
+|   effect, colour, profile and the sync engine, saves a    |
+|   screenshot of each screen and a report, then exits:     |
+|   0 = all good, 1 = a check failed, 2 = timed out.        |
+|   A crash ends the process with a non-zero code too.      |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <QObject>
+#include <QStringList>
+
+class TrapShackWindow;
+
+class TrapShackSmokeTest : public QObject
+{
+    Q_OBJECT
+
+public:
+    static bool             Enabled();
+    static void             Start(TrapShackWindow* window);
+
+private:
+    explicit TrapShackSmokeTest(TrapShackWindow* window, const QString& folder);
+
+    void                    Run();
+    void                    Step(const QString& name, bool ok, const QString& detail = QString());
+    void                    Shot(QWidget* widget, const QString& name);
+    void                    Settle(int ms);
+    void                    Finish(int code);
+
+    TrapShackWindow*        window;
+    QString                 folder;
+    QStringList             report;
+    int                     failures    = 0;
+};

@@ -1,0 +1,128 @@
+// TrapShack RGB test: Lighting engine: effect-to-mode mapping, brightness/speed, live vs final apply, and the device-thread wake-up (incl. the startup race fix).
+// Part of the TrapShack RGB project. SPDX-License-Identifier: GPL-2.0-or-later
+// Host-side test harness for the TrapShack lighting engine and the
+// event-driven device thread. Not part of the app.
+#include <cassert>
+#include <cstdio>
+#include <cstdarg>
+#include <chrono>
+#include <thread>
+#include <atomic>
+#include "LogManager.h"
+#include "RGBController.h"
+#include "TrapShackLighting.h"
+
+LogManager* LogManager::instance = nullptr;
+LogManager::LogManager() {}
+LogManager::~LogManager() {}
+LogManager* LogManager::get() { static LogManager m; return &m; }
+void LogManager::LogEntry(const char*, int, unsigned int, const char*, ...) {}
+
+class TestController : public RGBController
+{
+public:
+    std::atomic<int> mode_writes{0}, led_writes{0};
+    TestController(std::vector<std::pair<std::string,unsigned>> mode_list)
+    {
+        name = "Test"; location = "I2C: 0x40";
+        for(auto& m : mode_list)
+        {
+            mode md; md.name = m.first; md.flags = m.second;
+            md.speed_min = 0; md.speed_max = 4; md.speed = 2;
+            md.brightness_min = 0; md.brightness_max = 255; md.brightness = 255;
+            md.colors_min = 1; md.colors_max = 2;
+            if(md.flags & MODE_FLAG_HAS_MODE_SPECIFIC_COLOR) { md.colors.resize(1); md.color_mode = MODE_COLORS_MODE_SPECIFIC; }
+            else if(md.flags & MODE_FLAG_HAS_PER_LED_COLOR) md.color_mode = MODE_COLORS_PER_LED;
+            else md.color_mode = MODE_COLORS_NONE;
+            modes.push_back(md);
+        }
+        zone z; z.name = "Z"; z.type = ZONE_TYPE_LINEAR; z.leds_min = z.leds_max = z.leds_count = 4;
+        zones.push_back(z);
+        for(int i=0;i<4;i++){ led l; l.name = "L"+std::to_string(i); leds.push_back(l);} 
+        SetupColors();
+    }
+    ~TestController() { Shutdown(); AccessMutex.unlock(); }
+    void DeviceUpdateLEDs() override { led_writes++; }
+    void DeviceUpdateMode() override { mode_writes++; }
+    void DeviceUpdateZoneLEDs(int) override {}
+    void DeviceUpdateSingleLED(int) override {}
+};
+
+static void wait_ms(int ms){ std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+
+int main()
+{
+    const unsigned PL = MODE_FLAG_HAS_PER_LED_COLOR, MS = MODE_FLAG_HAS_MODE_SPECIFIC_COLOR,
+                   SP = MODE_FLAG_HAS_SPEED, BR = MODE_FLAG_HAS_BRIGHTNESS, RND = MODE_FLAG_HAS_RANDOM_COLOR,
+                   AS = MODE_FLAG_AUTOMATIC_SAVE;
+
+    // Device A: typical motherboard
+    TestController a({{"Direct",PL},{"Off",0},{"Static",MS|BR},{"Breathing",MS|SP|BR},{"Spectrum Cycle",SP|BR},{"Rainbow Wave",SP|BR|RND}});
+    // Device B: few modes, static auto-saves, no direct
+    TestController b({{"Static",MS|AS},{"Color Cycle",SP}});
+    // Device C: nothing usable for static colour except per-led custom
+    TestController c({{"Custom",PL},{"Wave",MS|SP}});
+
+    int r;
+    assert(TrapShackLighting::FindMode(&a, EFFECT_STATIC, &r) == 0 && r == EFFECT_STATIC);
+    assert(TrapShackLighting::FindMode(&b, EFFECT_STATIC, &r) == 0 && r == EFFECT_STATIC);
+    assert(TrapShackLighting::FindMode(&b, EFFECT_RAINBOW, &r) == 1 && r == EFFECT_SPECTRUM);   // rainbow -> colour cycle
+    assert(TrapShackLighting::FindMode(&b, EFFECT_FLASH, &r) == 0 && r == EFFECT_STATIC);       // flash -> breathing -> static
+    assert(TrapShackLighting::FindMode(&b, EFFECT_OFF, &r) == 0 && r == EFFECT_STATIC);         // off -> static black
+    assert(TrapShackLighting::FindMode(&c, EFFECT_COMET, &r) == 1 && r == EFFECT_COMET);        // "Wave" matches comet
+    assert(TrapShackLighting::FindMode(&c, EFFECT_SPECTRUM, &r) == 0 && r == EFFECT_STATIC);
+    assert(TrapShackLighting::FindMode(&a, EFFECT_OFF, &r) == 1 && r == EFFECT_OFF);
+
+    std::vector<RGBController*> all = {&a,&b,&c};
+    assert(TrapShackLighting::NativeSupportCount(all, EFFECT_STATIC) == 3);
+    assert(TrapShackLighting::NativeSupportCount(all, EFFECT_BREATHING) == 1);
+
+    // Apply static red at 50% on A (Direct: per-led, no brightness flag -> colour scaled)
+    TrapShackLightingState st; st.effect = EFFECT_STATIC; st.color = ToRGBColor(200,100,50); st.brightness = 50;
+    TrapShackLighting::Apply(&a, st, TrapShackLighting::APPLY_FINAL);
+    assert(a.GetActiveMode() == 0);
+    assert(a.GetColor(0) == ToRGBColor(100,50,25));
+    wait_ms(50);
+    assert(a.mode_writes >= 1 && a.led_writes >= 1);
+
+    // Breathing on A: mode specific colour, brightness via device param, speed mapped
+    st.effect = EFFECT_BREATHING; st.brightness = 100; st.speed = 100;
+    TrapShackLighting::Apply(&a, st, TrapShackLighting::APPLY_FINAL);
+    assert(a.GetActiveMode() == 3);
+    assert(a.GetModeColor(3,0) == ToRGBColor(200,100,50));
+    assert(a.GetModeSpeed(3) == 4 && a.GetModeBrightness(3) == 255);
+    assert(a.GetModeColorMode(3) == MODE_COLORS_MODE_SPECIFIC);
+
+    // Rainbow on A uses random colours
+    st.effect = EFFECT_RAINBOW;
+    TrapShackLighting::Apply(&a, st, TrapShackLighting::APPLY_FINAL);
+    assert(a.GetActiveMode() == 5 && a.GetModeColorMode(5) == MODE_COLORS_RANDOM);
+
+    // Live drag must skip auto-saving modes, final must write them
+    st.effect = EFFECT_STATIC;
+    int before = b.GetActiveMode();
+    b.SetModeColor(0,0,0);
+    TrapShackLighting::Apply(&b, st, TrapShackLighting::APPLY_LIVE);
+    assert(b.GetModeColor(0,0) == 0);
+    TrapShackLighting::Apply(&b, st, TrapShackLighting::APPLY_FINAL);
+    assert(b.GetModeColor(0,0) == ToRGBColor(200,100,50) && b.GetActiveMode() == 0);
+    (void)before;
+
+    // Off on B falls back to static black
+    st.effect = EFFECT_OFF;
+    TrapShackLighting::Apply(&b, st, TrapShackLighting::APPLY_FINAL);
+    assert(b.GetModeColor(0,0) == 0);
+
+    // Event-driven thread: burst of updates coalesces, idle thread does not spin
+    int mw = a.mode_writes;
+    for(int i=0;i<1000;i++) a.UpdateMode();
+    wait_ms(100);
+    int delta = a.mode_writes - mw;
+    assert(delta >= 1 && delta < 1000);
+    mw = a.mode_writes;
+    wait_ms(700);   // longer than the 500ms safety tick: no spurious writes
+    assert(a.mode_writes == mw);
+    a.UpdateLEDs(); wait_ms(30);
+    printf("engine tests passed (coalesced %d mode writes from 1000 requests)\n", delta);
+    return 0;
+}

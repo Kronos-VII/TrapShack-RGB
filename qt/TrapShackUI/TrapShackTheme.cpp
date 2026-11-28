@@ -1,0 +1,771 @@
+/*---------------------------------------------------------*\
+| TrapShackTheme.cpp                                        |
+|                                                           |
+|   Colours, fonts and the application style sheet for the  |
+|   TrapShack RGB interface                                 |
+|                                                           |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackTheme.h"
+#include "ResourceManager.h"
+
+#include <QApplication>
+#include <QFontDatabase>
+#include <QPalette>
+#include <QSettings>
+#include <QStyleFactory>
+
+static TrapShackTheme* theme_instance = nullptr;
+
+TrapShackTheme* TrapShackTheme::Get()
+{
+    if(theme_instance == nullptr)
+    {
+        theme_instance = new TrapShackTheme();
+    }
+
+    return(theme_instance);
+}
+
+TrapShackTheme::TrapShackTheme() : QObject(nullptr)
+{
+    /*-----------------------------------------------------*\
+    | Clean display face for the wordmark and page titles:  |
+    | Segoe UI Variable Display on Windows 11, otherwise    |
+    | the regular UI font                                   |
+    \*-----------------------------------------------------*/
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QStringList families = QFontDatabase::families();
+#else
+    QStringList families = QFontDatabase().families();
+#endif
+
+    display_family = families.contains("Segoe UI Variable Display") ? QString("Segoe UI Variable Display") : UiFontFamily();
+
+    /*-----------------------------------------------------*\
+    | Load the saved accent                                 |
+    \*-----------------------------------------------------*/
+    QColor saved(Settings()->value("appearance/accent", DefaultAccent().name()).toString());
+
+    accent = saved.isValid() ? saved : DefaultAccent();
+}
+
+/*---------------------------------------------------------*\
+| Fixed palette                                             |
+\*---------------------------------------------------------*/
+QColor TrapShackTheme::Window()         { return(QColor(0x0A, 0x0A, 0x0C)); }
+QColor TrapShackTheme::Sidebar()        { return(QColor(0x0E, 0x0E, 0x11)); }
+QColor TrapShackTheme::Surface()        { return(QColor(0x14, 0x14, 0x18)); }
+QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1B, 0x1B, 0x20)); }
+QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x23, 0x23, 0x29)); }
+QColor TrapShackTheme::Border()         { return(QColor(0x26, 0x26, 0x2D)); }
+QColor TrapShackTheme::TextPrimary()    { return(QColor(0xF3, 0xF3, 0xF6)); }
+QColor TrapShackTheme::TextSecondary()  { return(QColor(0xA4, 0xA4, 0xAF)); }
+QColor TrapShackTheme::TextMuted()      { return(QColor(0x6E, 0x6E, 0x79)); }
+QColor TrapShackTheme::Success()        { return(QColor(0x2E, 0xCC, 0x71)); }
+QColor TrapShackTheme::Warning()        { return(QColor(0xF5, 0xA5, 0x24)); }
+
+QColor TrapShackTheme::DefaultAccent()
+{
+    return(QColor(0xE3, 0x17, 0x1E));
+}
+
+QVector<TrapShackAccentPreset> TrapShackTheme::Presets()
+{
+    QVector<TrapShackAccentPreset> presets;
+
+    presets.append({ "TrapShack Red",   QColor(0xE3, 0x17, 0x1E) });
+    presets.append({ "Crimson",         QColor(0xB0, 0x0B, 0x2E) });
+    presets.append({ "Ember",           QColor(0xFF, 0x5F, 0x15) });
+    presets.append({ "Gold",            QColor(0xF2, 0xB4, 0x0A) });
+    presets.append({ "Toxic",           QColor(0x3D, 0xD6, 0x5A) });
+    presets.append({ "Cyan",            QColor(0x10, 0xC5, 0xD6) });
+    presets.append({ "Ice Blue",        QColor(0x3B, 0x82, 0xF6) });
+    presets.append({ "Violet",          QColor(0x8B, 0x5C, 0xF6) });
+    presets.append({ "Pink",            QColor(0xEC, 0x48, 0x99) });
+    presets.append({ "Silver",          QColor(0xC9, 0xCD, 0xD6) });
+
+    return(presets);
+}
+
+/*---------------------------------------------------------*\
+| Accent                                                    |
+\*---------------------------------------------------------*/
+QColor TrapShackTheme::Accent() const
+{
+    return(accent);
+}
+
+QColor TrapShackTheme::AccentHover() const
+{
+    return(accent.lighter(118));
+}
+
+QColor TrapShackTheme::AccentPressed() const
+{
+    return(accent.darker(125));
+}
+
+QColor TrapShackTheme::AccentSoft(int alpha) const
+{
+    QColor soft = accent;
+    soft.setAlpha(alpha);
+    return(soft);
+}
+
+QColor TrapShackTheme::AccentText() const
+{
+    /*-----------------------------------------------------*\
+    | Dark text on bright accents (gold, silver, cyan...)   |
+    \*-----------------------------------------------------*/
+    qreal luminance = 0.2126 * accent.redF() + 0.7152 * accent.greenF() + 0.0722 * accent.blueF();
+
+    return((luminance > 0.55) ? QColor(0x0A, 0x0A, 0x0C) : QColor(0xFF, 0xFF, 0xFF));
+}
+
+void TrapShackTheme::SetAccent(const QColor& color)
+{
+    if(!color.isValid() || color == accent)
+    {
+        return;
+    }
+
+    accent = color;
+
+    Settings()->setValue("appearance/accent", accent.name());
+    Settings()->sync();
+
+    ApplyToApplication();
+
+    emit AccentChanged(accent);
+}
+
+/*---------------------------------------------------------*\
+| Fonts                                                     |
+\*---------------------------------------------------------*/
+QString TrapShackTheme::UiFontFamily()
+{
+#ifdef _WIN32
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    QStringList families = QFontDatabase::families();
+#else
+    QStringList families = QFontDatabase().families();
+#endif
+
+    if(families.contains("Segoe UI Variable Text"))
+    {
+        return("Segoe UI Variable Text");
+    }
+
+    if(families.contains("Segoe UI Variable"))
+    {
+        return("Segoe UI Variable");
+    }
+
+    return("Segoe UI");
+#else
+    return(QApplication::font().family());
+#endif
+}
+
+QString TrapShackTheme::DisplayFontFamily()
+{
+    return(Get()->display_family);
+}
+
+QFont TrapShackTheme::UiFont(qreal point_size, int weight)
+{
+    QFont font(UiFontFamily());
+
+    font.setPointSizeF(point_size);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    font.setWeight(static_cast<QFont::Weight>(weight));
+#else
+    /*-----------------------------------------------------*\
+    | Qt5 uses a 0-99 weight scale                          |
+    \*-----------------------------------------------------*/
+    if(weight >= 700)       font.setWeight(QFont::Bold);
+    else if(weight >= 600)  font.setWeight(QFont::DemiBold);
+    else if(weight >= 500)  font.setWeight(QFont::Medium);
+    else                    font.setWeight(QFont::Normal);
+#endif
+
+    font.setStyleStrategy(QFont::PreferAntialias);
+
+    return(font);
+}
+
+/*---------------------------------------------------------*\
+| Settings file                                             |
+\*---------------------------------------------------------*/
+QSettings* TrapShackTheme::Settings()
+{
+    static QSettings* settings = nullptr;
+
+    if(settings == nullptr)
+    {
+        filesystem::path ini_path = ResourceManager::get()->GetConfigurationDirectory() / "Interface.ini";
+
+        settings = new QSettings(QString::fromStdWString(ini_path.wstring()), QSettings::IniFormat);
+    }
+
+    return(settings);
+}
+
+/*---------------------------------------------------------*\
+| Apply                                                     |
+\*---------------------------------------------------------*/
+void TrapShackTheme::ApplyToApplication()
+{
+    QApplication* app = qobject_cast<QApplication*>(QApplication::instance());
+
+    if(app == nullptr)
+    {
+        return;
+    }
+
+    static bool style_set = false;
+
+    if(!style_set)
+    {
+        app->setStyle(QStyleFactory::create("Fusion"));
+        app->setFont(UiFont(9.75));
+        style_set = true;
+    }
+
+    /*-----------------------------------------------------*\
+    | Dark palette so that anything not covered by the      |
+    | style sheet still looks right                         |
+    \*-----------------------------------------------------*/
+    QPalette palette;
+
+    palette.setColor(QPalette::Window,          Window());
+    palette.setColor(QPalette::WindowText,      TextPrimary());
+    palette.setColor(QPalette::Base,            SurfaceRaised());
+    palette.setColor(QPalette::AlternateBase,   Surface());
+    palette.setColor(QPalette::ToolTipBase,     SurfaceRaised());
+    palette.setColor(QPalette::ToolTipText,     TextPrimary());
+    palette.setColor(QPalette::Text,            TextPrimary());
+    palette.setColor(QPalette::Button,          SurfaceRaised());
+    palette.setColor(QPalette::ButtonText,      TextPrimary());
+    palette.setColor(QPalette::BrightText,      QColor(Qt::white));
+    palette.setColor(QPalette::Highlight,       accent);
+    palette.setColor(QPalette::HighlightedText, AccentText());
+    palette.setColor(QPalette::Link,            AccentHover());
+    palette.setColor(QPalette::PlaceholderText, TextMuted());
+    palette.setColor(QPalette::Mid,             Border());
+    palette.setColor(QPalette::Dark,            Window());
+    palette.setColor(QPalette::Light,           SurfaceHover());
+
+    palette.setColor(QPalette::Disabled, QPalette::Text,       TextMuted());
+    palette.setColor(QPalette::Disabled, QPalette::WindowText, TextMuted());
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, TextMuted());
+
+    app->setPalette(palette);
+    app->setStyleSheet(BuildStyleSheet());
+}
+
+QString TrapShackTheme::BuildStyleSheet() const
+{
+    QString qss = QString::fromUtf8(R"QSS(
+* {
+    outline: 0;
+}
+
+QMainWindow, QDialog {
+    background: {WINDOW};
+}
+
+QWidget {
+    color: {TEXT};
+    selection-background-color: {ACCENT};
+    selection-color: {ACCENT_TEXT};
+}
+
+QToolTip {
+    background: {RAISED};
+    color: {TEXT};
+    border: 1px solid {BORDER};
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+/* ---------- Shell ---------- */
+
+QFrame#Sidebar {
+    background: {SIDEBAR};
+    border: none;
+    border-right: 1px solid {BORDER};
+}
+
+QWidget#PageHost, QStackedWidget#PageStack, QScrollArea#PageScroll, QWidget#PageScrollBody {
+    background: {WINDOW};
+    border: none;
+}
+
+QLabel#PageTitle {
+    font-family: "{DISPLAY}";
+    font-size: 24px;
+    font-weight: 600;
+    color: {TEXT};
+}
+
+QLabel#PageSubtitle {
+    font-size: 13px;
+    color: {TEXT2};
+}
+
+QLabel#SectionLabel {
+    font-size: 11px;
+    font-weight: 600;
+    color: {MUTED};
+}
+
+QLabel#CardTitle {
+    font-size: 14px;
+    font-weight: 600;
+    color: {TEXT};
+}
+
+QLabel#CardText, QLabel#Muted {
+    font-size: 12px;
+    color: {TEXT2};
+}
+
+QLabel#Hint {
+    font-size: 11px;
+    color: {MUTED};
+}
+
+QLabel#Value {
+    font-size: 12px;
+    font-weight: 600;
+    color: {TEXT};
+    min-width: 34px;
+}
+
+QLabel#StatusDot[state="on"]   { background: {SUCCESS}; border-radius: 4px; }
+QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
+QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
+
+QFrame#Card {
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 14px;
+}
+
+QFrame#Divider {
+    background: {BORDER};
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
+}
+
+QFrame#Banner {
+    background: {ACCENT_SOFT};
+    border: 1px solid {ACCENT_BORDER};
+    border-radius: 12px;
+}
+
+/* ---------- Buttons ---------- */
+
+QPushButton, QToolButton {
+    background: {RAISED};
+    color: {TEXT};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 7px 16px;
+    min-height: 20px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+QPushButton:hover, QToolButton:hover {
+    background: {HOVER};
+    border-color: #34343D;
+}
+
+QPushButton:pressed, QToolButton:pressed {
+    background: {SURFACE};
+}
+
+QPushButton:disabled, QToolButton:disabled {
+    color: {MUTED};
+    background: {SURFACE};
+    border-color: {BORDER};
+}
+
+QPushButton[variant="primary"] {
+    background: {ACCENT};
+    color: {ACCENT_TEXT};
+    border: 1px solid {ACCENT};
+    font-weight: 600;
+}
+
+QPushButton[variant="primary"]:hover {
+    background: {ACCENT_HOVER};
+    border-color: {ACCENT_HOVER};
+}
+
+QPushButton[variant="primary"]:pressed {
+    background: {ACCENT_PRESSED};
+    border-color: {ACCENT_PRESSED};
+}
+
+QPushButton[variant="primary"]:disabled {
+    background: {RAISED};
+    color: {MUTED};
+    border-color: {BORDER};
+}
+
+QPushButton[variant="ghost"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: {TEXT2};
+}
+
+QPushButton[variant="ghost"]:hover {
+    background: {RAISED};
+    color: {TEXT};
+}
+
+QPushButton[variant="danger"]:hover {
+    background: rgba(227, 23, 30, 0.16);
+    border-color: rgba(227, 23, 30, 0.55);
+    color: #FF6B6F;
+}
+
+QPushButton[variant="icon"] {
+    padding: 0px;
+    min-width: 34px;
+    max-width: 34px;
+    min-height: 34px;
+    max-height: 34px;
+    border-radius: 8px;
+}
+
+QPushButton[variant="chip"] {
+    background: transparent;
+    padding: 5px 14px;
+    min-height: 18px;
+    border-radius: 14px;
+    font-size: 12px;
+    color: {MUTED};
+}
+
+QPushButton[variant="chip"]:checked {
+    background: {RAISED};
+    border-color: #3A3A44;
+    color: {TEXT};
+}
+
+QPushButton[variant="chip"]:checked:hover {
+    background: {HOVER};
+}
+
+QPushButton::menu-indicator {
+    image: none;
+    width: 0px;
+}
+
+/* ---------- Inputs ---------- */
+
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
+    background: {RAISED};
+    color: {TEXT};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+}
+
+QLineEdit:hover, QSpinBox:hover, QComboBox:hover {
+    border-color: #34343D;
+}
+
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus {
+    border-color: {ACCENT};
+}
+
+QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
+    color: {MUTED};
+    background: {SURFACE};
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 26px;
+}
+
+QComboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid {TEXT2};
+    margin-right: 10px;
+}
+
+QComboBox QAbstractItemView {
+    background: {RAISED};
+    border: 1px solid {BORDER};
+    border-radius: 8px;
+    padding: 4px;
+    selection-background-color: {ACCENT_SOFT};
+    selection-color: {TEXT};
+}
+
+QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {
+    width: 0px;
+    border: none;
+}
+
+QCheckBox, QRadioButton {
+    spacing: 8px;
+    font-size: 13px;
+}
+
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 18px;
+    height: 18px;
+    border: 1px solid #3A3A44;
+    background: {RAISED};
+}
+
+QCheckBox::indicator { border-radius: 5px; }
+QRadioButton::indicator { border-radius: 9px; }
+
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {
+    border-color: {ACCENT};
+}
+
+QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+    background: {ACCENT};
+    border-color: {ACCENT};
+}
+
+QCheckBox::indicator:disabled {
+    background: {SURFACE};
+    border-color: {BORDER};
+}
+
+/* ---------- Sliders ---------- */
+
+QSlider::groove:horizontal {
+    height: 6px;
+    background: {RAISED};
+    border-radius: 3px;
+}
+
+QSlider::sub-page:horizontal {
+    background: {ACCENT};
+    border-radius: 3px;
+}
+
+QSlider::add-page:horizontal {
+    background: #2A2A31;
+    border-radius: 3px;
+}
+
+QSlider::handle:horizontal {
+    background: #FFFFFF;
+    border: 3px solid {ACCENT};
+    width: 12px;
+    height: 12px;
+    margin: -6px 0px;
+    border-radius: 9px;
+}
+
+QSlider::handle:horizontal:hover {
+    border-color: {ACCENT_HOVER};
+}
+
+QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {
+    background: #3A3A44;
+    border-color: #3A3A44;
+}
+
+/* ---------- Scrolling ---------- */
+
+QScrollArea {
+    background: transparent;
+    border: none;
+}
+
+QScrollArea#DetailScroll, QScrollArea#DetailScroll > QWidget#qt_scrollarea_viewport, QWidget#DetailHost {
+    background: transparent;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 4px 2px 4px 0px;
+}
+
+QScrollBar::handle:vertical {
+    background: #2E2E36;
+    border-radius: 4px;
+    min-height: 40px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #3E3E48;
+}
+
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0px 4px 2px 4px;
+}
+
+QScrollBar::handle:horizontal {
+    background: #2E2E36;
+    border-radius: 4px;
+    min-width: 40px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0px;
+    height: 0px;
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* ---------- Menus ---------- */
+
+QMenu {
+    background: {RAISED};
+    border: 1px solid {BORDER};
+    border-radius: 10px;
+    padding: 6px;
+}
+
+QMenu::item {
+    padding: 7px 26px 7px 12px;
+    border-radius: 6px;
+    color: {TEXT};
+}
+
+QMenu::item:selected {
+    background: {ACCENT_SOFT};
+}
+
+QMenu::separator {
+    height: 1px;
+    background: {BORDER};
+    margin: 5px 6px;
+}
+
+/* ---------- Lists, tables, tabs (advanced pages) ---------- */
+
+QListWidget, QTreeWidget, QTreeView, QTableWidget, QTableView, QListView {
+    background: {SURFACE};
+    alternate-background-color: {RAISED};
+    border: 1px solid {BORDER};
+    border-radius: 10px;
+    gridline-color: {BORDER};
+}
+
+QListWidget::item, QTreeView::item, QTableView::item, QListView::item {
+    padding: 4px;
+}
+
+QListWidget::item:selected, QTreeView::item:selected, QTableView::item:selected, QListView::item:selected {
+    background: {ACCENT_SOFT};
+    color: {TEXT};
+}
+
+QHeaderView::section {
+    background: {RAISED};
+    color: {TEXT2};
+    border: none;
+    border-bottom: 1px solid {BORDER};
+    padding: 6px 8px;
+    font-weight: 600;
+}
+
+QTabWidget::pane {
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    background: {SURFACE};
+    top: -1px;
+}
+
+QTabBar::tab {
+    background: transparent;
+    color: {TEXT2};
+    padding: 8px 14px;
+    border: none;
+    border-bottom: 2px solid transparent;
+}
+
+QTabBar::tab:selected {
+    color: {TEXT};
+    border-bottom: 2px solid {ACCENT};
+}
+
+QTabBar::tab:hover {
+    color: {TEXT};
+}
+
+QGroupBox {
+    background: {SURFACE};
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    margin-top: 18px;
+    padding: 14px 10px 10px 10px;
+    font-weight: 600;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 12px;
+    padding: 0px 4px;
+    color: {TEXT2};
+}
+
+QProgressBar {
+    background: {RAISED};
+    border: none;
+    border-radius: 4px;
+    height: 8px;
+    text-align: center;
+    color: transparent;
+}
+
+QProgressBar::chunk {
+    background: {ACCENT};
+    border-radius: 4px;
+}
+
+QMessageBox QLabel {
+    font-size: 13px;
+}
+)QSS");
+
+    qss.replace("{DISPLAY}",        display_family);
+    qss.replace("{WINDOW}",         Window().name());
+    qss.replace("{SIDEBAR}",        Sidebar().name());
+    qss.replace("{SURFACE}",        Surface().name());
+    qss.replace("{RAISED}",         SurfaceRaised().name());
+    qss.replace("{HOVER}",          SurfaceHover().name());
+    qss.replace("{BORDER}",         Border().name());
+    qss.replace("{TEXT}",           TextPrimary().name());
+    qss.replace("{TEXT2}",          TextSecondary().name());
+    qss.replace("{MUTED}",          TextMuted().name());
+    qss.replace("{SUCCESS}",        Success().name());
+    qss.replace("{WARNING}",        Warning().name());
+    qss.replace("{ACCENT_HOVER}",   AccentHover().name());
+    qss.replace("{ACCENT_PRESSED}", AccentPressed().name());
+    qss.replace("{ACCENT_TEXT}",    AccentText().name());
+    qss.replace("{ACCENT_SOFT}",    QString("rgba(%1, %2, %3, 0.15)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+    qss.replace("{ACCENT_BORDER}",  QString("rgba(%1, %2, %3, 0.45)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+    qss.replace("{ACCENT}",         accent.name());
+
+    return(qss);
+}
