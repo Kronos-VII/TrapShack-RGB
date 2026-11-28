@@ -45,8 +45,10 @@ if errorlevel 1 (
 )
 
 :sync
-:: Bring in anything GitHub added first, such as a merged device update
-git pull -q --rebase --autostash origin main
+:: Bring in anything GitHub added first (such as a merged device update).
+:: Where both changed the same lines, the files in this folder win, so
+:: unzipping a newer copy over the folder never causes a clash.
+git pull -q --rebase --autostash -X theirs origin main
 if errorlevel 1 (
     git rebase --abort >nul 2>nul
     echo [X] Your changes clash with changes already on GitHub.

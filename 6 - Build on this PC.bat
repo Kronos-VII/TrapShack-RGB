@@ -9,7 +9,7 @@ echo     TrapShack RGB - one click build
 echo   =============================================
 echo.
 echo   Needs: Visual Studio 2022 (Desktop C++ workload)
-echo          Qt 6.8 for MSVC 2022 64-bit  (C:\Qt\6.8.x\msvc2022_64)
+echo          Qt 6.8 for MSVC 2022 64-bit  - downloaded for you if missing
 echo.
 
 :: ---------------------------------------------------------------------------
@@ -45,11 +45,36 @@ if not defined QTBIN (
     )
 )
 
-if not defined QTBIN (
-    echo [X] Qt 6 for MSVC 2022 64-bit was not found in C:\Qt.
-    echo     Install it with the Qt Online Installer, or set QTDIR to the msvc2022_64 folder.
+if defined QTBIN goto :qt_found
+
+:: Not installed: fetch Qt with aqtinstall (the tool GitHub's build uses).
+:: Free, no Qt account, one time only.
+echo.
+echo [..] Qt 6.8 isn't installed yet. Downloading it now - about 1 GB, one time only.
+echo     This can take 5 to 15 minutes. Please leave this window open.
+echo.
+call :find_python
+if not defined PY goto :fail
+
+"%PY%" -m pip install --quiet --disable-pip-version-check --upgrade aqtinstall
+if errorlevel 1 (
+    echo [X] Could not install the Qt download tool. Check your internet connection.
     goto :fail
 )
+
+"%PY%" -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt
+if errorlevel 1 (
+    echo [X] Qt download failed. Check your internet connection and run this again.
+    goto :fail
+)
+
+if exist "C:\Qt\6.8.3\msvc2022_64\bin\qmake.exe" set "QTBIN=C:\Qt\6.8.3\msvc2022_64\bin"
+if not defined QTBIN (
+    echo [X] Qt downloaded but qmake.exe was not found in C:\Qt\6.8.3\msvc2022_64\bin.
+    goto :fail
+)
+
+:qt_found
 
 set "PATH=%QTBIN%;%PATH%"
 echo [OK] Qt: %QTBIN%
@@ -134,3 +159,29 @@ echo   Build failed - scroll up to see why.
 echo.
 pause
 exit /b 1
+
+:: ---------------------------------------------------------------------------
+:: :find_python - sets PY to a working python.exe, installing Python if needed
+:: ---------------------------------------------------------------------------
+:find_python
+set "PY="
+python --version >nul 2>nul && set "PY=python"
+if defined PY exit /b 0
+for /d %%d in ("%LocalAppData%\Programs\Python\Python3*") do (
+    if exist "%%d\python.exe" set "PY=%%d\python.exe"
+)
+if defined PY exit /b 0
+where winget >nul 2>nul
+if errorlevel 1 (
+    echo [X] Python is needed to download Qt. Get it from https://python.org and run this again.
+    exit /b 1
+)
+echo [..] Installing Python to download Qt - say Yes if Windows asks...
+winget install --id Python.Python.3.12 -e --source winget --accept-package-agreements --accept-source-agreements --silent >nul
+if exist "%LocalAppData%\Programs\Python\Python312\python.exe" set "PY=%LocalAppData%\Programs\Python\Python312\python.exe"
+if exist "%ProgramFiles%\Python312\python.exe" set "PY=%ProgramFiles%\Python312\python.exe"
+if not defined PY (
+    echo [X] Python install didn't finish. Get it from https://python.org and run this again.
+    exit /b 1
+)
+exit /b 0

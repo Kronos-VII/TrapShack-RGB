@@ -342,10 +342,6 @@ void TrapShackWindow::RegisterSettingsSchemas()
     ui_schema["disable_key_expansion"]["type"]      = "bool";
     ui_schema["disable_key_expansion"]["order"]     = 3;
 
-    ui_schema["run_zone_checks"]["title"]           = QT_TRANSLATE_NOOP("Settings", "Run Zone Checks on Rescan");
-    ui_schema["run_zone_checks"]["type"]            = "bool";
-    ui_schema["run_zone_checks"]["order"]           = 4;
-
     ui_schema["hide_empty_zones"]["title"]          = QT_TRANSLATE_NOOP("Settings", "Hide Empty Zones");
     ui_schema["hide_empty_zones"]["type"]           = "bool";
     ui_schema["hide_empty_zones"]["description"]    = QT_TRANSLATE_NOOP("Settings", "Hides empty zones from the device view");
