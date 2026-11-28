@@ -470,8 +470,23 @@ namespace TrapShackFans
                 if(!ok) failures++;
             };
 
-            string config = Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest.json");
-            if(File.Exists(config)) File.Delete(config);
+            // A fresh file every run: the engine also reads a .bak copy when the
+            // main file is missing, so a fixed name picks up the last run's settings
+            string config = Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest-" + Guid.NewGuid().ToString("N") + ".json");
+            Action cleanup = () =>
+            {
+                foreach(string leftover in new[] { config, config + ".bak", config + ".tmp" })
+                {
+                    try { if(File.Exists(leftover)) File.Delete(leftover); } catch { }
+                }
+
+                // Older builds used one fixed name: clear those out too
+                foreach(string old in new[] { "", ".bak", ".tmp" })
+                {
+                    try { File.Delete(Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest.json" + old)); } catch { }
+                }
+            };
+            cleanup();
 
             var engine = new FanEngine(config, log);
             engine.bridge.Offline = true;
@@ -582,7 +597,7 @@ namespace TrapShackFans
             run(1, 60, 40);
             check(sims.All(x => x.Fan.Applied < 0 && !x.Fan.Software), "turning fan control off hands every fan back");
 
-            try { File.Delete(config); } catch { }
+            cleanup();
 
             Console.WriteLine(failures == 0 ? "All fan control self-tests passed" : $"{failures} self-test(s) failed");
             return failures == 0 ? 0 : 1;
