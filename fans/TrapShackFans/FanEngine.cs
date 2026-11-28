@@ -1156,9 +1156,9 @@ namespace TrapShackFans
                     enabled = on;
                 }
 
-                if(command["sync_rpm"] is JsonValue sr && sr.TryGetValue(out bool match))
+                if(command["sync_rpm"] is JsonValue syncValue && syncValue.TryGetValue(out bool matchSpeeds))
                 {
-                    syncRpm = match;
+                    syncRpm = matchSpeeds;
                 }
 
                 if(command["preset"] is JsonValue p && p.TryGetValue(out string name)
@@ -1270,7 +1270,7 @@ namespace TrapShackFans
                 }
 
                 if(root["enabled"] is JsonValue e && e.TryGetValue(out bool on)) enabled = on;
-                if(root["sync_rpm"] is JsonValue sr && sr.TryGetValue(out bool match)) syncRpm = match;
+                if(root["sync_rpm"] is JsonValue syncValue && syncValue.TryGetValue(out bool matchSpeeds)) syncRpm = matchSpeeds;
                 if(root["preset"]  is JsonValue p && p.TryGetValue(out string name)) preset = name;
 
                 if(root["fans"] is JsonObject list)
