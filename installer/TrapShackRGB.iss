@@ -16,7 +16,9 @@
 ;-----------------------------------------------------------------------------;
 
 #define AppName      "TrapShack RGB"
-#define AppVersion   "1.0.0"
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
 #define AppExe       "TrapShack RGB.exe"
 #ifndef AppSource
   #define AppSource  "..\dist\TrapShack RGB"
@@ -87,6 +89,8 @@ Filename: "{app}\drivers\PawnIO_setup.exe"; Parameters: "-install -silent"; Stat
 #endif
 Filename: "{app}\{#AppExe}"; Parameters: "--service-install"; StatusMsg: "Setting up the background lighting service..."; Tasks: service; Flags: runhidden waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "Open TrapShack RGB"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; After an automatic update (silent), open the new version straight away
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{app}\{#AppExe}"; Parameters: "--service-uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "RemoveTrapShackService"

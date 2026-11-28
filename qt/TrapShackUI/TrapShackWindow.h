@@ -67,6 +67,13 @@ public:
     void                            StartMinimized();
 
     /*-----------------------------------------------------*\
+    | Automatic updates. manual = the user asked, so say    |
+    | the result either way.                                |
+    \*-----------------------------------------------------*/
+    void                            CheckForUpdates(bool manual);
+    void                            InstallUpdate();
+
+    /*-----------------------------------------------------*\
     | Shared state for the pages                            |
     \*-----------------------------------------------------*/
     std::vector<RGBController*>     Controllers();
@@ -197,6 +204,13 @@ private:
     QString                         health_dismissed;
     QTimer                          health_timer;
     TrapShackFanClient*             fan_probe           = nullptr;
+
+    /* Updates */
+    QString                         update_version;     /* newer release found, empty if none */
+    QString                         update_url;
+    qint64                          update_size         = 0;
+    int                             update_progress     = -1;   /* -1 = not downloading */
+    bool                            update_checking     = false;
     int                             fan_misses          = 0;
     QStringList                     missing_seen;
     QElapsedTimer                   started;

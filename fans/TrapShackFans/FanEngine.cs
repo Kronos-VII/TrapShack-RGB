@@ -984,9 +984,10 @@ namespace TrapShackFans
             {
                 next = Math.Min(target, fan.Applied + StepUp * dt);
             }
-            else if(fan.Applied - target < HoldBand)
+            else if(fan.Applied - target < HoldBand && SettingsFor(fan).Mode != "fixed")
             {
-                // A tiny drop isn't worth the change in sound
+                // A tiny drop isn't worth the change in sound (automatic
+                // speeds only: a speed the user typed in is met exactly)
                 next = fan.Applied;
             }
             else

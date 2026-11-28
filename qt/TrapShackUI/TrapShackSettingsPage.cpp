@@ -8,6 +8,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSettingsPage.h"
+#include "TrapShackUpdater.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
@@ -345,6 +346,28 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
 
     layout->addWidget(MakeSettingRow("Setup guide",
         "The quick welcome from your first start: devices, a colour, fans and anything in the way.", guide));
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Updates                                               |
+    \*-----------------------------------------------------*/
+    TrapShackToggle* updates_toggle = new TrapShackToggle();
+    updates_toggle->setChecked(TrapShackTheme::Settings()->value("updates/auto", true).toBool());
+    connect(updates_toggle, &QAbstractButton::toggled, this, [](bool checked)
+    {
+        TrapShackTheme::Settings()->setValue("updates/auto", checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Tell me about updates",
+        "Checks for a new version now and then and asks before installing. Nothing downloads on its own.", updates_toggle));
+
+    QPushButton* check = new QPushButton("Check now", card);
+    check->setCursor(Qt::PointingHandCursor);
+    connect(check, &QPushButton::clicked, this, [this]() { window->CheckForUpdates(true); });
+
+    layout->addWidget(MakeSettingRow("Version " + TrapShackUpdater::CurrentVersion(),
+        "See if there's a newer TrapShack RGB.", check));
+#endif
 
     return(card);
 }

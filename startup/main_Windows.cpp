@@ -212,9 +212,9 @@ static void ReportServiceStatus(DWORD dwCurrentState, DWORD dwWin32ExitCode, DWO
 | Sleep / resume handling for the background service        |
 |                                                           |
 |   Many devices lose their lighting while the PC sleeps.   |
-|   After resume, re-apply the boot lighting twice: once    |
-|   quickly, and once more after slow USB devices have come |
-|   back.                                                   |
+|   After resume: re-apply the lighting quickly, scan for   |
+|   devices again once USB has settled (many come back as   |
+|   new devices), restore on those, then one last pass.     |
 \*---------------------------------------------------------*/
 static std::atomic<bool>     service_resume_running(false);
 
@@ -246,14 +246,58 @@ static void ServiceApplyResumeLighting()
     }
 }
 
+/*---------------------------------------------------------*\
+| Wait for a device scan to start and finish                |
+\*---------------------------------------------------------*/
+static bool ServiceWaitForScan()
+{
+    ResourceManager* resource_manager = ResourceManager::get();
+
+    for(unsigned int waited = 0; waited < 5000 && resource_manager->GetDetectionPercent() >= 100; waited += 100)
+    {
+        if(!ServiceSleepInterruptible(100)) return(false);
+    }
+
+    for(unsigned int waited = 0; waited < 90000 && resource_manager->GetDetectionPercent() < 100; waited += 250)
+    {
+        if(!ServiceSleepInterruptible(250)) return(false);
+    }
+
+    return(!service_stop_requested);
+}
+
 static void ServiceResumeThreadFunction()
 {
+    /*-----------------------------------------------------*\
+    | 1. Quick pass for devices that kept their connection  |
+    \*-----------------------------------------------------*/
     if(ServiceSleepInterruptible(3000))
     {
+        LOG_INFO("[TrapShack] Woke from sleep: restoring lighting");
         ServiceApplyResumeLighting();
     }
 
-    if(ServiceSleepInterruptible(9000))
+    /*-----------------------------------------------------*\
+    | 2. USB hubs, receivers and keyboards often come back  |
+    |    as new devices after sleep, so the old handles go  |
+    |    nowhere. Find everything again once USB settles,   |
+    |    then restore the look on the fresh devices.        |
+    \*-----------------------------------------------------*/
+    if(ServiceSleepInterruptible(5000))
+    {
+        LOG_INFO("[TrapShack] Woke from sleep: scanning devices again");
+        ResourceManager::get()->RescanDevices();
+
+        if(ServiceWaitForScan())
+        {
+            ServiceApplyResumeLighting();
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | 3. One last pass for slow devices                     |
+    \*-----------------------------------------------------*/
+    if(ServiceSleepInterruptible(8000))
     {
         ServiceApplyResumeLighting();
     }

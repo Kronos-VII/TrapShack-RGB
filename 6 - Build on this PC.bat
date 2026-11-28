@@ -7,6 +7,8 @@ cd /d "%~dp0"
 :: Everything below is also saved to build-log.txt, so there is always a log
 :: to paste. The build runs as a child; this part only shows the result.
 :: ---------------------------------------------------------------------------
+set "QUIET="
+if "%~1"=="--quiet" set "QUIET=1"
 if not "%~1"=="--logged" (
     if exist "build-failed.flag" del "build-failed.flag"
     if exist "build-ok.flag" del "build-ok.flag"
@@ -16,6 +18,7 @@ if not "%~1"=="--logged" (
         del "build-ok.flag"
         echo   Log saved: build-log.txt
         echo.
+        if defined QUIET exit /b 0
         echo   Run this one:  dist\TrapShack RGB\TrapShack RGB.exe
         echo.
         echo   To share: send dist\TrapShack-RGB-Setup.exe or dist\TrapShack-RGB-Portable.zip,
@@ -31,6 +34,7 @@ if not "%~1"=="--logged" (
     echo     Build failed. The log is open in Notepad:
     echo     copy all of it and paste it to Claude.
     echo   =============================================
+    if defined QUIET exit /b 1
     start "" notepad "%~dp0build-log.txt"
     echo.
     pause
@@ -137,6 +141,14 @@ echo.
 :: ---------------------------------------------------------------------------
 :: 4. Build
 :: ---------------------------------------------------------------------------
+:: Every build gets a version from the date and time, so a newer build is
+:: always a higher number (the app's updater compares these)
+for /f %%v in ('powershell -NoProfile -Command "(Get-Date).ToString('yyyy.M.d.Hmm')"') do set "TS_VERSION=%%v"
+if not defined TS_VERSION set "TS_VERSION=0.0.0.0"
+> "qt\TrapShackUI\TrapShackVersion.h" echo #define TRAPSHACK_VERSION "!TS_VERSION!"
+> "build-version.txt" echo !TS_VERSION!
+echo [OK] Version: !TS_VERSION!
+
 echo [..] Configuring...
 qmake TrapShackRGB.pro CONFIG-=debug_and_release CONFIG+=release
 if errorlevel 1 goto :fail
@@ -216,11 +228,11 @@ if defined ISCC (
         powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe' -OutFile 'installer\redist\PawnIO_setup.exe' } catch { exit 1 }" >nul 2>nul
     )
     echo [..] Building the installer...
-    "!ISCC!" /Q "/DAppSource=!STAGE!" "installer\TrapShackRGB.iss"
+    "!ISCC!" /Q "/DAppSource=!STAGE!" "/DAppVersion=!TS_VERSION!" "installer\TrapShackRGB.iss"
     if errorlevel 1 (
         echo [..] A file was busy, trying again...
         timeout /t 5 /nobreak >nul
-        "!ISCC!" /Q "/DAppSource=!STAGE!" "installer\TrapShackRGB.iss"
+        "!ISCC!" /Q "/DAppSource=!STAGE!" "/DAppVersion=!TS_VERSION!" "installer\TrapShackRGB.iss"
         if errorlevel 1 goto :fail
     )
     echo [OK] Installer: dist\TrapShack-RGB-Setup.exe
