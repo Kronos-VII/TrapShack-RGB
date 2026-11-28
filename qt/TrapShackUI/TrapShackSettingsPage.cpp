@@ -131,6 +131,20 @@ QWidget* TrapShackSettingsPage::BuildEffectsCard()
         "Uses a little CPU while a moving effect is on, and nothing otherwise. "
         "Lian Li wireless devices keep their own timing.", sync_toggle));
 
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    TrapShackToggle* fill_toggle = new TrapShackToggle();
+    fill_toggle->setChecked(window->LightingPage()->FillInEnabled());
+
+    connect(fill_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        window->LightingPage()->SetFillInEnabled(checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Show every effect on every device",
+        "When a device doesn't have an effect built in, TrapShack draws it for that device so everything matches. "
+        "Turn off to use the closest built-in effect instead, which costs nothing. Scenes are always drawn.", fill_toggle));
+
     return(card);
 }
 
@@ -158,8 +172,9 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
         TrapShackSwatch* swatch = new TrapShackSwatch(preset.color, preset.name, 28, card);
         QColor           color  = preset.color;
 
-        connect(swatch, &QAbstractButton::clicked, this, [color]()
+        connect(swatch, &QAbstractButton::clicked, this, [this, color]()
         {
+            follow_toggle->setChecked(false);
             TrapShackTheme::Get()->SetAccent(color);
         });
 
@@ -182,12 +197,14 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
 
         if(chosen.isValid())
         {
+            follow_toggle->setChecked(false);
             TrapShackTheme::Get()->SetAccent(chosen);
         }
     });
 
-    connect(reset, &QPushButton::clicked, this, []()
+    connect(reset, &QPushButton::clicked, this, [this]()
     {
+        follow_toggle->setChecked(false);
         TrapShackTheme::Get()->SetAccent(TrapShackTheme::DefaultAccent());
     });
 
@@ -196,6 +213,20 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
     swatch_row->addStretch(1);
 
     layout->addLayout(swatch_row);
+
+    layout->addSpacing(6);
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    follow_toggle = new TrapShackToggle();
+    follow_toggle->setChecked(TrapShackLightingPage::AccentFollowsLighting());
+
+    connect(follow_toggle, &QAbstractButton::toggled, this, [this](bool checked)
+    {
+        window->LightingPage()->SetAccentFollowsLighting(checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Match the app to my lighting",
+        "The accent colour follows the colour you pick for your devices.", follow_toggle));
 
     return(card);
 }

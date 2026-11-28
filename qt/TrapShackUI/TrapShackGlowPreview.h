@@ -1,13 +1,16 @@
 /*---------------------------------------------------------*\
 | TrapShackGlowPreview.h                                    |
 |                                                           |
-|   The banner at the top of the Lighting page: a row of    |
-|   glowing LEDs showing the current effect and colour.     |
+|   A smooth, rounded swatch that shows an effect: a solid  |
+|   colour for Static, a soft gradient for moving effects.  |
+|   The same painter draws the effect tiles, the quick      |
+|   looks and the "Now showing" swatch, and it uses the     |
+|   exact maths the devices run, so what you see is what    |
+|   your PC shows.                                          |
 |                                                           |
-|   Performance: it only animates while it is on screen     |
-|   and the effect actually moves (30 fps, a few dozen      |
-|   gradients). A still colour is painted once and then     |
-|   costs nothing.                                          |
+|   Performance: it only animates while it is on screen,    |
+|   the window is not minimised and the effect moves. A     |
+|   still swatch is painted once and then costs nothing.    |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
@@ -16,10 +19,11 @@
 #pragma once
 
 #include <QColor>
-#include <QElapsedTimer>
-#include <QString>
+#include <QRectF>
 #include <QTimer>
 #include <QWidget>
+
+class QPainter;
 
 class TrapShackGlowPreview : public QWidget
 {
@@ -29,17 +33,32 @@ public:
     explicit TrapShackGlowPreview(QWidget* parent = nullptr);
 
     void            SetState(int effect_id, const QColor& color, int brightness, int speed);
-    void            SetTexts(const QString& title, const QString& subtitle, const QString& badge);
+    void            SetCornerRadius(qreal radius);
 
     QSize           sizeHint() const override;
-    QSize           minimumSizeHint() const override;
 
     /*-----------------------------------------------------*\
-    | Colour of LED "position" (0-1) at time t (seconds).   |
-    | Public so the logic can be checked without a screen.  |
+    | Paint an effect into a rounded rectangle at time t.   |
     \*-----------------------------------------------------*/
-    static QColor   LedColor(int effect_id, const QColor& base, int brightness, int speed, double position, double t);
+    static void     Paint(QPainter& painter, const QRectF& area, qreal radius,
+                          int effect_id, const QColor& color, int brightness, int speed, double t);
+
+    /*-----------------------------------------------------*\
+    | Colour of LED "position" (0-1) at time t (seconds),   |
+    | from the same maths the sync engine sends to devices  |
+    \*-----------------------------------------------------*/
+    static QColor   LedColor(int effect_id, const QColor& base, int brightness, int speed, double position, double t, unsigned int index = 0);
     static bool     IsAnimated(int effect_id);
+
+    /*-----------------------------------------------------*\
+    | Shared clock, so every preview moves in step          |
+    \*-----------------------------------------------------*/
+    static double   Now();
+
+    /*-----------------------------------------------------*\
+    | A good-looking still frame for an effect              |
+    \*-----------------------------------------------------*/
+    static double   PosterTime(int effect_id);
 
 protected:
     void            paintEvent(QPaintEvent* event) override;
@@ -53,11 +72,7 @@ private:
     QColor          color       = QColor(0xFF, 0x00, 0x00);
     int             brightness  = 100;
     int             speed       = 50;
-
-    QString         title;
-    QString         subtitle;
-    QString         badge;
+    qreal           radius      = 16.0;
 
     QTimer          frame_timer;
-    QElapsedTimer   clock;
 };

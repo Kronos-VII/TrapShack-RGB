@@ -18,8 +18,10 @@
 #include <QWidget>
 
 #include "TrapShackLighting.h"
+#include "TrapShackSync.h"
 
 class QBoxLayout;
+class QButtonGroup;
 class QFrame;
 class QGridLayout;
 class QLabel;
@@ -59,6 +61,18 @@ public:
     void                        SetSyncEnabled(bool enabled);
 
     /*-----------------------------------------------------*\
+    | Draw effects a device can't do itself (Settings page) |
+    \*-----------------------------------------------------*/
+    bool                        FillInEnabled() const { return(fill_in_enabled); }
+    void                        SetFillInEnabled(bool enabled);
+
+    /*-----------------------------------------------------*\
+    | Let the app's accent follow the lighting colour       |
+    \*-----------------------------------------------------*/
+    static bool                 AccentFollowsLighting();
+    void                        SetAccentFollowsLighting(bool enabled);
+
+    /*-----------------------------------------------------*\
     | Saved looks remember the effect so a synced effect    |
     | comes back with its profile                           |
     \*-----------------------------------------------------*/
@@ -91,12 +105,14 @@ private slots:
     void                        onBootLightingSaved();
 
 private:
+    QWidget*                    BuildHeroCard();
     QWidget*                    BuildColorCard();
-    QWidget*                    BuildEffectCard();
-    QWidget*                    BuildCurrentEffectCard();
-    QWidget*                    BuildBrightnessCard();
+    QWidget*                    BuildEffectGroup(int group, const QString& title, const QString& note);
     QWidget*                    BuildSpeedCard();
     QWidget*                    BuildDevicesCard();
+
+    void                        TogglePower();
+    void                        FollowAccent();
 
     void                        LoadState();
     void                        SaveState();
@@ -106,30 +122,41 @@ private:
     void                        SelectEffect(int effect_id);
     void                        UpdateAdjustAvailability();
     void                        UpdateSupportNotes();
-    void                        RelayoutEffectGrid();
+    void                        RelayoutEffectGrid(int group_index);
     void                        RebuildDeviceChips();
 
     void                        QueueApply(bool immediate);
     void                        ApplyNow(TrapShackLighting::ApplyPhase phase);
     void                        ApplyToController(RGBController* controller, TrapShackLighting::ApplyPhase phase);
     void                        PushSyncConfig(bool save);
+    TrapShackSync::Config       CurrentSyncConfig() const;
 
     TrapShackWindow*            window;
     TrapShackLightingState      state;
     QSet<QString>               excluded_devices;
     bool                        sync_enabled        = false;
+    bool                        fill_in_enabled     = true;
+    int                         last_on_effect      = EFFECT_STATIC;
 
     /*-----------------------------------------------------*\
     | Widgets                                               |
     \*-----------------------------------------------------*/
-    QBoxLayout*                 columns_layout      = nullptr;
+    QBoxLayout*                 color_layout        = nullptr;
     TrapShackColorPicker*       wheel               = nullptr;
     QLineEdit*                  hex_edit            = nullptr;
     TrapShackSwatch*            current_swatch      = nullptr;
     QVector<TrapShackSwatch*>   swatches;
-    QWidget*                    effect_container    = nullptr;
-    QGridLayout*                effect_grid         = nullptr;
+    struct EffectGroup
+    {
+        QWidget*                        container   = nullptr;
+        QGridLayout*                    grid        = nullptr;
+        QVector<TrapShackEffectTile*>   tiles;
+        int                             columns     = 0;
+    };
+
+    QVector<EffectGroup>        effect_groups;
     QVector<TrapShackEffectTile*> effect_tiles;
+    QButtonGroup*               effect_buttons      = nullptr;
     QSlider*                    brightness_slider   = nullptr;
     QSlider*                    speed_slider        = nullptr;
     QLabel*                     brightness_value    = nullptr;
@@ -137,16 +164,15 @@ private:
     QLabel*                     speed_label         = nullptr;
     QLabel*                     saved_label         = nullptr;
     TrapShackGlowPreview*       hero                = nullptr;
-    TrapShackGlowPreview*       effects_hero        = nullptr;
+    QLabel*                     hero_title          = nullptr;
+    QLabel*                     hero_detail         = nullptr;
+    QPushButton*                power_button        = nullptr;
     QWidget*                    effects_panel       = nullptr;
-    QLabel*                     current_effect_label = nullptr;
-    QLabel*                     current_effect_note = nullptr;
     QLabel*                     devices_hint        = nullptr;
     QLabel*                     empty_label         = nullptr;
     QProgressBar*               detection_bar       = nullptr;
     QWidget*                    chips_container     = nullptr;
     TrapShackFlowLayout*        chips_layout        = nullptr;
-    int                         effect_columns      = 0;
 
     /*-----------------------------------------------------*\
     | Apply throttling: live updates at most ~20 per second |

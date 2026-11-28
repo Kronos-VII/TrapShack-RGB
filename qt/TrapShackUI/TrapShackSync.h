@@ -43,7 +43,8 @@ namespace TrapShackSync
 
     struct Config
     {
-        bool                        enabled     = false;
+        bool                        enabled     = false;    /* keep every device in step    */
+        bool                        fill_in     = true;     /* draw effects a device lacks  */
         TrapShackLightingState      state;
         std::vector<std::string>    excluded;
     };
@@ -64,6 +65,18 @@ namespace TrapShackSync
     int             DirectMode(RGBController* controller);
 
     bool            IsActive(const Config& config);
+
+    /*-----------------------------------------------------*\
+    | Whether a device has the effect built in              |
+    \*-----------------------------------------------------*/
+    bool            IsNative(RGBController* controller, int effect);
+
+    /*-----------------------------------------------------*\
+    | Whether the engine draws this device for a config:    |
+    | always when syncing, otherwise only for effects the   |
+    | device can't do itself. Scenes are always drawn.      |
+    \*-----------------------------------------------------*/
+    bool            Drives(RGBController* controller, const Config& config);
 
     /*-----------------------------------------------------*\
     | Start the engine in the process that owns devices     |

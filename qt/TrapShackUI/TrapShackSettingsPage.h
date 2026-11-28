@@ -51,4 +51,5 @@ private:
     TrapShackToggle*            login_toggle        = nullptr;
     TrapShackToggle*            tray_toggle         = nullptr;
     TrapShackToggle*            sync_toggle         = nullptr;
+    TrapShackToggle*            follow_toggle       = nullptr;
 };

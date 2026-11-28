@@ -6,8 +6,9 @@ One app for all your RGB. Pick a colour, pick an effect, done. Your lighting com
 
 ## What you get
 
-- **One-click lighting.** A colour wheel, pure LED-true quick colours and eight effects (Static, Breathing, Flash, Color Cycle, Rainbow Wave, Comet, Starlight, Off) that apply to every device at once, with a live preview of exactly what you picked.
-- **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU.
+- **One-click lighting.** A colour wheel and pure LED-true quick colours that apply to every device at once, with a live preview of exactly what you picked.
+- **Sixteen effects on their own tab.** Effects in your colour (Static, Breathing, Flash, Heartbeat, Wave, Comet, Scanner, Starlight) and scenes with their own colours (Color Cycle, Rainbow, Aurora, Fire, Ocean, Neon, Sunset, Galaxy).
+- **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU. When a device doesn't have an effect built in, the background service draws it for that device so everything matches (Settings → Effects can turn this off).
 - **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
 - **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.
 - **Profiles.** One-click Quick looks (Crimson, Ice, Toxic, Rainbow, Stealth and more), plus your own saved looks like "Gaming" or "Night", from the app or the tray menu.

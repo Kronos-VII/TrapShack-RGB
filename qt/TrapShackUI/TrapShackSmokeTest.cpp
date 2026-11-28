@@ -175,7 +175,11 @@ void TrapShackSmokeTest::Run()
     Shot(window, "lighting-rainbow");
     window->NavigateTo(TrapShackWindow::PAGE_EFFECTS);
     Shot(window, "effects-rainbow");
+    lighting->ApplyEffectId(EFFECT_AURORA);
+    Settle(300);
+    Shot(window, "effects-aurora");
     window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+    Shot(window, "lighting-aurora");
     lighting->SetSyncEnabled(true);
     Settle(1500);
     Step("sync on", lighting->SyncEnabled());

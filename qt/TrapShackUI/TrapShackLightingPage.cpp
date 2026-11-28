@@ -16,6 +16,7 @@
 #include "ResourceManager.h"
 #include "SettingsManager.h"
 
+#include <QButtonGroup>
 #include <QEvent>
 #include <QResizeEvent>
 #include <QFontMetrics>
@@ -85,7 +86,7 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
 
     QVBoxLayout* body   = TrapShackUi::MakeScrollPage(this);
     QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Lighting",
-                            "Pick a colour and it goes to every device at once. It comes back by itself every time you start your PC.");
+                            "One colour for every device. It comes back on its own every time your PC starts.");
 
     saved_label = new QLabel(this);
     saved_label->setObjectName("Hint");
@@ -93,31 +94,12 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     header->addWidget(saved_label, 0, Qt::AlignBottom | Qt::AlignRight);
 
     /*-----------------------------------------------------*\
-    | Live preview of the current look                      |
+    | Now showing, colour (with brightness), devices        |
     \*-----------------------------------------------------*/
-    hero = new TrapShackGlowPreview(this);
-    body->addWidget(hero);
-    body->addSpacing(4);
-
-    /*-----------------------------------------------------*\
-    | Two columns: colour on the left; current effect,      |
-    | brightness and devices on the right. The effect grid  |
-    | itself lives on the Effects page.                     |
-    \*-----------------------------------------------------*/
-    QHBoxLayout* columns = new QHBoxLayout();
-    columns->setSpacing(20);
-    columns_layout = columns;
-
-    columns->addWidget(BuildColorCard(), 0, Qt::AlignTop);
-
-    QVBoxLayout* right = new QVBoxLayout();
-    right->setSpacing(20);
-    right->addWidget(BuildCurrentEffectCard());
-    right->addWidget(BuildBrightnessCard());
-    right->addWidget(BuildDevicesCard());
-    right->addStretch(1);
-
-    columns->addLayout(right, 1);
+    body->addWidget(BuildHeroCard());
+    body->addWidget(BuildColorCard());
+    body->addWidget(BuildDevicesCard());
+    body->addStretch(1);
 
     /*-----------------------------------------------------*\
     | Effects page content: built here so there is one      |
@@ -126,19 +108,18 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     effects_panel = new QWidget(this);
     effects_panel->setObjectName("EffectsPanel");
 
+    effect_buttons = new QButtonGroup(this);
+    effect_buttons->setExclusive(true);
+
     QVBoxLayout* effects_layout = new QVBoxLayout(effects_panel);
     effects_layout->setContentsMargins(0, 0, 0, 0);
     effects_layout->setSpacing(20);
 
-    effects_hero = new TrapShackGlowPreview(effects_panel);
-    effects_layout->addWidget(effects_hero);
-    effects_layout->addWidget(BuildEffectCard());
+    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_COLOR, "Your colour", "Moves in the colour you pick on the Lighting page"));
+    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_SCENE, "Scenes", "Bring their own colours"));
     effects_layout->addWidget(BuildSpeedCard());
     effects_layout->addStretch(1);
     effects_panel->hide();
-
-    body->addLayout(columns);
-    body->addStretch(1);
 
     /*-----------------------------------------------------*\
     | Timers                                                |
@@ -184,8 +165,10 @@ void TrapShackLightingPage::UpdateHero()
         return;
     }
 
+    const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
+
     QColor  color   = ToQColor(state.color);
-    QString effect  = QString::fromStdString(TrapShackLighting::Effect(state.effect).name);
+    QString name    = QString::fromStdString(effect.name);
     QString color_name;
 
     for(const QuickPick& pick : quick_picks)
@@ -201,65 +184,144 @@ void TrapShackLightingPage::UpdateHero()
         color_name = color.name().toUpper();
     }
 
-    std::size_t count   = window->Controllers().size();
-    QString     devices = (count == 0) ? QString("Looking for devices") : QString("%1 device%2").arg(count).arg(count == 1 ? QString() : QString("s"));
-
     QString title;
+
     if(state.effect == EFFECT_OFF)
     {
         title = "Lights off";
     }
-    else if(TrapShackLighting::Effect(state.effect).uses_color)
+    else if(effect.uses_color)
     {
-        title = QString("%1  ·  %2").arg(effect, color_name);
+        title = QString("%1  ·  %2").arg(name, color_name);
     }
     else
     {
-        title = effect;
+        title = name;
     }
 
-    hero->SetTexts(title,
-                   QString("%1  ·  Brightness %2%  ·  Restores by itself at startup").arg(devices).arg(state.brightness),
-                   sync_enabled ? QString("SYNCED") : QString("LIVE"));
+    std::size_t count = window->Controllers().size();
+    QStringList details;
+
+    details << ((count == 0) ? QString("Looking for devices") : QString("%1 device%2").arg(count).arg(count == 1 ? QString() : QString("s")));
+
+    if(state.effect != EFFECT_OFF)
+    {
+        details << QString("Brightness %1%").arg(state.brightness);
+
+        if(effect.uses_speed)
+        {
+            details << QString("Speed %1%").arg(state.speed);
+        }
+
+        if(sync_enabled && TrapShackSync::IsAnimated(state.effect))
+        {
+            details << QString("In sync");
+        }
+    }
+
     hero->SetState(state.effect, color, state.brightness, state.speed);
-
-    if(effects_hero != nullptr)
-    {
-        effects_hero->SetTexts(title, QString("Speed %1%  ·  Brightness %2%").arg(state.speed).arg(state.brightness), QString());
-        effects_hero->SetState(state.effect, color, state.brightness, state.speed);
-    }
-
-    if(current_effect_label != nullptr)
-    {
-        const TrapShackEffect& current = TrapShackLighting::Effect(state.effect);
-
-        current_effect_label->setText(effect);
-        current_effect_note->setText(QString::fromStdString(current.description));
-    }
+    hero_title->setText(title);
+    hero_detail->setText(details.join(QString("   ·   ")));
+    power_button->setText((state.effect == EFFECT_OFF) ? QString("Turn on") : QString("Turn off"));
 }
 
 /*---------------------------------------------------------*\
 | Cards                                                     |
 \*---------------------------------------------------------*/
+QWidget* TrapShackLightingPage::BuildHeroCard()
+{
+    QFrame*         card    = new QFrame(this);
+    QHBoxLayout*    row     = new QHBoxLayout(card);
+    QVBoxLayout*    text    = new QVBoxLayout();
+
+    card->setObjectName("HeroCard");
+    row->setContentsMargins(18, 16, 20, 16);
+    row->setSpacing(18);
+    text->setSpacing(2);
+
+    hero = new TrapShackGlowPreview(card);
+    hero->setFixedSize(68, 68);
+    hero->SetCornerRadius(17.0);
+
+    hero_title  = TrapShackUi::MakeLabel("", "HeroTitle", card);
+    hero_detail = TrapShackUi::MakeLabel("", "HeroDetail", card);
+
+    text->addStretch(1);
+    text->addWidget(TrapShackUi::MakeSectionLabel("Now showing", card));
+    text->addSpacing(2);
+    text->addWidget(hero_title);
+    text->addWidget(hero_detail);
+    text->addStretch(1);
+
+    QPushButton* change = new QPushButton("Change effect", card);
+    change->setCursor(Qt::PointingHandCursor);
+    connect(change, &QPushButton::clicked, this, [this]() { window->NavigateTo(TrapShackWindow::PAGE_EFFECTS); });
+
+    power_button = new QPushButton("Turn off", card);
+    power_button->setCursor(Qt::PointingHandCursor);
+    power_button->setMinimumWidth(96);
+    TrapShackUi::SetVariant(power_button, "ghost");
+    connect(power_button, &QPushButton::clicked, this, &TrapShackLightingPage::TogglePower);
+
+    row->addWidget(hero, 0, Qt::AlignVCenter);
+    row->addLayout(text, 1);
+    row->addWidget(power_button, 0, Qt::AlignVCenter);
+    row->addWidget(change, 0, Qt::AlignVCenter);
+
+    return(card);
+}
+
 QWidget* TrapShackLightingPage::BuildColorCard()
 {
     QFrame*         card    = TrapShackUi::MakeCard(this);
-    QVBoxLayout*    layout  = new QVBoxLayout(card);
+    QVBoxLayout*    outer   = new QVBoxLayout(card);
 
-    card->setFixedWidth(316);
-    layout->setContentsMargins(24, 22, 24, 24);
-    layout->setSpacing(14);
+    outer->setContentsMargins(24, 22, 24, 24);
+    outer->setSpacing(16);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Colour", card));
+    outer->addWidget(TrapShackUi::MakeSectionLabel("Colour", card));
+
+    color_layout = new QBoxLayout(QBoxLayout::LeftToRight);
+    color_layout->setSpacing(32);
 
     /*-----------------------------------------------------*\
     | Picker                                                |
     \*-----------------------------------------------------*/
     wheel = new TrapShackColorPicker(card);
     wheel->setFixedSize(268, 238);
-    layout->addWidget(wheel, 0, Qt::AlignHCenter);
+    color_layout->addWidget(wheel, 0, Qt::AlignTop | Qt::AlignHCenter);
 
     connect(wheel, &TrapShackColorPicker::colorChanged, this, &TrapShackLightingPage::onWheelColorChanged);
+
+    QVBoxLayout* side = new QVBoxLayout();
+    side->setSpacing(12);
+
+    /*-----------------------------------------------------*\
+    | Quick picks                                           |
+    \*-----------------------------------------------------*/
+    side->addWidget(TrapShackUi::MakeLabel("Quick picks", "CardText", card));
+
+    QGridLayout* grid = new QGridLayout();
+    grid->setHorizontalSpacing(12);
+    grid->setVerticalSpacing(12);
+
+    int index = 0;
+
+    for(const QuickPick& pick : quick_picks)
+    {
+        TrapShackSwatch* swatch = new TrapShackSwatch(pick.color, pick.name, 32, card);
+
+        connect(swatch, &QAbstractButton::clicked, this, &TrapShackLightingPage::onSwatchClicked);
+
+        grid->addWidget(swatch, index / 6, index % 6, Qt::AlignCenter);
+        swatches.append(swatch);
+        index++;
+    }
+
+    QHBoxLayout* grid_row = new QHBoxLayout();
+    grid_row->addLayout(grid);
+    grid_row->addStretch(1);
+    side->addLayout(grid_row);
 
     /*-----------------------------------------------------*\
     | Current colour + hex                                  |
@@ -274,6 +336,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
 
     hex_edit = new QLineEdit(card);
     hex_edit->setMaxLength(7);
+    hex_edit->setFixedWidth(132);
     hex_edit->setPlaceholderText("#FF0000");
     hex_edit->setToolTip("Type a hex colour and press Enter");
     hex_edit->setValidator(new QRegularExpressionValidator(QRegularExpression("#?[0-9A-Fa-f]{0,6}"), hex_edit));
@@ -281,117 +344,22 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     connect(hex_edit, &QLineEdit::editingFinished, this, &TrapShackLightingPage::onHexEdited);
 
     hex_row->addWidget(current_swatch);
-    hex_row->addWidget(hex_edit, 1);
-    layout->addLayout(hex_row);
-
-    layout->addWidget(TrapShackUi::MakeDivider(card));
+    hex_row->addWidget(hex_edit);
+    hex_row->addStretch(1);
+    side->addSpacing(4);
+    side->addLayout(hex_row);
+    side->addStretch(1);
 
     /*-----------------------------------------------------*\
-    | Quick picks                                           |
+    | Brightness                                            |
     \*-----------------------------------------------------*/
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Quick picks", card));
+    side->addWidget(TrapShackUi::MakeDivider(card));
+    side->addSpacing(4);
 
-    QGridLayout* grid = new QGridLayout();
-    grid->setHorizontalSpacing(4);
-    grid->setVerticalSpacing(6);
-
-    int index = 0;
-
-    for(const QuickPick& pick : quick_picks)
-    {
-        TrapShackSwatch* swatch = new TrapShackSwatch(pick.color, pick.name, 26, card);
-
-        connect(swatch, &QAbstractButton::clicked, this, &TrapShackLightingPage::onSwatchClicked);
-
-        grid->addWidget(swatch, index / 6, index % 6, Qt::AlignCenter);
-        swatches.append(swatch);
-        index++;
-    }
-
-    layout->addLayout(grid);
-
-    return(card);
-}
-
-QWidget* TrapShackLightingPage::BuildEffectCard()
-{
-    QFrame*         card    = TrapShackUi::MakeCard(this);
-    QVBoxLayout*    layout  = new QVBoxLayout(card);
-
-    layout->setContentsMargins(24, 22, 24, 24);
-    layout->setSpacing(14);
-
-    QHBoxLayout*    title_row   = new QHBoxLayout();
-    QLabel*         note        = TrapShackUi::MakeLabel("Runs on the devices themselves wherever possible, so it costs your PC nothing", "Hint", card);
-
-    note->setWordWrap(false);
-    title_row->addWidget(TrapShackUi::MakeSectionLabel("Effect", card));
-    title_row->addStretch(1);
-    title_row->addWidget(note);
-    layout->addLayout(title_row);
-
-    effect_container = new QWidget(card);
-    effect_grid      = new QGridLayout(effect_container);
-    effect_grid->setContentsMargins(0, 0, 0, 0);
-    effect_grid->setSpacing(12);
-
-    for(const TrapShackEffect& effect : TrapShackLighting::Effects())
-    {
-        TrapShackEffectTile* tile = new TrapShackEffectTile(effect.id, QString::fromStdString(effect.name), effect_container);
-
-        tile->setToolTip(QString::fromStdString(effect.description));
-        connect(tile, &QAbstractButton::clicked, this, &TrapShackLightingPage::onEffectClicked);
-
-        effect_tiles.append(tile);
-    }
-
-    effect_container->installEventFilter(this);
-    RelayoutEffectGrid();
-
-    layout->addWidget(effect_container);
-
-    return(card);
-}
-
-QWidget* TrapShackLightingPage::BuildCurrentEffectCard()
-{
-    QFrame*         card    = TrapShackUi::MakeCard(this);
-    QHBoxLayout*    layout  = new QHBoxLayout(card);
-    QVBoxLayout*    text    = new QVBoxLayout();
-
-    layout->setContentsMargins(24, 18, 20, 18);
-    layout->setSpacing(16);
-    text->setSpacing(4);
-
-    text->addWidget(TrapShackUi::MakeSectionLabel("Effect", card));
-
-    current_effect_label = TrapShackUi::MakeLabel("", "CardTitle", card);
-    current_effect_note  = TrapShackUi::MakeLabel("", "Hint", card);
-    current_effect_note->setWordWrap(true);
-
-    text->addWidget(current_effect_label);
-    text->addWidget(current_effect_note);
-
-    QPushButton* change = new QPushButton("Change effect", card);
-    change->setCursor(Qt::PointingHandCursor);
-    connect(change, &QPushButton::clicked, this, [this]() { window->NavigateTo(TrapShackWindow::PAGE_EFFECTS); });
-
-    layout->addLayout(text, 1);
-    layout->addWidget(change, 0, Qt::AlignVCenter);
-
-    return(card);
-}
-
-QWidget* TrapShackLightingPage::BuildBrightnessCard()
-{
-    QFrame*         card    = TrapShackUi::MakeCard(this);
-    QHBoxLayout*    row     = new QHBoxLayout(card);
-
-    row->setContentsMargins(24, 18, 24, 18);
-    row->setSpacing(18);
+    QHBoxLayout* brightness_row = new QHBoxLayout();
+    brightness_row->setSpacing(16);
 
     QLabel* brightness_label = TrapShackUi::MakeLabel("Brightness", "CardTitle", card);
-    brightness_label->setMinimumWidth(92);
 
     brightness_slider = new QSlider(Qt::Horizontal, card);
     brightness_slider->setRange(0, 100);
@@ -402,11 +370,62 @@ QWidget* TrapShackLightingPage::BuildBrightnessCard()
     brightness_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     brightness_value->setMinimumWidth(42);
 
-    row->addWidget(brightness_label);
-    row->addWidget(brightness_slider, 1);
-    row->addWidget(brightness_value);
+    brightness_row->addWidget(brightness_label);
+    brightness_row->addWidget(brightness_slider, 1);
+    brightness_row->addWidget(brightness_value);
+    side->addLayout(brightness_row);
 
     connect(brightness_slider, &QSlider::valueChanged, this, &TrapShackLightingPage::onBrightnessChanged);
+
+    color_layout->addLayout(side, 1);
+    outer->addLayout(color_layout);
+
+    return(card);
+}
+
+QWidget* TrapShackLightingPage::BuildEffectGroup(int group, const QString& title, const QString& note)
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 20, 24, 24);
+    layout->setSpacing(16);
+
+    QHBoxLayout* title_row = new QHBoxLayout();
+    title_row->addWidget(TrapShackUi::MakeLabel(title, "GroupTitle", card));
+    title_row->addStretch(1);
+    title_row->addWidget(TrapShackUi::MakeLabel(note, "Hint", card), 0, Qt::AlignVCenter);
+    layout->addLayout(title_row);
+
+    EffectGroup entry;
+    entry.container = new QWidget(card);
+    entry.grid      = new QGridLayout(entry.container);
+    entry.grid->setContentsMargins(0, 0, 0, 0);
+    entry.grid->setSpacing(12);
+
+    for(const TrapShackEffect& effect : TrapShackLighting::Effects())
+    {
+        if(effect.group != group)
+        {
+            continue;
+        }
+
+        TrapShackEffectTile* tile = new TrapShackEffectTile(effect.id, QString::fromStdString(effect.name), entry.container);
+
+        tile->setAutoExclusive(false);
+        tile->setToolTip(QString::fromStdString(effect.description));
+        effect_buttons->addButton(tile);
+        connect(tile, &QAbstractButton::clicked, this, &TrapShackLightingPage::onEffectClicked);
+
+        effect_tiles.append(tile);
+        entry.tiles.append(tile);
+    }
+
+    entry.container->installEventFilter(this);
+    effect_groups.append(entry);
+    RelayoutEffectGrid(effect_groups.size() - 1);
+
+    layout->addWidget(entry.container);
 
     return(card);
 }
@@ -485,69 +504,80 @@ void TrapShackLightingPage::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
 
-    if(columns_layout != nullptr)
+    /*-----------------------------------------------------*\
+    | Narrow windows: quick picks drop below the picker     |
+    \*-----------------------------------------------------*/
+    if(color_layout != nullptr)
     {
-        QBoxLayout::Direction direction = (width() < 800) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
+        QBoxLayout::Direction direction = (width() < 760) ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight;
 
-        if(columns_layout->direction() != direction)
+        if(color_layout->direction() != direction)
         {
-            columns_layout->setDirection(direction);
+            color_layout->setDirection(direction);
         }
     }
 }
 
 /*---------------------------------------------------------*\
-| Responsive effect grid: 4, 3 or 2 columns                 |
+| Responsive effect grids: 4, 3 or 2 columns                |
 \*---------------------------------------------------------*/
 bool TrapShackLightingPage::eventFilter(QObject* watched, QEvent* event)
 {
-    if((watched == effect_container) && (event->type() == QEvent::Resize))
+    if(event->type() == QEvent::Resize)
     {
-        RelayoutEffectGrid();
+        for(int index = 0; index < effect_groups.size(); index++)
+        {
+            if(effect_groups[index].container == watched)
+            {
+                RelayoutEffectGrid(index);
+            }
+        }
     }
 
     return(QWidget::eventFilter(watched, event));
 }
 
-void TrapShackLightingPage::RelayoutEffectGrid()
+void TrapShackLightingPage::RelayoutEffectGrid(int group_index)
 {
-    if(effect_grid == nullptr)
+    if((group_index < 0) || (group_index >= effect_groups.size()))
     {
         return;
     }
 
-    int width   = effect_container->width();
+    EffectGroup& entry = effect_groups[group_index];
+
+    int width   = entry.container->width();
     int columns = 2;
 
-    if(width >= (4 * 118 + 3 * 12))
+    if(width >= (4 * 120 + 3 * 12))
     {
         columns = 4;
     }
-    else if(width >= (3 * 118 + 2 * 12))
+    else if(width >= (3 * 120 + 2 * 12))
     {
         columns = 3;
     }
 
-    if(columns == effect_columns)
+    if(columns == entry.columns)
     {
         return;
     }
 
-    effect_columns = columns;
+    entry.columns = columns;
 
-    for(TrapShackEffectTile* tile : effect_tiles)
+    for(TrapShackEffectTile* tile : entry.tiles)
     {
-        effect_grid->removeWidget(tile);
+        entry.grid->removeWidget(tile);
     }
 
-    for(int index = 0; index < effect_tiles.size(); index++)
+    for(int index = 0; index < entry.tiles.size(); index++)
     {
-        effect_grid->addWidget(effect_tiles[index], index / columns, index % columns);
+        entry.grid->addWidget(entry.tiles[index], index / columns, index % columns);
     }
 
     for(int column = 0; column < 4; column++)
     {
-        effect_grid->setColumnStretch(column, (column < columns) ? 1 : 0);
+        entry.grid->setColumnStretch(column, (column < columns) ? 1 : 0);
     }
 }
 
@@ -658,30 +688,37 @@ void TrapShackLightingPage::UpdateSupportNotes()
         }
     }
 
-    int total = (int)included.size();
+    /*-----------------------------------------------------*\
+    | A note only when a device can't show the real thing   |
+    | (it has the effect neither built in nor drawn by us)  |
+    \*-----------------------------------------------------*/
+    TrapShackSync::Config config = CurrentSyncConfig();
 
     for(TrapShackEffectTile* tile : effect_tiles)
     {
-        if(total == 0)
-        {
-            tile->SetSupportNote(QString());
-            continue;
-        }
-
         int effect_id   = tile->EffectId();
-        int native      = ((effect_id == EFFECT_STATIC) || (effect_id == EFFECT_OFF)) ? total : TrapShackLighting::NativeSupportCount(included, effect_id);
+        int closest     = 0;
 
-        if(native == total)
+        config.state.effect = effect_id;
+
+        if((effect_id != EFFECT_STATIC) && (effect_id != EFFECT_OFF))
+        {
+            for(RGBController* controller : included)
+            {
+                if(!TrapShackSync::IsNative(controller, effect_id) && !TrapShackSync::Drives(controller, config))
+                {
+                    closest++;
+                }
+            }
+        }
+
+        if(closest == 0)
         {
             tile->SetSupportNote(QString());
-        }
-        else if(native == 0)
-        {
-            tile->SetSupportNote("Closest match used");
         }
         else
         {
-            tile->SetSupportNote(QString("%1 of %2 devices").arg(native).arg(total));
+            tile->SetSupportNote(QString("Closest match on %1 device%2").arg(closest).arg(closest == 1 ? QString() : QString("s")));
         }
     }
 }
@@ -839,19 +876,51 @@ void TrapShackLightingPage::ApplyQuickColor(const QColor& color)
 \*---------------------------------------------------------*/
 void TrapShackLightingPage::SelectEffect(int effect_id)
 {
+    if(effect_id != EFFECT_OFF)
+    {
+        last_on_effect = effect_id;
+    }
+
     state.effect = effect_id;
+
+    bool found = false;
 
     for(TrapShackEffectTile* tile : effect_tiles)
     {
         if(tile->EffectId() == effect_id)
         {
             tile->setChecked(true);
+            found = true;
         }
+    }
+
+    /*-----------------------------------------------------*\
+    | Off has no tile: clear the selection                  |
+    \*-----------------------------------------------------*/
+    if(!found && (effect_buttons != nullptr) && (effect_buttons->checkedButton() != nullptr))
+    {
+        effect_buttons->setExclusive(false);
+        effect_buttons->checkedButton()->setChecked(false);
+        effect_buttons->setExclusive(true);
     }
 
     UpdateAdjustAvailability();
 
     UpdateHero();
+}
+
+void TrapShackLightingPage::TogglePower()
+{
+    if(state.effect == EFFECT_OFF)
+    {
+        int restore = ((last_on_effect >= 0) && (last_on_effect < EFFECT_COUNT) && (last_on_effect != EFFECT_OFF)) ? last_on_effect : EFFECT_STATIC;
+
+        ApplyEffectId(restore);
+    }
+    else
+    {
+        ApplyEffectId(EFFECT_OFF);
+    }
 }
 
 void TrapShackLightingPage::onEffectClicked()
@@ -934,6 +1003,7 @@ void TrapShackLightingPage::onFinalTimer()
 
     ApplyNow(TrapShackLighting::APPLY_FINAL);
     SaveState();
+    FollowAccent();
 
     window->ScheduleBootSave();
 }
@@ -961,14 +1031,31 @@ void TrapShackLightingPage::ApplyNow(TrapShackLighting::ApplyPhase phase)
 void TrapShackLightingPage::ApplyToController(RGBController* controller, TrapShackLighting::ApplyPhase phase)
 {
     /*-----------------------------------------------------*\
-    | While syncing, the engine draws these devices itself  |
+    | Devices the engine draws (synced, scenes, or effects  |
+    | the device lacks) are left to it                      |
     \*-----------------------------------------------------*/
-    if(sync_enabled && TrapShackSync::IsAnimated(state.effect) && TrapShackSync::Handles(controller))
+    if(TrapShackSync::Drives(controller, CurrentSyncConfig()))
     {
         return;
     }
 
     TrapShackLighting::Apply(controller, state, phase);
+}
+
+TrapShackSync::Config TrapShackLightingPage::CurrentSyncConfig() const
+{
+    TrapShackSync::Config config;
+
+    config.enabled = sync_enabled;
+    config.fill_in = fill_in_enabled;
+    config.state   = state;
+
+    for(const QString& key : excluded_devices)
+    {
+        config.excluded.push_back(key.toStdString());
+    }
+
+    return(config);
 }
 
 void TrapShackLightingPage::PushSyncConfig(bool save)
@@ -980,21 +1067,78 @@ void TrapShackLightingPage::PushSyncConfig(bool save)
         return;
     }
 
-    TrapShackSync::Config config;
-    config.enabled = sync_enabled;
-    config.state   = state;
-
-    for(const QString& key : excluded_devices)
-    {
-        config.excluded.push_back(key.toStdString());
-    }
-
-    settings->SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(config));
+    settings->SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(CurrentSyncConfig()));
 
     if(save)
     {
         settings->SaveSettings();
     }
+}
+
+void TrapShackLightingPage::SetFillInEnabled(bool enabled)
+{
+    if(enabled == fill_in_enabled)
+    {
+        return;
+    }
+
+    fill_in_enabled = enabled;
+    SaveState();
+
+    ApplyNow(TrapShackLighting::APPLY_FINAL);
+    UpdateSupportNotes();
+    window->ScheduleBootSave();
+}
+
+bool TrapShackLightingPage::AccentFollowsLighting()
+{
+    return(TrapShackTheme::Settings()->value("appearance/follow_lighting", false).toBool());
+}
+
+void TrapShackLightingPage::SetAccentFollowsLighting(bool enabled)
+{
+    TrapShackTheme::Settings()->setValue("appearance/follow_lighting", enabled);
+    TrapShackTheme::Settings()->sync();
+
+    if(enabled)
+    {
+        FollowAccent();
+    }
+}
+
+/*---------------------------------------------------------*\
+| Accent follows the lighting: your colour, or a scene's    |
+| own colour. Rainbow-type looks keep the current accent.   |
+| Runs once per change, never while dragging.               |
+\*---------------------------------------------------------*/
+void TrapShackLightingPage::FollowAccent()
+{
+    if(!AccentFollowsLighting() || (state.effect == EFFECT_OFF))
+    {
+        return;
+    }
+
+    const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
+    QColor                 accent;
+
+    if(effect.uses_color)
+    {
+        accent = ToQColor(state.color);
+    }
+    else if(effect.has_scene_color)
+    {
+        accent = ToQColor(effect.scene_color);
+    }
+
+    /*-----------------------------------------------------*\
+    | Too dark to read as an accent                         |
+    \*-----------------------------------------------------*/
+    if(!accent.isValid() || (accent.value() < 90))
+    {
+        return;
+    }
+
+    TrapShackTheme::Get()->SetAccent(accent);
 }
 
 void TrapShackLightingPage::SetSyncEnabled(bool enabled)
@@ -1030,8 +1174,12 @@ QVariantMap TrapShackLightingPage::ExportLook() const
 
 bool TrapShackLightingPage::LookIsSynced(const QVariantMap& look) const
 {
+    /*-----------------------------------------------------*\
+    | Any moving look may need the engine (sync, scenes or  |
+    | effects a device lacks)                               |
+    \*-----------------------------------------------------*/
     int effect = TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString());
-    return(look.value("sync").toBool() && TrapShackSync::IsAnimated(effect));
+    return(TrapShackSync::IsAnimated(effect));
 }
 
 void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
@@ -1074,6 +1222,7 @@ void TrapShackLightingPage::ApplyLook(const QVariantMap& look)
 {
     RestoreLook(look);
     ApplyNow(TrapShackLighting::APPLY_FINAL);
+    FollowAccent();
     window->ScheduleBootSave();
 }
 
@@ -1086,9 +1235,12 @@ void TrapShackLightingPage::ReleaseSync()
         return;
     }
 
-    TrapShackSync::Config config;
-    config.enabled = false;
-    config.state   = state;
+    /*-----------------------------------------------------*\
+    | A still effect makes the engine let go of everything  |
+    \*-----------------------------------------------------*/
+    TrapShackSync::Config config = CurrentSyncConfig();
+    config.enabled      = false;
+    config.state.effect = EFFECT_STATIC;
 
     settings->SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(config));
     settings->SaveSettings();
@@ -1119,6 +1271,8 @@ void TrapShackLightingPage::LoadState()
     state.speed         = qBound(0, settings->value("lighting/speed", 50).toInt(), 100);
 
     sync_enabled        = settings->value("lighting/sync", false).toBool();
+    fill_in_enabled     = settings->value("lighting/fill_in", true).toBool();
+    last_on_effect      = TrapShackLighting::EffectFromKey(settings->value("lighting/last_effect", "static").toString().toStdString());
 
     const QStringList excluded = settings->value("lighting/excluded").toStringList();
 
@@ -1146,5 +1300,7 @@ void TrapShackLightingPage::SaveState()
     settings->setValue("lighting/speed",      state.speed);
     settings->setValue("lighting/excluded",   excluded);
     settings->setValue("lighting/sync",       sync_enabled);
+    settings->setValue("lighting/fill_in",    fill_in_enabled);
+    settings->setValue("lighting/last_effect", QString::fromStdString(TrapShackLighting::Effect(last_on_effect).key));
     settings->sync();
 }

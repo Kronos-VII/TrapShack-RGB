@@ -303,8 +303,8 @@ QFrame#Sidebar {
 /* A soft accent glow at the top of every page: painted once by Qt,
    costs nothing while idle */
 QWidget#PageHost {
-    background: qradialgradient(cx:0.30, cy:-0.25, radius:1.05, fx:0.30, fy:-0.25,
-                                stop:0 {ACCENT_GLOW}, stop:0.55 {WINDOW}, stop:1 {WINDOW});
+    background: qradialgradient(cx:0.85, cy:-0.35, radius:0.95, fx:0.85, fy:-0.35,
+                                stop:0 {ACCENT_GLOW}, stop:0.6 {WINDOW}, stop:1 {WINDOW});
     border: none;
 }
 
@@ -397,10 +397,33 @@ QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
 QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
 
 QFrame#Card {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #17171C, stop:1 #111114);
-    border: 1px solid {BORDER};
-    border-top-color: #2E2E36;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #141418, stop:1 #111115);
+    border: 1px solid #202027;
     border-radius: 16px;
+}
+
+QFrame#HeroCard {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #17171C, stop:1 #121216);
+    border: 1px solid #22222A;
+    border-radius: 18px;
+}
+
+QLabel#HeroTitle {
+    font-family: "{DISPLAY}";
+    font-size: 21px;
+    font-weight: 700;
+    color: {TEXT};
+}
+
+QLabel#HeroDetail {
+    font-size: 13px;
+    color: {TEXT2};
+}
+
+QLabel#GroupTitle {
+    font-size: 15px;
+    font-weight: 650;
+    color: {TEXT};
 }
 
 QFrame#Divider {
@@ -647,18 +670,18 @@ QScrollArea#DetailScroll, QScrollArea#DetailScroll > QWidget#qt_scrollarea_viewp
 
 QScrollBar:vertical {
     background: transparent;
-    width: 10px;
-    margin: 4px 2px 4px 0px;
+    width: 8px;
+    margin: 6px 2px 6px 0px;
 }
 
 QScrollBar::handle:vertical {
-    background: #2E2E36;
-    border-radius: 4px;
-    min-height: 40px;
+    background: #1E1E24;
+    border-radius: 3px;
+    min-height: 48px;
 }
 
-QScrollBar::handle:vertical:hover {
-    background: #3E3E48;
+QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed {
+    background: #3A3A44;
 }
 
 QScrollBar:horizontal {
@@ -668,7 +691,7 @@ QScrollBar:horizontal {
 }
 
 QScrollBar::handle:horizontal {
-    background: #2E2E36;
+    background: #1E1E24;
     border-radius: 4px;
     min-width: 40px;
 }
@@ -812,7 +835,7 @@ QMessageBox QLabel {
     qss.replace("{ACCENT_TEXT}",    AccentText().name());
     qss.replace("{ACCENT_SOFT}",    QString("rgba(%1, %2, %3, 0.15)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT_BORDER}",  QString("rgba(%1, %2, %3, 0.45)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
-    qss.replace("{ACCENT_GLOW}",    QString("rgba(%1, %2, %3, 0.16)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
+    qss.replace("{ACCENT_GLOW}",    QString("rgba(%1, %2, %3, 0.07)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT}",         accent.name());
 
     return(qss);

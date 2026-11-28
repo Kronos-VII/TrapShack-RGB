@@ -11,6 +11,7 @@
 
 #include <QtGlobal>
 #include <QAbstractButton>
+#include <QTimer>
 #include <QColor>
 #include <QFrame>
 #include <QLabel>
@@ -123,14 +124,20 @@ protected:
     void            paintEvent(QPaintEvent* event) override;
     void            enterEvent(QEnterEvent_t* event) override;
     void            leaveEvent(QEvent* event) override;
+    void            showEvent(QShowEvent* event) override;
+    void            hideEvent(QHideEvent* event) override;
 
 private:
-    void            PaintPreview(QPainter& painter, const QRectF& area);
+    /*-----------------------------------------------------*\
+    | Only the selected and the hovered tile animate        |
+    \*-----------------------------------------------------*/
+    void            UpdateAnimation();
 
     int             effect_id;
     QColor          preview_color;
     QString         support_note;
     bool            hovered = false;
+    QTimer*         frame_timer = nullptr;
 };
 
 /*---------------------------------------------------------*\

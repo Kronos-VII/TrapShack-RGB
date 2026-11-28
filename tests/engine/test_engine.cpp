@@ -69,7 +69,9 @@ int main()
     assert(TrapShackLighting::FindMode(&b, EFFECT_RAINBOW, &r) == 1 && r == EFFECT_SPECTRUM);   // rainbow -> colour cycle
     assert(TrapShackLighting::FindMode(&b, EFFECT_FLASH, &r) == 0 && r == EFFECT_STATIC);       // flash -> breathing -> static
     assert(TrapShackLighting::FindMode(&b, EFFECT_OFF, &r) == 0 && r == EFFECT_STATIC);         // off -> static black
-    assert(TrapShackLighting::FindMode(&c, EFFECT_COMET, &r) == 1 && r == EFFECT_COMET);        // "Wave" matches comet
+    assert(TrapShackLighting::FindMode(&c, EFFECT_COMET, &r) == 0 && r == EFFECT_STATIC);       // a rainbow "Wave" is not a comet
+    assert(TrapShackLighting::FindMode(&c, EFFECT_RAINBOW, &r) == 1 && r == EFFECT_RAINBOW);    // "Wave" is a rainbow wave
+    assert(TrapShackLighting::FindMode(&c, EFFECT_FIRE, &r) == 0 && r == EFFECT_STATIC);        // scenes fall back to a built-in effect
     assert(TrapShackLighting::FindMode(&c, EFFECT_SPECTRUM, &r) == 0 && r == EFFECT_STATIC);
     assert(TrapShackLighting::FindMode(&a, EFFECT_OFF, &r) == 1 && r == EFFECT_OFF);
 

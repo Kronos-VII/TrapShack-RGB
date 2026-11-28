@@ -11,6 +11,7 @@
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
 #include "TrapShackGlowPreview.h"
+#include <QTimer>
 #include "TrapShackLighting.h"
 #include "TrapShackLightingPage.h"
 
@@ -60,17 +61,20 @@ namespace
         { "Crimson",      EFFECT_STATIC,    QColor(0xFF, 0x00, 0x00), 100, 50 },
         { "Ice",          EFFECT_STATIC,    QColor(0x00, 0x80, 0xFF), 100, 50 },
         { "Toxic",        EFFECT_BREATHING, QColor(0x00, 0xFF, 0x00), 100, 45 },
-        { "Purple Haze",  EFFECT_BREATHING, QColor(0x80, 0x00, 0xFF), 100, 35 },
+        { "Purple Haze",  EFFECT_WAVE,      QColor(0x80, 0x00, 0xFF), 100, 35 },
         { "Rainbow",      EFFECT_RAINBOW,   QColor(0xFF, 0x00, 0x00), 100, 50 },
-        { "Color Cycle",  EFFECT_SPECTRUM,  QColor(0xFF, 0x00, 0x00), 100, 40 },
-        { "Comet",        EFFECT_COMET,     QColor(0xFF, 0x00, 0x00), 100, 55 },
-        { "Starfield",    EFFECT_STARLIGHT, QColor(0xFF, 0xFF, 0xFF), 100, 40 },
+        { "Aurora",       EFFECT_AURORA,    QColor(0xFF, 0x00, 0x00), 100, 40 },
+        { "Fire",         EFFECT_FIRE,      QColor(0xFF, 0x00, 0x00), 100, 50 },
+        { "Ocean",        EFFECT_OCEAN,     QColor(0xFF, 0x00, 0x00), 100, 40 },
+        { "Neon",         EFFECT_NEON,      QColor(0xFF, 0x00, 0x00), 100, 45 },
+        { "Sunset",       EFFECT_SUNSET,    QColor(0xFF, 0x00, 0x00), 100, 35 },
+        { "Galaxy",       EFFECT_GALAXY,    QColor(0xFF, 0x00, 0x00), 100, 40 },
         { "Warm White",   EFFECT_STATIC,    QColor(0xFF, 0xA0, 0x40),  80, 50 },
-        { "Stealth",      EFFECT_OFF,       QColor(0x00, 0x00, 0x00), 100, 50 },
     };
 
     /*-----------------------------------------------------*\
-    | Tile: name over a still strip of LEDs, painted once   |
+    | Tile: a still swatch of the look, its name below.     |
+    | Painted once; hovering brings it to life.             |
     \*-----------------------------------------------------*/
     class LookTile : public QAbstractButton
     {
@@ -79,72 +83,63 @@ namespace
         {
             setCursor(Qt::PointingHandCursor);
             setToolTip(QString("Apply %1 to every device").arg(look.name));
-            setMinimumSize(150, 84);
+            setMinimumSize(120, 104);
             setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+            timer.setInterval(33);
+            QObject::connect(&timer, &QTimer::timeout, this, [this]() { update(); });
         }
 
-        QSize sizeHint() const override { return(QSize(170, 84)); }
+        QSize sizeHint() const override { return(QSize(160, 104)); }
 
     protected:
-        void enterEvent(QEnterEvent_t* event) override { hovered = true;  update(); QAbstractButton::enterEvent(event); }
-        void leaveEvent(QEvent* event) override        { hovered = false; update(); QAbstractButton::leaveEvent(event); }
+        void enterEvent(QEnterEvent_t* event) override
+        {
+            hovered = true;
+            if(TrapShackGlowPreview::IsAnimated(look.effect)) { timer.start(); }
+            update();
+            QAbstractButton::enterEvent(event);
+        }
+
+        void leaveEvent(QEvent* event) override
+        {
+            hovered = false;
+            timer.stop();
+            update();
+            QAbstractButton::leaveEvent(event);
+        }
+
+        void hideEvent(QHideEvent* event) override
+        {
+            timer.stop();
+            QAbstractButton::hideEvent(event);
+        }
 
         void paintEvent(QPaintEvent*) override
         {
             QPainter painter(this);
             painter.setRenderHint(QPainter::Antialiasing, true);
 
-            QRectF area = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+            QRectF area = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
 
-            QPainterPath shape;
-            shape.addRoundedRect(area, 14.0, 14.0);
+            painter.setPen(QPen(hovered ? QColor(0x34, 0x34, 0x3D) : QColor(0x26, 0x26, 0x2D), 1.0));
+            painter.setBrush(hovered ? QColor(0x1F, 0x1F, 0x25) : QColor(0x17, 0x17, 0x1C));
+            painter.drawRoundedRect(area, 14.0, 14.0);
 
-            painter.fillPath(shape, hovered ? TrapShackTheme::SurfaceHover() : TrapShackTheme::SurfaceRaised());
+            QRectF swatch(area.left() + 8.0, area.top() + 8.0, area.width() - 16.0, area.height() - 44.0);
+            double t = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(look.effect);
 
-            /*---------------------------------------------*\
-            | Still frame of the effect                     |
-            \*---------------------------------------------*/
-            const int    leds   = 12;
-            const double margin = 16.0;
-            const double y      = area.bottom() - 20.0;
-            const double step   = (area.width() - margin * 2.0) / (leds - 1);
-
-            painter.save();
-            painter.setClipPath(shape);
-            painter.setPen(Qt::NoPen);
-
-            for(int i = 0; i < leds; i++)
-            {
-                QColor  c = TrapShackGlowPreview::LedColor(look.effect, look.color, look.brightness, look.speed, i / double(leds - 1), 1.35);
-                QPointF centre(area.left() + margin + step * i, y);
-
-                QRadialGradient halo(centre, 11.0);
-                QColor h0 = c; h0.setAlpha(140);
-                QColor h1 = c; h1.setAlpha(0);
-                halo.setColorAt(0.0, h0);
-                halo.setColorAt(1.0, h1);
-                painter.setBrush(halo);
-                painter.drawEllipse(centre, 11.0, 11.0);
-
-                bool lit = (c.red() + c.green() + c.blue()) > 30;
-                painter.setBrush(lit ? c.lighter(130) : QColor(0x24, 0x24, 0x2B));
-                painter.drawEllipse(centre, 3.4, 3.4);
-            }
-
-            painter.restore();
+            TrapShackGlowPreview::Paint(painter, swatch, 10.0, look.effect, look.color, look.brightness, look.speed, t);
 
             painter.setPen(TrapShackTheme::TextPrimary());
-            painter.setFont(TrapShackTheme::UiFont(10.5, 600));
-            painter.drawText(area.adjusted(16.0, 12.0, -12.0, 0.0), Qt::AlignLeft | Qt::AlignTop, look.name);
-
-            painter.setPen(QPen(hovered ? TrapShackTheme::Get()->Accent() : QColor(255, 255, 255, 20), 1.0));
-            painter.setBrush(Qt::NoBrush);
-            painter.drawRoundedRect(area, 14.0, 14.0);
+            painter.setFont(TrapShackTheme::UiFont(9.75, 600));
+            painter.drawText(QRectF(area.left() + 12.0, swatch.bottom() + 6.0, area.width() - 24.0, 24.0), Qt::AlignLeft | Qt::AlignVCenter, look.name);
         }
 
     private:
         QuickLook   look;
         bool        hovered = false;
+        QTimer      timer;
     };
 }
 
@@ -187,7 +182,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
             window->LightingPage()->ApplyLook(look);
         });
 
-        looks_grid->addWidget(tile, look_index / 5, look_index % 5);
+        looks_grid->addWidget(tile, look_index / 4, look_index % 4);
         look_index++;
     }
 

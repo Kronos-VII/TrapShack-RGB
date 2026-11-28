@@ -25,7 +25,26 @@ enum TrapShackEffectId
     EFFECT_COMET,
     EFFECT_STARLIGHT,
     EFFECT_OFF,
+    EFFECT_HEARTBEAT,
+    EFFECT_WAVE,
+    EFFECT_SCANNER,
+    EFFECT_AURORA,
+    EFFECT_FIRE,
+    EFFECT_OCEAN,
+    EFFECT_NEON,
+    EFFECT_SUNSET,
+    EFFECT_GALAXY,
     EFFECT_COUNT
+};
+
+/*---------------------------------------------------------*\
+| Where an effect is shown on the Effects page              |
+\*---------------------------------------------------------*/
+enum TrapShackEffectGroup
+{
+    EFFECT_GROUP_COLOR,     /* uses the colour you picked     */
+    EFFECT_GROUP_SCENE,     /* brings its own colours         */
+    EFFECT_GROUP_NONE       /* Off: a button, not a tile      */
 };
 
 struct TrapShackEffect
@@ -38,6 +57,15 @@ struct TrapShackEffect
     bool                        uses_speed;
     int                         fallback;       /* effect to try next, -1   */
     std::vector<std::string>    candidates;     /* hardware mode names      */
+    int                         group       = EFFECT_GROUP_COLOR;
+
+    /*-----------------------------------------------------*\
+    | Scenes have no hardware version: the sync engine      |
+    | draws them. A device it can't draw gets the fallback  |
+    | effect in this colour instead.                        |
+    \*-----------------------------------------------------*/
+    bool                        has_scene_color = false;
+    RGBColor                    scene_color     = 0;
 };
 
 struct TrapShackLightingState

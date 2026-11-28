@@ -76,6 +76,48 @@ namespace
         return(x);
     }
 
+    double Smooth(double x)
+    {
+        return(x * x * (3.0 - 2.0 * x));
+    }
+
+    /*-----------------------------------------------------*\
+    | Smooth 1D value noise in [0,1]                        |
+    \*-----------------------------------------------------*/
+    double Noise(double x)
+    {
+        double   i = std::floor(x);
+        uint32_t a = Hash((uint32_t)(int64_t)i * 747796405u + 2891336453u);
+        uint32_t b = Hash((uint32_t)((int64_t)i + 1) * 747796405u + 2891336453u);
+        return(Lerp((a & 0xFFFF) / 65535.0, (b & 0xFFFF) / 65535.0, Smooth(x - i)));
+    }
+
+    RGBColor Mix(RGBColor a, RGBColor b, double k)
+    {
+        k = (std::max)(0.0, (std::min)(1.0, k));
+        return(ToRGBColor((unsigned char)std::lround(Lerp(RGBGetRValue(a), RGBGetRValue(b), k)),
+                          (unsigned char)std::lround(Lerp(RGBGetGValue(a), RGBGetGValue(b), k)),
+                          (unsigned char)std::lround(Lerp(RGBGetBValue(a), RGBGetBValue(b), k))));
+    }
+
+    /*-----------------------------------------------------*\
+    | Looping palette: x wraps around the colour stops.     |
+    | Colours are LED-true (no white mixed in) so they stay |
+    | rich on real hardware.                                |
+    \*-----------------------------------------------------*/
+    RGBColor Palette(const RGBColor* stops, unsigned int count, double x)
+    {
+        double       f = Frac(x) * count;
+        unsigned int i = (unsigned int)f % count;
+        return(Mix(stops[i], stops[(i + 1) % count], Smooth(f - std::floor(f))));
+    }
+
+    double Pulse(double x, double centre, double width)
+    {
+        double d = (x - centre) / width;
+        return(std::exp(-d * d));
+    }
+
     std::string Lower(std::string s)
     {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return((char)std::tolower(c)); });
@@ -96,6 +138,7 @@ Config ConfigFromJson(const json& j)
     }
 
     config.enabled              = j.value("enabled", false);
+    config.fill_in              = j.value("fill_in", true);
     config.state.effect         = TrapShackLighting::EffectFromKey(j.value("effect", std::string("static")));
     config.state.color          = (RGBColor)j.value("color", (unsigned int)ToRGBColor(0xFF, 0x00, 0x00));
     config.state.brightness     = (std::max)(0, (std::min)(100, j.value("brightness", 100)));
@@ -119,6 +162,7 @@ json ConfigToJson(const Config& config)
 {
     json j;
     j["enabled"]    = config.enabled;
+    j["fill_in"]    = config.fill_in;
     j["effect"]     = TrapShackLighting::Effect(config.state.effect).key;
     j["color"]      = (unsigned int)config.state.color;
     j["brightness"] = config.state.brightness;
@@ -137,15 +181,35 @@ bool IsAnimated(int effect)
         case EFFECT_RAINBOW:
         case EFFECT_COMET:
         case EFFECT_STARLIGHT:
+        case EFFECT_HEARTBEAT:
+        case EFFECT_WAVE:
+        case EFFECT_SCANNER:
+        case EFFECT_AURORA:
+        case EFFECT_FIRE:
+        case EFFECT_OCEAN:
+        case EFFECT_NEON:
+        case EFFECT_SUNSET:
+        case EFFECT_GALAXY:
             return(true);
         default:
             return(false);
     }
 }
 
+/*---------------------------------------------------------*\
+| The engine wakes for any moving effect; which devices it  |
+| draws is decided per device by Drives()                   |
+\*---------------------------------------------------------*/
 bool IsActive(const Config& config)
 {
-    return(config.enabled && IsAnimated(config.state.effect));
+    return(IsAnimated(config.state.effect));
+}
+
+bool IsNative(RGBController* controller, int effect)
+{
+    int resolved = -1;
+
+    return((TrapShackLighting::FindMode(controller, effect, &resolved) >= 0) && (resolved == effect));
 }
 
 /*---------------------------------------------------------*\
@@ -184,6 +248,40 @@ bool Handles(RGBController* controller)
     }
 
     return(controller->GetLEDCount() > 0 && DirectMode(controller) >= 0);
+}
+
+bool Drives(RGBController* controller, const Config& config)
+{
+    int effect = config.state.effect;
+
+    if(!IsAnimated(effect) || !Handles(controller))
+    {
+        return(false);
+    }
+
+    std::string key = TrapShackLighting::ControllerKey(controller);
+
+    if(std::find(config.excluded.begin(), config.excluded.end(), key) != config.excluded.end())
+    {
+        return(false);
+    }
+
+    if(config.enabled)
+    {
+        return(true);
+    }
+
+    /*-----------------------------------------------------*\
+    | Built-in effects cost the PC nothing: use them when   |
+    | the device has this one. Scenes have no built-in      |
+    | version, so they are always drawn.                    |
+    \*-----------------------------------------------------*/
+    if(IsNative(controller, effect))
+    {
+        return(false);
+    }
+
+    return(config.fill_in || TrapShackLighting::Effect(effect).candidates.empty());
 }
 
 /*---------------------------------------------------------*\
@@ -246,6 +344,97 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
             return(Scale(base, bright * k));
         }
 
+        case EFFECT_HEARTBEAT:
+        {
+            double period = Lerp(1.9, 0.75, s);
+            double x      = Frac(t / period);
+            double k      = (std::max)(Pulse(x, 0.10, 0.045), 0.62 * Pulse(x, 0.30, 0.055));
+            return(Scale(base, bright * (0.04 + 0.96 * k)));
+        }
+
+        case EFFECT_WAVE:
+        {
+            double period = Lerp(4.5, 0.9, s);
+            double k      = 0.5 + 0.5 * std::sin(2.0 * PI * (position - t / period + device_index * 0.15));
+            return(Scale(base, bright * (0.05 + 0.95 * k * k)));
+        }
+
+        case EFFECT_SCANNER:
+        {
+            double period = Lerp(3.4, 0.9, s);
+            double x      = Frac(t / period + device_index * 0.11);
+            double head   = (x < 0.5) ? (x * 2.0) : (2.0 - x * 2.0);
+            double d      = std::fabs(position - head);
+            double k      = (std::max)(0.0, 1.0 - d / 0.22);
+            return(Scale(base, bright * (0.03 + 0.97 * k * k * k)));
+        }
+
+        case EFFECT_AURORA:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0x00, 0xFF, 0x50), ToRGBColor(0x00, 0xE0, 0xB0),
+                                              ToRGBColor(0x10, 0x60, 0xFF), ToRGBColor(0x90, 0x00, 0xFF),
+                                              ToRGBColor(0x00, 0xC0, 0x80) };
+            double rate = Lerp(0.25, 2.2, s);
+            double hue  = Noise(position * 2.2 + t * 0.12 * rate + device_index * 1.7);
+            double lum  = Noise(position * 4.0 - t * 0.35 * rate + device_index * 3.1 + 40.0);
+            return(Scale(Palette(stops, 5, hue * 1.6 + t * 0.02 * rate), bright * (0.30 + 0.70 * lum)));
+        }
+
+        case EFFECT_FIRE:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0x60, 0x00, 0x00), ToRGBColor(0xFF, 0x08, 0x00),
+                                              ToRGBColor(0xFF, 0x40, 0x00), ToRGBColor(0xFF, 0x90, 0x00) };
+            double rate  = Lerp(0.5, 2.5, s);
+            double flick = Noise(led_index * 0.83 + device_index * 13.0 + t * 7.0 * rate);
+            double swell = Noise(position * 3.0 + device_index * 5.0 + t * 1.6 * rate + 90.0);
+            double heat  = (std::min)(1.0, 0.55 * flick + 0.55 * swell);
+            double f     = heat * 3.0;
+            unsigned int i = (std::min)(2u, (unsigned int)f);
+            return(Scale(Mix(stops[i], stops[i + 1], f - i), bright * (0.35 + 0.65 * heat)));
+        }
+
+        case EFFECT_OCEAN:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0x00, 0x10, 0xFF), ToRGBColor(0x00, 0x60, 0xFF),
+                                              ToRGBColor(0x00, 0xC0, 0xFF), ToRGBColor(0x00, 0xFF, 0xC0),
+                                              ToRGBColor(0x00, 0x40, 0xFF) };
+            double rate = Lerp(0.25, 2.0, s);
+            double x    = position * 1.3 - t * 0.10 * rate + device_index * 0.21;
+            double swell = 0.5 + 0.5 * std::sin(2.0 * PI * (position * 1.7 - t * 0.22 * rate + device_index * 0.3));
+            return(Scale(Palette(stops, 5, x), bright * (0.45 + 0.55 * swell)));
+        }
+
+        case EFFECT_NEON:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0xFF, 0x00, 0x80), ToRGBColor(0x90, 0x00, 0xFF),
+                                              ToRGBColor(0x00, 0x90, 0xFF), ToRGBColor(0x00, 0xFF, 0xE0),
+                                              ToRGBColor(0x60, 0x00, 0xFF) };
+            double rate = Lerp(0.2, 2.0, s);
+            return(Scale(Palette(stops, 5, position * 0.9 + t * 0.09 * rate + device_index * 0.12), bright));
+        }
+
+        case EFFECT_SUNSET:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0xFF, 0x18, 0x00), ToRGBColor(0xFF, 0x60, 0x00),
+                                              ToRGBColor(0xFF, 0x00, 0x50), ToRGBColor(0x90, 0x00, 0xC0),
+                                              ToRGBColor(0xFF, 0x00, 0x20) };
+            double rate = Lerp(0.15, 1.6, s);
+            return(Scale(Palette(stops, 5, position * 0.7 + t * 0.06 * rate + device_index * 0.1), bright));
+        }
+
+        case EFFECT_GALAXY:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0x30, 0x00, 0xFF), ToRGBColor(0x90, 0x00, 0xFF),
+                                              ToRGBColor(0xFF, 0x00, 0xA0), ToRGBColor(0x10, 0x30, 0xFF) };
+            double   rate  = Lerp(0.25, 2.0, s);
+            RGBColor sky   = Palette(stops, 4, position * 0.8 + t * 0.04 * rate + device_index * 0.17);
+            uint32_t h     = Hash((device_index * 7919u + led_index) * 2654435761u + 91u);
+            double   phase = Frac(t * rate * (0.18 + (h & 0xFF) / 1100.0) + ((h >> 8) & 0xFFFF) / 65535.0);
+            double   spark = (phase < 0.18) ? std::sin(PI * phase / 0.18) : 0.0;
+            spark = spark * spark * spark;
+            return(Scale(Mix(Scale(sky, 0.45), ToRGBColor(0xFF, 0xD0, 0xFF), spark), bright));
+        }
+
         default:
             return(Scale(base, bright));
     }
@@ -285,12 +474,14 @@ namespace
 
         std::lock_guard<std::mutex> lock(engine_mutex);
 
-        bool was_active = IsActive(config);
-        bool excluded_changed = fresh.excluded != config.excluded;
+        bool targets_changed = (fresh.excluded     != config.excluded)
+                            || (fresh.enabled      != config.enabled)
+                            || (fresh.fill_in      != config.fill_in)
+                            || (fresh.state.effect != config.state.effect);
 
         config = fresh;
 
-        if(excluded_changed || was_active != IsActive(config))
+        if(targets_changed)
         {
             list_dirty = true;
         }
@@ -362,19 +553,12 @@ namespace
 
         for(RGBController* controller : all)
         {
-            if(!(controller->GetFlags() & CONTROLLER_FLAG_LOCAL) || !Handles(controller))
+            if(!(controller->GetFlags() & CONTROLLER_FLAG_LOCAL) || !Drives(controller, config))
             {
                 continue;
             }
 
-            std::string key = TrapShackLighting::ControllerKey(controller);
-
-            if(std::find(config.excluded.begin(), config.excluded.end(), key) != config.excluded.end())
-            {
-                continue;
-            }
-
-            sorted.push_back({ key, controller });
+            sorted.push_back({ TrapShackLighting::ControllerKey(controller), controller });
         }
 
         std::sort(sorted.begin(), sorted.end(), [](const std::pair<std::string, RGBController*>& a, const std::pair<std::string, RGBController*>& b)
@@ -411,7 +595,7 @@ namespace
             targets.push_back(target);
         }
 
-        LOG_INFO("[TrapShack Sync] Driving %u device(s) in sync", (unsigned int)targets.size());
+        LOG_INFO("[TrapShack Sync] Drawing %s on %u device(s)", TrapShackLighting::Effect(config.state.effect).name.c_str(), (unsigned int)targets.size());
     }
 
     void EngineThread()

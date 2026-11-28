@@ -67,7 +67,30 @@ int main(){
   cfg.state.effect=EFFECT_STATIC; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
   std::this_thread::sleep_for(100ms); int k2=kb->led_writes; c0=cpu(); std::this_thread::sleep_for(1500ms);
   expect(kb->led_writes==k2,"static effect: engine stops"); expect(cpu()-c0<0.01,"zero CPU after stopping");
-  // sync off with animated effect
-  cfg.state.effect=EFFECT_COMET; cfg.enabled=false; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
-  std::this_thread::sleep_for(500ms); expect(kb->led_writes==k2,"sync off: engine idle");
+  // sync off: a device with the effect built in keeps its hardware effect (Rainbow = keyboard "Wave")
+  cfg.enabled=false; cfg.excluded={}; cfg.state.effect=EFFECT_RAINBOW; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(150ms); k2=kb->led_writes; std::this_thread::sleep_for(400ms);
+  expect(kb->led_writes==k2,"sync off: built-in effect used, engine leaves the device alone");
+  expect(TrapShackSync::Drives(strip,cfg),"device without the effect gets it drawn (fill-in)");
+  // sync off, effect the keyboard lacks: drawn for it
+  cfg.state.effect=EFFECT_COMET; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(150ms); k2=kb->led_writes; std::this_thread::sleep_for(500ms);
+  expect(kb->led_writes>k2,"fill-in draws an effect the device lacks");
+  // fill-in off: closest built-in effect instead, zero CPU
+  cfg.fill_in=false; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(150ms); k2=kb->led_writes; c0=cpu(); std::this_thread::sleep_for(800ms);
+  expect(kb->led_writes==k2,"fill-in off: engine idle"); expect(cpu()-c0<0.01,"fill-in off: zero CPU");
+  // scenes are always drawn
+  cfg.state.effect=EFFECT_AURORA; sm.SetSettings(TrapShackSync::SETTINGS_KEY, TrapShackSync::ConfigToJson(cfg));
+  std::this_thread::sleep_for(150ms); k2=kb->led_writes; std::this_thread::sleep_for(500ms);
+  expect(kb->led_writes>k2,"scenes are drawn even with fill-in off");
+  expect(!TrapShackSync::Drives(lian,cfg) && !TrapShackSync::Drives(flash,cfg),"scenes never stream to devices without Direct");
+  // every effect: valid, in range, and the table is in id order
+  for(int e=0;e<EFFECT_COUNT;e++){ expect(TrapShackLighting::Effect(e).id==e,"effect table in id order"); }
+  { TrapShackLightingState z; z.speed=100; bool varied=true;
+    for(int e=EFFECT_HEARTBEAT;e<EFFECT_COUNT;e++){ z.effect=e; bool moved=false; RGBColor a=TrapShackSync::LedColor(z,0.0,0,0,0.3f); for(int i=1;i<60 && !moved;i++){ if(TrapShackSync::LedColor(z,i*0.05,0,0,0.3f)!=a) moved=true; } if(!moved) varied=false; }
+    expect(varied,"every new effect moves"); }
+  { TrapShackLightingState f; f.effect=EFFECT_FIRE; bool warm=true;
+    for(int i=0;i<200;i++){ RGBColor c=TrapShackSync::LedColor(f,i*0.07,i%3,i,(i%17)/17.0f); if(RGBGetBValue(c)>0 || RGBGetGValue(c)>RGBGetRValue(c)) warm=false; }
+    expect(warm,"fire stays warm (no blue, never greener than red)"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

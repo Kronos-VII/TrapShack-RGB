@@ -8,6 +8,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWidgets.h"
+#include "TrapShackGlowPreview.h"
 #include "TrapShackTheme.h"
 #include "TrapShackLighting.h"
 #include "TrapShackRGBFont.h"
@@ -258,26 +259,12 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
     \*-----------------------------------------------------*/
     if(isChecked())
     {
-        QColor          a   = theme->Accent();
-        QLinearGradient fill(body.left(), 0.0, body.right(), 0.0);
-        fill.setColorAt(0.0, QColor(a.red(), a.green(), a.blue(), 58));
-        fill.setColorAt(1.0, QColor(a.red(), a.green(), a.blue(), 8));
-
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(fill);
-        painter.drawRoundedRect(body, 11.0, 11.0);
-
         /*-------------------------------------------------*\
-        | Indicator bar with a soft glow                    |
+        | Quiet filled pill: no edge bars or glows          |
         \*-------------------------------------------------*/
-        QRadialGradient glow(QPointF(0.0, height() / 2.0), 22.0);
-        glow.setColorAt(0.0, QColor(a.red(), a.green(), a.blue(), 90));
-        glow.setColorAt(1.0, QColor(a.red(), a.green(), a.blue(), 0));
-        painter.setBrush(glow);
-        painter.drawEllipse(QPointF(0.0, height() / 2.0), 22.0, 22.0);
-
-        painter.setBrush(a);
-        painter.drawRoundedRect(QRectF(0.0, 13.0, 4.0, height() - 26.0), 2.0, 2.0);
+        painter.setPen(QPen(QColor(255, 255, 255, 14), 1.0));
+        painter.setBrush(QColor(0x1D, 0x1D, 0x23));
+        painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
     }
     else if(hovered)
     {
@@ -315,11 +302,11 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
         QRectF          badge_rect(body.right() - badge_w - 10.0, body.center().y() - 10.0, badge_w, 20.0);
 
         painter.setPen(Qt::NoPen);
-        painter.setBrush(isChecked() ? theme->Accent() : TrapShackTheme::SurfaceHover());
+        painter.setBrush(isChecked() ? QColor(0x2A, 0x2A, 0x32) : TrapShackTheme::SurfaceRaised());
         painter.drawRoundedRect(badge_rect, 10.0, 10.0);
 
         painter.setFont(badge_font);
-        painter.setPen(isChecked() ? theme->AccentText() : TrapShackTheme::TextSecondary());
+        painter.setPen(TrapShackTheme::TextSecondary());
         painter.drawText(badge_rect, Qt::AlignCenter, badge);
     }
 }
@@ -351,6 +338,18 @@ TrapShackEffectTile::TrapShackEffectTile(int effect, const QString& label, QWidg
     setAutoExclusive(true);
     setCursor(Qt::PointingHandCursor);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+
+    frame_timer = new QTimer(this);
+    frame_timer->setInterval(33);
+    connect(frame_timer, &QTimer::timeout, this, [this]()
+    {
+        if(!window()->isMinimized())
+        {
+            update();
+        }
+    });
+
+    connect(this, &QAbstractButton::toggled, this, [this](bool) { UpdateAnimation(); update(); });
 }
 
 int TrapShackEffectTile::EffectId() const
@@ -360,6 +359,11 @@ int TrapShackEffectTile::EffectId() const
 
 void TrapShackEffectTile::SetPreviewColor(const QColor& color)
 {
+    if(color == preview_color)
+    {
+        return;
+    }
+
     preview_color = color;
     update();
 }
@@ -372,169 +376,39 @@ void TrapShackEffectTile::SetSupportNote(const QString& note)
 
 QSize TrapShackEffectTile::sizeHint() const
 {
-    return(QSize(150, 112));
+    return(QSize(150, 116));
 }
 
 QSize TrapShackEffectTile::minimumSizeHint() const
 {
-    return(QSize(112, 112));
+    return(QSize(116, 116));
 }
 
-void TrapShackEffectTile::PaintPreview(QPainter& painter, const QRectF& area)
+void TrapShackEffectTile::UpdateAnimation()
 {
-    QPainterPath clip;
-    clip.addRoundedRect(area, 9.0, 9.0);
+    bool animate = isVisible() && (isChecked() || hovered) && TrapShackGlowPreview::IsAnimated(effect_id);
 
-    painter.save();
-    painter.setClipPath(clip);
-    painter.setPen(Qt::NoPen);
-
-    QColor  dark(0x0C, 0x0C, 0x0F);
-    QColor  c = preview_color;
-
-    switch(effect_id)
+    if(animate && !frame_timer->isActive())
     {
-        case EFFECT_STATIC:
-            {
-                QLinearGradient gradient(area.topLeft(), area.bottomLeft());
-                gradient.setColorAt(0.0, c.lighter(125));
-                gradient.setColorAt(1.0, c.darker(115));
-                painter.fillRect(area, gradient);
-            }
-            break;
-
-        case EFFECT_BREATHING:
-            {
-                painter.fillRect(area, dark);
-
-                QRadialGradient gradient(area.center(), area.width() * 0.45);
-                QColor          mid = c;
-                QColor          edge = c;
-                mid.setAlpha(140);
-                edge.setAlpha(0);
-                gradient.setColorAt(0.0, c);
-                gradient.setColorAt(0.45, mid);
-                gradient.setColorAt(1.0, edge);
-                painter.fillRect(area, gradient);
-            }
-            break;
-
-        case EFFECT_FLASH:
-            {
-                painter.fillRect(area, dark);
-
-                int     bars    = 6;
-                qreal   bar_w   = area.width() / bars;
-
-                for(int bar = 0; bar < bars; bar += 2)
-                {
-                    painter.fillRect(QRectF(area.left() + bar * bar_w, area.top(), bar_w, area.height()), c);
-                }
-            }
-            break;
-
-        case EFFECT_SPECTRUM:
-            {
-                QConicalGradient gradient(area.center(), 90.0);
-                gradient.setColorAt(0.00, QColor(255,   0,   0));
-                gradient.setColorAt(0.17, QColor(255,   0, 255));
-                gradient.setColorAt(0.33, QColor(  0,   0, 255));
-                gradient.setColorAt(0.50, QColor(  0, 255, 255));
-                gradient.setColorAt(0.67, QColor(  0, 255,   0));
-                gradient.setColorAt(0.83, QColor(255, 255,   0));
-                gradient.setColorAt(1.00, QColor(255,   0,   0));
-                painter.fillRect(area, gradient);
-
-                QColor veil(0, 0, 0, 60);
-                painter.fillRect(area, veil);
-            }
-            break;
-
-        case EFFECT_RAINBOW:
-            {
-                QLinearGradient gradient(area.topLeft(), area.bottomRight());
-                gradient.setColorAt(0.00, QColor(255,  20,  20));
-                gradient.setColorAt(0.20, QColor(255, 160,   0));
-                gradient.setColorAt(0.40, QColor(230, 255,  30));
-                gradient.setColorAt(0.60, QColor( 30, 230,  90));
-                gradient.setColorAt(0.80, QColor( 30, 120, 255));
-                gradient.setColorAt(1.00, QColor(190,  40, 255));
-                painter.fillRect(area, gradient);
-            }
-            break;
-
-        case EFFECT_COMET:
-            {
-                painter.fillRect(area, dark);
-
-                qreal           y       = area.center().y();
-                QColor          tail    = c;
-                tail.setAlpha(0);
-                QLinearGradient gradient(QPointF(area.left() + area.width() * 0.10, y), QPointF(area.left() + area.width() * 0.72, y));
-                gradient.setColorAt(0.0, tail);
-                gradient.setColorAt(1.0, c);
-
-                painter.setBrush(gradient);
-                painter.drawRoundedRect(QRectF(area.left() + area.width() * 0.10, y - 4.0, area.width() * 0.62, 8.0), 4.0, 4.0);
-
-                QRadialGradient glow(QPointF(area.left() + area.width() * 0.72, y), 18.0);
-                QColor          glow_edge = c;
-                glow_edge.setAlpha(0);
-                glow.setColorAt(0.0, QColor(255, 255, 255));
-                glow.setColorAt(0.25, c);
-                glow.setColorAt(1.0, glow_edge);
-                painter.setBrush(glow);
-                painter.drawEllipse(QPointF(area.left() + area.width() * 0.72, y), 18.0, 18.0);
-            }
-            break;
-
-        case EFFECT_STARLIGHT:
-            {
-                painter.fillRect(area, dark);
-
-                static const qreal stars[][3] =
-                {
-                    { 0.12, 0.25, 1.0 }, { 0.30, 0.65, 0.6 }, { 0.45, 0.20, 0.8 }, { 0.58, 0.55, 1.0 },
-                    { 0.72, 0.30, 0.5 }, { 0.86, 0.70, 0.9 }, { 0.20, 0.82, 0.7 }, { 0.92, 0.18, 0.6 },
-                    { 0.38, 0.40, 0.4 }, { 0.66, 0.82, 0.7 }, { 0.08, 0.55, 0.5 }, { 0.80, 0.48, 0.3 },
-                };
-
-                for(const auto& star : stars)
-                {
-                    QPointF center(area.left() + area.width() * star[0], area.top() + area.height() * star[1]);
-                    qreal   radius = 2.0 + 3.0 * star[2];
-                    QColor  core   = c;
-                    QColor  edge   = c;
-                    core.setAlphaF(star[2]);
-                    edge.setAlpha(0);
-
-                    QRadialGradient glow(center, radius * 2.2);
-                    glow.setColorAt(0.0, core);
-                    glow.setColorAt(1.0, edge);
-                    painter.setBrush(glow);
-                    painter.drawEllipse(center, radius * 2.2, radius * 2.2);
-                }
-            }
-            break;
-
-        case EFFECT_OFF:
-        default:
-            {
-                painter.fillRect(area, dark);
-
-                QPointF center  = area.center();
-                qreal   radius  = qMin(area.width(), area.height()) * 0.20;
-                QPen    pen(TrapShackTheme::TextMuted(), 2.4, Qt::SolidLine, Qt::RoundCap);
-
-                painter.setPen(pen);
-                painter.setBrush(Qt::NoBrush);
-                painter.drawArc(QRectF(center.x() - radius, center.y() - radius, radius * 2.0, radius * 2.0), 125 * 16, 290 * 16);
-                painter.drawLine(QPointF(center.x(), center.y() - radius - 2.0), QPointF(center.x(), center.y() - 2.0));
-            }
-            break;
+        frame_timer->start();
     }
+    else if(!animate && frame_timer->isActive())
+    {
+        frame_timer->stop();
+        update();
+    }
+}
 
-    painter.restore();
+void TrapShackEffectTile::showEvent(QShowEvent* event)
+{
+    QAbstractButton::showEvent(event);
+    UpdateAnimation();
+}
+
+void TrapShackEffectTile::hideEvent(QHideEvent* event)
+{
+    QAbstractButton::hideEvent(event);
+    frame_timer->stop();
 }
 
 void TrapShackEffectTile::paintEvent(QPaintEvent*)
@@ -544,36 +418,33 @@ void TrapShackEffectTile::paintEvent(QPaintEvent*)
     painter.setRenderHint(QPainter::TextAntialiasing);
 
     TrapShackTheme* theme   = TrapShackTheme::Get();
-    QRectF          body(1.0, 1.0, width() - 2.0, height() - 2.0);
+    QRectF          body    = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
 
     /*-----------------------------------------------------*\
     | Card                                                  |
     \*-----------------------------------------------------*/
-    QColor fill   = hovered ? TrapShackTheme::SurfaceHover() : TrapShackTheme::SurfaceRaised();
-    QColor border = TrapShackTheme::Border();
+    QColor fill   = hovered ? QColor(0x1F, 0x1F, 0x25) : QColor(0x17, 0x17, 0x1C);
+    QColor border = hovered ? QColor(0x34, 0x34, 0x3D) : QColor(0x26, 0x26, 0x2D);
 
-    if(isChecked())
-    {
-        fill   = TrapShackTheme::SurfaceRaised();
-        border = theme->Accent();
-    }
-
-    painter.setPen(QPen(border, isChecked() ? 2.0 : 1.0));
+    painter.setPen(QPen(border, 1.0));
     painter.setBrush(fill);
     painter.drawRoundedRect(body, 14.0, 14.0);
 
     if(isChecked())
     {
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(theme->AccentSoft(26));
-        painter.drawRoundedRect(body, 14.0, 14.0);
+        painter.setPen(QPen(theme->Accent(), 1.6));
+        painter.setBrush(theme->AccentSoft(22));
+        painter.drawRoundedRect(body.adjusted(0.3, 0.3, -0.3, -0.3), 14.0, 14.0);
     }
 
     /*-----------------------------------------------------*\
     | Preview                                               |
     \*-----------------------------------------------------*/
-    QRectF preview(body.left() + 9.0, body.top() + 9.0, body.width() - 18.0, body.height() * 0.52);
-    PaintPreview(painter, preview);
+    QRectF preview(body.left() + 8.0, body.top() + 8.0, body.width() - 16.0, body.height() - 52.0);
+    bool   moving = frame_timer->isActive();
+    double t      = moving ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect_id);
+
+    TrapShackGlowPreview::Paint(painter, preview, 10.0, effect_id, preview_color, 100, 50, t);
 
     /*-----------------------------------------------------*\
     | Selected tick                                         |
@@ -595,16 +466,17 @@ void TrapShackEffectTile::paintEvent(QPaintEvent*)
     /*-----------------------------------------------------*\
     | Label + support note                                  |
     \*-----------------------------------------------------*/
-    QRectF label_rect(body.left() + 11.0, preview.bottom() + 6.0, body.width() - 20.0, 20.0);
+    bool   has_note   = !support_note.isEmpty();
+    QRectF label_rect(body.left() + 12.0, preview.bottom() + (has_note ? 5.0 : 10.0), body.width() - 22.0, 20.0);
     QFont  label_font = TrapShackTheme::UiFont(9.75, 600);
 
     painter.setFont(label_font);
     painter.setPen(TrapShackTheme::TextPrimary());
     painter.drawText(label_rect, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(label_font).elidedText(text(), Qt::ElideRight, (int)label_rect.width()));
 
-    if(!support_note.isEmpty())
+    if(has_note)
     {
-        QRectF note_rect(body.left() + 11.0, label_rect.bottom(), body.width() - 20.0, 16.0);
+        QRectF note_rect(body.left() + 12.0, label_rect.bottom(), body.width() - 22.0, 15.0);
 
         painter.setFont(TrapShackTheme::UiFont(8.0));
         painter.setPen(TrapShackTheme::TextMuted());
@@ -615,6 +487,7 @@ void TrapShackEffectTile::paintEvent(QPaintEvent*)
 void TrapShackEffectTile::enterEvent(QEnterEvent_t* event)
 {
     hovered = true;
+    UpdateAnimation();
     update();
     QAbstractButton::enterEvent(event);
 }
@@ -622,6 +495,7 @@ void TrapShackEffectTile::enterEvent(QEnterEvent_t* event)
 void TrapShackEffectTile::leaveEvent(QEvent* event)
 {
     hovered = false;
+    UpdateAnimation();
     update();
     QAbstractButton::leaveEvent(event);
 }

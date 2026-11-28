@@ -18,7 +18,7 @@ TrapShackEffectsPage::TrapShackEffectsPage(TrapShackWindow* window) : QWidget(wi
     QVBoxLayout* body = TrapShackUi::MakeScrollPage(this);
 
     TrapShackUi::MakePageHeader(body, "Effects",
-        "Choose how your lights move. Effects run on the devices themselves wherever they can, so they cost your PC nothing.");
+        "Pick how your lights move. Built-in effects run on the devices themselves, so they cost your PC nothing.");
 
     QWidget* panel = window->LightingPage()->EffectsPanel();
 

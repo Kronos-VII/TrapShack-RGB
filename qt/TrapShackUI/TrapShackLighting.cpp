@@ -27,7 +27,7 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back({ EFFECT_BREATHING, "breathing", "Breathing",
                         "Your colour slowly fades in and out.",
                         true,  true,  EFFECT_STATIC,
-                        { "Breathing", "Breath", "Breathe", "Pulse", "Pulsing", "Color Pulse", "Fading", "Fade", "Heartbeat" } });
+                        { "Breathing", "Breath", "Breathe", "Pulse", "Pulsing", "Color Pulse", "Fading", "Fade" } });
 
     effects.push_back({ EFFECT_FLASH,     "flash",     "Flash",
                         "Your colour blinks on and off.",
@@ -37,17 +37,19 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Color Cycle",
                         "Every device smoothly cycles through all colours.",
                         false, true,  EFFECT_STATIC,
-                        { "Spectrum Cycle", "Color Cycle", "Colour Cycle", "Spectrum", "Color Shift", "Cycle", "Neon", "Rainbow Cycle", "Color Morph" } });
+                        { "Spectrum Cycle", "Color Cycle", "Colour Cycle", "Spectrum", "Color Shift", "Cycle", "Neon", "Rainbow Cycle", "Color Morph" },
+                        EFFECT_GROUP_SCENE });
 
     effects.push_back({ EFFECT_RAINBOW,   "rainbow",   "Rainbow",
                         "A rainbow that flows across your devices.",
                         false, true,  EFFECT_SPECTRUM,
-                        { "Rainbow Wave", "Rainbow", "Rainbow Flow", "Rainbow Morph", "Color Wave", "Wave", "Spiral", "Rainbow Cycle" } });
+                        { "Rainbow Wave", "Rainbow", "Rainbow Flow", "Rainbow Morph", "Color Wave", "Wave", "Spiral", "Rainbow Cycle" },
+                        EFFECT_GROUP_SCENE });
 
     effects.push_back({ EFFECT_COMET,     "comet",     "Comet",
                         "Your colour races along the LEDs.",
                         true,  true,  EFFECT_BREATHING,
-                        { "Comet", "Meteor", "Chase", "Marquee", "Runway", "Snake", "Scan", "Visor", "Color Wave", "Wave" } });
+                        { "Comet", "Meteor", "Chase", "Marquee", "Runway", "Snake" } });
 
     effects.push_back({ EFFECT_STARLIGHT, "starlight", "Starlight",
                         "Random LEDs twinkle in your colour.",
@@ -57,7 +59,54 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back({ EFFECT_OFF,       "off",       "Off",
                         "Turns all lighting off.",
                         false, false, EFFECT_STATIC,
-                        { "Off", "Turn Off", "Disable", "Disabled", "Lights Off" } });
+                        { "Off", "Turn Off", "Disable", "Disabled", "Lights Off" },
+                        EFFECT_GROUP_NONE });
+
+    /*-----------------------------------------------------*\
+    | Newer effects. Most devices have no hardware version, |
+    | so the sync engine draws them on anything with direct |
+    | control; the rest get the closest built-in effect.    |
+    \*-----------------------------------------------------*/
+    effects.push_back({ EFFECT_HEARTBEAT, "heartbeat", "Heartbeat",
+                        "A double pulse, like a heartbeat.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Heartbeat", "Heart Beat" } });
+
+    effects.push_back({ EFFECT_WAVE,      "wave",      "Wave",
+                        "Soft waves of your colour roll across the LEDs.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Color Wave" } });
+
+    effects.push_back({ EFFECT_SCANNER,   "scanner",   "Scanner",
+                        "A light sweeps back and forth.",
+                        true,  true,  EFFECT_COMET,
+                        { "Scanner", "Scan", "Visor", "Knight Rider", "Larson" } });
+
+    TrapShackEffect aurora  = { EFFECT_AURORA, "aurora", "Aurora",
+                                "Greens, teals and violets drifting like northern lights.",
+                                false, true, EFFECT_SPECTRUM, {}, EFFECT_GROUP_SCENE };
+    TrapShackEffect fire    = { EFFECT_FIRE,   "fire",   "Fire",
+                                "Warm, flickering flames.",
+                                false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x30, 0x00) };
+    TrapShackEffect ocean   = { EFFECT_OCEAN,  "ocean",  "Ocean",
+                                "Deep blues and aqua rolling like waves.",
+                                false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x00, 0x60, 0xFF) };
+    TrapShackEffect neon    = { EFFECT_NEON,   "neon",   "Neon",
+                                "Hot pink, violet and electric blue.",
+                                false, true, EFFECT_SPECTRUM, {}, EFFECT_GROUP_SCENE };
+    TrapShackEffect sunset  = { EFFECT_SUNSET, "sunset", "Sunset",
+                                "Orange, rose and purple, slowly blending.",
+                                false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x20, 0x40) };
+    TrapShackEffect galaxy  = { EFFECT_GALAXY, "galaxy", "Galaxy",
+                                "Deep space colours with twinkling stars.",
+                                false, true, EFFECT_STARLIGHT, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x80, 0x00, 0xFF) };
+
+    effects.push_back(aurora);
+    effects.push_back(fire);
+    effects.push_back(ocean);
+    effects.push_back(neon);
+    effects.push_back(sunset);
+    effects.push_back(galaxy);
 
     return(effects);
 }
@@ -314,6 +363,15 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     \*-----------------------------------------------------*/
     RGBColor    color       = state.color;
     bool        uses_color  = Effect(resolved).uses_color;
+
+    /*-----------------------------------------------------*\
+    | A scene shown as its fallback (Fire as an orange      |
+    | breathe) uses the scene's own colour                  |
+    \*-----------------------------------------------------*/
+    if(Effect(state.effect).has_scene_color)
+    {
+        color = Effect(state.effect).scene_color;
+    }
 
     if(state.effect == EFFECT_OFF)
     {
