@@ -1,0 +1,109 @@
+/*---------------------------------------------------------*\
+| TrapShackFansPage.h                                       |
+|                                                           |
+|   TrapShack Fan Control: presets (Quiet, Balanced,        |
+|   Performance, Full speed) or your own curves, live       |
+|   temperatures and every controllable fan. The fans are   |
+|   driven by the background service, so they keep their   |
+|   settings with the app closed.                           |
+|                                                           |
+|   Performance: the page only asks the service for news    |
+|   while it is on screen (once a second).                  |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QPointF>
+#include <QMap>
+#include <QStringList>
+#include <QTimer>
+#include <QVector>
+#include <QWidget>
+
+class QButtonGroup;
+class QCheckBox;
+class QFrame;
+class QLabel;
+class QPushButton;
+class QVBoxLayout;
+class TrapShackFanClient;
+class TrapShackToggle;
+class TrapShackWindow;
+class FanRow;
+
+class TrapShackFansPage : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit TrapShackFansPage(TrapShackWindow* window);
+
+    /*-----------------------------------------------------*\
+    | Preset curves (temperature C, fan %), shared with the |
+    | rows so a custom curve starts from the preset         |
+    \*-----------------------------------------------------*/
+    static QVector<QPointF>     PresetCurve(const QString& preset);
+
+    void                        SendFan(const QString& id, const QJsonObject& changes);
+    void                        Identify(const QString& id);
+    QString                     CurrentPreset() const { return(preset); }
+
+protected:
+    void                        showEvent(QShowEvent* event) override;
+    void                        hideEvent(QHideEvent* event) override;
+
+private slots:
+    void                        onPoll();
+    void                        onReply(QJsonObject reply);
+    void                        onUnreachable();
+
+private:
+    QWidget*                    BuildModeCard();
+    QWidget*                    BuildTemperatureCard();
+    QWidget*                    BuildFansCard();
+
+    void                        ShowUnavailable(const QString& title, const QString& text, const QString& action, int action_kind);
+    void                        ShowContent();
+    void                        RebuildRows(const QJsonArray& fans);
+    void                        SendPreset(const QString& key);
+
+    TrapShackWindow*            window;
+    TrapShackFanClient*         client;
+    QTimer                      poll_timer;
+    int                         misses          = 0;
+    QString                     preset          = "balanced";
+    bool                        enabled         = true;
+    bool                        show_unused     = false;
+
+    /*-----------------------------------------------------*\
+    | Not available (no service, older service, no engine)  |
+    \*-----------------------------------------------------*/
+    QFrame*                     unavailable_card    = nullptr;
+    QLabel*                     unavailable_title   = nullptr;
+    QLabel*                     unavailable_text    = nullptr;
+    QPushButton*                unavailable_action  = nullptr;
+    int                         unavailable_kind    = 0;
+
+    QWidget*                    content             = nullptr;
+    TrapShackToggle*            enable_toggle       = nullptr;
+    QButtonGroup*               preset_buttons      = nullptr;
+    QLabel*                     mode_note           = nullptr;
+    QLabel*                     cpu_value           = nullptr;
+    QLabel*                     gpu_value           = nullptr;
+    QLabel*                     cpu_name            = nullptr;
+    QLabel*                     gpu_name            = nullptr;
+    QFrame*                     hot_banner          = nullptr;
+    QVBoxLayout*                rows_layout         = nullptr;
+    QLabel*                     fans_hint           = nullptr;
+    QLabel*                     fans_empty          = nullptr;
+    QCheckBox*                  unused_check        = nullptr;
+    QMap<QString, FanRow*>      rows;
+    QStringList                 row_order;
+    double                      cpu_temp            = -1.0;
+    double                      gpu_temp            = -1.0;
+};

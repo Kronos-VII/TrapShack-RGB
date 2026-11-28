@@ -54,6 +54,16 @@ Get-ChildItem $release -File | Where-Object { $_.Extension -in ".dll", ".bin" } 
 }
 
 #-----------------------------------------------------------------------------#
+# TrapShack Fan Control engine                                                #
+#-----------------------------------------------------------------------------#
+$fans = Join-Path $release "fans"
+if (Test-Path (Join-Path $fans "TrapShackFans.exe")) {
+    Copy-Item $fans (Join-Path $out "fans") -Recurse
+} else {
+    Write-Warning "Fan Control was not built (release\fans missing)."
+}
+
+#-----------------------------------------------------------------------------#
 # Qt libraries and plugins                                                    #
 #-----------------------------------------------------------------------------#
 & windeployqt --release --no-translations --no-system-d3d-compiler --no-compiler-runtime --no-opengl-sw --no-network (Join-Path $out "TrapShack RGB.exe")

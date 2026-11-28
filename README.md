@@ -34,6 +34,13 @@ Off by default (Settings → Effects). Every brand runs hardware effects on its 
 - Devices without direct control, and Lian Li wireless devices, keep their hardware effect at the same speed.
 - Saved profiles remember whether they were synced.
 
+
+## Fan Control
+
+TrapShack Fan Control lives on its own page: Quiet, Balanced, Performance and Full speed presets, or your own curve, fixed speed or BIOS control per fan. It runs in the background service, so your fans keep their settings with the app closed. If the CPU passes 95 °C or the GPU 88 °C, every fan goes to full speed. If the service stops or crashes, the fans go back to the BIOS.
+
+Temperatures and fans are read through [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0), using the PawnIO driver. Building it needs the .NET SDK, which `6 - Build on this PC.bat` installs for you.
+
 ## Smart lights
 
 **WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Smart lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.

@@ -1,0 +1,961 @@
+/*---------------------------------------------------------*\
+| TrapShackFansPage.cpp                                     |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackFansPage.h"
+#include "TrapShackFanClient.h"
+#include "TrapShackFanCurve.h"
+#include "TrapShackTheme.h"
+#include "TrapShackWidgets.h"
+#include "TrapShackWindow.h"
+#include "TrapShackRGBFont.h"
+
+#include <QAbstractButton>
+#include <QButtonGroup>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QAbstractItemView>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QJsonArray>
+#include <QLabel>
+#include <QLocale>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPushButton>
+#include <QSlider>
+#include <QVBoxLayout>
+
+namespace
+{
+    enum UnavailableKind
+    {
+        ACTION_NONE,
+        ACTION_TURN_ON_SERVICE,
+        ACTION_UPDATE_SERVICE,
+        ACTION_RETRY
+    };
+
+    struct PresetInfo
+    {
+        const char* key;
+        const char* title;
+        const char* caption;
+        int         level;      /* bars lit, 0 = custom */
+    };
+
+    const PresetInfo PRESETS[] =
+    {
+        { "quiet",       "Quiet",       "Lowest noise",       1 },
+        { "balanced",    "Balanced",    "Quiet and cool",     2 },
+        { "performance", "Performance", "Cooler under load",  3 },
+        { "full",        "Full speed",  "Every fan at 100%",  4 },
+        { "custom",      "Custom",      "Your own curves",    0 },
+    };
+
+    /*-----------------------------------------------------*\
+    | Preset tile: name, a short line and a speed meter     |
+    \*-----------------------------------------------------*/
+    class PresetTile : public QAbstractButton
+    {
+    public:
+        PresetTile(const PresetInfo& info_ref, QWidget* parent) : QAbstractButton(parent), info(info_ref)
+        {
+            setCheckable(true);
+            setCursor(Qt::PointingHandCursor);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            setMinimumSize(110, 92);
+        }
+
+        QString Key() const { return(QString(info.key)); }
+        QSize   sizeHint() const override { return(QSize(150, 92)); }
+
+    protected:
+        void enterEvent(QEnterEvent_t* event) override { hovered = true;  update(); QAbstractButton::enterEvent(event); }
+        void leaveEvent(QEvent* event) override        { hovered = false; update(); QAbstractButton::leaveEvent(event); }
+
+        void paintEvent(QPaintEvent*) override
+        {
+            QPainter painter(this);
+            painter.setRenderHint(QPainter::Antialiasing, true);
+
+            TrapShackTheme* theme = TrapShackTheme::Get();
+            QRectF          body  = QRectF(rect()).adjusted(1.0, 1.0, -1.0, -1.0);
+            bool            on    = isChecked();
+            bool            live  = isEnabled();
+
+            painter.setPen(QPen(hovered && live ? QColor(0x34, 0x34, 0x3D) : QColor(0x26, 0x26, 0x2D), 1.0));
+            painter.setBrush(hovered && live ? QColor(0x1F, 0x1F, 0x25) : QColor(0x17, 0x17, 0x1C));
+            painter.drawRoundedRect(body, 14.0, 14.0);
+
+            if(on)
+            {
+                painter.setPen(QPen(live ? theme->Accent() : TrapShackTheme::TextMuted(), 1.6));
+                painter.setBrush(theme->AccentSoft(live ? 22 : 8));
+                painter.drawRoundedRect(body.adjusted(0.3, 0.3, -0.3, -0.3), 14.0, 14.0);
+            }
+
+            /*---------------------------------------------*\
+            | Speed meter (bars) or a little curve          |
+            \*---------------------------------------------*/
+            QColor lit   = (on && live) ? theme->Accent() : TrapShackTheme::TextSecondary();
+            QColor unlit = QColor(0x2C, 0x2C, 0x34);
+            QPointF origin(body.left() + 16.0, body.top() + 30.0);
+
+            painter.setPen(Qt::NoPen);
+
+            if(info.level > 0)
+            {
+                for(int bar = 0; bar < 4; bar++)
+                {
+                    double h = 6.0 + bar * 4.0;
+                    painter.setBrush(bar < info.level ? lit : unlit);
+                    painter.drawRoundedRect(QRectF(origin.x() + bar * 7.0, origin.y() - h, 4.0, h), 1.5, 1.5);
+                }
+            }
+            else
+            {
+                QPainterPath curve;
+                curve.moveTo(origin.x(), origin.y() - 3.0);
+                curve.cubicTo(origin.x() + 10.0, origin.y() - 3.0, origin.x() + 14.0, origin.y() - 18.0, origin.x() + 26.0, origin.y() - 18.0);
+                painter.setPen(QPen(lit, 2.2, Qt::SolidLine, Qt::RoundCap));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawPath(curve);
+            }
+
+            painter.setPen(live ? TrapShackTheme::TextPrimary() : TrapShackTheme::TextMuted());
+            painter.setFont(TrapShackTheme::UiFont(10.5, 600));
+            painter.drawText(QRectF(body.left() + 16.0, body.top() + 40.0, body.width() - 24.0, 22.0), Qt::AlignLeft | Qt::AlignVCenter, info.title);
+
+            painter.setPen(TrapShackTheme::TextMuted());
+            painter.setFont(TrapShackTheme::UiFont(8.5));
+            painter.drawText(QRectF(body.left() + 16.0, body.top() + 62.0, body.width() - 24.0, 18.0), Qt::AlignLeft | Qt::AlignVCenter,
+                             QFontMetrics(painter.font()).elidedText(info.caption, Qt::ElideRight, (int)body.width() - 28));
+        }
+
+    private:
+        PresetInfo  info;
+        bool        hovered = false;
+    };
+
+    QJsonArray CurveToJson(const QVector<QPointF>& points)
+    {
+        QJsonArray array;
+
+        for(const QPointF& point : points)
+        {
+            array.append(QJsonArray({ point.x(), point.y() }));
+        }
+
+        return(array);
+    }
+
+    QVector<QPointF> CurveFromJson(const QJsonArray& array)
+    {
+        QVector<QPointF> points;
+
+        for(const QJsonValue& value : array)
+        {
+            QJsonArray pair = value.toArray();
+
+            if(pair.size() == 2)
+            {
+                points.append(QPointF(pair[0].toDouble(), pair[1].toDouble()));
+            }
+        }
+
+        return(points);
+    }
+}
+
+/*---------------------------------------------------------*\
+| One fan: name, speed, and its settings when opened        |
+\*---------------------------------------------------------*/
+class FanRow : public QFrame
+{
+public:
+    FanRow(TrapShackFansPage* page_ref, const QString& fan_id, QWidget* parent) : QFrame(parent), page(page_ref), id(fan_id)
+    {
+        setObjectName("FanRow");
+
+        QVBoxLayout* outer = new QVBoxLayout(this);
+        outer->setContentsMargins(0, 14, 0, 14);
+        outer->setSpacing(14);
+
+        /*-------------------------------------------------*\
+        | Summary line                                      |
+        \*-------------------------------------------------*/
+        QHBoxLayout* line = new QHBoxLayout();
+        line->setSpacing(14);
+
+        QLabel* icon = new QLabel(this);
+        icon->setObjectName("PairIcon");
+        icon->setFixedSize(40, 40);
+        icon->setAlignment(Qt::AlignCenter);
+        QFont icon_font = TrapShackRGBFont::GetFont();
+        icon_font.setPixelSize(20);
+        icon->setFont(icon_font);
+        icon->setText(TrapShackRGBFont::icon(TrapShackRGBFont::cooler));
+
+        QVBoxLayout* texts = new QVBoxLayout();
+        texts->setSpacing(2);
+        name_label   = TrapShackUi::MakeLabel("", "CardTitle", this);
+        detail_label = TrapShackUi::MakeLabel("", "Hint", this);
+        texts->addWidget(name_label);
+        texts->addWidget(detail_label);
+
+        rpm_label = TrapShackUi::MakeLabel("", "CardText", this);
+        rpm_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        rpm_label->setMinimumWidth(96);
+
+        percent_label = TrapShackUi::MakeLabel("", "Value", this);
+        percent_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        percent_label->setMinimumWidth(46);
+
+        QPushButton* find = new QPushButton("Find", this);
+        find->setToolTip("Spin this fan at full speed for 5 seconds so you can see which one it is");
+        find->setCursor(Qt::PointingHandCursor);
+        TrapShackUi::SetVariant(find, "ghost");
+        QObject::connect(find, &QPushButton::clicked, this, [this]() { page->Identify(id); });
+
+        QPushButton* rename = new QPushButton("Rename", this);
+        rename->setCursor(Qt::PointingHandCursor);
+        TrapShackUi::SetVariant(rename, "ghost");
+        QObject::connect(rename, &QPushButton::clicked, this, [this]()
+        {
+            bool    ok   = false;
+            QString text = QInputDialog::getText(this, "Rename fan", "Name this fan, for example Front intake or CPU cooler:",
+                                                 QLineEdit::Normal, name_label->text(), &ok);
+            if(ok)
+            {
+                QJsonObject change;
+                change["name"] = text.trimmed();
+                page->SendFan(id, change);
+            }
+        });
+
+        adjust = new QPushButton("Adjust", this);
+        adjust->setCheckable(true);
+        adjust->setCursor(Qt::PointingHandCursor);
+        QObject::connect(adjust, &QPushButton::toggled, this, [this](bool open) { details->setVisible(open); adjust->setText(open ? "Done" : "Adjust"); });
+
+        line->addWidget(icon, 0, Qt::AlignVCenter);
+        line->addLayout(texts, 1);
+        line->addWidget(rpm_label);
+        line->addWidget(percent_label);
+        line->addSpacing(8);
+        line->addWidget(find);
+        line->addWidget(rename);
+        line->addWidget(adjust);
+        outer->addLayout(line);
+
+        /*-------------------------------------------------*\
+        | Settings, shown when adjusting                    |
+        \*-------------------------------------------------*/
+        details = new QWidget(this);
+        QVBoxLayout* d = new QVBoxLayout(details);
+        d->setContentsMargins(54, 0, 0, 4);
+        d->setSpacing(12);
+
+        QHBoxLayout* choices = new QHBoxLayout();
+        choices->setSpacing(12);
+
+        source_combo = new QComboBox(details);
+        source_combo->addItem("Follows the CPU temperature", "cpu");
+        source_combo->addItem("Follows the GPU temperature", "gpu");
+        source_combo->addItem("Follows whichever is hotter", "max");
+
+        mode_combo = new QComboBox(details);
+        mode_combo->addItem("Use the preset", "preset");
+        mode_combo->addItem("Custom curve", "curve");
+        mode_combo->addItem("Fixed speed", "fixed");
+        mode_combo->addItem("Let the BIOS control it", "auto");
+
+        choices->addWidget(mode_combo);
+        choices->addWidget(source_combo);
+        choices->addStretch(1);
+        d->addLayout(choices);
+
+        QObject::connect(source_combo, QOverload<int>::of(&QComboBox::activated), this, [this](int)
+        {
+            QJsonObject change;
+            change["source"] = source_combo->currentData().toString();
+            page->SendFan(id, change);
+        });
+
+        QObject::connect(mode_combo, QOverload<int>::of(&QComboBox::activated), this, [this](int)
+        {
+            QString     mode = mode_combo->currentData().toString();
+            QJsonObject change;
+            change["mode"] = mode;
+
+            /*---------------------------------------------*\
+            | A new custom curve starts from the preset     |
+            \*---------------------------------------------*/
+            if((mode == "curve") && curve->Points().size() < 2)
+            {
+                QString base = page->CurrentPreset();
+                QVector<QPointF> start = TrapShackFansPage::PresetCurve((base == "custom" || base == "full") ? QString("balanced") : base);
+                curve->SetPoints(start);
+                change["curve"] = CurveToJson(start);
+            }
+
+            ShowModeControls(mode);
+            page->SendFan(id, change);
+        });
+
+        /*-------------------------------------------------*\
+        | Fixed speed                                       |
+        \*-------------------------------------------------*/
+        fixed_row = new QWidget(details);
+        QHBoxLayout* fixed_layout = new QHBoxLayout(fixed_row);
+        fixed_layout->setContentsMargins(0, 0, 0, 0);
+        fixed_layout->setSpacing(16);
+
+        fixed_slider = new QSlider(Qt::Horizontal, fixed_row);
+        fixed_slider->setRange(20, 100);
+        fixed_slider->setCursor(Qt::PointingHandCursor);
+        fixed_value = TrapShackUi::MakeLabel("50%", "Value", fixed_row);
+        fixed_value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        fixed_value->setMinimumWidth(42);
+
+        fixed_layout->addWidget(TrapShackUi::MakeLabel("Speed", "CardText", fixed_row));
+        fixed_layout->addWidget(fixed_slider, 1);
+        fixed_layout->addWidget(fixed_value);
+        d->addWidget(fixed_row);
+
+        QObject::connect(fixed_slider, &QSlider::valueChanged, this, [this](int value) { fixed_value->setText(QString("%1%").arg(value)); });
+        QObject::connect(fixed_slider, &QSlider::sliderReleased, this, [this]() { SendFixed(); });
+        QObject::connect(fixed_slider, &QSlider::actionTriggered, this, [this](int action)
+        {
+            if(action != QAbstractSlider::SliderMove)
+            {
+                QTimer::singleShot(0, this, [this]() { SendFixed(); });
+            }
+        });
+
+        /*-------------------------------------------------*\
+        | Curve                                             |
+        \*-------------------------------------------------*/
+        curve = new TrapShackFanCurve(details);
+        d->addWidget(curve);
+
+        curve_hint = TrapShackUi::MakeLabel("Drag the points. The white dot is where this fan is right now.", "Hint", details);
+        d->addWidget(curve_hint);
+
+        QObject::connect(curve, &TrapShackFanCurve::curveEdited, this, [this](QVector<QPointF> points)
+        {
+            QJsonObject change;
+            change["mode"]  = QString("curve");
+            change["curve"] = CurveToJson(points);
+            page->SendFan(id, change);
+        });
+
+        details->setVisible(false);
+        outer->addWidget(details);
+
+        ShowModeControls("preset");
+    }
+
+    void Update(const QJsonObject& fan, const QString& preset, bool enabled, double cpu, double gpu)
+    {
+        QString name    = fan.value("name").toString();
+        QString mode    = fan.value("mode").toString("preset");
+        QString source  = fan.value("source").toString("cpu");
+        double  rpm     = fan.value("rpm").toDouble(-1);
+        double  percent = fan.value("percent").toDouble(-1);
+        bool    driven  = fan.value("software").toBool();
+
+        name_label->setText(name);
+
+        QString follows = (source == "gpu") ? QString("GPU") : ((source == "max") ? QString("hottest of CPU and GPU") : QString("CPU"));
+        QString how;
+
+        if(!enabled || mode == "auto")
+        {
+            how = "BIOS control";
+        }
+        else if(preset == "full")
+        {
+            how = "Full speed";
+        }
+        else if(mode == "fixed")
+        {
+            how = QString("Fixed at %1%").arg(qRound(fan.value("fixed").toDouble(50)));
+        }
+        else
+        {
+            how = QString("Follows the %1").arg(follows);
+        }
+
+        detail_label->setText(QString("%1  ·  %2").arg(fan.value("hardware").toString(), how));
+
+        rpm_label->setText((rpm >= 0) ? QString("%1 RPM").arg(QLocale().toString(qRound(rpm))) : QString());
+        percent_label->setText((percent >= 0 && (driven || percent > 0)) ? QString("%1%").arg(qRound(percent)) : QString("--"));
+
+        if(!source_combo->view()->isVisible())
+        {
+            source_combo->setCurrentIndex(qMax(0, source_combo->findData(source)));
+        }
+
+        if(!mode_combo->view()->isVisible())
+        {
+            mode_combo->setCurrentIndex(qMax(0, mode_combo->findData(mode)));
+        }
+
+        if(!fixed_slider->isSliderDown())
+        {
+            fixed_slider->blockSignals(true);
+            fixed_slider->setValue(qRound(fan.value("fixed").toDouble(50)));
+            fixed_slider->blockSignals(false);
+            fixed_value->setText(QString("%1%").arg(fixed_slider->value()));
+        }
+
+        QVector<QPointF> points = CurveFromJson(fan.value("curve").toArray());
+
+        if(points.size() < 2)
+        {
+            points = TrapShackFansPage::PresetCurve((preset == "custom" || preset == "full") ? QString("balanced") : preset);
+        }
+
+        curve->SetPoints(points);
+
+        double temp = (source == "gpu") ? gpu : ((source == "max") ? qMax(cpu, gpu) : cpu);
+        curve->SetLive(temp, percent);
+
+        ShowModeControls(mode);
+
+        mode_combo->setEnabled(enabled);
+        source_combo->setEnabled(enabled && mode != "auto" && mode != "fixed");
+        fixed_slider->setEnabled(enabled);
+        curve->setEnabled(enabled);
+    }
+
+    bool IsBusy() const
+    {
+        return(fixed_slider->isSliderDown() || curve->IsDragging());
+    }
+
+private:
+    void ShowModeControls(const QString& mode)
+    {
+        fixed_row->setVisible(mode == "fixed");
+        curve->setVisible(mode == "curve");
+        curve_hint->setVisible(mode == "curve");
+    }
+
+    void SendFixed()
+    {
+        QJsonObject change;
+        change["mode"]  = QString("fixed");
+        change["fixed"] = fixed_slider->value();
+        page->SendFan(id, change);
+    }
+
+    TrapShackFansPage*  page;
+    QString             id;
+    QLabel*             name_label;
+    QLabel*             detail_label;
+    QLabel*             rpm_label;
+    QLabel*             percent_label;
+    QPushButton*        adjust;
+    QWidget*            details;
+    QComboBox*          source_combo;
+    QComboBox*          mode_combo;
+    QWidget*            fixed_row;
+    QSlider*            fixed_slider;
+    QLabel*             fixed_value;
+    TrapShackFanCurve*  curve;
+    QLabel*             curve_hint;
+};
+
+/*---------------------------------------------------------*\
+| Page                                                      |
+\*---------------------------------------------------------*/
+TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(parent_window)
+{
+    window = parent_window;
+    client = new TrapShackFanClient(this);
+
+    connect(client, &TrapShackFanClient::Reply,       this, &TrapShackFansPage::onReply);
+    connect(client, &TrapShackFanClient::Unreachable, this, &TrapShackFansPage::onUnreachable);
+
+    QVBoxLayout* body = TrapShackUi::MakeScrollPage(this);
+
+    TrapShackUi::MakePageHeader(body, "Fan Control",
+        "Quiet when you want it, cool when you need it. Your fans keep these settings with the app closed.");
+
+    /*-----------------------------------------------------*\
+    | Shown when fan control can't run yet                  |
+    \*-----------------------------------------------------*/
+    unavailable_card = TrapShackUi::MakeCard(this);
+    QVBoxLayout* message = new QVBoxLayout(unavailable_card);
+    message->setContentsMargins(24, 22, 24, 24);
+    message->setSpacing(10);
+
+    unavailable_title  = TrapShackUi::MakeLabel("", "CardTitle", unavailable_card);
+    unavailable_text   = TrapShackUi::MakeLabel("", "CardText", unavailable_card);
+    unavailable_text->setWordWrap(true);
+    unavailable_action = new QPushButton(unavailable_card);
+    unavailable_action->setCursor(Qt::PointingHandCursor);
+    TrapShackUi::SetVariant(unavailable_action, "primary");
+
+    connect(unavailable_action, &QPushButton::clicked, this, [this]()
+    {
+        switch(unavailable_kind)
+        {
+            case ACTION_TURN_ON_SERVICE:    window->SetServiceEnabled(true);    break;
+            case ACTION_UPDATE_SERVICE:     window->UpdateService();            break;
+            case ACTION_RETRY:              misses = 0; onPoll();               break;
+            default:                                                            break;
+        }
+    });
+
+    message->addWidget(unavailable_title);
+    message->addWidget(unavailable_text);
+    message->addSpacing(6);
+    message->addWidget(unavailable_action, 0, Qt::AlignLeft);
+    body->addWidget(unavailable_card);
+
+    /*-----------------------------------------------------*\
+    | Content                                               |
+    \*-----------------------------------------------------*/
+    content = new QWidget(this);
+    QVBoxLayout* content_layout = new QVBoxLayout(content);
+    content_layout->setContentsMargins(0, 0, 0, 0);
+    content_layout->setSpacing(20);
+
+    content_layout->addWidget(BuildModeCard());
+    content_layout->addWidget(BuildTemperatureCard());
+    content_layout->addWidget(BuildFansCard());
+    body->addWidget(content);
+    body->addStretch(1);
+
+    content->setVisible(false);
+    ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+
+    poll_timer.setInterval(1000);
+    connect(&poll_timer, &QTimer::timeout, this, &TrapShackFansPage::onPoll);
+}
+
+QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key)
+{
+    if(key == "quiet")
+    {
+        return(QVector<QPointF>{ QPointF(30, 20), QPointF(50, 25), QPointF(65, 40), QPointF(75, 60), QPointF(85, 100) });
+    }
+
+    if(key == "performance")
+    {
+        return(QVector<QPointF>{ QPointF(30, 45), QPointF(50, 60), QPointF(65, 80), QPointF(75, 100) });
+    }
+
+    return(QVector<QPointF>{ QPointF(30, 30), QPointF(50, 40), QPointF(65, 60), QPointF(75, 80), QPointF(85, 100) });
+}
+
+QWidget* TrapShackFansPage::BuildModeCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 20, 24, 24);
+    layout->setSpacing(16);
+
+    QHBoxLayout* title_row = new QHBoxLayout();
+    title_row->addWidget(TrapShackUi::MakeLabel("Mode", "GroupTitle", card));
+    title_row->addStretch(1);
+
+    QLabel* toggle_label = TrapShackUi::MakeLabel("Fan control", "CardText", card);
+    enable_toggle = new TrapShackToggle(card);
+    enable_toggle->setToolTip("Off hands every fan back to the BIOS");
+
+    connect(enable_toggle, &QAbstractButton::toggled, this, [this](bool on)
+    {
+        QJsonObject command;
+        command["cmd"]     = QString("set");
+        command["enabled"] = on;
+        client->Send(command);
+    });
+
+    title_row->addWidget(toggle_label, 0, Qt::AlignVCenter);
+    title_row->addSpacing(8);
+    title_row->addWidget(enable_toggle, 0, Qt::AlignVCenter);
+    layout->addLayout(title_row);
+
+    QGridLayout* grid = new QGridLayout();
+    grid->setSpacing(12);
+
+    preset_buttons = new QButtonGroup(this);
+    preset_buttons->setExclusive(true);
+
+    int column = 0;
+
+    for(const PresetInfo& info : PRESETS)
+    {
+        PresetTile* tile = new PresetTile(info, card);
+        QString     key  = info.key;
+
+        preset_buttons->addButton(tile);
+        grid->addWidget(tile, 0, column++);
+
+        connect(tile, &QAbstractButton::clicked, this, [this, key]() { SendPreset(key); });
+    }
+
+    layout->addLayout(grid);
+
+    mode_note = TrapShackUi::MakeLabel("", "Hint", card);
+    mode_note->setWordWrap(true);
+    layout->addWidget(mode_note);
+
+    return(card);
+}
+
+QWidget* TrapShackFansPage::BuildTemperatureCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 20, 24, 22);
+    layout->setSpacing(14);
+
+    layout->addWidget(TrapShackUi::MakeLabel("Temperatures", "GroupTitle", card));
+
+    QHBoxLayout* stats = new QHBoxLayout();
+    stats->setSpacing(40);
+
+    auto make_stat = [card](const QString& title, QLabel** value, QLabel** name)
+    {
+        QVBoxLayout* column = new QVBoxLayout();
+        column->setSpacing(2);
+        column->addWidget(TrapShackUi::MakeSectionLabel(title, card));
+
+        *value = TrapShackUi::MakeLabel("--", "HeroTitle", card);
+        *name  = TrapShackUi::MakeLabel("", "Hint", card);
+
+        column->addWidget(*value);
+        column->addWidget(*name);
+        return(column);
+    };
+
+    stats->addLayout(make_stat("CPU", &cpu_value, &cpu_name));
+    stats->addLayout(make_stat("GPU", &gpu_value, &gpu_name));
+    stats->addStretch(1);
+    layout->addLayout(stats);
+
+    hot_banner = new QFrame(card);
+    hot_banner->setObjectName("Banner");
+    QHBoxLayout* banner_layout = new QHBoxLayout(hot_banner);
+    banner_layout->setContentsMargins(14, 10, 14, 10);
+    QLabel* banner_text = TrapShackUi::MakeLabel("Running hot: every fan is at full speed until things cool down.", "CardText", hot_banner);
+    banner_text->setWordWrap(true);
+    banner_layout->addWidget(banner_text);
+    hot_banner->setVisible(false);
+    layout->addWidget(hot_banner);
+
+    return(card);
+}
+
+QWidget* TrapShackFansPage::BuildFansCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 20, 24, 18);
+    layout->setSpacing(4);
+
+    QHBoxLayout* title_row = new QHBoxLayout();
+    fans_hint = TrapShackUi::MakeLabel("", "Hint", card);
+    title_row->addWidget(TrapShackUi::MakeLabel("Fans", "GroupTitle", card));
+    title_row->addStretch(1);
+    title_row->addWidget(fans_hint, 0, Qt::AlignVCenter);
+    layout->addLayout(title_row);
+
+    QWidget* rows_host = new QWidget(card);
+    rows_layout = new QVBoxLayout(rows_host);
+    rows_layout->setContentsMargins(0, 4, 0, 0);
+    rows_layout->setSpacing(0);
+    layout->addWidget(rows_host);
+
+    fans_empty = TrapShackUi::MakeLabel("", "CardText", card);
+    fans_empty->setWordWrap(true);
+    fans_empty->setVisible(false);
+    layout->addWidget(fans_empty);
+
+    unused_check = new QCheckBox("Show headers with nothing plugged in", card);
+    unused_check->setCursor(Qt::PointingHandCursor);
+    connect(unused_check, &QCheckBox::toggled, this, [this](bool on) { show_unused = on; onPoll(); });
+    layout->addSpacing(8);
+    layout->addWidget(unused_check, 0, Qt::AlignLeft);
+
+    return(card);
+}
+
+/*---------------------------------------------------------*\
+| Polling, only while the page is on screen                 |
+\*---------------------------------------------------------*/
+void TrapShackFansPage::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    misses = 0;
+    onPoll();
+    poll_timer.start();
+}
+
+void TrapShackFansPage::hideEvent(QHideEvent* event)
+{
+    QWidget::hideEvent(event);
+    poll_timer.stop();
+}
+
+void TrapShackFansPage::onPoll()
+{
+    if(window->isMinimized())
+    {
+        return;
+    }
+
+#ifdef _WIN32
+    if(!window->IsServiceMode())
+    {
+        ShowUnavailable("Fan Control runs in the background service",
+                        "Turn on the background service so TrapShack can control your fans, and keep them under control with the app closed.",
+                        "Turn on background service", ACTION_TURN_ON_SERVICE);
+        return;
+    }
+
+    if(window->ServiceOutdated())
+    {
+        ShowUnavailable("Update the background service",
+                        "Your background service is from an older version that doesn't include Fan Control yet.",
+                        "Update now", ACTION_UPDATE_SERVICE);
+        return;
+    }
+
+    client->RequestStatus();
+#else
+    ShowUnavailable("Fan Control is for Windows", "Fan control is available in the Windows version of TrapShack RGB.", QString(), ACTION_NONE);
+#endif
+}
+
+void TrapShackFansPage::onUnreachable()
+{
+    misses++;
+
+    if(misses >= 4)
+    {
+        ShowUnavailable("Fan Control isn't running",
+                        "The background service couldn't start TrapShack Fan Control. Try again, or use Collect diagnostics in Settings and send the result.",
+                        "Try again", ACTION_RETRY);
+    }
+}
+
+void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& text, const QString& action, int action_kind)
+{
+    unavailable_title->setText(title);
+    unavailable_text->setText(text);
+    unavailable_action->setText(action);
+    unavailable_action->setVisible(!action.isEmpty() && !window->ServiceBusy());
+    unavailable_kind = action_kind;
+
+    unavailable_card->setVisible(true);
+    content->setVisible(false);
+}
+
+void TrapShackFansPage::ShowContent()
+{
+    unavailable_card->setVisible(false);
+    content->setVisible(true);
+}
+
+/*---------------------------------------------------------*\
+| Commands                                                  |
+\*---------------------------------------------------------*/
+void TrapShackFansPage::SendPreset(const QString& key)
+{
+    preset = key;
+
+    QJsonObject command;
+    command["cmd"]    = QString("set");
+    command["preset"] = key;
+    client->Send(command);
+}
+
+void TrapShackFansPage::SendFan(const QString& id, const QJsonObject& changes)
+{
+    QJsonObject fan = changes;
+    fan["id"] = id;
+
+    QJsonObject command;
+    command["cmd"] = QString("set");
+    command["fan"] = fan;
+    client->Send(command);
+}
+
+void TrapShackFansPage::Identify(const QString& id)
+{
+    QJsonObject command;
+    command["cmd"] = QString("identify");
+    command["id"]  = id;
+    client->Send(command);
+}
+
+/*---------------------------------------------------------*\
+| Status                                                    |
+\*---------------------------------------------------------*/
+void TrapShackFansPage::RebuildRows(const QJsonArray& fans)
+{
+    for(FanRow* row : rows)
+    {
+        row->deleteLater();
+    }
+
+    rows.clear();
+    row_order.clear();
+
+    QLayoutItem* item;
+    while((item = rows_layout->takeAt(0)) != nullptr)
+    {
+        if(item->widget() != nullptr)
+        {
+            item->widget()->deleteLater();
+        }
+
+        delete item;
+    }
+
+    for(const QJsonValue& value : fans)
+    {
+        QString id  = value.toObject().value("id").toString();
+        FanRow* row = new FanRow(this, id, rows_layout->parentWidget());
+
+        rows.insert(id, row);
+        row_order.append(id);
+        rows_layout->addWidget(row);
+    }
+}
+
+void TrapShackFansPage::onReply(QJsonObject status)
+{
+    if(!status.value("ok").toBool(false) || !status.contains("fans"))
+    {
+        return;
+    }
+
+    misses = 0;
+    ShowContent();
+
+    enabled = status.value("enabled").toBool(true);
+    preset  = status.value("preset").toString("balanced");
+
+    enable_toggle->blockSignals(true);
+    enable_toggle->setChecked(enabled);
+    enable_toggle->blockSignals(false);
+
+    /*-----------------------------------------------------*\
+    | Picking a preset turns fan control on. While it's off |
+    | (BIOS control) no preset is shown as selected.        |
+    \*-----------------------------------------------------*/
+    if(!enabled && (preset_buttons->checkedButton() != nullptr))
+    {
+        preset_buttons->setExclusive(false);
+        preset_buttons->checkedButton()->setChecked(false);
+        preset_buttons->setExclusive(true);
+    }
+
+    for(QAbstractButton* button : preset_buttons->buttons())
+    {
+        PresetTile* tile = static_cast<PresetTile*>(button);
+
+        if(enabled && (tile->Key() == preset))
+        {
+            tile->setChecked(true);
+        }
+    }
+
+    if(!enabled)
+    {
+        mode_note->setText("Your BIOS is running the fans. Pick a preset to let TrapShack take over.");
+    }
+    else if(preset == "custom")
+    {
+        mode_note->setText("Set each fan below with Adjust: its own curve, a fixed speed, or the BIOS.");
+    }
+    else if(preset == "full")
+    {
+        mode_note->setText("Every fan runs flat out. Loud, but as cool as it gets.");
+    }
+    else
+    {
+        mode_note->setText("Fans speed up as your CPU and GPU warm up. Safety always wins: past 95° CPU or 88° GPU every fan goes to full speed.");
+    }
+
+    /*-----------------------------------------------------*\
+    | Temperatures                                          |
+    \*-----------------------------------------------------*/
+    cpu_temp = status.value("cpu").isNull() ? -1.0 : status.value("cpu").toDouble(-1.0);
+    gpu_temp = status.value("gpu").isNull() ? -1.0 : status.value("gpu").toDouble(-1.0);
+
+    cpu_value->setText((cpu_temp >= 0) ? QString("%1°C").arg(qRound(cpu_temp)) : QString("--"));
+    gpu_value->setText((gpu_temp >= 0) ? QString("%1°C").arg(qRound(gpu_temp)) : QString("--"));
+    cpu_name->setText(status.value("cpu_name").toString());
+    gpu_name->setText(status.value("gpu_name").toString());
+    hot_banner->setVisible(status.value("critical").toBool(false));
+
+    /*-----------------------------------------------------*\
+    | Fans                                                  |
+    \*-----------------------------------------------------*/
+    QJsonArray  fans = status.value("fans").toArray();
+    QStringList ids;
+
+    for(const QJsonValue& value : fans)
+    {
+        ids.append(value.toObject().value("id").toString());
+    }
+
+    if(ids != row_order)
+    {
+        RebuildRows(fans);
+    }
+
+    int shown  = 0;
+    int hidden = 0;
+
+    for(const QJsonValue& value : fans)
+    {
+        QJsonObject fan     = value.toObject();
+        FanRow*     row     = rows.value(fan.value("id").toString(), nullptr);
+
+        if(row == nullptr)
+        {
+            continue;
+        }
+
+        /*-------------------------------------------------*\
+        | Headers with nothing plugged in read 0 RPM.       |
+        | GPU fans may rest at 0 RPM, so they always show.  |
+        \*-------------------------------------------------*/
+        bool connected = fan.value("gpu").toBool() || !fan.value("has_rpm").toBool() || (fan.value("rpm").toDouble() > 0) || fan.value("software").toBool();
+        bool visible   = connected || show_unused;
+
+        row->setVisible(visible);
+        (visible ? shown : hidden)++;
+
+        if(visible && !row->IsBusy())
+        {
+            row->Update(fan, preset, enabled, cpu_temp, gpu_temp);
+        }
+    }
+
+    fans_hint->setText(fans.isEmpty() ? QString() : QString("%1 fan%2").arg(shown).arg(shown == 1 ? QString() : QString("s")));
+    unused_check->setVisible(hidden > 0 || show_unused);
+
+    QString error = status.value("error").toString();
+    fans_empty->setVisible(fans.isEmpty());
+    fans_empty->setText(error.isEmpty() ? QString("No controllable fans found yet.") : error);
+}

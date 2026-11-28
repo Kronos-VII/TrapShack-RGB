@@ -149,6 +149,27 @@ echo [OK] Compiled.
 echo.
 
 :: ---------------------------------------------------------------------------
+:: 4b. TrapShack Fan Control engine (.NET SDK, installed once if missing)
+:: ---------------------------------------------------------------------------
+call :find_dotnet
+if not defined DOTNET (
+    echo [WARN] The .NET SDK could not be installed, so Fan Control is skipped this time.
+    echo     Get it free from https://dotnet.microsoft.com/download and build again to add it.
+    echo.
+    goto :fans_done
+)
+echo [..] Building TrapShack Fan Control...
+if exist "release\fans" rmdir /s /q "release\fans"
+"!DOTNET!" publish "fans\TrapShackFans\TrapShackFans.csproj" -c Release -o "release\fans" --nologo
+if errorlevel 1 (
+    echo [WARN] Fan Control did not build - the rest of the app still will. Paste this log to Claude.
+) else (
+    echo [OK] Fan Control built.
+)
+echo.
+:fans_done
+
+:: ---------------------------------------------------------------------------
 :: 5. Package into dist\TrapShack RGB
 :: ---------------------------------------------------------------------------
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\package-windows.ps1"
@@ -214,5 +235,25 @@ if exist "%ProgramFiles%\Python312\python.exe" set "PY=%ProgramFiles%\Python312\
 if not defined PY (
     echo [X] Python install didn't finish. Get it from https://python.org and run this again.
     exit /b 1
+)
+exit /b 0
+
+:: ---------------------------------------------------------------------------
+:: :find_dotnet - sets DOTNET to a dotnet.exe that has an SDK, installing the
+:: .NET 8 SDK with winget if needed
+:: ---------------------------------------------------------------------------
+:find_dotnet
+set "DOTNET="
+if exist "%ProgramFiles%\dotnet\dotnet.exe" set "DOTNET=%ProgramFiles%\dotnet\dotnet.exe"
+if not defined DOTNET for /f "delims=" %%d in ('where dotnet 2^>nul') do if not defined DOTNET set "DOTNET=%%d"
+if defined DOTNET (
+    "!DOTNET!" --list-sdks 2>nul | findstr /r "^[0-9]" >nul && exit /b 0
+)
+echo [..] Installing the .NET SDK (one time, needed to build Fan Control)...
+winget install --id Microsoft.DotNet.SDK.8 -e --silent --accept-package-agreements --accept-source-agreements
+set "DOTNET="
+if exist "%ProgramFiles%\dotnet\dotnet.exe" set "DOTNET=%ProgramFiles%\dotnet\dotnet.exe"
+if defined DOTNET (
+    "!DOTNET!" --list-sdks 2>nul | findstr /r "^[0-9]" >nul || set "DOTNET="
 )
 exit /b 0

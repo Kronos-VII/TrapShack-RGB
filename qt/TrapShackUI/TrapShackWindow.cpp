@@ -12,6 +12,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackEffectsPage.h"
+#include "TrapShackFansPage.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
 #include "TrapShackProfilesPage.h"
@@ -402,12 +403,14 @@ void TrapShackWindow::BuildInterface()
     lighting_page   = new TrapShackLightingPage(this);
     effects_page    = new TrapShackEffectsPage(this);
     devices_page    = new TrapShackDevicesPage(this);
+    fans_page       = new TrapShackFansPage(this);
     profiles_page   = new TrapShackProfilesPage(this);
     settings_page   = new TrapShackSettingsPage(this);
 
     page_stack->addWidget(lighting_page);
     page_stack->addWidget(effects_page);
     page_stack->addWidget(devices_page);
+    page_stack->addWidget(fans_page);
     page_stack->addWidget(profiles_page);
     page_stack->addWidget(settings_page);
 
@@ -470,6 +473,7 @@ QWidget* TrapShackWindow::BuildSidebar()
     nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Lighting", sidebar);
     nav_buttons[PAGE_EFFECTS]  = new TrapShackNavButton(TrapShackRGBFont::ledstrip,           "Effects",  sidebar);
     nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",  sidebar);
+    nav_buttons[PAGE_FANS]     = new TrapShackNavButton(TrapShackRGBFont::cooler,             "Fan Control", sidebar);
     nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Profiles", sidebar);
     nav_buttons[PAGE_SETTINGS] = new TrapShackNavButton(TrapShackRGBFont::options,            "Settings", sidebar);
 

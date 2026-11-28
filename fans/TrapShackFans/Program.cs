@@ -1,0 +1,215 @@
+// TrapShack Fan Control engine: entry point, local pipe API and log.
+// Part of the TrapShack RGB project. SPDX-License-Identifier: GPL-2.0-or-later
+//
+//   TrapShackFans.exe --config <path\fans.json> [--parent <pid>]
+//
+// Started and watched by the TrapShack RGB background service. When the
+// service (the parent) goes away, the fans go back to the BIOS and this exits.
+
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading;
+
+namespace TrapShackFans
+{
+    static class Program
+    {
+        public const string PipeName = "TrapShackFans";
+
+        static int Main(string[] args)
+        {
+            string config = null;
+            int    parent = 0;
+
+            for(int i = 0; i < args.Length; i++)
+            {
+                if(args[i] == "--config" && i + 1 < args.Length) config = args[++i];
+                else if(args[i] == "--parent" && i + 1 < args.Length) int.TryParse(args[++i], out parent);
+            }
+
+            if(config == null)
+            {
+                config = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "fans.json");
+            }
+
+            var log = new Log(Path.ChangeExtension(config, ".log"));
+
+            using(var single = new Mutex(true, @"Global\TrapShackFansEngine", out bool first))
+            {
+                if(!first)
+                {
+                    log.Write("Already running");
+                    return 2;
+                }
+
+                var engine = new FanEngine(config, log);
+                var stop   = new ManualResetEvent(false);
+
+                AppDomain.CurrentDomain.ProcessExit        += (s, e) => engine.Release();
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => { log.Write("Crash: " + e.ExceptionObject); engine.Release(); };
+
+                // The service is our lifeline: if it goes, so do we (fans back to BIOS)
+                if(parent > 0)
+                {
+                    var watchdog = new Thread(() =>
+                    {
+                        try
+                        {
+                            using(Process p = Process.GetProcessById(parent))
+                            {
+                                p.WaitForExit();
+                            }
+                        }
+                        catch(Exception) { }
+
+                        log.Write("Service went away, stopping");
+                        stop.Set();
+                    });
+                    watchdog.IsBackground = true;
+                    watchdog.Start();
+                }
+
+                log.Write("TrapShack Fan Control starting");
+                engine.Open();
+
+                var server = new Thread(() => Serve(engine, stop, log)) { IsBackground = true };
+                server.Start();
+
+                engine.Run(stop);
+                engine.Release();
+                log.Write("TrapShack Fan Control stopped");
+            }
+
+            return 0;
+        }
+
+        //--------------------------------------------------------------------//
+        // Local pipe: one JSON request in, one JSON reply out. Signed-in     //
+        // users on this PC may connect; nothing from the network.            //
+        //--------------------------------------------------------------------//
+        static void Serve(FanEngine engine, ManualResetEvent stop, Log log)
+        {
+            var security = new PipeSecurity();
+            security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null), PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
+            security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null), PipeAccessRights.FullControl, AccessControlType.Deny));
+
+            while(!stop.WaitOne(0))
+            {
+                try
+                {
+                    using(var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Message,
+                                                               PipeOptions.None, 64 * 1024, 256 * 1024, security))
+                    {
+                        pipe.WaitForConnection();
+
+                        string request = ReadMessage(pipe);
+                        string reply   = Handle(engine, request, stop);
+                        byte[] bytes   = Encoding.UTF8.GetBytes(reply);
+
+                        pipe.Write(bytes, 0, bytes.Length);
+                        pipe.Flush();
+                        pipe.WaitForPipeDrain();
+                    }
+                }
+                catch(Exception e)
+                {
+                    log.Write("Pipe: " + e.Message);
+                    Thread.Sleep(200);
+                }
+            }
+        }
+
+        static string ReadMessage(NamedPipeServerStream pipe)
+        {
+            var    buffer = new byte[8192];
+            var    data   = new MemoryStream();
+
+            do
+            {
+                int read = pipe.Read(buffer, 0, buffer.Length);
+                if(read <= 0) break;
+                data.Write(buffer, 0, read);
+            }
+            while(!pipe.IsMessageComplete && data.Length < 1024 * 1024);
+
+            return Encoding.UTF8.GetString(data.ToArray());
+        }
+
+        static string Handle(FanEngine engine, string request, ManualResetEvent stop)
+        {
+            try
+            {
+                if(!(JsonNode.Parse(request) is JsonObject command) || !(command["cmd"] is JsonValue cmdValue) || !cmdValue.TryGetValue(out string cmd))
+                {
+                    return "{\"ok\":false,\"error\":\"bad request\"}";
+                }
+
+                switch(cmd)
+                {
+                    case "status":
+                        return engine.Status().ToJsonString();
+
+                    case "set":
+                        engine.Apply(command);
+                        return engine.Status().ToJsonString();
+
+                    case "identify":
+                        if(command["id"] is JsonValue id && id.TryGetValue(out string fanId)) engine.Identify(fanId);
+                        return "{\"ok\":true}";
+
+                    case "shutdown":
+                        stop.Set();
+                        return "{\"ok\":true}";
+
+                    default:
+                        return "{\"ok\":false,\"error\":\"unknown command\"}";
+                }
+            }
+            catch(Exception e)
+            {
+                return new JsonObject { ["ok"] = false, ["error"] = e.Message }.ToJsonString();
+            }
+        }
+    }
+
+    //------------------------------------------------------------------------//
+    // Small rolling log next to the settings                                  //
+    //------------------------------------------------------------------------//
+    sealed class Log
+    {
+        readonly string path;
+        readonly object sync = new object();
+
+        public Log(string path)
+        {
+            this.path = path;
+
+            try
+            {
+                if(File.Exists(path) && new FileInfo(path).Length > 512 * 1024)
+                {
+                    File.Copy(path, path + ".old", true);
+                    File.Delete(path);
+                }
+            }
+            catch { }
+        }
+
+        public void Write(string text)
+        {
+            lock(sync)
+            {
+                try { File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + Environment.NewLine); }
+                catch { }
+            }
+        }
+    }
+}

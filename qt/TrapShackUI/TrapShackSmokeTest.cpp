@@ -113,6 +113,7 @@ void TrapShackSmokeTest::Run()
         { TrapShackWindow::PAGE_LIGHTING, "lighting" },
         { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
         { TrapShackWindow::PAGE_DEVICES,  "devices"  },
+        { TrapShackWindow::PAGE_FANS,     "fans"     },
         { TrapShackWindow::PAGE_PROFILES, "profiles" },
         { TrapShackWindow::PAGE_SETTINGS, "settings" },
     };

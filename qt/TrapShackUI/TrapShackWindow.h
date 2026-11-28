@@ -35,6 +35,7 @@ class TrapShackNavButton;
 class TrapShackLightingPage;
 class TrapShackDevicesPage;
 class TrapShackEffectsPage;
+class TrapShackFansPage;
 class TrapShackProfilesPage;
 class TrapShackSettingsPage;
 
@@ -117,6 +118,7 @@ public:
         PAGE_LIGHTING,
         PAGE_EFFECTS,
         PAGE_DEVICES,
+        PAGE_FANS,
         PAGE_PROFILES,
         PAGE_SETTINGS,
         PAGE_COUNT
@@ -183,6 +185,7 @@ private:
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
     TrapShackLightingPage*          lighting_page       = nullptr;
     TrapShackEffectsPage*           effects_page        = nullptr;
+    TrapShackFansPage*              fans_page           = nullptr;
     TrapShackDevicesPage*           devices_page        = nullptr;
     TrapShackProfilesPage*          profiles_page       = nullptr;
     TrapShackSettingsPage*          settings_page       = nullptr;

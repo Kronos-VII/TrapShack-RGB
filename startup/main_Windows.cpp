@@ -31,6 +31,7 @@
 #include "ProfileManager.h"
 #include "StringUtils.h"
 #include "TrapShackService.h"
+#include "TrapShackFanHost.h"
 #include "TrapShackHealth.h"
 #include "TrapShackWindow.h"
 
@@ -904,8 +905,19 @@ static int common_main(int argc, char* argv[])
                     }
                 });
                 trim_thread.detach();
+
+                /*-----------------------------------------*\
+                | TrapShack Fan Control runs alongside the  |
+                | lighting, with the app closed too         |
+                \*-----------------------------------------*/
+                TrapShackFanHost::Start(ResourceManager::get()->GetConfigurationDirectory().wstring());
             }
             WaitWhileServerOnline(server);
+
+            /*---------------------------------------------*\
+            | Fans back to the BIOS before we go            |
+            \*---------------------------------------------*/
+            TrapShackFanHost::Stop();
         }
     }
 

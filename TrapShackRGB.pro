@@ -336,6 +336,7 @@ win32:SOURCES +=                                                                
     AutoStart/AutoStart-Windows.cpp                                                             \
     service/TrapShackService.cpp                                                                \
     service/TrapShackHealth.cpp                                                                 \
+    service/TrapShackFanHost.cpp                                                                \
     startup/main_Windows.cpp                                                                    \
 
 win32:HEADERS += $$CONTROLLER_H_WINDOWS
@@ -353,6 +354,7 @@ win32:HEADERS +=                                                                
     AutoStart/AutoStart-Windows.h                                                               \
     service/TrapShackService.h                                                                  \
     service/TrapShackHealth.h                                                                   \
+    service/TrapShackFanHost.h                                                                  \
     SuspendResume/SuspendResume_Windows.h                                                       \
 
 win32:contains(QMAKE_TARGET.arch, x86_64) {
