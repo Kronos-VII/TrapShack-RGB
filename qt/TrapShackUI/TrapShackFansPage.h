@@ -91,6 +91,7 @@ private:
 
     QWidget*                    content             = nullptr;
     TrapShackToggle*            enable_toggle       = nullptr;
+    TrapShackToggle*            sync_toggle         = nullptr;
     QButtonGroup*               preset_buttons      = nullptr;
     QLabel*                     mode_note           = nullptr;
     QLabel*                     cpu_value           = nullptr;

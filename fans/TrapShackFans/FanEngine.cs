@@ -24,6 +24,11 @@ namespace TrapShackFans
         public string Source = null;                // cpu | gpu | max, null = automatic
         public double Fixed = 50;
         public List<double[]> Curve = null;         // [[temp, percent], ...]
+
+        // Learned from the fan itself as it runs (kept between restarts)
+        public double MaxRpm     = 0;               // RPM at full speed
+        public double MinRpm     = 0;               // RPM at its lowest safe speed
+        public double StallFloor = 0;               // raised if it ever stopped spinning
     }
 
     sealed class Fan
@@ -42,6 +47,19 @@ namespace TrapShackFans
         public double   Target  = -1;
         public bool     Software;
         public DateTime IdentifyUntil = DateTime.MinValue;
+
+        // Per tick
+        public double   Planned = double.NaN;       // speed wanted this tick, NaN = BIOS
+        public bool     Instant;                    // skip ramping (safety, finding, RPM sync)
+        public double   SmoothRpm = double.NaN;
+        public double   EstimatedMax = double.NaN;  // until a real full-speed reading exists
+        public double   StableSeconds, StallSeconds;
+        public double   LastApplied = -1;
+        public bool     EverSpun;
+
+        // RPM sync
+        public double   SyncPercent = double.NaN;
+        public double   SyncTargetRpm = double.NaN;
     }
 
     sealed class FanEngine
@@ -51,12 +69,37 @@ namespace TrapShackFans
         const double StepUp   = 8.0;    // % per second
         const double StepDown = 2.0;    // % per second: slow, so fans don't hunt
 
-        static readonly Dictionary<string, double[][]> Presets = new Dictionary<string, double[][]>
+        //--------------------------------------------------------------------//
+        // Presets, tuned for today's CPUs and graphics cards. CPUs (Ryzen    //
+        // Tctl, Intel package) idle around 40-50 C and game at 65-80 C;      //
+        // graphics cores idle around 35-45 C and game at 60-78 C.            //
+        //--------------------------------------------------------------------//
+        static readonly Dictionary<string, double[][]> CpuPresets = new Dictionary<string, double[][]>
         {
-            { "quiet",       new[] { new[] { 30.0, 20.0 }, new[] { 50.0, 25.0 }, new[] { 65.0, 40.0 }, new[] { 75.0, 60.0 }, new[] { 85.0, 100.0 } } },
-            { "balanced",    new[] { new[] { 30.0, 30.0 }, new[] { 50.0, 40.0 }, new[] { 65.0, 60.0 }, new[] { 75.0, 80.0 }, new[] { 85.0, 100.0 } } },
-            { "performance", new[] { new[] { 30.0, 45.0 }, new[] { 50.0, 60.0 }, new[] { 65.0, 80.0 }, new[] { 75.0, 100.0 } } },
+            { "quiet",       new[] { new[] { 40.0, 25.0 }, new[] { 60.0, 30.0 }, new[] { 70.0, 40.0 }, new[] { 80.0, 60.0 }, new[] { 90.0, 100.0 } } },
+            { "balanced",    new[] { new[] { 40.0, 30.0 }, new[] { 55.0, 40.0 }, new[] { 70.0, 55.0 }, new[] { 80.0, 75.0 }, new[] { 90.0, 100.0 } } },
+            { "performance", new[] { new[] { 40.0, 40.0 }, new[] { 55.0, 55.0 }, new[] { 70.0, 75.0 }, new[] { 80.0, 90.0 }, new[] { 85.0, 100.0 } } },
         };
+
+        static readonly Dictionary<string, double[][]> GpuPresets = new Dictionary<string, double[][]>
+        {
+            { "quiet",       new[] { new[] { 45.0, 25.0 }, new[] { 60.0, 30.0 }, new[] { 70.0, 45.0 }, new[] { 78.0, 65.0 }, new[] { 85.0, 100.0 } } },
+            { "balanced",    new[] { new[] { 45.0, 30.0 }, new[] { 60.0, 40.0 }, new[] { 70.0, 60.0 }, new[] { 78.0, 80.0 }, new[] { 85.0, 100.0 } } },
+            { "performance", new[] { new[] { 40.0, 40.0 }, new[] { 55.0, 55.0 }, new[] { 65.0, 75.0 }, new[] { 75.0, 100.0 } } },
+        };
+
+        // Pumps run steady (a pump that keeps changing speed is noisier, not quieter)
+        static readonly Dictionary<string, double> PumpLevels = new Dictionary<string, double>
+        {
+            { "quiet", 60.0 }, { "balanced", 75.0 }, { "performance", 100.0 }, { "custom", 75.0 },
+        };
+
+        static bool IsPreset(string name) { return CpuPresets.ContainsKey(name); }
+
+        bool syncRpm;
+        bool dirty;
+        DateTime lastSave = DateTime.MinValue;
+        DateTime lastTick = DateTime.MinValue;
 
         readonly object      sync = new object();
         readonly string      configPath;
@@ -244,6 +287,11 @@ namespace TrapShackFans
                     return;
                 }
 
+                // Ramps are per second, whatever the tick length
+                DateTime now = DateTime.UtcNow;
+                double   dt  = (lastTick == DateTime.MinValue) ? 1.0 : Math.Max(0.2, Math.Min(5.0, (now - lastTick).TotalSeconds));
+                lastTick = now;
+
                 ReadTemperatures();
                 RefreshExternal();
 
@@ -253,32 +301,65 @@ namespace TrapShackFans
                 {
                     try
                     {
-                        Drive(fan, critical);
+                        Learn(fan, dt);
+                        fan.Instant = critical;
+                        fan.Planned = Plan(fan, critical);
+                    }
+                    catch(Exception e)
+                    {
+                        log.Write($"{fan.AutoName}: {e.Message}");
+                        fan.Planned = double.NaN;
+                    }
+                }
+
+                if(syncRpm && enabled && !critical && preset != "full")
+                {
+                    SyncRpm(dt);
+                }
+                else
+                {
+                    foreach(Fan fan in fans) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
+                }
+
+                foreach(Fan fan in fans)
+                {
+                    try
+                    {
+                        if(double.IsNaN(fan.Planned)) HandBack(fan);
+                        else                          Write(fan, fan.Planned, fan.Instant, dt);
                     }
                     catch(Exception e)
                     {
                         log.Write($"{fan.AutoName}: {e.Message}");
                     }
                 }
+
+                if(dirty && (now - lastSave).TotalSeconds > 60)
+                {
+                    SaveConfig();
+                }
             }
         }
 
-        void Drive(Fan fan, bool critical)
+        //--------------------------------------------------------------------//
+        // What this fan should do this tick. NaN hands it to the BIOS / card //
+        //--------------------------------------------------------------------//
+        double Plan(Fan fan, bool critical)
         {
             FanSettings s = SettingsFor(fan);
-            double      target;
 
             if(fan.IdentifyUntil > DateTime.UtcNow)
             {
-                Write(fan, 100.0, true);
-                return;
+                fan.Instant = true;
+                return 100.0;
             }
 
             if(!enabled || s.Mode == "auto")
             {
-                HandBack(fan);
-                return;
+                return double.NaN;
             }
+
+            double target;
 
             if(critical || preset == "full")
             {
@@ -288,31 +369,233 @@ namespace TrapShackFans
             {
                 target = s.Fixed;
             }
+            else if(IsPump(fan, s) && s.Mode != "curve")
+            {
+                // Steady pump, stepping up only when the CPU runs really hot
+                double level = PumpLevels.TryGetValue(preset, out double l) ? l : 75.0;
+                double cpu   = double.IsNaN(cpuTemp) ? 0 : cpuTemp;
+                target = Math.Max(level, Evaluate(new[] { new[] { 80.0, level }, new[] { 90.0, 100.0 } }, cpu));
+            }
+            else if(fan.IsGpu && s.Mode == "preset" && (preset == "quiet" || preset == "balanced"))
+            {
+                // Graphics cards tune their own fans well (including stopping
+                // them at idle): only Performance and above take them over
+                return double.NaN;
+            }
             else
             {
-                double temp = SourceTemp(fan, s);
+                target = CurvePercent(fan, s);
 
-                if(double.IsNaN(temp))
+                if(double.IsNaN(target))
                 {
-                    // No reading: let the BIOS keep it safe
-                    HandBack(fan);
-                    return;
+                    // No temperature reading: let the BIOS keep it safe
+                    return double.NaN;
                 }
-
-                double[][] curve = (s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2)
-                                 ? s.Curve.ToArray()
-                                 : Presets.TryGetValue(preset, out double[][] p) ? p : Presets["balanced"];
-
-                target = Evaluate(curve, temp);
             }
 
             target = Math.Max(target, Floor(fan, s));
             target = Math.Min(target, (!fan.External && fan.Control.MaxSoftwareValue > 0) ? fan.Control.MaxSoftwareValue : 100.0);
 
-            Write(fan, target, critical);
+            return target;
         }
 
-        void Write(Fan fan, double target, bool immediate)
+        string SourceFor(Fan fan, FanSettings s)
+        {
+            if(s.Source != null) return s.Source;
+            if(fan.IsGpu)        return "gpu";
+
+            // A CPU cooler follows the CPU; case fans clear heat from both
+            string name = ((s.Name ?? "") + " " + (fan.AutoName ?? "")).ToLowerInvariant();
+            return (name.Contains("cpu") || name.Contains("pump")) ? "cpu" : "max";
+        }
+
+        double CurvePercent(Fan fan, FanSettings s)
+        {
+            string source = SourceFor(fan, s);
+
+            if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2)
+            {
+                double temp = source == "gpu" ? gpuTemp
+                            : source == "cpu" ? cpuTemp
+                            : MaxOf(cpuTemp, gpuTemp);
+                return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
+            }
+
+            string key = IsPreset(preset) ? preset : "balanced";
+            double cpu = double.IsNaN(cpuTemp) ? double.NaN : Evaluate(CpuPresets[key], cpuTemp);
+            double gpu = double.IsNaN(gpuTemp) ? double.NaN : Evaluate(GpuPresets[key], gpuTemp);
+
+            switch(source)
+            {
+                case "gpu": return gpu;
+                case "cpu": return cpu;
+                default:    return MaxOf(cpu, gpu);   // each heat source on its own scale
+            }
+        }
+
+        static double MaxOf(double a, double b)
+        {
+            if(double.IsNaN(a)) return b;
+            if(double.IsNaN(b)) return a;
+            return Math.Max(a, b);
+        }
+
+        //--------------------------------------------------------------------//
+        // RPM sync: fans on different controllers (motherboard, Lian Li,     //
+        // Corsair...) spin at the same real speed. Each case fan following   //
+        // the same curve is steered by its own RPM reading towards one       //
+        // shared RPM that every fan in the group can reach.                  //
+        //--------------------------------------------------------------------//
+        void SyncRpm(double dt)
+        {
+            var groups = new Dictionary<long, List<Fan>>();
+
+            foreach(Fan fan in fans)
+            {
+                FanSettings s = SettingsFor(fan);
+                bool eligible = !double.IsNaN(fan.Planned) && !fan.Instant && !fan.IsGpu && !IsPump(fan, s)
+                             && (s.Mode == "preset" || s.Mode == "curve")
+                             && !double.IsNaN(fan.SmoothRpm) && fan.EverSpun && !double.IsNaN(MaxRpmOf(fan, s));
+
+                if(!eligible)
+                {
+                    fan.SyncPercent   = double.NaN;
+                    fan.SyncTargetRpm = double.NaN;
+                    continue;
+                }
+
+                long key = (long)Math.Round(fan.Planned);
+                if(!groups.TryGetValue(key, out List<Fan> list)) groups[key] = list = new List<Fan>();
+                list.Add(fan);
+            }
+
+            foreach(List<Fan> group in groups.Values)
+            {
+                if(group.Count < 2)
+                {
+                    foreach(Fan fan in group) { fan.SyncPercent = double.NaN; fan.SyncTargetRpm = double.NaN; }
+                    continue;
+                }
+
+                double percent = group[0].Planned;
+                double reach   = group.Min(f => MaxRpmOf(f, SettingsFor(f)));      // the slowest fan's top speed
+                double target  = reach * percent / 100.0;
+
+                // No fan can go below its own lowest speed: the others match it
+                double lowest  = group.Max(f => SettingsFor(f).MinRpm);
+                target = Math.Min(reach, Math.Max(target, lowest));
+
+                foreach(Fan fan in group)
+                {
+                    FanSettings s     = SettingsFor(fan);
+                    double      max   = MaxRpmOf(fan, s);
+                    double      floor = Floor(fan, s);
+                    double      error = target - fan.SmoothRpm;
+
+                    if(double.IsNaN(fan.SyncPercent))
+                    {
+                        // Start from this fan's own estimate of the speed needed
+                        fan.SyncPercent = Math.Max(floor, Math.Min(100.0, target / max * 100.0));
+                    }
+                    else if(Math.Abs(error) > Math.Max(40.0, target * 0.03))
+                    {
+                        double step = error / max * 100.0 * 0.5;
+                        step = Math.Max(-StepDown * 2 * dt, Math.Min(StepUp * dt, step));
+                        fan.SyncPercent = Math.Max(floor, Math.Min(100.0, fan.SyncPercent + step));
+                    }
+
+                    fan.SyncTargetRpm = target;
+                    fan.Planned       = fan.SyncPercent;
+                    fan.Instant       = true;      // the loop above is already gentle
+                }
+            }
+        }
+
+        double MaxRpmOf(Fan fan, FanSettings s)
+        {
+            return s.MaxRpm > 0 ? s.MaxRpm : fan.EstimatedMax;
+        }
+
+        //--------------------------------------------------------------------//
+        // Learn each fan as it runs: its real top and bottom speed, and the  //
+        // lowest setting it keeps spinning at. No test runs, no noise.       //
+        //--------------------------------------------------------------------//
+        void Learn(Fan fan, double dt)
+        {
+            FanSettings s   = SettingsFor(fan);
+            double      rpm = CurrentRpm(fan);
+
+            if(double.IsNaN(rpm))
+            {
+                return;
+            }
+
+            fan.SmoothRpm = double.IsNaN(fan.SmoothRpm) ? rpm : fan.SmoothRpm + (rpm - fan.SmoothRpm) * 0.5;
+
+            if(rpm > 0)
+            {
+                fan.EverSpun = true;
+            }
+
+            if(!fan.Software || fan.Applied < 0)
+            {
+                fan.StableSeconds = 0;
+                fan.StallSeconds  = 0;
+                fan.LastApplied   = -1;
+                return;
+            }
+
+            fan.StableSeconds = (Math.Abs(fan.Applied - fan.LastApplied) < 1.0) ? fan.StableSeconds + dt : 0;
+            fan.LastApplied   = fan.Applied;
+
+            if(fan.StableSeconds >= 3 && rpm > 0)
+            {
+                if(fan.Applied >= 95)
+                {
+                    s.MaxRpm = s.MaxRpm > 0 ? s.MaxRpm * 0.8 + rpm * 0.2 : rpm;
+                    dirty = true;
+                }
+                else if(fan.Applied <= Floor(fan, s) + 2)
+                {
+                    s.MinRpm = s.MinRpm > 0 ? s.MinRpm * 0.8 + rpm * 0.2 : rpm;
+                    dirty = true;
+                }
+
+                // Until a full-speed reading exists, estimate from what we see
+                double estimate = rpm * 100.0 / Math.Max(fan.Applied, 25.0);
+                fan.EstimatedMax = double.IsNaN(fan.EstimatedMax) ? estimate : fan.EstimatedMax * 0.9 + estimate * 0.1;
+            }
+
+            // A fan that stopped at this setting gets a higher minimum
+            if(fan.EverSpun && rpm == 0 && fan.Applied >= 1 && fan.StableSeconds >= 1)
+            {
+                fan.StallSeconds += dt;
+
+                if(fan.StallSeconds >= 4)
+                {
+                    s.StallFloor = Math.Min(60.0, Math.Max(s.StallFloor, fan.Applied + 10.0));
+                    fan.StallSeconds = 0;
+                    dirty = true;
+                    log.Write($"{fan.AutoName} stopped at {Math.Round(fan.Applied)}%, its minimum is now {Math.Round(s.StallFloor)}%");
+                }
+            }
+            else
+            {
+                fan.StallSeconds = 0;
+            }
+        }
+
+        static double CurrentRpm(Fan fan)
+        {
+            if(fan.External)
+            {
+                return fan.ExternalRpm >= 0 ? fan.ExternalRpm : double.NaN;
+            }
+
+            return (fan.Rpm != null && fan.Rpm.Value.HasValue) ? fan.Rpm.Value.Value : double.NaN;
+        }
+
+        void Write(Fan fan, double target, bool immediate, double dt)
         {
             fan.Target = target;
 
@@ -324,16 +607,16 @@ namespace TrapShackFans
             }
             else if(target > fan.Applied)
             {
-                next = Math.Min(target, fan.Applied + StepUp);
+                next = Math.Min(target, fan.Applied + StepUp * dt);
             }
             else
             {
-                next = Math.Max(target, fan.Applied - StepDown);
+                next = Math.Max(target, fan.Applied - StepDown * dt);
             }
 
             if(fan.External)
             {
-                // Sent every second: the service hands a fan back if we go quiet
+                // Sent every tick: the service hands a fan back if we go quiet
                 bridge.Set(fan.Id, (int)Math.Round(next));
                 fan.Software = true;
             }
@@ -355,28 +638,34 @@ namespace TrapShackFans
                 fan.Software = false;
             }
 
-            fan.Applied = -1;
-            fan.Target  = -1;
+            fan.Applied       = -1;
+            fan.Target        = -1;
+            fan.SyncPercent   = double.NaN;
+            fan.SyncTargetRpm = double.NaN;
+        }
+
+        static bool IsPump(Fan fan, FanSettings s)
+        {
+            string name = ((s.Name ?? "") + " " + (fan.AutoName ?? "")).ToLowerInvariant();
+            return fan.ExternalPump || name.Contains("pump") || (name.Contains("aio") && !name.Contains("fan"));
         }
 
         static double Floor(Fan fan, FanSettings s)
         {
-            string name = (s.Name ?? fan.AutoName ?? "").ToLowerInvariant();
-            bool   pump = fan.ExternalPump || name.Contains("pump") || (name.Contains("aio") && !name.Contains("fan"));
-            double floor = pump ? 60.0 : 20.0;
+            double floor = IsPump(fan, s) ? 50.0 : 20.0;
 
             if(fan.External)
             {
-                return Math.Max(floor, fan.ExternalMin);
+                floor = Math.Max(floor, fan.ExternalMin);
             }
-
-            // GPU fans: the card's own minimum (many stop below ~30 %)
-            if(fan.IsGpu && fan.Control.MinSoftwareValue > floor)
+            else if(fan.IsGpu && fan.Control.MinSoftwareValue > floor)
             {
+                // Graphics cards: the card's own minimum (many stop below ~30 %)
                 floor = fan.Control.MinSoftwareValue;
             }
 
-            return floor;
+            // Learned: this fan stopped spinning lower than this
+            return Math.Max(floor, s.StallFloor);
         }
 
         static double Evaluate(double[][] curve, double temp)
@@ -397,21 +686,6 @@ namespace TrapShackFans
             }
 
             return curve[curve.Length - 1][1];
-        }
-
-        double SourceTemp(Fan fan, FanSettings s)
-        {
-            string source = s.Source ?? (fan.IsGpu ? "gpu" : "cpu");
-
-            switch(source)
-            {
-                case "gpu": return gpuTemp;
-                case "max":
-                    if(double.IsNaN(cpuTemp)) return gpuTemp;
-                    if(double.IsNaN(gpuTemp)) return cpuTemp;
-                    return Math.Max(cpuTemp, gpuTemp);
-                default:    return cpuTemp;
-            }
         }
 
         //--------------------------------------------------------------------//
@@ -620,7 +894,12 @@ namespace TrapShackFans
                         ["target"]   = Math.Round(fan.Target),
                         ["software"] = fan.Software,
                         ["mode"]     = s.Mode,
-                        ["source"]   = s.Source ?? (fan.IsGpu ? "gpu" : "cpu"),
+                        ["source"]   = SourceFor(fan, s),
+                        ["pump"]     = IsPump(fan, s),
+                        ["card_auto"]= fan.IsGpu && s.Mode == "preset" && (preset == "quiet" || preset == "balanced"),
+                        ["synced"]   = !double.IsNaN(fan.SyncTargetRpm),
+                        ["target_rpm"] = double.IsNaN(fan.SyncTargetRpm) ? -1 : Math.Round(fan.SyncTargetRpm),
+                        ["max_rpm"]  = s.MaxRpm > 0 ? Math.Round(s.MaxRpm) : -1,
                         ["fixed"]    = s.Fixed,
                         ["curve"]    = curve,
                         ["floor"]    = Floor(fan, s),
@@ -633,6 +912,7 @@ namespace TrapShackFans
                     ["ready"]     = opened || !string.IsNullOrEmpty(error),
                     ["enabled"]   = enabled,
                     ["preset"]    = preset,
+                    ["sync_rpm"]  = syncRpm,
                     ["cpu"]       = double.IsNaN(cpuTemp) ? (JsonNode)null : Math.Round(cpuTemp, 1),
                     ["gpu"]       = double.IsNaN(gpuTemp) ? (JsonNode)null : Math.Round(gpuTemp, 1),
                     ["cpu_name"]  = cpuName,
@@ -653,8 +933,13 @@ namespace TrapShackFans
                     enabled = on;
                 }
 
+                if(command["sync_rpm"] is JsonValue sr && sr.TryGetValue(out bool match))
+                {
+                    syncRpm = match;
+                }
+
                 if(command["preset"] is JsonValue p && p.TryGetValue(out string name)
-                && (Presets.ContainsKey(name) || name == "full" || name == "custom"))
+                && (IsPreset(name) || name == "full" || name == "custom"))
                 {
                     preset  = name;
                     enabled = true;
@@ -762,6 +1047,7 @@ namespace TrapShackFans
                 }
 
                 if(root["enabled"] is JsonValue e && e.TryGetValue(out bool on)) enabled = on;
+                if(root["sync_rpm"] is JsonValue sr && sr.TryGetValue(out bool match)) syncRpm = match;
                 if(root["preset"]  is JsonValue p && p.TryGetValue(out string name)) preset = name;
 
                 if(root["fans"] is JsonObject list)
@@ -776,6 +1062,9 @@ namespace TrapShackFans
                         if(f["source"] is JsonValue sr && sr.TryGetValue(out string source)) s.Source = source;
                         if(f["fixed"]  is JsonValue fx && fx.TryGetValue(out double value))  s.Fixed  = value;
                         if(f["curve"]  is JsonArray c) s.Curve = ParseCurve(c);
+                        if(f["max_rpm"]     is JsonValue mx && mx.TryGetValue(out double maxRpm))  s.MaxRpm     = maxRpm;
+                        if(f["min_rpm"]     is JsonValue mn && mn.TryGetValue(out double minRpm))  s.MinRpm     = minRpm;
+                        if(f["stall_floor"] is JsonValue sf && sf.TryGetValue(out double stall))   s.StallFloor = Math.Max(0, Math.Min(60, stall));
                         settings[entry.Key] = s;
                     }
                 }
@@ -805,10 +1094,15 @@ namespace TrapShackFans
                         ["source"] = s.Source,
                         ["fixed"]  = s.Fixed,
                         ["curve"]  = curve,
+                        ["max_rpm"]     = Math.Round(s.MaxRpm),
+                        ["min_rpm"]     = Math.Round(s.MinRpm),
+                        ["stall_floor"] = Math.Round(s.StallFloor),
                     };
                 }
 
-                var root = new JsonObject { ["enabled"] = enabled, ["preset"] = preset, ["fans"] = list };
+                var root = new JsonObject { ["enabled"] = enabled, ["preset"] = preset, ["sync_rpm"] = syncRpm, ["fans"] = list };
+                dirty    = false;
+                lastSave = DateTime.UtcNow;
                 string text = root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
                 // Crash-safe: write aside, keep the previous copy, then swap

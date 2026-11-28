@@ -52,10 +52,10 @@ namespace
 
     const PresetInfo PRESETS[] =
     {
-        { "quiet",       "Quiet",       "Lowest noise",       1 },
-        { "balanced",    "Balanced",    "Quiet and cool",     2 },
-        { "performance", "Performance", "Cooler under load",  3 },
-        { "full",        "Full speed",  "Every fan at 100%",  4 },
+        { "quiet",       "Quiet",       "Near silent, cool enough",  1 },
+        { "balanced",    "Balanced",    "Quiet idle, cool gaming",   2 },
+        { "performance", "Performance", "Coolest under load",        3 },
+        { "full",        "Full speed",  "Every fan at 100%",         4 },
         { "custom",      "Custom",      "Your own curves",    0 },
     };
 
@@ -381,6 +381,18 @@ public:
         {
             how = "BIOS control";
         }
+        else if(fan.value("card_auto").toBool())
+        {
+            how = "Controlled by the graphics card";
+        }
+        else if(fan.value("pump").toBool() && mode == "preset" && preset != "full")
+        {
+            how = "Steady pump speed";
+        }
+        else if(fan.value("synced").toBool())
+        {
+            how = QString("Matched at %1 RPM").arg(QLocale().toString(qRound(fan.value("target_rpm").toDouble())));
+        }
         else if(preset == "full")
         {
             how = "Full speed";
@@ -546,17 +558,20 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
 
 QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key)
 {
+    /*-----------------------------------------------------*\
+    | Same CPU curves as the fan engine                     |
+    \*-----------------------------------------------------*/
     if(key == "quiet")
     {
-        return(QVector<QPointF>{ QPointF(30, 20), QPointF(50, 25), QPointF(65, 40), QPointF(75, 60), QPointF(85, 100) });
+        return(QVector<QPointF>{ QPointF(40, 25), QPointF(60, 30), QPointF(70, 40), QPointF(80, 60), QPointF(90, 100) });
     }
 
     if(key == "performance")
     {
-        return(QVector<QPointF>{ QPointF(30, 45), QPointF(50, 60), QPointF(65, 80), QPointF(75, 100) });
+        return(QVector<QPointF>{ QPointF(40, 40), QPointF(55, 55), QPointF(70, 75), QPointF(80, 90), QPointF(85, 100) });
     }
 
-    return(QVector<QPointF>{ QPointF(30, 30), QPointF(50, 40), QPointF(65, 60), QPointF(75, 80), QPointF(85, 100) });
+    return(QVector<QPointF>{ QPointF(40, 30), QPointF(55, 40), QPointF(70, 55), QPointF(80, 75), QPointF(90, 100) });
 }
 
 QWidget* TrapShackFansPage::BuildModeCard()
@@ -612,6 +627,35 @@ QWidget* TrapShackFansPage::BuildModeCard()
     mode_note = TrapShackUi::MakeLabel("", "Hint", card);
     mode_note->setWordWrap(true);
     layout->addWidget(mode_note);
+
+    /*-----------------------------------------------------*\
+    | RPM sync                                              |
+    \*-----------------------------------------------------*/
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    QHBoxLayout* sync_row   = new QHBoxLayout();
+    QVBoxLayout* sync_texts = new QVBoxLayout();
+    sync_texts->setSpacing(3);
+    sync_texts->addWidget(TrapShackUi::MakeLabel("Match fan speeds", "CardTitle", card));
+
+    QLabel* sync_text = TrapShackUi::MakeLabel("Case fans spin at the same real RPM, whatever they're plugged into "
+                                               "(motherboard, Lian Li or Corsair), so they look and sound like one set.", "CardText", card);
+    sync_text->setWordWrap(true);
+    sync_texts->addWidget(sync_text);
+
+    sync_toggle = new TrapShackToggle(card);
+    connect(sync_toggle, &QAbstractButton::toggled, this, [this](bool on)
+    {
+        QJsonObject command;
+        command["cmd"]      = QString("set");
+        command["sync_rpm"] = on;
+        client->Send(command);
+    });
+
+    sync_row->addLayout(sync_texts, 1);
+    sync_row->addSpacing(16);
+    sync_row->addWidget(sync_toggle, 0, Qt::AlignVCenter);
+    layout->addLayout(sync_row);
 
     return(card);
 }
@@ -867,6 +911,11 @@ void TrapShackFansPage::onReply(QJsonObject status)
     enable_toggle->setChecked(enabled);
     enable_toggle->blockSignals(false);
 
+    sync_toggle->blockSignals(true);
+    sync_toggle->setChecked(status.value("sync_rpm").toBool(false));
+    sync_toggle->blockSignals(false);
+    sync_toggle->setEnabled(enabled);
+
     /*-----------------------------------------------------*\
     | Picking a preset turns fan control on. While it's off |
     | (BIOS control) no preset is shown as selected.        |
@@ -902,7 +951,9 @@ void TrapShackFansPage::onReply(QJsonObject status)
     }
     else
     {
-        mode_note->setText("Fans speed up as your CPU and GPU warm up. Safety always wins: past 95° CPU or 88° GPU every fan goes to full speed.");
+        mode_note->setText((preset == "performance")
+            ? QString("Case fans follow whichever runs hotter, the CPU or the graphics card. Graphics card fans follow the card's temperature. Pumps stay at full speed.")
+            : QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans, so they can rest at idle. Pumps run at a steady speed."));
     }
 
     /*-----------------------------------------------------*\
