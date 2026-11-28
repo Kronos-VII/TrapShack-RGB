@@ -14,7 +14,7 @@ extern "C" {
 #include "tinyuz/decompress/tuz_dec.h"
 }
 std::mutex g;
-struct Dev { uint8_t mac[6], master[6]; uint8_t type, fans, fantype, ch, rx, seq; bool mb; uint8_t eff[4]; int uploads=0, mbcmds=0, binds=0; bool on=true; std::vector<uint8_t> payload; std::vector<uint8_t> hdr; std::vector<uint8_t> raw; };
+struct Dev { uint8_t mac[6], master[6]; uint8_t type, fans, fantype, ch, rx, seq; bool mb; uint8_t eff[4]; int uploads=0, mbcmds=0, binds=0; bool on=true; std::vector<uint8_t> payload; std::vector<uint8_t> hdr; std::vector<uint8_t> raw; uint8_t pwm[4]={0,0,0,0}; int pwm_frames=0; uint8_t slot=0; };
 std::vector<Dev> devs; std::vector<std::array<uint8_t,6>> foreign_masters;
 uint8_t MASTER[6]={0xAA,0xBB,0xCC,0x01,0x02,0x03};
 std::deque<std::vector<uint8_t>> txq, rxq;
@@ -25,7 +25,7 @@ Dev* find(const uint8_t* m){ for(auto&d:devs) if(!memcmp(d.mac,m,6)) return &d; 
 void handle_rf(const std::vector<uint8_t>& f){
   rf_frames++;
   Dev* d=find(&f[2]); if(!d) return;
-  if(f[1]==0x10){ memcpy(d->master,&f[8],6); d->rx=f[14]; d->ch=f[15]; d->binds++; return; }
+  if(f[1]==0x10){ memcpy(d->master,&f[8],6); d->rx=f[14]; d->ch=f[15]; d->binds++; d->slot=f[16]; memcpy(d->pwm,&f[17],4); d->pwm_frames++; return; }
   if(f[1]==0x27){ d->mbcmds++; d->mb=f[20]!=0; d->seq=f[17]; return; }
   if(f[1]==0x20){
     int idx=f[18], total=f[19];
@@ -68,7 +68,7 @@ int LIBUSB_CALL libusb_bulk_transfer(libusb_device_handle* h, unsigned char ep, 
       uint8_t* m=&r[4]; memcpy(m,MASTER,6); m[18]=0xFF; m[41]=0x1C;
       size_t nrec=1; std::vector<uint8_t> rr(4+42*(1+devs.size()+foreign_masters.size()),0); rr[0]=0x10; rr[2]=0x80; memcpy(&rr[4],MASTER,6); rr[4+18]=0xFF; rr[4+41]=0x1C;
       for(auto&fm:foreign_masters){ uint8_t* p=&rr[4+42*nrec]; memcpy(p,fm.data(),6); p[18]=0xFF; p[41]=0x1C; nrec++; }
-      for(size_t i=0;i<devs.size();i++){ auto&d=devs[i]; if(!d.on) continue; uint8_t* p=&rr[4+42*nrec]; nrec++; memcpy(p,d.mac,6); memcpy(p+6,d.master,6); p[12]=d.ch; p[13]=d.rx; p[18]=d.type; p[19]=d.fans; memcpy(p+20,d.eff,4); for(int k=0;k<d.fans&&k<4;k++) p[24+k]=d.fantype; p[28]=d.mb?0x40:0; p[40]=d.seq; p[41]=0x1C; }
+      for(size_t i=0;i<devs.size();i++){ auto&d=devs[i]; if(!d.on) continue; uint8_t* p=&rr[4+42*nrec]; nrec++; memcpy(p,d.mac,6); memcpy(p+6,d.master,6); p[12]=d.ch; p[13]=d.rx; p[18]=d.type; p[19]=d.fans; memcpy(p+20,d.eff,4); for(int k=0;k<d.fans&&k<4;k++) p[24+k]=d.fantype; for(int k=0;k<4;k++){ unsigned rpm=d.pwm[k]*8u; p[28+k*2]=(uint8_t)((rpm>>8)&0x0F); p[29+k*2]=(uint8_t)(rpm&0xFF); p[36+k]=d.pwm[k]; } p[28]|=d.mb?0x40:0; p[40]=d.seq; p[41]=0x1C; }
       rr[1]=(uint8_t)nrec; rr.resize(4+42*nrec); r=rr;
       for(size_t o=0;o<r.size();o+=64){ rxq.push_back(std::vector<uint8_t>(r.begin()+o, r.begin()+std::min(r.size(),o+64))); } }
     return 0; }

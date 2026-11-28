@@ -32,6 +32,7 @@
 #include "StringUtils.h"
 #include "TrapShackService.h"
 #include "TrapShackFanHost.h"
+#include "TrapShackFanBridge.h"
 #include "TrapShackHealth.h"
 #include "TrapShackWindow.h"
 
@@ -910,6 +911,7 @@ static int common_main(int argc, char* argv[])
                 | TrapShack Fan Control runs alongside the  |
                 | lighting, with the app closed too         |
                 \*-----------------------------------------*/
+                TrapShackFanBridge::Start();
                 TrapShackFanHost::Start(ResourceManager::get()->GetConfigurationDirectory().wstring());
             }
             WaitWhileServerOnline(server);
@@ -918,6 +920,7 @@ static int common_main(int argc, char* argv[])
             | Fans back to the BIOS before we go            |
             \*---------------------------------------------*/
             TrapShackFanHost::Stop();
+            TrapShackFanBridge::Stop();
         }
     }
 

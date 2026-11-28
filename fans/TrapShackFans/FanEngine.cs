@@ -29,7 +29,10 @@ namespace TrapShackFans
     sealed class Fan
     {
         public string   Id;
-        public IControl Control;
+        public IControl Control;            // LibreHardwareMonitor fans (motherboard, GPU, USB controllers)
+        public bool     External;           // fans the TrapShack service drives (Lian Li wireless)
+        public double   ExternalRpm = -1, ExternalPercent = -1, ExternalMin;
+        public bool     ExternalPump;
         public ISensor  ControlSensor;
         public ISensor  Rpm;
         public string   HardwareName;
@@ -61,6 +64,7 @@ namespace TrapShackFans
         readonly Computer    computer;
         readonly List<Fan>   fans = new List<Fan>();
         readonly UpdateVisitor visitor = new UpdateVisitor();
+        readonly ServiceBridge bridge  = new ServiceBridge();
 
         // First run: the BIOS keeps the fans until a preset is picked
         bool    enabled = false;
@@ -83,8 +87,9 @@ namespace TrapShackFans
                 IsCpuEnabled         = true,
                 IsGpuEnabled         = true,
                 IsMotherboardEnabled = true,
-                // Fan hubs over USB are left to the RGB side, so the two never fight over a device
-                IsControllerEnabled  = false,
+                // USB fan controllers LibreHardwareMonitor knows (NZXT Kraken/Grid, Aqua Computer,
+                // Razer PWM hub, ...). Lian Li wireless comes through the service bridge instead.
+                IsControllerEnabled  = true,
                 IsMemoryEnabled      = false,
                 IsStorageEnabled     = false,
                 IsNetworkEnabled     = false,
@@ -203,6 +208,7 @@ namespace TrapShackFans
                 }
 
                 ReadTemperatures();
+                RefreshExternal();
 
                 bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical);
 
@@ -264,7 +270,7 @@ namespace TrapShackFans
             }
 
             target = Math.Max(target, Floor(fan, s));
-            target = Math.Min(target, fan.Control.MaxSoftwareValue > 0 ? fan.Control.MaxSoftwareValue : 100.0);
+            target = Math.Min(target, (!fan.External && fan.Control.MaxSoftwareValue > 0) ? fan.Control.MaxSoftwareValue : 100.0);
 
             Write(fan, target, critical);
         }
@@ -288,7 +294,13 @@ namespace TrapShackFans
                 next = Math.Max(target, fan.Applied - StepDown);
             }
 
-            if(!fan.Software || Math.Abs(next - fan.Applied) >= 0.5)
+            if(fan.External)
+            {
+                // Sent every second: the service hands a fan back if we go quiet
+                bridge.Set(fan.Id, (int)Math.Round(next));
+                fan.Software = true;
+            }
+            else if(!fan.Software || Math.Abs(next - fan.Applied) >= 0.5)
             {
                 fan.Control.SetSoftware((float)Math.Round(next));
                 fan.Software = true;
@@ -301,7 +313,8 @@ namespace TrapShackFans
         {
             if(fan.Software)
             {
-                fan.Control.SetDefault();
+                if(fan.External) bridge.Release(fan.Id);
+                else             fan.Control.SetDefault();
                 fan.Software = false;
             }
 
@@ -312,7 +325,13 @@ namespace TrapShackFans
         static double Floor(Fan fan, FanSettings s)
         {
             string name = (s.Name ?? fan.AutoName ?? "").ToLowerInvariant();
-            double floor = (name.Contains("pump") || name.Contains("aio")) ? 60.0 : 20.0;
+            bool   pump = fan.ExternalPump || name.Contains("pump") || (name.Contains("aio") && !name.Contains("fan"));
+            double floor = pump ? 60.0 : 20.0;
+
+            if(fan.External)
+            {
+                return Math.Max(floor, fan.ExternalMin);
+            }
 
             // GPU fans: the card's own minimum (many stop below ~30 %)
             if(fan.IsGpu && fan.Control.MinSoftwareValue > floor)
@@ -356,6 +375,75 @@ namespace TrapShackFans
                     return Math.Max(cpuTemp, gpuTemp);
                 default:    return cpuTemp;
             }
+        }
+
+        //--------------------------------------------------------------------//
+        // Fans driven through the TrapShack service (Lian Li wireless):      //
+        // picked up when they appear, dropped when they go away              //
+        //--------------------------------------------------------------------//
+        void RefreshExternal()
+        {
+            JsonArray list = bridge.List();
+
+            if(list == null)
+            {
+                return;     // service busy: keep what we have for now
+            }
+
+            var present = new HashSet<string>();
+
+            foreach(JsonNode node in list)
+            {
+                if(!(node is JsonObject o) || !(o["id"] is JsonValue idValue) || !idValue.TryGetValue(out string id))
+                {
+                    continue;
+                }
+
+                present.Add(id);
+
+                Fan fan = fans.FirstOrDefault(f => f.External && f.Id == id);
+
+                if(fan == null)
+                {
+                    fan = new Fan
+                    {
+                        Id           = id,
+                        External     = true,
+                        HardwareName = Text(o, "hardware", "Wireless"),
+                        AutoName     = Text(o, "name", "Wireless fans"),
+                    };
+
+                    fans.Add(fan);
+                    log.Write($"Found {fan.HardwareName} / {fan.AutoName}");
+                }
+
+                fan.ExternalRpm     = Number(o, "rpm", -1);
+                fan.ExternalPercent = Number(o, "percent", -1);
+                fan.ExternalMin     = Number(o, "min", 0);
+                fan.ExternalPump    = o["pump"] is JsonValue p && p.TryGetValue(out bool pump) && pump;
+            }
+
+            int removed = fans.RemoveAll(f => f.External && !present.Contains(f.Id));
+
+            if(removed > 0)
+            {
+                log.Write($"{removed} wireless fan group(s) went away");
+            }
+
+            if(fans.Count > 0 && error.StartsWith("No controllable fans"))
+            {
+                error = "";
+            }
+        }
+
+        static string Text(JsonObject o, string key, string fallback)
+        {
+            return o[key] is JsonValue v && v.TryGetValue(out string text) && !string.IsNullOrWhiteSpace(text) ? text : fallback;
+        }
+
+        static double Number(JsonObject o, string key, double fallback)
+        {
+            return o[key] is JsonValue v && v.TryGetValue(out double number) ? number : fallback;
         }
 
         //--------------------------------------------------------------------//
@@ -447,7 +535,12 @@ namespace TrapShackFans
 
                 foreach(Fan fan in fans)
                 {
-                    try { fan.Control.SetDefault(); } catch { }
+                    try
+                    {
+                        if(fan.External) { if(fan.Software) bridge.Release(fan.Id); }
+                        else             fan.Control.SetDefault();
+                    }
+                    catch { }
                 }
 
                 try { computer.Close(); } catch { }
@@ -482,9 +575,9 @@ namespace TrapShackFans
                         ["auto_name"]= fan.AutoName,
                         ["hardware"] = fan.HardwareName,
                         ["gpu"]      = fan.IsGpu,
-                        ["rpm"]      = fan.Rpm != null && fan.Rpm.Value.HasValue ? Math.Round(fan.Rpm.Value.Value) : -1,
-                        ["has_rpm"]  = fan.Rpm != null,
-                        ["percent"]  = fan.ControlSensor.Value.HasValue ? Math.Round(fan.ControlSensor.Value.Value) : -1,
+                        ["rpm"]      = fan.External ? Math.Round(fan.ExternalRpm) : (fan.Rpm != null && fan.Rpm.Value.HasValue ? Math.Round(fan.Rpm.Value.Value) : -1),
+                        ["has_rpm"]  = fan.External || fan.Rpm != null,
+                        ["percent"]  = fan.External ? Math.Round(fan.ExternalPercent) : (fan.ControlSensor.Value.HasValue ? Math.Round(fan.ControlSensor.Value.Value) : -1),
                         ["target"]   = Math.Round(fan.Target),
                         ["software"] = fan.Software,
                         ["mode"]     = s.Mode,
@@ -694,6 +787,63 @@ namespace TrapShackFans
             catch(Exception e)
             {
                 log.Write("Could not save fan settings: " + e.Message);
+            }
+        }
+    }
+
+    //------------------------------------------------------------------------//
+    // Client for the service's fan bridge (\\.\pipe\TrapShackFanBridge)    //
+    //------------------------------------------------------------------------//
+    sealed class ServiceBridge
+    {
+        const string PipeName = "TrapShackFanBridge";
+
+        public JsonArray List()
+        {
+            JsonObject reply = Call(new JsonObject { ["cmd"] = "list" });
+            return reply?["fans"] as JsonArray;
+        }
+
+        public void Set(string id, int percent)
+        {
+            Call(new JsonObject { ["cmd"] = "set", ["id"] = id, ["percent"] = percent });
+        }
+
+        public void Release(string id)
+        {
+            Call(new JsonObject { ["cmd"] = "release", ["id"] = id });
+        }
+
+        static JsonObject Call(JsonObject request)
+        {
+            try
+            {
+                using(var pipe = new System.IO.Pipes.NamedPipeClientStream(".", PipeName, System.IO.Pipes.PipeDirection.InOut))
+                {
+                    pipe.Connect(300);
+                    pipe.ReadMode = System.IO.Pipes.PipeTransmissionMode.Message;
+
+                    byte[] bytes = System.Text.Encoding.UTF8.GetBytes(request.ToJsonString());
+                    pipe.Write(bytes, 0, bytes.Length);
+                    pipe.Flush();
+
+                    var buffer = new byte[8192];
+                    var data   = new MemoryStream();
+
+                    do
+                    {
+                        int read = pipe.Read(buffer, 0, buffer.Length);
+                        if(read <= 0) break;
+                        data.Write(buffer, 0, read);
+                    }
+                    while(!pipe.IsMessageComplete && data.Length < 1024 * 1024);
+
+                    return JsonNode.Parse(System.Text.Encoding.UTF8.GetString(data.ToArray())) as JsonObject;
+                }
+            }
+            catch(Exception)
+            {
+                return null;
             }
         }
     }

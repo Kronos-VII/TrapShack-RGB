@@ -9,7 +9,7 @@
 #include <array>
 #include <vector>
 using namespace LianLiWireless;
-struct Dev { uint8_t mac[6], master[6]; uint8_t type, fans, fantype, ch, rx, seq; bool mb; uint8_t eff[4]; int uploads=0, mbcmds=0, binds=0; bool on=true; std::vector<uint8_t> payload; std::vector<uint8_t> hdr; std::vector<uint8_t> raw; };
+struct Dev { uint8_t mac[6], master[6]; uint8_t type, fans, fantype, ch, rx, seq; bool mb; uint8_t eff[4]; int uploads=0, mbcmds=0, binds=0; bool on=true; std::vector<uint8_t> payload; std::vector<uint8_t> hdr; std::vector<uint8_t> raw; uint8_t pwm[4]={0,0,0,0}; int pwm_frames=0; uint8_t slot=0; };
 extern std::vector<Dev> devs; extern std::vector<std::array<uint8_t,6>> foreign_masters; extern uint8_t MASTER[6]; extern std::mutex g;
 int fails=0; void expect(bool c,const char*m){printf("%s %s\n",c?"PASS":"FAIL",m); if(!c)fails++;}
 Dev mk(std::initializer_list<uint8_t> mac, const uint8_t* master, uint8_t type, uint8_t fans, uint8_t ft){ Dev d{}; std::copy(mac.begin(),mac.end(),d.mac); memcpy(d.master,master,6); d.type=type; d.fans=fans; d.fantype=ft; d.ch=8; d.rx=1; return d; }

@@ -52,6 +52,12 @@ namespace LianLiWireless
         \*-------------------------------------------------*/
         static std::shared_ptr<Dongle> Acquire();
 
+        /*-----------------------------------------------------*\
+        | The receiver if lighting detection already opened it; |
+        | never opens USB itself (used by Fan Control)          |
+        \*-----------------------------------------------------*/
+        static std::shared_ptr<Dongle> Existing();
+
         ~Dongle();
 
         /*-------------------------------------------------*\
@@ -107,6 +113,15 @@ namespace LianLiWireless
             std::string         result_message;
         };
 
+        /*-----------------------------------------------------*\
+        | Fan speed (TrapShack Fan Control). A speed is resent  |
+        | every second while it is wanted; if the fan engine    |
+        | stops asking for 10 s the fans are handed back.       |
+        \*-----------------------------------------------------*/
+        std::vector<DeviceInfo> GetFanDevices();
+        void     SetFanSpeed(const Mac& mac, unsigned int fan_percent, unsigned int pump_percent);
+        void     ReleaseFans(const Mac& mac);
+
         void     QueueCommand(int id, bool pair, const Mac& mac);
         void     WatchClosely(unsigned int seconds);
         Snapshot GetSnapshot();
@@ -133,6 +148,7 @@ namespace LianLiWireless
         bool SendRfFrame(uint8_t channel, uint8_t rx_target, const uint8_t* rf_data);
         bool SendUpload(const DeviceInfo& device, const RgbUpload& upload);
         bool SendMbSyncOff(const DeviceInfo& device);
+        bool SendFanPwm(const DeviceInfo& device, const std::array<uint8_t, 4>& pwm);
 
         void WorkerThread();
 
@@ -179,6 +195,18 @@ namespace LianLiWireless
         std::mutex              state_mutex;
         std::condition_variable state_cv;
         std::map<Mac, Target>   targets;
+
+        struct FanTarget
+        {
+            unsigned int                            fan_percent     = 50;
+            unsigned int                            pump_percent    = 100;
+            bool                                    release         = false;
+            bool                                    dirty           = true;
+            std::chrono::steady_clock::time_point   last_sent;
+            std::chrono::steady_clock::time_point   last_request;
+        };
+
+        std::map<Mac, FanTarget> fan_targets;
         std::map<Mac, Seen>     seen;
         std::map<Mac, uint8_t>  sync_seq;
         std::vector<Mac>        poll_order;

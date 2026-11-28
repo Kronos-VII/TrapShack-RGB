@@ -91,6 +91,7 @@ namespace LianLiWireless
         std::array<uint8_t, 4> effect_index = {};
         bool                mb_light_sync   = false;
         std::array<uint8_t, 4> current_pwm  = {};
+        std::array<uint16_t, 4> fan_rpm     = {};   /* slot 3 is the pump on AIOs */
 
         Family              family          = FAMILY_UNKNOWN;
         std::string         name;
@@ -170,6 +171,12 @@ namespace LianLiWireless
         for(size_t i = 0; i < 4; i++)
         {
             info.current_pwm[i] = data[36 + i];
+
+            /*---------------------------------------------*\
+            | [28-35] RPM, big-endian; the top nibble of    |
+            | each pair carries status flags                |
+            \*---------------------------------------------*/
+            info.fan_rpm[i]     = (uint16_t)(((data[28 + i * 2] & 0x0F) << 8) | data[29 + i * 2]);
         }
         info.cmd_seq        = data[40];
 
@@ -254,6 +261,81 @@ namespace LianLiWireless
     }
 
     static const uint8_t  RF_PWM_CMD        = 0x10;
+
+    /*-----------------------------------------------------*\
+    | Fan speed. One frame sets all four slots of a device. |
+    | Values are PWM 0-255; 6 in every slot hands the fans  |
+    | back to the motherboard (SL V3 only).                 |
+    \*-----------------------------------------------------*/
+    static const uint8_t  PWM_MB_SYNC       = 6;
+
+    inline bool HasFans(const DeviceInfo& info)
+    {
+        return((info.family != FAMILY_STRIMER) && (info.family != FAMILY_CASE) && (info.family != FAMILY_UNKNOWN)
+            && ((info.fan_count > 0) || (info.family == FAMILY_AIO)));
+    }
+
+    inline bool SupportsMbPwmSync(const DeviceInfo& info)
+    {
+        return(info.family == FAMILY_SL);
+    }
+
+    /*-----------------------------------------------------*\
+    | Lowest duty each family spins reliably at (percent)   |
+    \*-----------------------------------------------------*/
+    inline unsigned int MinDutyPercent(const DeviceInfo& info)
+    {
+        switch(info.family)
+        {
+            case FAMILY_SL:
+            case FAMILY_SL_V4:  return(14);
+            case FAMILY_TL:
+            case FAMILY_SL_INF: return(11);
+            case FAMILY_P28:    return(8);
+            default:            return(10);
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | Build the four slot values: fans, and the pump slot   |
+    | (3) on AIOs. Unused slots stay 0.                     |
+    \*-----------------------------------------------------*/
+    inline std::array<uint8_t, 4> BuildPwm(const DeviceInfo& info, unsigned int fan_percent, unsigned int pump_percent)
+    {
+        std::array<uint8_t, 4> pwm = {};
+        unsigned int           min = MinDutyPercent(info);
+
+        auto duty = [min](unsigned int percent) -> uint8_t
+        {
+            percent = (std::max)(min, (std::min)(100u, percent));
+            return((uint8_t)((percent * 255u + 50u) / 100u));
+        };
+
+        for(unsigned int slot = 0; slot < 4; slot++)
+        {
+            bool pump_slot = (info.family == FAMILY_AIO) && (slot == 3);
+
+            if(pump_slot)
+            {
+                pwm[slot] = duty(pump_percent);
+            }
+            else if(slot < info.fan_count)
+            {
+                pwm[slot] = duty(fan_percent);
+            }
+
+            /*---------------------------------------------*\
+            | CL fans misbehave at 153-155                  |
+            \*---------------------------------------------*/
+            if(info.family == FAMILY_CL)
+            {
+                if(pwm[slot] == 153 || pwm[slot] == 154) pwm[slot] = 152;
+                if(pwm[slot] == 155)                     pwm[slot] = 156;
+            }
+        }
+
+        return(pwm);
+    }
     static const uint8_t  RF_SAVE_CONFIG    = 0x15;
     static const uint8_t  RX_SLOT_LIMIT     = 14;
     static const size_t   MAX_BOUND_DEVICES = 10;

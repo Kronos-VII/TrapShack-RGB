@@ -88,6 +88,7 @@ build lianli_tinyuz -DFIXTURE_DIR="\"$ROOT/tests/lianli/fixtures\"" -I$LL -I$TUZ
 build lianli_effects -I$LL -I$TUZ $ROOT/tests/lianli/test_effects.cpp $LL/LianLiWirelessEffects.cpp $LL/LianLiTinyuz.cpp $TUZ_SRC -w && run lianli_effects 300
 build lianli_wireless $LL_INC $ROOT/tests/lianli/test_wireless.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_wireless 120
 build lianli_pairing $LL_INC $ROOT/tests/lianli/test_pairing.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_pairing 120
+build lianli_fans $LL_INC $ROOT/tests/lianli/test_fans.cpp $ROOT/service/TrapShackFanBridge.cpp -I$ROOT/service -I$ROOT/dependencies/json $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_fans 120
 
 #--- WLED (needs ports 80, 4048 and 5353: uses sudo if not root) ------------#
 SUDO=""

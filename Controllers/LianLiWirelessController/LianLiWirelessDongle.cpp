@@ -32,6 +32,8 @@ namespace
     const auto          LIVENESS                = 15s;
     const auto          POLL_IDLE               = 5s;
     const auto          POLL_BUSY               = 1s;
+    const auto          FAN_KEEPALIVE           = 1s;   /* fans fall back to default if PWM goes quiet */
+    const auto          FAN_REQUEST_TIMEOUT     = 10s;  /* fan engine gone: hand the fans back         */
     const auto          REOPEN_INTERVAL         = 5s;
     const auto          MB_SYNC_RETRY           = 2s;
 
@@ -86,6 +88,13 @@ std::shared_ptr<Dongle> Dongle::Acquire()
 
     instance = dongle;
     return(dongle);
+}
+
+std::shared_ptr<Dongle> Dongle::Existing()
+{
+    std::lock_guard<std::mutex> lock(instance_mutex);
+
+    return(instance.lock());
 }
 
 Dongle::Dongle()
@@ -634,6 +643,101 @@ bool Dongle::SendMbSyncOff(const DeviceInfo& device)
 }
 
 /*---------------------------------------------------------*\
+| Fan speed                                                 |
+\*---------------------------------------------------------*/
+std::vector<DeviceInfo> Dongle::GetFanDevices()
+{
+    std::vector<DeviceInfo>     out;
+    std::lock_guard<std::mutex> lock(state_mutex);
+    Clock::time_point           now = Clock::now();
+
+    for(const Mac& mac : poll_order)
+    {
+        std::map<Mac, Seen>::iterator it = seen.find(mac);
+
+        if(it != seen.end() && (now - it->second.when) < LIVENESS && it->second.info.master_mac == master_mac && HasFans(it->second.info))
+        {
+            out.push_back(it->second.info);
+        }
+    }
+
+    return(out);
+}
+
+void Dongle::SetFanSpeed(const Mac& mac, unsigned int fan_percent, unsigned int pump_percent)
+{
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        FanTarget&                  target = fan_targets[mac];
+
+        if(target.release || target.fan_percent != fan_percent || target.pump_percent != pump_percent)
+        {
+            target.dirty = true;
+        }
+
+        target.fan_percent  = fan_percent;
+        target.pump_percent = pump_percent;
+        target.release      = false;
+        target.last_request = Clock::now();
+    }
+
+    state_cv.notify_all();
+}
+
+void Dongle::ReleaseFans(const Mac& mac)
+{
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+        std::map<Mac, FanTarget>::iterator it = fan_targets.find(mac);
+
+        if(it == fan_targets.end())
+        {
+            return;
+        }
+
+        it->second.release = true;
+        it->second.dirty   = true;
+    }
+
+    state_cv.notify_all();
+}
+
+/*---------------------------------------------------------*\
+| One PWM frame, addressed like the vendor software: the    |
+| device's own RF address, our receiver, and its position   |
+| among the devices bound to it (1-based)                   |
+\*---------------------------------------------------------*/
+bool Dongle::SendFanPwm(const DeviceInfo& device, const std::array<uint8_t, 4>& pwm)
+{
+    uint8_t slot = 1;
+
+    {
+        std::lock_guard<std::mutex> lock(state_mutex);
+
+        for(size_t idx = 0; idx < poll_order.size(); idx++)
+        {
+            if(poll_order[idx] == device.mac)
+            {
+                slot = (uint8_t)(idx + 1);
+            }
+        }
+    }
+
+    std::array<uint8_t, RF_DATA_SIZE> rf = {};
+    rf[0] = RF_SELECT;
+    rf[1] = RF_PWM_CMD;
+    std::copy(device.mac.begin(), device.mac.end(), rf.begin() + 2);
+    std::copy(master_mac.begin(), master_mac.end(), rf.begin() + 8);
+    rf[14] = device.rx_type;
+    rf[15] = master_channel;
+    rf[16] = slot;
+    std::copy(pwm.begin(), pwm.end(), rf.begin() + 17);
+
+    uint8_t channel = IsValidChannel(device.channel) ? device.channel : master_channel;
+    return(SendRfFrame(channel, device.rx_type, rf.data()));
+}
+
+/*---------------------------------------------------------*\
 | Poll and remember what the receiver hears. Caller holds   |
 | usb_mutex.                                                |
 \*---------------------------------------------------------*/
@@ -1158,8 +1262,15 @@ void Dongle::WorkerThread()
             bool                        mb_off;
         };
 
-        std::vector<Job> jobs;
-        bool             do_poll;
+        struct FanJob
+        {
+            DeviceInfo                  device;
+            std::array<uint8_t, 4>      pwm;
+        };
+
+        std::vector<Job>    jobs;
+        std::vector<FanJob> fan_jobs;
+        bool                do_poll;
         bool             has_commands;
 
         {
@@ -1186,7 +1297,31 @@ void Dongle::WorkerThread()
                 next_poll = Clock::now() + POLL_BUSY;
             }
 
-            state_cv.wait_until(lock, next_poll, [&]() { return(!running || has_work()); });
+            /*---------------------------------------------*\
+            | Fan speeds: wake for new targets and for the  |
+            | once-a-second keepalive                       |
+            \*---------------------------------------------*/
+            Clock::time_point wake = next_poll;
+
+            for(const std::pair<const Mac, FanTarget>& f : fan_targets)
+            {
+                Clock::time_point due = f.second.dirty ? Clock::now() : (f.second.last_sent + FAN_KEEPALIVE);
+                wake = (std::min)(wake, due);
+            }
+
+            auto fan_work = [this]()
+            {
+                for(const std::pair<const Mac, FanTarget>& f : fan_targets)
+                {
+                    if(f.second.dirty)
+                    {
+                        return(true);
+                    }
+                }
+                return(false);
+            };
+
+            state_cv.wait_until(lock, wake, [&]() { return(!running || has_work() || fan_work()); });
 
             if(!running)
             {
@@ -1220,7 +1355,68 @@ void Dongle::WorkerThread()
             }
 
             do_poll = (now >= next_poll);
+
+            /*---------------------------------------------*\
+            | Fan frames due now                            |
+            \*---------------------------------------------*/
+            for(std::map<Mac, FanTarget>::iterator f = fan_targets.begin(); f != fan_targets.end();)
+            {
+                FanTarget& target = f->second;
+
+                if(!target.release && (now - target.last_request) > FAN_REQUEST_TIMEOUT)
+                {
+                    target.release = true;
+                    target.dirty   = true;
+                }
+
+                std::map<Mac, Seen>::iterator s = seen.find(f->first);
+                bool alive = (s != seen.end()) && (now - s->second.when) < LIVENESS && s->second.info.master_mac == master_mac;
+
+                if(target.release)
+                {
+                    /*-------------------------------------*\
+                    | Back to the motherboard where the fan |
+                    | supports it; others keep their speed  |
+                    \*-------------------------------------*/
+                    if(alive && SupportsMbPwmSync(s->second.info))
+                    {
+                        std::array<uint8_t, 4> sync;
+                        sync.fill(PWM_MB_SYNC);
+                        fan_jobs.push_back({ s->second.info, sync });
+                    }
+
+                    f = fan_targets.erase(f);
+                    continue;
+                }
+
+                if(alive && (target.dirty || (now - target.last_sent) >= FAN_KEEPALIVE))
+                {
+                    fan_jobs.push_back({ s->second.info, BuildPwm(s->second.info, target.fan_percent, target.pump_percent) });
+                    target.dirty     = false;
+                    target.last_sent = now;
+                }
+
+                ++f;
+            }
+
+            /*---------------------------------------------*\
+            | Fresh RPMs while fans are being driven        |
+            \*---------------------------------------------*/
+            if(!fan_targets.empty() && next_poll > now + POLL_BUSY)
+            {
+                next_poll = now + POLL_BUSY;
+            }
         }
+
+        if(connected && !fan_jobs.empty())
+        {
+            std::lock_guard<std::mutex> lock(usb_mutex);
+            for(const FanJob& job : fan_jobs)
+            {
+                SendFanPwm(job.device, job.pwm);
+            }
+        }
+        fan_jobs.clear();
 
         if(connected)
         {
