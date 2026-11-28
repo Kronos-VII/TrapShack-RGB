@@ -18,6 +18,9 @@ if not "%~1"=="--logged" (
         echo.
         echo   Run this one:  dist\TrapShack RGB\TrapShack RGB.exe
         echo.
+        echo   To share: send dist\TrapShack-RGB-Setup.exe or dist\TrapShack-RGB-Portable.zip,
+        echo   never the .exe on its own.
+        echo.
         start "" explorer "%~dp0dist"
         choice /C YN /N /M "  Start TrapShack RGB now? [Y/N] "
         if not errorlevel 2 start "" "%~dp0dist\TrapShack RGB\TrapShack RGB.exe"
@@ -184,9 +187,14 @@ if errorlevel 1 goto :fail
 :: ---------------------------------------------------------------------------
 :: 6. Installer (only if Inno Setup is installed)
 :: ---------------------------------------------------------------------------
-set "ISCC="
-for %%p in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" "%ProgramFiles%\Inno Setup 7\ISCC.exe") do (
-    if not defined ISCC if exist %%p set "ISCC=%%~p"
+call :find_iscc
+if not defined ISCC (
+    where winget >nul 2>nul
+    if not errorlevel 1 (
+        echo [..] Getting Inno Setup once, so there is an installer to share...
+        winget install --id JRSoftware.InnoSetup -e --silent --accept-package-agreements --accept-source-agreements >nul 2>nul
+        call :find_iscc
+    )
 )
 
 if defined ISCC (
@@ -200,7 +208,19 @@ if defined ISCC (
     if errorlevel 1 goto :fail
     echo [OK] Installer: dist\TrapShack-RGB-Setup.exe
 ) else (
-    echo [i] Inno Setup not found - skipped the installer. Get it free from jrsoftware.org to build one.
+    echo [WARN] Inno Setup could not be installed - skipped the installer. Get it free from jrsoftware.org.
+)
+
+:: ---------------------------------------------------------------------------
+:: 7. A zip of the whole app folder, for sharing without the installer
+:: ---------------------------------------------------------------------------
+echo [..] Making the share zip...
+if exist "dist\TrapShack-RGB-Portable.zip" del "dist\TrapShack-RGB-Portable.zip"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Compress-Archive -Path 'dist\TrapShack RGB' -DestinationPath 'dist\TrapShack-RGB-Portable.zip' -CompressionLevel Optimal } catch { exit 1 }"
+if errorlevel 1 (
+    echo [WARN] Could not make the share zip.
+) else (
+    echo [OK] Share zip: dist\TrapShack-RGB-Portable.zip
 )
 
 echo.
@@ -208,7 +228,10 @@ echo   =============================================
 echo     Done!  Your files are in the "dist" folder.
 echo   =============================================
 echo.
-if defined ISCC echo   Installer:     dist\TrapShack-RGB-Setup.exe  (adds the background service)
+echo   To share with a friend, send ONE of these (never the .exe on its own -
+echo   it needs the files next to it):
+if defined ISCC echo     dist\TrapShack-RGB-Setup.exe     installer, best choice
+echo     dist\TrapShack-RGB-Portable.zip  unzip it, then run TrapShack RGB.exe
 echo.> "build-ok.flag"
 exit /b 0
 
@@ -217,6 +240,16 @@ echo.
 echo   Build failed - see above.
 echo.> "build-failed.flag"
 exit /b 1
+
+:: ---------------------------------------------------------------------------
+:: :find_iscc - sets ISCC to Inno Setup's compiler if it is installed
+:: ---------------------------------------------------------------------------
+:find_iscc
+set "ISCC="
+for %%p in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" "%ProgramFiles(x86)%\Inno Setup 7\ISCC.exe" "%ProgramFiles%\Inno Setup 7\ISCC.exe" "%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe") do (
+    if not defined ISCC if exist %%p set "ISCC=%%~p"
+)
+exit /b 0
 
 :: ---------------------------------------------------------------------------
 :: :find_python - sets PY to a working python.exe, installing Python if needed
