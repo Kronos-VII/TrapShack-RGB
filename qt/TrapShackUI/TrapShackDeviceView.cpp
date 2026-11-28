@@ -134,25 +134,6 @@ TrapShackDeviceView::TrapShackDeviceView(RGBController* controller_ptr, QWidget*
 
     layout->addWidget(BuildZonesCard());
 
-    /*-----------------------------------------------------*\
-    | Footer                                                |
-    \*-----------------------------------------------------*/
-    QHBoxLayout*    footer      = new QHBoxLayout();
-    QPushButton*    everywhere  = new QPushButton("Use this colour on every device", this);
-    QPushButton*    advanced    = new QPushButton("Advanced controls", this);
-
-    everywhere->setCursor(Qt::PointingHandCursor);
-    advanced->setCursor(Qt::PointingHandCursor);
-    TrapShackUi::SetVariant(advanced, "ghost");
-    advanced->setToolTip("Single-LED painting, zone editing and every option the device offers");
-
-    connect(everywhere, &QPushButton::clicked, this, [this]() { emit ApplyColorEverywhere(color); });
-    connect(advanced,   &QPushButton::clicked, this, [this]() { emit AdvancedRequested(); });
-
-    footer->addWidget(everywhere);
-    footer->addStretch(1);
-    footer->addWidget(advanced);
-    layout->addLayout(footer);
     layout->addStretch(1);
 
     RefreshForMode();
@@ -227,6 +208,27 @@ QWidget* TrapShackDeviceView::BuildEffectCard()
     layout->addWidget(brightness_row);
     layout->addWidget(speed_row);
     layout->addStretch(1);
+
+    /*-----------------------------------------------------*\
+    | Actions                                               |
+    \*-----------------------------------------------------*/
+    QHBoxLayout*    actions     = new QHBoxLayout();
+    QPushButton*    everywhere  = new QPushButton("Use this colour on every device", card);
+    QPushButton*    advanced    = new QPushButton("Advanced controls", card);
+
+    everywhere->setCursor(Qt::PointingHandCursor);
+    advanced->setCursor(Qt::PointingHandCursor);
+    TrapShackUi::SetVariant(advanced, "ghost");
+    advanced->setToolTip("Single-LED painting, zone editing and every option the device offers");
+
+    connect(everywhere, &QPushButton::clicked, this, [this]() { emit ApplyColorEverywhere(color); });
+    connect(advanced,   &QPushButton::clicked, this, [this]() { emit AdvancedRequested(); });
+
+    actions->setSpacing(10);
+    actions->addWidget(everywhere);
+    actions->addStretch(1);
+    actions->addWidget(advanced);
+    layout->addLayout(actions);
 
     return(card);
 }
