@@ -26,6 +26,7 @@ FILES=(
   "$LL/LianLiWirelessDongle.cpp"
   "$ROOT/Controllers/WLEDController/WLEDController.cpp"
   "$ROOT/Controllers/DDPController/DDPController.cpp"
+  "$ROOT/qt/TrapShackUI/TrapShackAutoZones.cpp"
 )
 
 LOG=$(mktemp)

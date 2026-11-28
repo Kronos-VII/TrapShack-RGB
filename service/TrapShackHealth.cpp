@@ -13,6 +13,7 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <cctype>
 #include <mutex>
 #include <sstream>
 #include <vector>
@@ -35,27 +36,33 @@ namespace
     {
         const wchar_t*  keyword;    /* matched in service name or display name, lower case */
         const char*     label;
+        const char*     vendor;     /* only a conflict when we drive this brand's devices  */
     };
 
     /*-----------------------------------------------------*\
     | Matched loosely so renamed or versioned services are  |
-    | still caught                                          |
+    | still caught. Each one only fights over its own       |
+    | brand's hardware, so it is only flagged when that     |
+    | hardware is in this PC.                               |
+    |                                                       |
+    | Armoury Crate itself is deliberately not listed: it   |
+    | runs ASUS AIO screens (Ryujin), fan curves and more,  |
+    | and only its Aura lighting service touches lighting.  |
     \*-----------------------------------------------------*/
     const KnownConflict KNOWN_CONFLICTS[] =
     {
-        { L"lightingservice",   "ASUS Aura lighting service"    },
-        { L"armoury",           "ASUS Armoury Crate"            },
-        { L"mystic",            "MSI Mystic Light"              },
-        { L"msi center",        "MSI Center"                    },
-        { L"msi_center",        "MSI Center"                    },
-        { L"msi.centralserver", "MSI Center"                    },
-        { L"rgb fusion",        "Gigabyte RGB Fusion"           },
-        { L"rgbfusion",         "Gigabyte RGB Fusion"           },
-        { L"polychrome",        "ASRock Polychrome RGB"         },
-        { L"icue",              "Corsair iCUE"                  },
-        { L"corsairservice",    "Corsair iCUE"                  },
-        { L"corsair service",   "Corsair iCUE"                  },
-        { L"signalrgb",         "SignalRGB"                     },
+        { L"lightingservice",   "ASUS Aura lighting service",   "asus"      },
+        { L"mystic",            "MSI Mystic Light",             "msi"       },
+        { L"msi center",        "MSI Center",                   "msi"       },
+        { L"msi_center",        "MSI Center",                   "msi"       },
+        { L"msi.centralserver", "MSI Center",                   "msi"       },
+        { L"rgb fusion",        "Gigabyte RGB Fusion",          "gigabyte"  },
+        { L"rgbfusion",         "Gigabyte RGB Fusion",          "gigabyte"  },
+        { L"polychrome",        "ASRock Polychrome RGB",        "asrock"    },
+        { L"icue",              "Corsair iCUE",                 "corsair"   },
+        { L"corsairservice",    "Corsair iCUE",                 "corsair"   },
+        { L"corsair service",   "Corsair iCUE",                 "corsair"   },
+        { L"signalrgb",         "SignalRGB",                    nullptr     },
     };
 
     std::wstring Lower(std::wstring s)
@@ -91,9 +98,27 @@ namespace
     /*-----------------------------------------------------*\
     | Running services that use the same SMBus connection   |
     \*-----------------------------------------------------*/
+    /*-----------------------------------------------------*\
+    | Lower-case vendor names of every device we drive      |
+    \*-----------------------------------------------------*/
+    std::string DetectedVendors()
+    {
+        std::string vendors;
+
+        for(RGBController* controller : ResourceManager::get()->GetRGBControllers())
+        {
+            std::string vendor = controller->GetVendor();
+            std::transform(vendor.begin(), vendor.end(), vendor.begin(), [](unsigned char c) { return((char)std::tolower(c)); });
+            vendors += vendor + "|";
+        }
+
+        return(vendors);
+    }
+
     json FindConflictingServices()
     {
-        json        found = json::array();
+        json        found   = json::array();
+        std::string vendors = DetectedVendors();
         SC_HANDLE   scm   = OpenSCManagerW(NULL, NULL, SC_MANAGER_ENUMERATE_SERVICE);
 
         if(scm == NULL)
@@ -128,6 +153,11 @@ namespace
 
                 for(const KnownConflict& known : KNOWN_CONFLICTS)
                 {
+                    if((known.vendor != nullptr) && (vendors.find(known.vendor) == std::string::npos))
+                    {
+                        continue;
+                    }
+
                     if(haystack.find(known.keyword) != std::wstring::npos)
                     {
                         json entry;

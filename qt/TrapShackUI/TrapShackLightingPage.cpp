@@ -42,17 +42,22 @@ struct QuickPick
 
 static const QuickPick quick_picks[] =
 {
-    { "TrapShack Red",  QColor(0xE3, 0x17, 0x1E) },
-    { "Blood",          QColor(0x8A, 0x03, 0x03) },
-    { "Orange",         QColor(0xFF, 0x5A, 0x00) },
-    { "Amber",          QColor(0xFF, 0xB0, 0x00) },
-    { "Yellow",         QColor(0xFF, 0xE6, 0x00) },
-    { "Lime",           QColor(0x7C, 0xFF, 0x00) },
-    { "Green",          QColor(0x00, 0xE6, 0x4D) },
-    { "Cyan",           QColor(0x00, 0xE5, 0xFF) },
-    { "Blue",           QColor(0x00, 0x50, 0xFF) },
-    { "Purple",         QColor(0x7A, 0x2B, 0xFF) },
-    { "Pink",           QColor(0xFF, 0x2D, 0x9B) },
+    /*-----------------------------------------------------*\
+    | Pure, LED-true colours. LEDs have no gamma, so any    |
+    | green or blue mixed into red shows as pink, and a     |
+    | dimmed red shows as salmon: keep primaries pure.      |
+    \*-----------------------------------------------------*/
+    { "Red",            QColor(0xFF, 0x00, 0x00) },
+    { "Orange",         QColor(0xFF, 0x40, 0x00) },
+    { "Yellow",         QColor(0xFF, 0xC0, 0x00) },
+    { "Lime",           QColor(0x80, 0xFF, 0x00) },
+    { "Green",          QColor(0x00, 0xFF, 0x00) },
+    { "Cyan",           QColor(0x00, 0xFF, 0xFF) },
+    { "Sky",            QColor(0x00, 0x80, 0xFF) },
+    { "Blue",           QColor(0x00, 0x00, 0xFF) },
+    { "Purple",         QColor(0x80, 0x00, 0xFF) },
+    { "Magenta",        QColor(0xFF, 0x00, 0xFF) },
+    { "Pink",           QColor(0xFF, 0x00, 0x60) },
     { "White",          QColor(0xFF, 0xFF, 0xFF) },
 };
 
@@ -177,7 +182,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
 
     hex_edit = new QLineEdit(card);
     hex_edit->setMaxLength(7);
-    hex_edit->setPlaceholderText("#E3171E");
+    hex_edit->setPlaceholderText("#FF0000");
     hex_edit->setToolTip("Type a hex colour and press Enter");
     hex_edit->setValidator(new QRegularExpressionValidator(QRegularExpression("#?[0-9A-Fa-f]{0,6}"), hex_edit));
 
@@ -951,7 +956,7 @@ void TrapShackLightingPage::LoadState()
 {
     QSettings* settings = TrapShackTheme::Settings();
 
-    QColor color(settings->value("lighting/color", "#E3171E").toString());
+    QColor color(settings->value("lighting/color", "#FF0000").toString());
 
     state.effect        = TrapShackLighting::EffectFromKey(settings->value("lighting/effect", "static").toString().toStdString());
     state.color         = ToRGB(color.isValid() ? color : TrapShackTheme::DefaultAccent());

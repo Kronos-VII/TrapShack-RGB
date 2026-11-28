@@ -16,6 +16,7 @@
 #include <set>
 #include "DetectionManager.h"
 #include "TrapShackReliability.h"
+#include "TrapShackAutoZones.h"
 #include "JsonUtils.h"
 #include "LogManager.h"
 #include "pci_ids.h"
@@ -490,6 +491,12 @@ void DetectionManager::RegisterRGBController(RGBController *rgb_controller, cons
     ResourceManager::get()->GetProfileManager()->LoadControllerConfiguration(rgb_controller);
 
     /*-----------------------------------------------------*\
+    | Give empty addressable headers a working size, so no  |
+    | one is ever asked how many LEDs their fans have       |
+    \*-----------------------------------------------------*/
+    bool auto_sized = TrapShackAutoZones::Apply(rgb_controller);
+
+    /*-----------------------------------------------------*\
     | Load active profile for the new controller            |
     \*-----------------------------------------------------*/
     ResourceManager::get()->GetProfileManager()->LoadControllerActiveProfile(rgb_controller);
@@ -500,6 +507,15 @@ void DetectionManager::RegisterRGBController(RGBController *rgb_controller, cons
     RGBControllersMutex.lock();
     rgb_controllers.push_back(rgb_controller);
     RGBControllersMutex.unlock();
+
+    /*-----------------------------------------------------*\
+    | Remember automatic sizes (once: afterwards the zones  |
+    | are no longer empty)                                  |
+    \*-----------------------------------------------------*/
+    if(auto_sized)
+    {
+        ResourceManager::get()->GetProfileManager()->SaveConfiguration();
+    }
 
     /*-----------------------------------------------------*\
     | Signal Device List Update                             |

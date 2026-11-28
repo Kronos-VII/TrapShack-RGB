@@ -64,7 +64,7 @@ int main()
     TestController c({{"Custom",PL},{"Wave",MS|SP}});
 
     int r;
-    assert(TrapShackLighting::FindMode(&a, EFFECT_STATIC, &r) == 0 && r == EFFECT_STATIC);
+    assert(TrapShackLighting::FindMode(&a, EFFECT_STATIC, &r) == 2 && r == EFFECT_STATIC);     // hardware Static preferred over Direct
     assert(TrapShackLighting::FindMode(&b, EFFECT_STATIC, &r) == 0 && r == EFFECT_STATIC);
     assert(TrapShackLighting::FindMode(&b, EFFECT_RAINBOW, &r) == 1 && r == EFFECT_SPECTRUM);   // rainbow -> colour cycle
     assert(TrapShackLighting::FindMode(&b, EFFECT_FLASH, &r) == 0 && r == EFFECT_STATIC);       // flash -> breathing -> static
@@ -77,13 +77,22 @@ int main()
     assert(TrapShackLighting::NativeSupportCount(all, EFFECT_STATIC) == 3);
     assert(TrapShackLighting::NativeSupportCount(all, EFFECT_BREATHING) == 1);
 
-    // Apply static red at 50% on A (Direct: per-led, no brightness flag -> colour scaled)
+    // Apply static at 50% on A: hardware Static, mode colour, brightness via the device
     TrapShackLightingState st; st.effect = EFFECT_STATIC; st.color = ToRGBColor(200,100,50); st.brightness = 50;
     TrapShackLighting::Apply(&a, st, TrapShackLighting::APPLY_FINAL);
-    assert(a.GetActiveMode() == 0);
-    assert(a.GetColor(0) == ToRGBColor(100,50,25));
+    assert(a.GetActiveMode() == 2);
+    assert(a.GetModeColorMode(2) == MODE_COLORS_MODE_SPECIFIC);
+    assert(a.GetModeColor(2,0) == ToRGBColor(200,100,50) && a.GetModeBrightness(2) == 127);
     wait_ms(50);
-    assert(a.mode_writes >= 1 && a.led_writes >= 1);
+    assert(a.mode_writes >= 1);
+
+    // Direct-only device: per-LED colour scaled by brightness
+    TestController d({{"Direct",PL},{"Off",0}});
+    TrapShackLighting::Apply(&d, st, TrapShackLighting::APPLY_FINAL);
+    assert(d.GetActiveMode() == 0);
+    assert(d.GetColor(0) == ToRGBColor(100,50,25));
+    wait_ms(50);
+    assert(d.mode_writes >= 1 && d.led_writes >= 1);
 
     // Breathing on A: mode specific colour, brightness via device param, speed mapped
     st.effect = EFFECT_BREATHING; st.brightness = 100; st.speed = 100;

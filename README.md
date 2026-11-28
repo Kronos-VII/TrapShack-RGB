@@ -41,7 +41,7 @@ Off by default (Settings → Effects). Every brand runs hardware effects on its 
 
 - **Late devices at boot.** The background service remembers which devices you normally have. If some aren't ready when Windows starts (the SMBus driver, USB hubs or the network still waking up), it looks again after about 20 and 60 seconds and lights them up.
 - **One bad driver can't take everything down.** If a device's driver crashes twice in a row, or freezes, it is skipped from then on and the Devices page tells you which one, with a Try again button. If one freezes inside the background service, the service restarts itself without it.
-- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If ASUS Aura, Armoury Crate, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB services are using the same connection, it says so and can turn them off for you (manual start, put back if you uninstall). It also warns when HWiNFO can cause flicker.
+- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If another brand's lighting service (ASUS Aura, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB) is fighting over hardware you actually have, it says so and can turn it off for you (manual start, put back if you uninstall). Armoury Crate itself is left alone, so ASUS AIO screens like the Ryujin III keep working. It also warns when HWiNFO can cause flicker.
 - **New devices every month.** `upstream/` pulls new device support from upstream OpenRGB, rebrands it and merges it. GitHub does this automatically each month and opens a pull request with a fresh installer to try. See `upstream/README.md`.
 
 ## Built to stay out of the way
@@ -61,7 +61,7 @@ Run **TrapShack-RGB-Setup.exe**. It installs:
 
 The installer also:
 
-- **Spots other RGB apps that are running** (L-Connect 3, iCUE, SignalRGB, Armoury Crate and others) and offers to close them, so nothing fights over your devices.
+- **Spots other RGB apps that are running** (L-Connect 3, iCUE, SignalRGB, RGB Fusion and others) and offers to close them, so nothing fights over your devices.
 - **Can stop L-Connect 3 starting with Windows**, since TrapShack RGB replaces it and it locks the Lian Li wireless receiver. Every change is recorded and put back if you uninstall TrapShack RGB.
 - **Upgrades cleanly.** It stops the background service and closes the app first, and keeps your settings and profiles.
 

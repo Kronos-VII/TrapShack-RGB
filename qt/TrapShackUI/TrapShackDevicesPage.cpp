@@ -28,6 +28,9 @@
 #include <thread>
 #include "TrapShackLightingPage.h"
 #include <QTimer>
+#include <QDesktopServices>
+#include <QSettings>
+#include <QUrl>
 
 #include <QDialog>
 #include <QEvent>
@@ -567,6 +570,26 @@ void TrapShackDevicesPage::UpdateNotice()
     }
 
     pair_button->setVisible(receiver);
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Windows Dynamic Lighting takes over motherboard and   |
+    | other lighting controllers, so they stop answering    |
+    | any other app                                         |
+    \*-----------------------------------------------------*/
+    {
+        QSettings lighting("HKEY_CURRENT_USER\\Software\\Microsoft\\Lighting", QSettings::NativeFormat);
+
+        if(lighting.value("AmbientLightingEnabled", 0).toInt() == 1)
+        {
+            notices.push_back({ "Windows Dynamic Lighting is on. It takes control of motherboard and other lighting "
+                                "controllers, so some of your lights may ignore TrapShack RGB. Turn off "
+                                "\"Use Dynamic Lighting on my devices\" in Windows Settings.",
+                                "Open settings",
+                                []() { QDesktopServices::openUrl(QUrl("ms-settings:personalization-lighting")); } });
+        }
+    }
+#endif
 
     /*-----------------------------------------------------*\
     | Detectors skipped after crashing or freezing          |

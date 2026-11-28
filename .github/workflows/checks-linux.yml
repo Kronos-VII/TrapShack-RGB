@@ -40,6 +40,8 @@ jobs:
     name: Full build + headless app run
     runs-on: ubuntu-latest
     container: debian:trixie
+    permissions:
+      contents: write       # to publish screenshots to the ci-screenshots branch
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
@@ -49,12 +51,22 @@ jobs:
             build-essential pkg-config git python3 ca-certificates \
             qt6-base-dev qt6-base-dev-tools qmake6 libqt6dbus6 \
             qt6-qpa-plugins libgl-dev fonts-dejavu-core \
-            libusb-1.0-0-dev libhidapi-dev libmbedtls-dev
+            libusb-1.0-0-dev libhidapi-dev libmbedtls-dev ccache
+      # Compiled files from earlier runs: ccache only reuses a result when
+      # the source and flags are identical, so it can never go stale
+      - name: Restore compiler cache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: linux-ccache-${{ github.sha }}
+          restore-keys: linux-ccache-
       - name: Build
         run: |
+          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_MAXSIZE=2G CCACHE_COMPRESS=1
           mkdir build && cd build
-          qmake6 ../TrapShackRGB.pro CONFIG+=release
+          qmake6 ../TrapShackRGB.pro CONFIG+=release "QMAKE_CC=ccache gcc" "QMAKE_CXX=ccache g++"
           make -j"$(nproc)" 2>&1 | tee build.log
+          ccache -s | tail -5
           # Surface compiler warnings from our own code in the job summary
           grep -E "warning:" build.log | grep -E "qt/TrapShackUI|service/|LianLiWireless|WLEDController" \
             | sort -u > ../our-warnings.txt || true
@@ -70,6 +82,19 @@ jobs:
             smoke-output/
             our-warnings.txt
           if-no-files-found: warn
+      # Also publish them to a branch, so they can be looked at straight
+      # from the repo (github.com/<you>/TrapShack-RGB/tree/ci-screenshots)
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          [ -d smoke-output ] || exit 0
+          cp our-warnings.txt smoke-output/ 2>/dev/null || true
+          echo "${GITHUB_SHA}" > smoke-output/COMMIT.txt
+          cd smoke-output
+          git init -q -b ci-screenshots
+          git add -A
+          git -c user.name="TrapShack CI" -c user.email="actions@users.noreply.github.com" commit -qm "Screenshots for ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
 
   clang-tidy:
     name: Code scan (clang-tidy)

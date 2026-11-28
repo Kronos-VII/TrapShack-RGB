@@ -17,7 +17,6 @@
 #include "TrapShackSettingsPage.h"
 
 #include "TrapShackRGBFont.h"
-#include "TrapShackRGBZoneInitializationDialog.h"
 #include "TrapShackRGBSettingsPage.h"
 #include "ManualDevicesSettingsPage.h"
 #include "TrapShackRGBSupportedDevicesPage.h"
@@ -706,14 +705,14 @@ void TrapShackWindow::UpdateTrayMenu()
 
     const QuickColor quick_colors[] =
     {
-        { "TrapShack Red",  QColor(0xE3, 0x17, 0x1E) },
-        { "Orange",         QColor(0xFF, 0x6A, 0x00) },
-        { "Yellow",         QColor(0xFF, 0xD0, 0x00) },
-        { "Green",          QColor(0x00, 0xE0, 0x4A) },
-        { "Cyan",           QColor(0x00, 0xD5, 0xFF) },
-        { "Blue",           QColor(0x00, 0x4C, 0xFF) },
-        { "Purple",         QColor(0x8B, 0x2C, 0xFF) },
-        { "Pink",           QColor(0xFF, 0x2D, 0xA6) },
+        { "Red",            QColor(0xFF, 0x00, 0x00) },
+        { "Orange",         QColor(0xFF, 0x40, 0x00) },
+        { "Yellow",         QColor(0xFF, 0xC0, 0x00) },
+        { "Green",          QColor(0x00, 0xFF, 0x00) },
+        { "Cyan",           QColor(0x00, 0xFF, 0xFF) },
+        { "Blue",           QColor(0x00, 0x00, 0xFF) },
+        { "Purple",         QColor(0x80, 0x00, 0xFF) },
+        { "Pink",           QColor(0xFF, 0x00, 0x60) },
         { "White",          QColor(0xFF, 0xFF, 0xFF) },
     };
 
@@ -952,13 +951,9 @@ void TrapShackWindow::onDetectionEnded()
     UpdateSidebarStatus();
 
     /*-----------------------------------------------------*\
-    | Ask for LED counts on addressable headers that have   |
-    | not been set up yet                                   |
+    | No LED-count questions: the background service sizes  |
+    | empty addressable headers by itself                   |
     \*-----------------------------------------------------*/
-    if(!TrapShackSmokeTest::Enabled())
-    {
-        TrapShackRGBZoneInitializationDialog::RunChecks(this);
-    }
 
     /*-----------------------------------------------------*\
     | Without the service, the app restores the boot look   |

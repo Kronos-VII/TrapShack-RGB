@@ -67,6 +67,9 @@ export TSAN_OPTIONS="halt_on_error=0"
 #--- Engine -----------------------------------------------------------------#
 build engine $ROOT/tests/engine/test_engine.cpp $CORE_INC $CORE_SRC && run engine 120
 
+#--- Automatic LED counts --------------------------------------------------#
+build autozones $ROOT/tests/autozones/test_autozones.cpp $ROOT/qt/TrapShackUI/TrapShackAutoZones.cpp $CORE_INC $CORE_SRC && run autozones 60
+
 #--- Sync engine ------------------------------------------------------------#
 build sync -I$ROOT/tests/mocks $CORE_INC $ROOT/tests/sync/test_sync.cpp $ROOT/qt/TrapShackUI/TrapShackSync.cpp $CORE_SRC && run sync 120
 

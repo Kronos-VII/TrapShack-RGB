@@ -53,3 +53,4 @@ screenshots/
 last-error-log.txt
 smoke-output/
 build-tests/
+.ccache/

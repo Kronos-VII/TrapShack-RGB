@@ -97,7 +97,7 @@ Config ConfigFromJson(const json& j)
 
     config.enabled              = j.value("enabled", false);
     config.state.effect         = TrapShackLighting::EffectFromKey(j.value("effect", std::string("static")));
-    config.state.color          = (RGBColor)j.value("color", (unsigned int)ToRGBColor(0xE3, 0x17, 0x1E));
+    config.state.color          = (RGBColor)j.value("color", (unsigned int)ToRGBColor(0xFF, 0x00, 0x00));
     config.state.brightness     = (std::max)(0, (std::min)(100, j.value("brightness", 100)));
     config.state.speed          = (std::max)(0, (std::min)(100, j.value("speed", 50)));
 

@@ -85,7 +85,15 @@ RGBFusion2USBController::RGBFusion2USBController(hid_device* handle, const char*
     {
         return;
     }
-    if(report.support_cmd_flag & 0x02)
+    /*---------------------------------------------------------*\
+    | Take the headers back from Windows Dynamic Lighting       |
+    | (LampArray). OpenRGB 1.0rc releases send this for any     |
+    | support flag >= 2; the Sep 2026 rewrite narrowed it to    |
+    | bit 1 only, which leaves IT5711 boards such as the X870E  |
+    | AORUS ELITE WIFI7 under Windows' control so ARGB headers  |
+    | ignore every command. Keep the release behaviour.         |
+    \*---------------------------------------------------------*/
+    if(report.support_cmd_flag >= 0x02)
     {
         EnableLampArray(false);
     }

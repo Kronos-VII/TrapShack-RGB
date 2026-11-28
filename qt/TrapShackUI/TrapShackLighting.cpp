@@ -148,6 +148,27 @@ static int FindModeForEffect(RGBController* controller, const TrapShackEffect& e
 {
     unsigned int mode_count = controller->GetModeCount();
 
+    /*-----------------------------------------------------*\
+    | A solid colour prefers the device's own Static mode:  |
+    | it reaches every header (some boards ignore Direct on |
+    | 12V and Gen2 ARGB headers), lights every LED whatever |
+    | the zone size, and holds with the app closed. A       |
+    | Static that writes flash on every change is only used |
+    | when nothing else can show a colour.                  |
+    \*-----------------------------------------------------*/
+    if(effect.id == EFFECT_STATIC)
+    {
+        for(unsigned int mode_idx = 0; mode_idx < mode_count; mode_idx++)
+        {
+            if((NormalizeName(controller->GetModeName(mode_idx)) == NormalizeName("Static"))
+            && ModeCanShowColor(controller, (int)mode_idx)
+            && !(controller->GetModeFlags(mode_idx) & MODE_FLAG_AUTOMATIC_SAVE))
+            {
+                return((int)mode_idx);
+            }
+        }
+    }
+
     for(const std::string& candidate : effect.candidates)
     {
         std::string wanted = NormalizeName(candidate);

@@ -114,7 +114,7 @@ begin
   ConflictExe[2] := 'SignalRgb.exe';     ConflictName[2] := 'SignalRGB';
   ConflictExe[3] := 'OpenRGB.exe';       ConflictName[3] := 'OpenRGB';
   ConflictExe[4] := 'NZXT CAM.exe';      ConflictName[4] := 'NZXT CAM';
-  ConflictExe[5] := 'ArmouryCrate.exe';  ConflictName[5] := 'ASUS Armoury Crate';
+  ConflictExe[5] := 'TT RGB Plus.exe';   ConflictName[5] := 'Thermaltake TT RGB Plus';
   ConflictExe[6] := 'RGBFusion.exe';     ConflictName[6] := 'Gigabyte RGB Fusion';
   ConflictExe[7] := 'Razer Synapse 3.exe'; ConflictName[7] := 'Razer Synapse';
 end;

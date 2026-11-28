@@ -43,7 +43,7 @@ struct TrapShackEffect
 struct TrapShackLightingState
 {
     int                         effect      = EFFECT_STATIC;
-    RGBColor                    color       = ToRGBColor(0xE3, 0x17, 0x1E);
+    RGBColor                    color       = ToRGBColor(0xFF, 0x00, 0x00);
     int                         brightness  = 100;  /* 0-100 */
     int                         speed       = 50;   /* 0-100 */
 };
