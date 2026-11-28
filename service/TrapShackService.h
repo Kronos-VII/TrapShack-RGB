@@ -80,6 +80,12 @@ namespace TrapShackService
     int                     Update();
 
     /*-----------------------------------------------------*\
+    | (service, at start) make sure Windows restarts it if  |
+    | it ever crashes or stops with an error                |
+    \*-----------------------------------------------------*/
+    void                    EnsureRecovery();
+
+    /*-----------------------------------------------------*\
     | Wait for a process to exit (used for the hand-over    |
     | between the old and the restarted app window)         |
     \*-----------------------------------------------------*/

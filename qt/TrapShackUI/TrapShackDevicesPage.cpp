@@ -7,6 +7,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDevicesPage.h"
+#include "TrapShackNames.h"
+#include <QInputDialog>
 #include "TrapShackLighting.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
@@ -264,16 +266,20 @@ QWidget* TrapShackDevicesPage::BuildDetailView()
     QHBoxLayout*    top     = new QHBoxLayout();
     QPushButton*    back    = new QPushButton(QString::fromUtf8("‹  All devices"), page);
     QPushButton*    info    = new QPushButton("Device info", page);
+    QPushButton*    rename  = new QPushButton("Rename", page);
 
     TrapShackUi::SetVariant(back, "ghost");
     back->setCursor(Qt::PointingHandCursor);
     info->setCursor(Qt::PointingHandCursor);
+    rename->setCursor(Qt::PointingHandCursor);
 
     connect(back, &QPushButton::clicked, this, [this]() { CloseDevice(); });
     connect(info, &QPushButton::clicked, this, [this]() { ShowDeviceInfo(); });
+    connect(rename, &QPushButton::clicked, this, [this]() { RenameDevice(); });
 
     top->addWidget(back);
     top->addStretch(1);
+    top->addWidget(rename);
     top->addWidget(info);
     layout->addLayout(top);
 
@@ -357,7 +363,7 @@ void TrapShackDevicesPage::RebuildCards()
         QString detail      = QString("%1 LED%2  ·  %3").arg(controller->GetLEDCount()).arg(controller->GetLEDCount() == 1 ? QString() : QString("s")).arg(mode_name);
 
         TrapShackDeviceCard* card = new TrapShackDeviceCard(TrapShackRGBFont::GetIconIDFromDeviceType(controller->GetDeviceType()),
-                                                            QString::fromStdString(controller->GetDisplayName()),
+                                                            TrapShackNames::Name(controller),
                                                             subtitle, detail, cards_container);
 
         card->SetSwatch(CurrentColor(controller));
@@ -426,6 +432,62 @@ bool TrapShackDevicesPage::eventFilter(QObject* watched, QEvent* event)
 /*---------------------------------------------------------*\
 | Detail                                                    |
 \*---------------------------------------------------------*/
+void TrapShackDevicesPage::UpdateDetailTitle()
+{
+    if(open_controller == nullptr)
+    {
+        return;
+    }
+
+    QString vendor = QString::fromStdString(open_controller->GetVendor());
+    QString type   = QString::fromStdString(RGBController::DeviceTypeToString(open_controller->GetDeviceType()));
+    QStringList parts;
+
+    /*-----------------------------------------------------*\
+    | Renamed: keep the real model visible underneath       |
+    \*-----------------------------------------------------*/
+    if(TrapShackNames::HasCustomName(open_controller))
+    {
+        parts << TrapShackNames::OriginalName(open_controller);
+    }
+    else if(!vendor.isEmpty())
+    {
+        parts << vendor;
+    }
+
+    parts << type;
+
+    detail_title->setText(TrapShackNames::Name(open_controller));
+    detail_subtitle->setText(parts.join(QString::fromUtf8("  ·  ")));
+}
+
+void TrapShackDevicesPage::RenameDevice()
+{
+    if(open_controller == nullptr)
+    {
+        return;
+    }
+
+    bool    ok   = false;
+    QString name = QInputDialog::getText(this, "Rename device",
+                                         QString("A name you'll recognise, like \"Front fans\" or \"RAM\". Leave it empty to use \"%1\".")
+                                             .arg(TrapShackNames::OriginalName(open_controller)),
+                                         QLineEdit::Normal, TrapShackNames::Name(open_controller), &ok);
+
+    if(!ok)
+    {
+        return;
+    }
+
+    TrapShackNames::SetName(open_controller, name);
+    UpdateDetailTitle();
+
+    /*-----------------------------------------------------*\
+    | Every page shows the new name                         |
+    \*-----------------------------------------------------*/
+    emit window->DevicesChanged();
+}
+
 void TrapShackDevicesPage::OpenDevice(RGBController* controller)
 {
     CloseDevice();
@@ -435,8 +497,7 @@ void TrapShackDevicesPage::OpenDevice(RGBController* controller)
     QString vendor = QString::fromStdString(controller->GetVendor());
     QString type   = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
 
-    detail_title->setText(QString::fromStdString(controller->GetDisplayName()));
-    detail_subtitle->setText(vendor.isEmpty() ? type : QString("%1  ·  %2").arg(vendor, type));
+    UpdateDetailTitle();
 
     device_view = new TrapShackDeviceView(controller);
 
@@ -488,7 +549,7 @@ void TrapShackDevicesPage::ShowAdvancedControls()
     QDialog         dialog(this);
     QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
 
-    dialog.setWindowTitle(QString("%1 - Advanced controls").arg(QString::fromStdString(controller->GetDisplayName())));
+    dialog.setWindowTitle(QString("%1 - Advanced controls").arg(TrapShackNames::Name(controller)));
     dialog.resize(980, 680);
     layout->setContentsMargins(16, 16, 16, 16);
 
@@ -567,7 +628,7 @@ void TrapShackDevicesPage::ShowDeviceInfo()
     layout->setContentsMargins(22, 20, 22, 18);
     layout->setSpacing(14);
 
-    layout->addWidget(TrapShackUi::MakeLabel(QString::fromStdString(open_controller->GetDisplayName()), "PageTitle", &dialog));
+    layout->addWidget(TrapShackUi::MakeLabel(TrapShackNames::Name(open_controller), "PageTitle", &dialog));
     layout->addWidget(new TrapShackRGBDeviceInfoPage(open_controller, &dialog), 1);
 
     TrapShackUi::SetVariant(done, "primary");
@@ -785,6 +846,12 @@ void TrapShackDevicesPage::UpdateNotice()
     for(const Notice& n : notices)
     {
         signature += n.text + "|" + n.action + "\n";
+    }
+
+    if(notice_count != (int)notices.size())
+    {
+        notice_count = (int)notices.size();
+        emit NoticesChanged();
     }
 
     if(signature != notice_signature)

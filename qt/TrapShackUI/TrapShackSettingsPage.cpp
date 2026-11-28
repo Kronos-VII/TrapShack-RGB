@@ -316,7 +316,7 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     });
 
     layout->addWidget(MakeSettingRow("Open TrapShack RGB when I sign in",
-        "Starts quietly in the tray. Not needed when the background service is on.", login_toggle));
+        "Starts quietly in the tray. Not needed with the background service on: it keeps your lighting and fans running with the app closed, using far less memory.", login_toggle));
 
     layout->addWidget(TrapShackUi::MakeDivider(card));
 
@@ -332,13 +332,39 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     });
 
     layout->addWidget(MakeSettingRow("Keep running in the tray when closed",
-        "The close button hides the window instead of exiting, so quick colours and profiles stay one click away.", tray_toggle));
+        "The close button hides the window instead of exiting, so quick colours stay one click away. Off is lighter: the background service keeps everything running.", tray_toggle));
+
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    /*-----------------------------------------------------*\
+    | Setup guide                                           |
+    \*-----------------------------------------------------*/
+    QPushButton* guide = new QPushButton("Open", card);
+    guide->setCursor(Qt::PointingHandCursor);
+    connect(guide, &QPushButton::clicked, this, [this]() { window->ShowSetup(); });
+
+    layout->addWidget(MakeSettingRow("Setup guide",
+        "The quick welcome from your first start: devices, a colour, fans and anything in the way.", guide));
 
     return(card);
 }
 
 void TrapShackSettingsPage::RefreshServiceRow()
 {
+    /*-----------------------------------------------------*\
+    | Start-up options can change behind our back (lean     |
+    | default)                                              |
+    \*-----------------------------------------------------*/
+    for(std::pair<TrapShackToggle*, bool> row : { std::make_pair(login_toggle, window->LaunchAtLogin()), std::make_pair(tray_toggle, window->KeepInTray()) })
+    {
+        if(row.first != nullptr && row.first->isChecked() != row.second)
+        {
+            row.first->blockSignals(true);
+            row.first->setChecked(row.second);
+            row.first->blockSignals(false);
+        }
+    }
+
     if((service_toggle == nullptr) || !window->ServiceSupported())
     {
         return;

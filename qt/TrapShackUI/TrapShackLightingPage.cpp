@@ -6,6 +6,7 @@
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
+#include "TrapShackNames.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackTheme.h"
@@ -62,6 +63,18 @@ static const QuickPick quick_picks[] =
     { "Pink",           QColor(0xFF, 0x00, 0x60) },
     { "White",          QColor(0xFF, 0xFF, 0xFF) },
 };
+
+QVector<QPair<QString, QColor>> TrapShackLightingPage::QuickColors()
+{
+    QVector<QPair<QString, QColor>> colors;
+
+    for(const QuickPick& pick : quick_picks)
+    {
+        colors.append(QPair<QString, QColor>(QString(pick.name), pick.color));
+    }
+
+    return(colors);
+}
 
 static QColor ToQColor(RGBColor color)
 {
@@ -604,7 +617,7 @@ void TrapShackLightingPage::RebuildDeviceChips()
     for(RGBController* controller : controllers)
     {
         QString         key     = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
-        QString         name    = QString::fromStdString(controller->GetDisplayName());
+        QString         name    = TrapShackNames::Name(controller);
         QPushButton*    chip    = new QPushButton(chips_container);
         QFontMetrics    metrics(chip->font());
 

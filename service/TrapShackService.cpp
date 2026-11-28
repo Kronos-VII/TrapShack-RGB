@@ -310,6 +310,51 @@ void CopyServiceDataToUser()
 /*---------------------------------------------------------*\
 | Install / Uninstall                                       |
 \*---------------------------------------------------------*/
+/*---------------------------------------------------------*\
+| Self-repair: Windows restarts the service whenever it     |
+| crashes or stops with an error, every time (2 s, 5 s,     |
+| then 15 s), so lighting and fans come back on their own   |
+\*---------------------------------------------------------*/
+static void ConfigureRecovery(SC_HANDLE svc)
+{
+    SC_ACTION actions[3];
+    actions[0].Type  = SC_ACTION_RESTART;   actions[0].Delay = 2000;
+    actions[1].Type  = SC_ACTION_RESTART;   actions[1].Delay = 5000;
+    actions[2].Type  = SC_ACTION_RESTART;   actions[2].Delay = 15000;
+
+    SERVICE_FAILURE_ACTIONSW failure_actions;
+    failure_actions.dwResetPeriod   = 3600;
+    failure_actions.lpRebootMsg     = NULL;
+    failure_actions.lpCommand       = NULL;
+    failure_actions.cActions        = 3;
+    failure_actions.lpsaActions     = actions;
+    ChangeServiceConfig2W(svc, SERVICE_CONFIG_FAILURE_ACTIONS, &failure_actions);
+
+    SERVICE_FAILURE_ACTIONS_FLAG on_error;
+    on_error.fFailureActionsOnNonCrashFailures = TRUE;
+    ChangeServiceConfig2W(svc, SERVICE_CONFIG_FAILURE_ACTIONS_FLAG, &on_error);
+}
+
+void EnsureRecovery()
+{
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+
+    if(scm == NULL)
+    {
+        return;
+    }
+
+    SC_HANDLE svc = OpenServiceW(scm, SERVICE_NAME_W, SERVICE_CHANGE_CONFIG | SERVICE_START | SERVICE_QUERY_CONFIG);
+
+    if(svc != NULL)
+    {
+        ConfigureRecovery(svc);
+        CloseServiceHandle(svc);
+    }
+
+    CloseServiceHandle(scm);
+}
+
 int Install(bool start_now)
 {
     std::wstring    binary  = L"\"" + GetExePath() + L"\"";
@@ -360,21 +405,7 @@ int Install(bool start_now)
     delayed.fDelayedAutostart = FALSE;
     ChangeServiceConfig2W(svc, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, &delayed);
 
-    /*-----------------------------------------------------*\
-    | Restart automatically if it ever crashes              |
-    \*-----------------------------------------------------*/
-    SC_ACTION actions[3];
-    actions[0].Type  = SC_ACTION_RESTART;   actions[0].Delay = 5000;
-    actions[1].Type  = SC_ACTION_RESTART;   actions[1].Delay = 15000;
-    actions[2].Type  = SC_ACTION_NONE;      actions[2].Delay = 0;
-
-    SERVICE_FAILURE_ACTIONSW failure_actions;
-    failure_actions.dwResetPeriod   = 86400;
-    failure_actions.lpRebootMsg     = NULL;
-    failure_actions.lpCommand       = NULL;
-    failure_actions.cActions        = 3;
-    failure_actions.lpsaActions     = actions;
-    ChangeServiceConfig2W(svc, SERVICE_CONFIG_FAILURE_ACTIONS, &failure_actions);
+    ConfigureRecovery(svc);
 
     /*-----------------------------------------------------*\
     | Allow signed-in users to start and stop the service   |

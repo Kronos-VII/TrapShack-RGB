@@ -39,7 +39,16 @@ public:
     | Opens the n-th device's page (smoke test)             |
     \*-----------------------------------------------------*/
     bool                            OpenDeviceAt(int index);
+
+    /*-----------------------------------------------------*\
+    | Things currently affecting the lights (for the banner) |
+    \*-----------------------------------------------------*/
+    int                             NoticeCount() const { return(notice_count); }
+    void                            RefreshNotices()    { UpdateNotice(); }
     void                            ShowList()              { CloseDevice(); }
+
+signals:
+    void                            NoticesChanged();
 
 protected:
     bool                            eventFilter(QObject* watched, QEvent* event) override;
@@ -56,10 +65,13 @@ private:
     void                            RebuildCards();
     void                            RelayoutCards();
     void                            OpenDevice(RGBController* controller);
+    void                            UpdateDetailTitle();
+    void                            RenameDevice();
     void                            CloseDevice();
     void                            ShowDeviceInfo();
     void                            ShowAdvancedControls();
     void                            UpdateNotice();
+    int                             notice_count        = 0;
 
     TrapShackWindow*                window;
     QStackedWidget*                 views               = nullptr;

@@ -5,6 +5,7 @@
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
+#include "TrapShackNames.h"
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
@@ -144,7 +145,7 @@ void TrapShackSmartLightsDialog::RefreshFound()
             continue;
         }
 
-        QString text = QString("%1  ·  %2 LEDs").arg(QString::fromStdString(controller->GetName())).arg(controller->GetLEDCount());
+        QString text = QString("%1  ·  %2 LEDs").arg(TrapShackNames::Name(controller)).arg(controller->GetLEDCount());
         found_layout->addWidget(TrapShackUi::MakeLabel(QString::fromUtf8("✓  ") + text, "CardTitle", this));
         found++;
     }

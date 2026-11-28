@@ -402,6 +402,16 @@ QFrame#Card {
     border-radius: 16px;
 }
 
+QWidget#PageColumn {
+    background: transparent;
+}
+
+QFrame#HealthBanner {
+    background: #17171C;
+    border: 1px solid #34272B;
+    border-radius: 12px;
+}
+
 QFrame#HeroCard {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #17171C, stop:1 #121216);
     border: 1px solid #22222A;

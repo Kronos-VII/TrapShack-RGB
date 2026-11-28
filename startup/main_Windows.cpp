@@ -889,6 +889,11 @@ static int common_main(int argc, char* argv[])
                 ReportServiceStatus(SERVICE_RUNNING, NO_ERROR, 0);
 
                 /*-----------------------------------------*\
+                | Existing installs get self-repair too     |
+                \*-----------------------------------------*/
+                TrapShackService::EnsureRecovery();
+
+                /*-----------------------------------------*\
                 | Stay out of the way of games: run below   |
                 | normal priority, and once the boot        |
                 | lighting is applied hand back the start-  |

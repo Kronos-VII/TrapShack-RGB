@@ -15,6 +15,9 @@
 
 #include <QtGlobal>
 #include <QMainWindow>
+#include <QStringList>
+#include <functional>
+#include <QElapsedTimer>
 #include <QSystemTrayIcon>
 #include <QTimer>
 
@@ -33,6 +36,7 @@ class QMenu;
 class QStackedWidget;
 class TrapShackNavButton;
 class TrapShackLightingPage;
+class TrapShackFanClient;
 class TrapShackDevicesPage;
 class TrapShackEffectsPage;
 class TrapShackFansPage;
@@ -98,6 +102,11 @@ public:
     | draw what this app asks for                           |
     \*-----------------------------------------------------*/
     bool                            EngineAvailable() const { return(!service_outdated); }
+
+    /*-----------------------------------------------------*\
+    | First-run setup guide (also from Settings)            |
+    \*-----------------------------------------------------*/
+    void                            ShowSetup();
 
     bool                            LaunchAtLogin();
     void                            SetLaunchAtLogin(bool enabled);
@@ -169,6 +178,28 @@ private:
     void                            UpdateTrayVisibility();
     void                            UpdateSidebarStatus();
     void                            CheckServiceBuild();
+    void                            MakeLean();
+
+    /*-----------------------------------------------------*\
+    | Health banner: shown only when something is wrong     |
+    \*-----------------------------------------------------*/
+    QWidget*                        BuildHealthBanner();
+    void                            UpdateHealth(bool tick = false);
+    void                            RememberDevices();
+
+    QWidget*                        health_banner       = nullptr;
+    QLabel*                         health_text         = nullptr;
+    QPushButton*                    health_action       = nullptr;
+    QPushButton*                    health_second       = nullptr;
+    std::function<void()>           health_run;
+    std::function<void()>           health_second_run;
+    QString                         health_signature;
+    QString                         health_dismissed;
+    QTimer                          health_timer;
+    TrapShackFanClient*             fan_probe           = nullptr;
+    int                             fan_misses          = 0;
+    QStringList                     missing_seen;
+    QElapsedTimer                   started;
     void                            SetStartupProfile(const std::string& name);
     void                            RestartApplication(bool service_handoff);
     void                            TrimMemory();

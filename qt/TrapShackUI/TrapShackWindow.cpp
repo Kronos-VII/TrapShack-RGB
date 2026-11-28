@@ -7,6 +7,10 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWindow.h"
+#include <QJsonObject>
+#include "TrapShackSetupDialog.h"
+#include "TrapShackNames.h"
+#include "TrapShackFanClient.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackLighting.h"
@@ -414,7 +418,19 @@ void TrapShackWindow::BuildInterface()
     page_stack->addWidget(profiles_page);
     page_stack->addWidget(settings_page);
 
-    layout->addWidget(page_stack, 1);
+    /*-----------------------------------------------------*\
+    | Health banner above the pages                         |
+    \*-----------------------------------------------------*/
+    QWidget*     column        = new QWidget(central);
+    QVBoxLayout* column_layout = new QVBoxLayout(column);
+
+    column->setObjectName("PageColumn");
+    column_layout->setContentsMargins(0, 0, 0, 0);
+    column_layout->setSpacing(0);
+    column_layout->addWidget(BuildHealthBanner());
+    column_layout->addWidget(page_stack, 1);
+
+    layout->addWidget(column, 1);
 
     setCentralWidget(central);
 }
@@ -588,6 +604,8 @@ void TrapShackWindow::NavigateTo(int page)
 
     page_stack->setCurrentIndex(page);
     nav_buttons[page]->setChecked(true);
+
+    UpdateHealth();
 }
 
 void TrapShackWindow::ApplyWindowChrome()
@@ -987,6 +1005,22 @@ void TrapShackWindow::onDetectionEnded()
         first_detection = false;
 
         CheckServiceBuild();
+        MakeLean();
+
+        /*-------------------------------------------------*\
+        | Health checks every 30 s from here on (cheap: a   |
+        | registry read and one tiny request)               |
+        \*-------------------------------------------------*/
+        RememberDevices();
+        health_timer.start();
+
+        /*-------------------------------------------------*\
+        | First run: a short setup guide                    |
+        \*-------------------------------------------------*/
+        if(!TrapShackTheme::Settings()->value("setup/done", false).toBool() && !TrapShackSmokeTest::Enabled() && !service_outdated)
+        {
+            QTimer::singleShot(500, this, &TrapShackWindow::ShowSetup);
+        }
 
         if(!IsServiceMode())
         {
@@ -1346,6 +1380,331 @@ bool TrapShackWindow::ServiceInstalled()
 bool TrapShackWindow::ServiceBusy()
 {
     return(service_busy);
+}
+
+/*---------------------------------------------------------*\
+| Health banner                                             |
+|                                                           |
+|   One quiet line, only when something needs you:         |
+|   devices that stopped responding, Fan Control not        |
+|   running, or things that stop lights from working.       |
+\*---------------------------------------------------------*/
+QWidget* TrapShackWindow::BuildHealthBanner()
+{
+    health_banner = new QWidget(this);
+
+    QVBoxLayout* outer = new QVBoxLayout(health_banner);
+    outer->setContentsMargins(32, 18, 32, 0);
+
+    QFrame*      frame = new QFrame(health_banner);
+    QHBoxLayout* row   = new QHBoxLayout(frame);
+
+    frame->setObjectName("HealthBanner");
+    row->setContentsMargins(18, 12, 12, 12);
+    row->setSpacing(12);
+
+    health_text = TrapShackUi::MakeLabel("", "CardText", frame);
+    health_text->setWordWrap(true);
+
+    health_action = new QPushButton(frame);
+    health_second = new QPushButton(frame);
+    QPushButton* dismiss = new QPushButton("Dismiss", frame);
+
+    TrapShackUi::SetVariant(health_second, "ghost");
+    TrapShackUi::SetVariant(dismiss, "ghost");
+
+    for(QPushButton* button : { health_action, health_second, dismiss })
+    {
+        button->setCursor(Qt::PointingHandCursor);
+    }
+
+    connect(health_action, &QPushButton::clicked, this, [this]() { if(health_run) health_run(); QTimer::singleShot(1500, this, [this]() { UpdateHealth(); }); });
+    connect(health_second, &QPushButton::clicked, this, [this]() { if(health_second_run) health_second_run(); UpdateHealth(); });
+    connect(dismiss, &QPushButton::clicked, this, [this]()
+    {
+        health_dismissed = health_signature;
+        health_banner->hide();
+    });
+
+    row->addWidget(health_text, 1);
+    row->addWidget(health_second, 0, Qt::AlignVCenter);
+    row->addWidget(health_action, 0, Qt::AlignVCenter);
+    row->addWidget(dismiss, 0, Qt::AlignVCenter);
+    outer->addWidget(frame);
+
+    health_banner->hide();
+
+    /*-----------------------------------------------------*\
+    | Fan Control check: one tiny request every 30 s        |
+    \*-----------------------------------------------------*/
+    fan_probe = new TrapShackFanClient(this);
+
+    connect(fan_probe, &TrapShackFanClient::Reply, this, [this](QJsonObject reply)
+    {
+        fan_misses = 0;
+
+        if(reply.value("ok").toBool(true))
+        {
+            TrapShackTheme::Settings()->setValue("health/fans_enabled", reply.value("enabled").toBool(false));
+        }
+
+        UpdateHealth();
+    });
+
+    connect(fan_probe, &TrapShackFanClient::Unreachable, this, [this]()
+    {
+        fan_misses++;
+        UpdateHealth();
+    });
+
+    health_timer.setInterval(30000);
+    connect(&health_timer, &QTimer::timeout, this, [this]()
+    {
+        if(isMinimized() || !isVisible())
+        {
+            return;
+        }
+
+        devices_page->RefreshNotices();
+
+#ifdef _WIN32
+        if(IsServiceMode() && TrapShackTheme::Settings()->value("health/fans_enabled", false).toBool())
+        {
+            fan_probe->RequestStatus();
+        }
+#endif
+
+        UpdateHealth(true);
+    });
+
+    connect(devices_page, &TrapShackDevicesPage::NoticesChanged, this, [this]() { UpdateHealth(); });
+
+    connect(this, &TrapShackWindow::DevicesChanged, this, [this]()
+    {
+        if(!detecting && !first_detection)
+        {
+            RememberDevices();
+        }
+
+        UpdateHealth();
+    });
+
+    started.start();
+
+    return(health_banner);
+}
+
+/*---------------------------------------------------------*\
+| Devices seen on this PC, so one that disappears is noticed |
+\*---------------------------------------------------------*/
+void TrapShackWindow::RememberDevices()
+{
+    QSettings*  settings = TrapShackTheme::Settings();
+    QStringList known    = settings->value("health/known_devices").toStringList();
+    bool        changed  = false;
+
+    for(RGBController* controller : Controllers())
+    {
+        QString key = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+        bool    found = false;
+
+        for(QString& entry : known)
+        {
+            if(entry.section(QChar('\t'), 0, 0) == key)
+            {
+                QString fresh = key + QStringLiteral("\t") + TrapShackNames::Name(controller);
+                if(entry != fresh) { entry = fresh; changed = true; }
+                found = true;
+            }
+        }
+
+        if(!found)
+        {
+            known.append(key + QStringLiteral("\t") + TrapShackNames::Name(controller));
+            changed = true;
+        }
+    }
+
+    while(known.size() > 64)
+    {
+        known.removeFirst();
+        changed = true;
+    }
+
+    if(changed)
+    {
+        settings->setValue("health/known_devices", known);
+    }
+}
+
+void TrapShackWindow::UpdateHealth(bool tick)
+{
+    if(health_banner == nullptr)
+    {
+        return;
+    }
+
+    QString                 id;
+    QString                 text;
+    QString                 action;
+    QString                 second;
+    std::function<void()>   run;
+    std::function<void()>   run_second;
+
+    /*-----------------------------------------------------*\
+    | 1. Devices that stopped responding (missing on two    |
+    |    checks in a row, never during a scan or start-up)  |
+    \*-----------------------------------------------------*/
+    if(!first_detection && !detecting && started.elapsed() > 25000)
+    {
+        QStringList known = TrapShackTheme::Settings()->value("health/known_devices").toStringList();
+        QStringList present;
+
+        for(RGBController* controller : Controllers())
+        {
+            present.append(QString::fromStdString(TrapShackLighting::ControllerKey(controller)));
+        }
+
+        QStringList missing;
+        QStringList names;
+
+        for(const QString& entry : known)
+        {
+            QString key = entry.section(QChar('\t'), 0, 0);
+
+            if(!present.contains(key))
+            {
+                missing.append(key);
+
+                if(missing_seen.contains(key))
+                {
+                    names.append(entry.section(QChar('\t'), 1));
+                }
+            }
+        }
+
+        if(tick)
+        {
+            missing_seen = missing;
+        }
+
+        if(!names.isEmpty())
+        {
+            id     = "missing";
+            text   = (names.size() == 1)
+                   ? QString("%1 isn't responding. Check it's plugged in, or let TrapShack forget it if you've removed it.").arg(names[0])
+                   : QString("%1 and %2 aren't responding. Check they're plugged in, or forget them if you've removed them.")
+                         .arg(QStringList(names.mid(0, names.size() - 1)).join(", "), names.last());
+            action = "Scan again";
+            second = "Forget";
+            run        = [this]() { RescanDevices(); };
+            run_second = [this, names]()
+            {
+                QStringList known = TrapShackTheme::Settings()->value("health/known_devices").toStringList();
+                QStringList kept;
+
+                for(const QString& entry : known)
+                {
+                    if(!names.contains(entry.section(QChar('\t'), 1)) || !missing_seen.contains(entry.section(QChar('\t'), 0, 0)))
+                    {
+                        kept.append(entry);
+                    }
+                }
+
+                TrapShackTheme::Settings()->setValue("health/known_devices", kept);
+                missing_seen.clear();
+            };
+        }
+    }
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | 2. Fan Control was on but isn't answering             |
+    \*-----------------------------------------------------*/
+    if(id.isEmpty() && IsServiceMode() && fan_misses >= 2 && TrapShackTheme::Settings()->value("health/fans_enabled", false).toBool())
+    {
+        id     = "fans";
+        text   = "Fan Control isn't running right now, so your BIOS is running the fans.";
+        action = "Open Fan Control";
+        run    = [this]() { NavigateTo(PAGE_FANS); };
+    }
+#endif
+
+    /*-----------------------------------------------------*\
+    | 3. Things that stop lights from working (details on   |
+    |    the Devices page, so not repeated there)           |
+    \*-----------------------------------------------------*/
+    if(id.isEmpty() && devices_page->NoticeCount() > 0 && page_stack->currentIndex() != PAGE_DEVICES)
+    {
+        int count = devices_page->NoticeCount();
+
+        id     = "notices";
+        text   = (count == 1) ? QString("Something is stopping some of your lights from working properly.")
+                              : QString("%1 things are stopping some of your lights from working properly.").arg(count);
+        action = "Show me";
+        run    = [this]() { NavigateTo(PAGE_DEVICES); };
+    }
+
+    health_signature = id + QStringLiteral("\n") + text;
+
+    if(id.isEmpty() || health_signature == health_dismissed)
+    {
+        health_banner->hide();
+        return;
+    }
+
+    health_text->setText(text);
+    health_action->setText(action);
+    health_action->setVisible(!action.isEmpty());
+    health_second->setText(second);
+    health_second->setVisible(!second.isEmpty());
+    health_run        = run;
+    health_second_run = run_second;
+    health_banner->show();
+}
+
+/*---------------------------------------------------------*\
+| Setup guide                                               |
+\*---------------------------------------------------------*/
+void TrapShackWindow::ShowSetup()
+{
+    TrapShackSetupDialog dialog(this);
+    dialog.exec();
+
+    TrapShackTheme::Settings()->setValue("setup/done", true);
+    TrapShackTheme::Settings()->sync();
+}
+
+/*---------------------------------------------------------*\
+| Lean by default: with the background service running the  |
+| lighting and fans, this window doesn't need to start at   |
+| sign-in or sit in the tray. Done once; both can be turned |
+| back on in Settings.                                      |
+\*---------------------------------------------------------*/
+void TrapShackWindow::MakeLean()
+{
+    QSettings* settings = TrapShackTheme::Settings();
+
+    if(!IsServiceMode() || settings->value("behavior/lean_v1", false).toBool())
+    {
+        return;
+    }
+
+    settings->setValue("behavior/lean_v1", true);
+
+    if(LaunchAtLogin())
+    {
+        SetLaunchAtLogin(false);
+        LOG_INFO("[TrapShack] The background service keeps lighting running: the app no longer opens at sign-in");
+    }
+
+    if(KeepInTray())
+    {
+        SetKeepInTray(false);
+    }
+
+    settings->sync();
+    emit ServiceStateChanged();
 }
 
 /*---------------------------------------------------------*\

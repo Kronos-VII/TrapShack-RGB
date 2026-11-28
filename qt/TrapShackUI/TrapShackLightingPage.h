@@ -16,6 +16,8 @@
 #include <QVariantMap>
 #include <QVector>
 #include <QWidget>
+#include <QPair>
+#include <QVector>
 
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
@@ -59,6 +61,11 @@ public:
     | Used by "Apply to all devices" on a device page       |
     \*-----------------------------------------------------*/
     void                        ApplyStaticToAll(const QColor& color);
+
+    /*-----------------------------------------------------*\
+    | The quick colours (name, colour), for the setup guide |
+    \*-----------------------------------------------------*/
+    static QVector<QPair<QString, QColor>> QuickColors();
 
     /*-----------------------------------------------------*\
     | Sync effects across all devices (Settings page)       |
