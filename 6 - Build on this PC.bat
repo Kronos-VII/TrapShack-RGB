@@ -185,6 +185,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\package-windows.ps1
 if errorlevel 1 goto :fail
 
 :: ---------------------------------------------------------------------------
+:: Clean copy to share from: the background service runs from dist and keeps
+:: some files busy, and logs or settings must never go out to friends
+:: ---------------------------------------------------------------------------
+set "STAGE=%TEMP%\TrapShack-RGB-share\TrapShack RGB"
+if exist "%TEMP%\TrapShack-RGB-share" rmdir /s /q "%TEMP%\TrapShack-RGB-share"
+robocopy "dist\TrapShack RGB" "!STAGE!" /E /R:3 /W:1 /XF *.log *.old *.tmp *.bak fans.json /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 (
+    echo [X] Could not copy the app for sharing.
+    goto :fail
+)
+
+:: ---------------------------------------------------------------------------
 :: 6. Installer (only if Inno Setup is installed)
 :: ---------------------------------------------------------------------------
 call :find_iscc
@@ -204,8 +216,13 @@ if defined ISCC (
         powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Invoke-WebRequest -Uri 'https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe' -OutFile 'installer\redist\PawnIO_setup.exe' } catch { exit 1 }" >nul 2>nul
     )
     echo [..] Building the installer...
-    "!ISCC!" /Q "installer\TrapShackRGB.iss"
-    if errorlevel 1 goto :fail
+    "!ISCC!" /Q "/DAppSource=!STAGE!" "installer\TrapShackRGB.iss"
+    if errorlevel 1 (
+        echo [..] A file was busy, trying again...
+        timeout /t 5 /nobreak >nul
+        "!ISCC!" /Q "/DAppSource=!STAGE!" "installer\TrapShackRGB.iss"
+        if errorlevel 1 goto :fail
+    )
     echo [OK] Installer: dist\TrapShack-RGB-Setup.exe
 ) else (
     echo [WARN] Inno Setup could not be installed - skipped the installer. Get it free from jrsoftware.org.
@@ -216,7 +233,7 @@ if defined ISCC (
 :: ---------------------------------------------------------------------------
 echo [..] Making the share zip...
 if exist "dist\TrapShack-RGB-Portable.zip" del "dist\TrapShack-RGB-Portable.zip"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Compress-Archive -Path 'dist\TrapShack RGB' -DestinationPath 'dist\TrapShack-RGB-Portable.zip' -CompressionLevel Optimal } catch { exit 1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Compress-Archive -Path $env:STAGE -DestinationPath 'dist\TrapShack-RGB-Portable.zip' -CompressionLevel Optimal } catch { exit 1 }"
 if errorlevel 1 (
     echo [WARN] Could not make the share zip.
 ) else (

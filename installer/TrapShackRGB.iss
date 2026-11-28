@@ -18,7 +18,9 @@
 #define AppName      "TrapShack RGB"
 #define AppVersion   "1.0.0"
 #define AppExe       "TrapShack RGB.exe"
-#define AppSource    "..\dist\TrapShack RGB"
+#ifndef AppSource
+  #define AppSource  "..\dist\TrapShack RGB"
+#endif
 #define ServiceName  "TrapShackRGB"
 #define RestoreKey   "Software\TrapShack RGB\Restore"
 
