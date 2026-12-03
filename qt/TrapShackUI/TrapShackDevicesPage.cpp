@@ -293,7 +293,24 @@ static QColor CurrentColor(RGBController* controller)
 
     if((color_mode == MODE_COLORS_PER_LED) && (controller->GetLEDCount() > 0))
     {
-        color = controller->GetColor(0);
+        /*-------------------------------------------------*\
+        | The brightest of the first LEDs: LED 0 is often   |
+        | an unused header that stays dark                  |
+        \*-------------------------------------------------*/
+        unsigned int count = qMin(controller->GetLEDCount(), 64u);
+        int          best  = -1;
+
+        for(unsigned int i = 0; i < count; i++)
+        {
+            RGBColor c     = controller->GetColor(i);
+            int      level = RGBGetRValue(c) + RGBGetGValue(c) + RGBGetBValue(c);
+
+            if(level > best)
+            {
+                best  = level;
+                color = c;
+            }
+        }
     }
     else if((color_mode == MODE_COLORS_MODE_SPECIFIC) && (controller->GetModeColorsCount((unsigned int)mode) > 0))
     {

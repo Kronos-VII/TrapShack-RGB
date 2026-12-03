@@ -181,9 +181,24 @@ protected:
         int count   = Count();
         int per_row = qMax(1, (width() + GAP) / (DOT + GAP));
 
+        /*-------------------------------------------------*\
+        | Effects with their own colour (not per-LED) keep  |
+        | the LED buffer dark: show the effect's colour     |
+        \*-------------------------------------------------*/
+        bool     use_mode   = false;
+        RGBColor mode_color = 0;
+        int      active     = controller->GetActiveMode();
+
+        if(active >= 0 && controller->GetModeColorMode((unsigned int)active) == MODE_COLORS_MODE_SPECIFIC
+                       && controller->GetModeColorsCount((unsigned int)active) > 0)
+        {
+            use_mode   = true;
+            mode_color = controller->GetModeColor((unsigned int)active, 0);
+        }
+
         for(int i = 0; i < count; i++)
         {
-            RGBColor c = controller->GetColor((unsigned int)i);
+            RGBColor c = use_mode ? mode_color : controller->GetColor((unsigned int)i);
             QColor   color(RGBGetRValue(c), RGBGetGValue(c), RGBGetBValue(c));
             QRectF   dot((i % per_row) * (DOT + GAP), (i / per_row) * (DOT + GAP), DOT, DOT);
 

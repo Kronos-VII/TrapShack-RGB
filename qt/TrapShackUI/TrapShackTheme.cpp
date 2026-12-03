@@ -314,9 +314,11 @@ QScrollArea#PageScroll > QWidget#qt_scrollarea_viewport {
     border: none;
 }
 
-/* Sidebar status: text only, under a hairline */
-QWidget#SidebarStatus {
-    border-top: 1px solid {BORDER};
+/* Sidebar status: a quiet panel, text only */
+QFrame#SidebarStatus {
+    background: #121216;
+    border: 1px solid #1E1E25;
+    border-radius: 12px;
 }
 
 QLabel#StatusTitle {

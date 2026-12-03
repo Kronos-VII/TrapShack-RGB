@@ -508,13 +508,18 @@ QWidget* TrapShackWindow::BuildSidebar()
     | Status: is the background service keeping the look?   |
     | Plain text under a hairline, no indicator lights.     |
     \*-----------------------------------------------------*/
-    QWidget*        status          = new QWidget(sidebar);
+    QWidget*        status_holder   = new QWidget(sidebar);
+    QVBoxLayout*    holder_layout   = new QVBoxLayout(status_holder);
+    QFrame*         status          = new QFrame(status_holder);
     QVBoxLayout*    status_layout   = new QVBoxLayout(status);
+
+    holder_layout->setContentsMargins(12, 8, 12, 14);
+    holder_layout->addWidget(status);
 
     status->setObjectName("SidebarStatus");
     status_box = status;
 
-    status_layout->setContentsMargins(24, 16, 20, 4);
+    status_layout->setContentsMargins(14, 12, 14, 10);
     status_layout->setSpacing(3);
 
     status_text = new QLabel(status);
@@ -545,7 +550,7 @@ QWidget* TrapShackWindow::BuildSidebar()
     status_layout->addWidget(status_detail);
     status_layout->addWidget(status_action, 0, Qt::AlignLeft);
 
-    layout->addWidget(status);
+    layout->addWidget(status_holder);
 
     return(sidebar);
 }
