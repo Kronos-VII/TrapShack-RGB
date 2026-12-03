@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackFansPage.h"
+#include "TrapShackSmokeTest.h"
 #include "TrapShackFanClient.h"
 #include "TrapShackFanCurve.h"
 #include "TrapShackTheme.h"
@@ -761,6 +762,38 @@ void TrapShackFansPage::onPoll()
 {
     if(window->isMinimized())
     {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | Screenshot runs have no fans: show a sample set       |
+    \*-----------------------------------------------------*/
+    if(TrapShackSmokeTest::Enabled())
+    {
+        QJsonArray fans;
+        auto add = [&fans](const char* id, const char* name, const char* hw, double rpm, double percent, bool gpu, bool pump, const char* source)
+        {
+            QJsonObject fan;
+            fan["id"] = id; fan["name"] = name; fan["auto_name"] = name; fan["hardware"] = hw;
+            fan["gpu"] = gpu; fan["rpm"] = rpm; fan["has_rpm"] = true; fan["percent"] = percent; fan["target"] = percent;
+            fan["software"] = !gpu; fan["ever_spun"] = true; fan["mode"] = "preset"; fan["source"] = source;
+            fan["pump"] = pump; fan["card_auto"] = gpu; fan["synced"] = false; fan["target_rpm"] = -1;
+            fan["max_rpm"] = -1; fan["fixed"] = 50; fan["floor"] = 20;
+            fans.append(fan);
+        };
+        add("s1", "CPU cooler",   "ITE IT8696E",            1240, 38, false, false, "cpu");
+        add("s2", "Front intake", "ITE IT8696E",             912, 34, false, false, "max");
+        add("s3", "Rear exhaust", "ITE IT8696E",             887, 34, false, false, "max");
+        add("s4", "Pump",         "ITE IT8696E",            2950, 60, false, true,  "cpu");
+        add("s5", "Top fans",     "Lian Li UNI HUB AL",      905, 34, false, false, "max");
+        add("s6", "GPU Fan 1",    "NVIDIA GeForce RTX 5080",   0,  0, true,  false, "gpu");
+
+        QJsonObject status;
+        status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
+        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0;
+        status["cpu_name"] = "AMD Ryzen 7 9800X3D"; status["gpu_name"] = "NVIDIA GeForce RTX 5080";
+        status["fans"] = fans;
+        onReply(status);
         return;
     }
 

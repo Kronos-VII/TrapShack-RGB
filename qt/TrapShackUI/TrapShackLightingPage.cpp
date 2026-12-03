@@ -315,18 +315,18 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     side->addWidget(TrapShackUi::MakeLabel("Quick picks", "CardText", card));
 
     QGridLayout* grid = new QGridLayout();
-    grid->setHorizontalSpacing(12);
-    grid->setVerticalSpacing(12);
+    grid->setHorizontalSpacing(14);
+    grid->setVerticalSpacing(14);
 
     int index = 0;
 
     for(const QuickPick& pick : quick_picks)
     {
-        TrapShackSwatch* swatch = new TrapShackSwatch(pick.color, pick.name, 32, card);
+        TrapShackSwatch* swatch = new TrapShackSwatch(pick.color, pick.name, 36, card);
 
         connect(swatch, &QAbstractButton::clicked, this, &TrapShackLightingPage::onSwatchClicked);
 
-        grid->addWidget(swatch, index / 6, index % 6, Qt::AlignCenter);
+        grid->addWidget(swatch, 0, index, Qt::AlignCenter);     /* one row: fills the card */
         swatches.append(swatch);
         index++;
     }
