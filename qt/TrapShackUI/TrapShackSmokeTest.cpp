@@ -86,7 +86,18 @@ void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
 
 void TrapShackSmokeTest::Run()
 {
-    window->resize(1200, 790);
+    /*-----------------------------------------------------*\
+    | TRAPSHACK_SMOKE_SIZE=WxH renders at a given size      |
+    \*-----------------------------------------------------*/
+    QStringList size = qEnvironmentVariable("TRAPSHACK_SMOKE_SIZE").split('x');
+    if(size.size() == 2 && size[0].toInt() > 0 && size[1].toInt() > 0)
+    {
+        window->resize(size[0].toInt(), size[1].toInt());
+    }
+    else
+    {
+        window->resize(1200, 790);
+    }
     window->show();
 
     /*-----------------------------------------------------*\

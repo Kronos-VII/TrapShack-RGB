@@ -12,6 +12,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   windows:
     runs-on: windows-2022
@@ -102,6 +105,9 @@ jobs:
           }
           '@ | Set-Content -Encoding UTF8 (Join-Path $cfg "TrapShackRGB.json")
           $env:TRAPSHACK_SMOKE_TEST = $out
+          $env:TRAPSHACK_SMOKE_SIZE = "1680x1000"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins\platforms"
           $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--config", "`"$cfg`"", "--noautoconnect") -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill() }
@@ -113,6 +119,25 @@ jobs:
           name: TrapShack-RGB-Screenshots
           path: smoke-output
           if-no-files-found: warn
+
+      - name: Publish screenshots to the ui-screenshots branch
+        if: github.event_name == 'push'
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          if (-not (Test-Path smoke-output)) { exit 0 }
+          $dir = Join-Path $env:RUNNER_TEMP "shots-branch"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item smoke-output\* $dir -Recurse
+          Set-Location $dir
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Screenshots for $env:GITHUB_SHA"
+          git push -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:ui-screenshots
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build installer
         shell: pwsh
