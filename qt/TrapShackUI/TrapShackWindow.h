@@ -71,6 +71,11 @@ public:
     | the result either way.                                |
     \*-----------------------------------------------------*/
     void                            CheckForUpdates(bool manual);
+
+    /*-----------------------------------------------------*\
+    | Settings > Other RGB apps                             |
+    \*-----------------------------------------------------*/
+    void                            ShowConflicts();
     void                            InstallUpdate();
 
     /*-----------------------------------------------------*\
@@ -253,7 +258,6 @@ private:
     QTimer                          boot_save_timer;
     bool                            lighting_dirty      = false;
     bool                            first_detection     = true;
-    bool                            launch_rescan       = false;    /* fresh scan asked of the service at launch */
     void                            FinishFirstDetection();
     bool                            detecting           = false;
     bool                            exiting             = false;

@@ -1006,33 +1006,11 @@ void TrapShackWindow::onDetectionEnded()
     if(first_detection)
     {
         /*-------------------------------------------------*\
-        | The background service may have found its devices |
-        | long ago (at boot, before USB was ready, or before |
-        | sleep). Ask it for one fresh scan whenever the app |
-        | opens, so every device answers straight away.     |
+        | No rescan here: a scan restarts every device, which |
+        | flashes the lights. The service keeps its devices  |
+        | fresh itself (hotplug, after sleep) and restores    |
+        | the look after any scan.                            |
         \*-------------------------------------------------*/
-        if(IsServiceMode() && !launch_rescan && !TrapShackSmokeTest::Enabled())
-        {
-            launch_rescan = true;
-            emit DetectionStateChanged(true, 0, QString("Checking your devices..."));
-            RescanDevices();
-
-            /*---------------------------------------------*\
-            | Never wait forever on a scan that never ends  |
-            \*---------------------------------------------*/
-            QTimer::singleShot(30000, this, [this]()
-            {
-                if(first_detection)
-                {
-                    LOG_WARNING("[TrapShack] Launch rescan did not finish in 30 s, carrying on");
-                    detecting = false;
-                    emit DetectionStateChanged(false, 100, QString());
-                    FinishFirstDetection();
-                }
-            });
-            return;
-        }
-
         FinishFirstDetection();
     }
 }
@@ -1817,6 +1795,12 @@ void TrapShackWindow::CheckForUpdates(bool manual)
 #else
     (void)manual;
 #endif
+}
+
+void TrapShackWindow::ShowConflicts()
+{
+    NavigateTo(PAGE_SETTINGS);
+    settings_page->ShowConflicts();
 }
 
 void TrapShackWindow::InstallUpdate()

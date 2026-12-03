@@ -1306,6 +1306,7 @@ namespace TrapShackFans
                         ["percent"]  = fan.External ? Math.Round(fan.ExternalPercent) : (fan.ControlSensor.Value.HasValue ? Math.Round(fan.ControlSensor.Value.Value) : -1),
                         ["target"]   = Math.Round(fan.Target),
                         ["software"] = fan.Software,
+                        ["ever_spun"]= fan.External || fan.EverSpun,
                         ["mode"]     = s.Mode,
                         ["source"]   = SourceFor(fan, s),
                         ["pump"]     = IsPump(fan, s),

@@ -181,6 +181,8 @@ void ProfileManager::ApplyActiveProfilePluginData()
 
 void ProfileManager::ClearActiveProfile()
 {
+    std::unique_lock<std::recursive_mutex> active_lock(active_profile_mutex);
+
     /*-------------------------------------------------*\
     | Clear stored active profile data                  |
     \*-------------------------------------------------*/
@@ -458,6 +460,8 @@ bool ProfileManager::LoadAutoProfileSuspend()
 
 bool ProfileManager::LoadControllerActiveProfile(RGBController* load_controller)
 {
+    std::lock_guard<std::recursive_mutex> lock(active_profile_mutex);
+
     if(active_profile == "")
     {
         return false;
@@ -854,6 +858,12 @@ bool ProfileManager::SaveProfileFromJSON(nlohmann::json profile_json)
         }
 
         /*-------------------------------------------------*\
+        | Keep the in-memory copy current, so a device that |
+        | reconnects gets the look as it is now            |
+        \*-------------------------------------------------*/
+        RefreshActiveProfileData(profile_json["profile_name"].get<std::string>(), profile_json);
+
+        /*-------------------------------------------------*\
         | Update the profile list                           |
         \*-------------------------------------------------*/
         UpdateProfileList();
@@ -864,6 +874,42 @@ bool ProfileManager::SaveProfileFromJSON(nlohmann::json profile_json)
     {
         return(false);
     }
+}
+
+/*---------------------------------------------------------*\
+| When the profile in use (or the one the service starts    |
+| with) is saved, swap in the new device states without     |
+| applying them: devices registered later (hotplug, a       |
+| reconnecting keyboard or mouse, a rescan) then get the    |
+| current look instead of the one from boot.                |
+\*---------------------------------------------------------*/
+void ProfileManager::RefreshActiveProfileData(const std::string& profile_name, const nlohmann::json& profile_json)
+{
+    bool is_startup = false;
+
+    json settings = ResourceManager::get()->GetSettingsManager()->GetSettings("ProfileManager");
+    if(settings.contains("service_startup_profile") && settings["service_startup_profile"].is_object())
+    {
+        is_startup = settings["service_startup_profile"].value("enabled", false)
+                  && (settings["service_startup_profile"].value("name", std::string()) == profile_name);
+    }
+
+    std::lock_guard<std::recursive_mutex> lock(active_profile_mutex);
+
+    if((profile_name != active_profile) && !(is_startup && active_profile.empty()))
+    {
+        return;
+    }
+
+    std::vector<RGBController*> old_controllers = active_rgb_controllers;
+    active_rgb_controllers = GetControllerListFromProfileJson(profile_json);
+
+    for(RGBController* controller : old_controllers)
+    {
+        delete controller;
+    }
+
+    active_profile = profile_name;
 }
 
 bool ProfileManager::SaveProfileFromPlugin(std::string profile_name, std::string plugin_name, nlohmann::json plugin_data)
@@ -1594,6 +1640,8 @@ bool ProfileManager::LoadProfileWithOptions
         return(false);
     }
 
+    std::unique_lock<std::recursive_mutex> active_lock(active_profile_mutex);
+
     /*-------------------------------------------------*\
     | Clear stored active profile data                  |
     \*-------------------------------------------------*/
@@ -1613,6 +1661,7 @@ bool ProfileManager::LoadProfileWithOptions
     | into the active profile data                      |
     \*-------------------------------------------------*/
     active_rgb_controllers = GetControllerListFromProfileJson(profile_json);
+    active_lock.unlock();
 
     /*-------------------------------------------------*\
     | Load the base color data for this profile into    |
@@ -1657,10 +1706,14 @@ bool ProfileManager::LoadProfileWithOptions
     | controller, search all saved controllers until a  |
     | match is found                                    |
     \*-------------------------------------------------*/
+    active_lock.lock();
+
     for(std::size_t controller_index = 0; controller_index < controllers.size(); controller_index++)
     {
         LoadControllerFromListWithOptions(active_rgb_controllers, controllers[controller_index], load_configuration, load_state);
     }
+
+    active_lock.unlock();
 
     /*-------------------------------------------------*\
     | Get plugin profile data                           |

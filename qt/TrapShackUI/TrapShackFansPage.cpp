@@ -998,10 +998,12 @@ void TrapShackFansPage::onReply(QJsonObject status)
         }
 
         /*-------------------------------------------------*\
-        | Headers with nothing plugged in read 0 RPM.       |
-        | GPU fans may rest at 0 RPM, so they always show.  |
+        | Headers with nothing plugged in read 0 RPM and    |
+        | never spin. GPU fans may rest at 0 RPM, and fans  |
+        | without a speed sensor can't tell, so they show.  |
         \*-------------------------------------------------*/
-        bool connected = fan.value("gpu").toBool() || !fan.value("has_rpm").toBool() || (fan.value("rpm").toDouble() > 0) || fan.value("software").toBool();
+        bool connected = fan.value("gpu").toBool() || !fan.value("has_rpm").toBool() || (fan.value("rpm").toDouble() > 0)
+                      || fan.value("ever_spun").toBool(true);
         bool visible   = connected || show_unused;
 
         row->setVisible(visible);

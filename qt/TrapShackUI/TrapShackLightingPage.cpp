@@ -621,7 +621,7 @@ void TrapShackLightingPage::RebuildDeviceChips()
         QPushButton*    chip    = new QPushButton(chips_container);
         QFontMetrics    metrics(chip->font());
 
-        chip->setText(metrics.elidedText(name, Qt::ElideRight, 220));
+        chip->setText(metrics.elidedText(name, Qt::ElideRight, 320));
         chip->setToolTip(QString("%1\n%2").arg(name, QString::fromStdString(controller->GetVendor())));
         chip->setCheckable(true);
         chip->setChecked(!excluded_devices.contains(key));

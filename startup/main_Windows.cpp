@@ -328,7 +328,12 @@ static std::atomic<bool> service_reclaim_running(false);
 
 static void ServiceReclaimThreadFunction()
 {
-    const unsigned int delays_ms[] = { 3000, 7000, 15000, 30000 };
+    /*-----------------------------------------------------*\
+    | Vendor apps (Armoury Crate, Control Center, iCUE)     |
+    | finish starting up to a minute after sign-in and may  |
+    | reset lighting as they do, hence the last pass        |
+    \*-----------------------------------------------------*/
+    const unsigned int delays_ms[] = { 3000, 7000, 15000, 30000, 30000 };
 
     for(unsigned int delay : delays_ms)
     {

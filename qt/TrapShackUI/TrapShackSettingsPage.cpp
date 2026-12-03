@@ -9,6 +9,14 @@
 
 #include "TrapShackSettingsPage.h"
 #include "TrapShackUpdater.h"
+#include "TrapShackConflicts.h"
+#include "TrapShackDevicesPage.h"
+#ifdef _WIN32
+#include "TrapShackService.h"
+#endif
+#include <QMessageBox>
+#include <QScrollArea>
+#include <thread>
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
@@ -27,6 +35,7 @@
 #include <QSysInfo>
 #include <QTextStream>
 #include <QUrl>
+#include <QTimer>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -46,6 +55,7 @@ TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : Q
 
     body->addWidget(BuildAppearanceCard());
     body->addWidget(BuildStartupCard());
+    body->addWidget(BuildConflictsCard());
     body->addWidget(BuildEffectsCard());
     body->addWidget(BuildDevicesCard());
     body->addWidget(BuildAboutCard());
@@ -66,6 +76,7 @@ void TrapShackSettingsPage::showEvent(QShowEvent* event)
     | actually looked at                                    |
     \*-----------------------------------------------------*/
     RefreshServiceRow();
+    RefreshConflicts();
 
     login_toggle->blockSignals(true);
     login_toggle->setChecked(window->LaunchAtLogin());
@@ -103,6 +114,160 @@ QWidget* TrapShackSettingsPage::MakeSettingRow(const QString& title, const QStri
     }
 
     return(row);
+}
+
+/*---------------------------------------------------------*\
+| Other RGB apps                                            |
+|                                                           |
+|   Every RGB app found running, what it can fight over,    |
+|   and a choice: ignore it (no more warnings) or, for one  |
+|   that runs as a Windows service, turn that service off.  |
+\*---------------------------------------------------------*/
+QWidget* TrapShackSettingsPage::BuildConflictsCard()
+{
+    QFrame*         card    = TrapShackUi::MakeCard(this);
+    QVBoxLayout*    layout  = new QVBoxLayout(card);
+
+    layout->setContentsMargins(24, 22, 24, 16);
+    layout->setSpacing(0);
+
+    layout->addWidget(TrapShackUi::MakeSectionLabel("Other RGB apps", card));
+    layout->addSpacing(4);
+
+    QLabel* intro = TrapShackUi::MakeLabel("Apps that can change the same lights as TrapShack RGB. If one is needed for something else "
+                                           "(Armoury Crate for an ASUS cooler, say), choose Ignore and TrapShack won't warn about it again.",
+                                           "CardText", card);
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+    layout->addSpacing(6);
+
+    conflicts_list = new QVBoxLayout();
+    conflicts_list->setSpacing(0);
+    layout->addLayout(conflicts_list);
+
+    conflicts_card = card;
+    RefreshConflicts();
+
+    return(card);
+}
+
+void TrapShackSettingsPage::RefreshConflicts()
+{
+    if(conflicts_list == nullptr)
+    {
+        return;
+    }
+
+    while(QLayoutItem* item = conflicts_list->takeAt(0))
+    {
+        if(item->widget() != nullptr)
+        {
+            item->widget()->deleteLater();
+        }
+        delete item;
+    }
+
+    QStringList vendors;
+    for(RGBController* controller : window->Controllers())
+    {
+        vendors.append(QString::fromStdString(controller->GetVendor() + " " + controller->GetName()));
+    }
+
+    std::vector<TrapShackConflicts::App> apps = TrapShackConflicts::Running(vendors);
+
+    if(apps.empty())
+    {
+        conflicts_list->addWidget(MakeSettingRow("Nothing to worry about", "No other RGB apps are running right now.", nullptr));
+        return;
+    }
+
+    for(const TrapShackConflicts::App& app : apps)
+    {
+        QWidget*     buttons = new QWidget();
+        QHBoxLayout* row     = new QHBoxLayout(buttons);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+
+#ifdef _WIN32
+        if(!app.services.isEmpty())
+        {
+            QPushButton* off = new QPushButton("Turn off service", buttons);
+            off->setCursor(Qt::PointingHandCursor);
+            TrapShackUi::SetVariant(off, "ghost");
+            QStringList services = app.services;
+            QString     name     = app.name;
+
+            connect(off, &QPushButton::clicked, this, [this, services, name]()
+            {
+                QMessageBox box(this);
+                box.setWindowTitle("Turn off " + name + "?");
+                box.setText(QString("This stops %1's background service (%2) and sets it to start by hand.").arg(name, services.join(", ")));
+                box.setInformativeText("Anything that needs it stops working too, for example an ASUS cooler's lighting or screen for "
+                                       "Armoury Crate. Uninstalling TrapShack RGB puts it back. Windows will ask for permission.");
+                QPushButton* yes = box.addButton("Turn off", QMessageBox::AcceptRole);
+                box.addButton("Cancel", QMessageBox::RejectRole);
+                box.exec();
+
+                if(box.clickedButton() != yes)
+                {
+                    return;
+                }
+
+                std::wstring args = L"--disable-conflicts " + services.join(",").toStdWString();
+                std::thread([this, args]()
+                {
+                    TrapShackService::RunElevated(args);
+                    QMetaObject::invokeMethod(this, [this]()
+                    {
+                        RefreshConflicts();
+                        window->RescanDevices();
+                    }, Qt::QueuedConnection);
+                }).detach();
+            });
+
+            row->addWidget(off);
+        }
+#endif
+
+        QPushButton* ignore = new QPushButton(app.ignored ? "Stop ignoring" : "Ignore", buttons);
+        ignore->setCursor(Qt::PointingHandCursor);
+        if(app.ignored)
+        {
+            TrapShackUi::SetVariant(ignore, "ghost");
+        }
+
+        QString id      = app.id;
+        bool    ignored = app.ignored;
+        connect(ignore, &QPushButton::clicked, this, [this, id, ignored]()
+        {
+            TrapShackConflicts::SetIgnored(id, !ignored);
+            RefreshConflicts();
+            window->DevicesPage()->RefreshNotices();
+        });
+        row->addWidget(ignore);
+
+        QString title = app.name;
+        if(app.ignored)
+        {
+            title += "  ·  ignored";
+        }
+        else if(!app.relevant)
+        {
+            title += "  ·  doesn't affect this PC's devices";
+        }
+
+        conflicts_list->addWidget(MakeSettingRow(title, app.affects + " " + app.advice, buttons));
+    }
+}
+
+void TrapShackSettingsPage::ShowConflicts()
+{
+    RefreshConflicts();
+
+    if(QScrollArea* scroll = findChild<QScrollArea*>())
+    {
+        QTimer::singleShot(0, this, [this, scroll]() { scroll->ensureWidgetVisible(conflicts_card, 0, 24); });
+    }
 }
 
 /*---------------------------------------------------------*\

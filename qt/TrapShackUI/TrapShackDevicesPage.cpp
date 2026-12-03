@@ -7,6 +7,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDevicesPage.h"
+#include "TrapShackConflicts.h"
 #include "TrapShackNames.h"
 #include <QInputDialog>
 #include "TrapShackLighting.h"
@@ -56,40 +57,6 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #endif
-
-namespace
-{
-    /*-----------------------------------------------------*    | L-Connect 3 locks the Lian Li wireless receivers      |
-    \*-----------------------------------------------------*/
-    bool IsLConnectRunning()
-    {
-#ifdef _WIN32
-        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if(snapshot == INVALID_HANDLE_VALUE)
-        {
-            return(false);
-        }
-
-        PROCESSENTRY32W entry;
-        entry.dwSize = sizeof(entry);
-        bool found   = false;
-
-        for(BOOL ok = Process32FirstW(snapshot, &entry); ok && !found; ok = Process32NextW(snapshot, &entry))
-        {
-            QString exe = QString::fromWCharArray(entry.szExeFile);
-            if(exe.startsWith("L-Connect", Qt::CaseInsensitive))
-            {
-                found = true;
-            }
-        }
-
-        CloseHandle(snapshot);
-        return(found);
-#else
-        return(false);
-#endif
-    }
-}
 
 TrapShackDevicesPage::TrapShackDevicesPage(TrapShackWindow* parent_window) : QWidget(parent_window)
 {
@@ -684,13 +651,45 @@ void TrapShackDevicesPage::UpdateNotice()
     nlohmann::json wireless = TrapShackPairingDialog::ReadState();
     bool           receiver = wireless.value("receiver", false);
 
-    if(IsLConnectRunning())
+    /*-----------------------------------------------------*\
+    | Other RGB apps that can fight over the lights (the    |
+    | ones the user hasn't chosen to ignore)                |
+    \*-----------------------------------------------------*/
     {
-        notices.push_back({ "L-Connect 3 is running. It locks Lian Li wireless receivers, so your wireless fans and Strimers "
-                            "can't be controlled here while it's open. Quit L-Connect 3 (including its tray icon) and they "
-                            "will show up here by themselves within a few seconds.", QString(), nullptr });
+        QStringList vendors;
+        for(RGBController* controller : window->Controllers())
+        {
+            vendors.append(QString::fromStdString(controller->GetVendor() + " " + controller->GetName()));
+        }
+
+        std::vector<TrapShackConflicts::App> apps = TrapShackConflicts::Active(vendors);
+
+        if(!apps.empty())
+        {
+            QStringList names;
+            for(const TrapShackConflicts::App& app : apps) { names.append(app.name); }
+
+            QString text;
+            if(apps.size() == 1)
+            {
+                QString affects = apps[0].affects;
+                affects = affects.left(1).toLower() + affects.mid(1);
+                text = QString("%1 is running and can change the same lights: %2 Check it, or tell TrapShack to ignore it.").arg(apps[0].name, affects);
+            }
+            else
+            {
+                text = QString("%1 are running and can change the same lights. Check them, or tell TrapShack to ignore them.").arg(names.join(", "));
+            }
+
+            Notice notice;
+            notice.text   = text;
+            notice.action = "Review";
+            notice.run    = [this]() { window->ShowConflicts(); };
+            notices.push_back(notice);
+        }
     }
-    else if(!wireless.value("status", std::string()).empty())
+
+    if(!wireless.value("status", std::string()).empty() && !TrapShackConflicts::IsIgnored("lconnect"))
     {
         notices.push_back({ QString::fromStdString(wireless.value("status", std::string())), QString(), nullptr });
     }
@@ -796,45 +795,13 @@ void TrapShackDevicesPage::UpdateNotice()
                 }
             }
 
-            QStringList labels;
-            QStringList services;
-
-            if(health.contains("conflicts") && health["conflicts"].is_array())
-            {
-                for(const nlohmann::json& conflict : health["conflicts"])
-                {
-                    QString label   = QString::fromStdString(conflict.value("label", std::string()));
-                    QString service = QString::fromStdString(conflict.value("service", std::string()));
-
-                    if(!labels.contains(label))
-                    {
-                        labels.append(label);
-                    }
-                    services.append(service);
-                }
-            }
-
-            if(!services.isEmpty())
-            {
-                std::wstring args = L"--disable-conflicts " + services.join(",").toStdWString();
-
-                notices.push_back({ QString("%1 is running in the background and uses the same connection as your motherboard and RAM "
-                                            "lighting. That can stop RAM lighting being found, or make it flicker. Turning it off sets it "
-                                            "to manual start; uninstalling TrapShack RGB puts it back.").arg(labels.join(", ")),
-                                    "Turn off",
-                                    [run_elevated, args]() { run_elevated(args); } });
-            }
-            else if(smbus_failed && pawnio_ok)
+            if(smbus_failed && pawnio_ok)
             {
                 notices.push_back({ "Motherboard and RAM lighting couldn't be reached. Check SMBus isn't turned off in your BIOS, "
                                     "then restart the PC.", QString(), nullptr });
             }
 
-            if(health.value("hwinfo", false))
-            {
-                notices.push_back({ "HWiNFO is running. It reads the same connection as your RAM lighting, which can make it flicker. "
-                                    "If you see that, turn off SMBus support in HWiNFO's settings.", QString(), nullptr });
-            }
+
         }
     }
 #endif

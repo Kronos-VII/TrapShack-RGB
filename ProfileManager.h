@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <mutex>
+
 #include "RGBController.h"
 #include "filesystem.h"
 
@@ -173,6 +175,8 @@ private:
     bool                        active_base_color_enabled;
     RGBColor                    active_base_color;
     std::vector<RGBController*> active_rgb_controllers;
+    std::recursive_mutex        active_profile_mutex;   /* guards active_rgb_controllers (hotplug threads read it) */
+    void                        RefreshActiveProfileData(const std::string& profile_name, const nlohmann::json& profile_json);
 
     /*-----------------------------------------------------*\
     | Manual controller configuration data                  |

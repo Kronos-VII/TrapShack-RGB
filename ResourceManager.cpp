@@ -885,15 +885,20 @@ std::string ResourceManager::GetDetectionString()
 
 void ResourceManager::HandleDetectionComplete()
 {
-    if(!first_detection_complete)
+    /*-----------------------------------------------------*\
+    | The background service puts the saved look back after |
+    | every scan, not just the first: a rescan (the button, |
+    | waking from sleep, the app asking) creates every      |
+    | device afresh, and many start up dark or on their own |
+    | default colours                                       |
+    \*-----------------------------------------------------*/
+    if(start_server && !start_gui)
     {
-        if(start_server && !start_gui)
-        {
-            profile_manager->LoadAutoProfileServiceStartup();
-        }
-
-        first_detection_complete = true;
+        LOG_INFO("[%s] Scan finished, restoring the saved lighting", RESOURCEMANAGER);
+        profile_manager->LoadAutoProfileServiceStartup();
     }
+
+    first_detection_complete = true;
 }
 
 void ResourceManager::ServiceShutdown()

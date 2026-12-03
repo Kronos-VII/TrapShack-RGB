@@ -9,6 +9,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackTheme.h"
 #include "RGBController.h"
+#include "ResourceManager.h"
 
 #include <QCryptographicHash>
 #include <QSettings>
@@ -35,7 +36,38 @@ QString Name(RGBController* controller)
     }
 
     QString custom = TrapShackTheme::Settings()->value(Key(controller)).toString().trimmed();
-    return(custom.isEmpty() ? OriginalName(controller) : custom);
+
+    if(!custom.isEmpty())
+    {
+        return(custom);
+    }
+
+    /*-----------------------------------------------------*\
+    | Identical devices (two RAM sticks, say) get a number  |
+    | so they can be told apart: "... DDR5 1", "... DDR5 2" |
+    \*-----------------------------------------------------*/
+    QString original = OriginalName(controller);
+    int     index    = 0;
+    int     count    = 0;
+
+    for(RGBController* other : ResourceManager::get()->GetRGBControllers())
+    {
+        if(other != nullptr && QString::fromStdString(other->GetDisplayName()) == original)
+        {
+            count++;
+            if(other == controller)
+            {
+                index = count;
+            }
+        }
+    }
+
+    if(count > 1 && index > 0)
+    {
+        return(QString("%1 %2").arg(original).arg(index));
+    }
+
+    return(original);
 }
 
 bool HasCustomName(RGBController* controller)

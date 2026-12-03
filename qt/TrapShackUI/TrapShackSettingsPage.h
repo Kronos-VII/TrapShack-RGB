@@ -25,17 +25,24 @@ class TrapShackSettingsPage : public QWidget
 public:
     explicit TrapShackSettingsPage(TrapShackWindow* window);
 
+    /*-----------------------------------------------------*\
+    | Scrolls to "Other RGB apps" and refreshes it          |
+    \*-----------------------------------------------------*/
+    void                        ShowConflicts();
+
 protected:
     void                        showEvent(QShowEvent* event) override;
 
 private slots:
     void                        RefreshServiceRow();
     void                        RefreshAccentSwatches();
+    void                        RefreshConflicts();
 
 private:
     QWidget*                    BuildAppearanceCard();
     QWidget*                    BuildStartupCard();
     QWidget*                    BuildEffectsCard();
+    QWidget*                    BuildConflictsCard();
     QWidget*                    BuildDevicesCard();
     QWidget*                    BuildAboutCard();
 
@@ -52,4 +59,6 @@ private:
     TrapShackToggle*            tray_toggle         = nullptr;
     TrapShackToggle*            sync_toggle         = nullptr;
     TrapShackToggle*            follow_toggle       = nullptr;
+    QWidget*                    conflicts_card      = nullptr;
+    QVBoxLayout*                conflicts_list      = nullptr;
 };
