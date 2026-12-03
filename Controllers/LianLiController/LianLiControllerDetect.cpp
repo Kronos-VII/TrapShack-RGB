@@ -7,11 +7,13 @@
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
+#include <cstdio>
 #include <string>
 #include <vector>
 #include <libusb.h>
 #include "DetectionManager.h"
 #include "ResourceManager.h"
+#include "LogManager.h"
 
 /*---------------------------------------------------------*\
 | LianLi USB Controller specific includes                   |
@@ -167,6 +169,30 @@ DetectedControllers DetectLianLiUniHub_AL10()
     return(detected_controller);
 }
 
+/*---------------------------------------------------------*\
+| Hub firmware from the product string, e.g.                |
+| "LianLi-UNI FAN-AL-v1.7" -> 107. -1 when unreadable.      |
+| L-Connect updates the firmware, so any newer version is   |
+| accepted; only versions known to speak another protocol   |
+| are turned away, and every skip is logged.                |
+\*---------------------------------------------------------*/
+static int HubFirmware(const std::string& text)
+{
+    std::size_t v = text.find_last_of("vV");
+    if(v == std::string::npos)
+    {
+        return(-1);
+    }
+
+    int major = 0, minor = 0;
+    if(sscanf(text.c_str() + v + 1, "%d.%d", &major, &minor) < 1)
+    {
+        return(-1);
+    }
+
+    return(major * 100 + minor);
+}
+
 DetectedControllers DetectLianLiUniHubSL(hid_device_info* info, const std::string& name)
 {
     DetectedControllers detected_controllers;
@@ -177,8 +203,12 @@ DetectedControllers DetectLianLiUniHubSL(hid_device_info* info, const std::strin
     if(dev)
     {
         LianLiUniHubSLController* controller = new LianLiUniHubSLController(dev, info->path);
+        std::string               version    = controller->ReadVersion();
+        int                       firmware   = HubFirmware(version);
 
-        if(controller->ReadVersion() == "v1.8")
+        LOG_INFO("[Lian Li] UNI HUB SL found, firmware \"%s\"", version.c_str());
+
+        if(firmware < 0 || firmware >= 108)
         {
             RGBController_LianLiUniHubSL* rgb_controller = new RGBController_LianLiUniHubSL(controller, name);
 
@@ -186,8 +216,13 @@ DetectedControllers DetectLianLiUniHubSL(hid_device_info* info, const std::strin
         }
         else
         {
+            LOG_WARNING("[Lian Li] UNI HUB SL firmware %s is too old; update it once in L-Connect 3, then close L-Connect", version.c_str());
             delete controller;
         }
+    }
+    else
+    {
+        LOG_WARNING("[Lian Li] UNI HUB SL found but couldn't be opened (is L-Connect 3 running?)");
     }
 
     return(detected_controllers);
@@ -205,22 +240,40 @@ DetectedControllers DetectLianLiUniHubAL(hid_device_info* info, const std::strin
         LianLiUniHubALController* controller = new LianLiUniHubALController(dev, info->path, info->product_id, name);
 
         std::string firmwareVersion = controller->GetFirmwareVersionString();
+        int         firmware        = HubFirmware(firmwareVersion);
 
-        if(firmwareVersion == "v1.7")
+        LOG_INFO("[Lian Li] UNI HUB AL found, firmware \"%s\"", firmwareVersion.c_str());
+
+        if(firmware == 100)
         {
+            /*---------------------------------------------*\
+            | v1.0 speaks the older protocol over libusb    |
+            \*---------------------------------------------*/
+            delete controller;
+
+            DetectedControllers old_hubs = DetectLianLiUniHub_AL10();
+
+            if(old_hubs.empty())
+            {
+                LOG_WARNING("[Lian Li] UNI HUB AL firmware v1.0 couldn't be opened; updating its firmware once in L-Connect 3 fixes this");
+            }
+
+            detected_controllers.insert(detected_controllers.end(), old_hubs.begin(), old_hubs.end());
+        }
+        else
+        {
+            /*---------------------------------------------*\
+            | v1.7 and every later firmware (and one whose  |
+            | version can't be read) use this protocol      |
+            \*---------------------------------------------*/
             RGBController_LianLiUniHubAL* rgb_controller = new RGBController_LianLiUniHubAL(controller);
 
             detected_controllers.push_back(rgb_controller);
         }
-        else if(firmwareVersion == "v1.0")
-        {
-            delete controller;
-            REGISTER_DETECTOR("Lian Li Uni Hub - AL", DetectLianLiUniHub_AL10);
-        }
-        else
-        {
-            delete controller;
-        }
+    }
+    else
+    {
+        LOG_WARNING("[Lian Li] UNI HUB AL found but couldn't be opened (is L-Connect 3 running?)");
     }
 
     return(detected_controllers);
@@ -240,6 +293,10 @@ DetectedControllers DetectLianLiUniHubSLV2(hid_device_info* info, const std::str
 
         detected_controllers.push_back(rgb_controller);
     }
+    else
+    {
+        LOG_WARNING("[Lian Li] %s found but couldn't be opened (is L-Connect 3 running?)", name.c_str());
+    }
 
     return(detected_controllers);
 }
@@ -257,6 +314,10 @@ DetectedControllers DetectLianLiUniHubSLInfinity(hid_device_info* info, const st
         RGBController_LianLiUniHubSLInfinity* rgb_controller = new RGBController_LianLiUniHubSLInfinity(controller);
 
         detected_controllers.push_back(rgb_controller);
+    }
+    else
+    {
+        LOG_WARNING("[Lian Li] %s found but couldn't be opened (is L-Connect 3 running?)", name.c_str());
     }
 
     return(detected_controllers);
