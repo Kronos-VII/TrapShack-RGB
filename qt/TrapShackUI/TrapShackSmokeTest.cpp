@@ -136,6 +136,13 @@ void TrapShackSmokeTest::Run()
     }
 
     /*-----------------------------------------------------*\
+    | Settings further down: Other RGB apps and About       |
+    \*-----------------------------------------------------*/
+    window->ShowConflicts();
+    Settle(300);
+    Shot(window, "page-settings-apps");
+
+    /*-----------------------------------------------------*\
     | A device's own page                                   |
     \*-----------------------------------------------------*/
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);

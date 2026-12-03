@@ -182,8 +182,16 @@ void TrapShackSettingsPage::RefreshConflicts()
         return;
     }
 
+    bool first = true;
+
     for(const TrapShackConflicts::App& app : apps)
     {
+        if(!first)
+        {
+            conflicts_list->addWidget(TrapShackUi::MakeDivider(conflicts_card));
+        }
+        first = false;
+
         QWidget*     buttons = new QWidget();
         QHBoxLayout* row     = new QHBoxLayout(buttons);
         row->setContentsMargins(0, 0, 0, 0);
@@ -513,27 +521,6 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     layout->addWidget(MakeSettingRow("Setup guide",
         "The quick welcome from your first start: devices, a colour, fans and anything in the way.", guide));
 
-#ifdef _WIN32
-    /*-----------------------------------------------------*\
-    | Updates                                               |
-    \*-----------------------------------------------------*/
-    TrapShackToggle* updates_toggle = new TrapShackToggle();
-    updates_toggle->setChecked(TrapShackTheme::Settings()->value("updates/auto", true).toBool());
-    connect(updates_toggle, &QAbstractButton::toggled, this, [](bool checked)
-    {
-        TrapShackTheme::Settings()->setValue("updates/auto", checked);
-    });
-
-    layout->addWidget(MakeSettingRow("Tell me about updates",
-        "Checks for a new version now and then and asks before installing. Nothing downloads on its own.", updates_toggle));
-
-    QPushButton* check = new QPushButton("Check now", card);
-    check->setCursor(Qt::PointingHandCursor);
-    connect(check, &QPushButton::clicked, this, [this]() { window->CheckForUpdates(true); });
-
-    layout->addWidget(MakeSettingRow("Version " + TrapShackUpdater::CurrentVersion(),
-        "See if there's a newer TrapShack RGB.", check));
-#endif
 
     return(card);
 }
@@ -757,9 +744,11 @@ QWidget* TrapShackSettingsPage::BuildDevicesCard()
 QWidget* TrapShackSettingsPage::BuildAboutCard()
 {
     QFrame*         card    = TrapShackUi::MakeCard(this);
-    QHBoxLayout*    layout  = new QHBoxLayout(card);
+    QVBoxLayout*    outer   = new QVBoxLayout(card);
+    QHBoxLayout*    layout  = new QHBoxLayout();
 
-    layout->setContentsMargins(24, 22, 24, 22);
+    outer->setContentsMargins(24, 22, 24, 16);
+    outer->setSpacing(0);
     layout->setSpacing(18);
 
     QLabel* logo = new QLabel(card);
@@ -778,7 +767,10 @@ QWidget* TrapShackSettingsPage::BuildAboutCard()
         name->setText(TrapShackUi::WordmarkMarkup(22));
     });
 
-    QLabel* tagline = TrapShackUi::MakeLabel("One app for all your RGB.", "CardText", card);
+    QString version = TrapShackUpdater::CurrentVersion();
+    QLabel* tagline = TrapShackUi::MakeLabel(QString("One app for all your RGB.  ·  %1")
+                                                 .arg(version == "0" ? QString("Development build") : QString("Version ") + version),
+                                             "CardText", card);
     QLabel* license = TrapShackUi::MakeLabel("Free software, licensed under the GNU General Public License v2 or later.", "Hint", card);
 
     texts->addStretch(1);
@@ -789,6 +781,30 @@ QWidget* TrapShackSettingsPage::BuildAboutCard()
 
     layout->addWidget(logo);
     layout->addLayout(texts, 1);
+
+#ifdef _WIN32
+    QPushButton* check = new QPushButton("Check for updates", card);
+    check->setCursor(Qt::PointingHandCursor);
+    connect(check, &QPushButton::clicked, this, [this]() { window->CheckForUpdates(true); });
+    layout->addWidget(check, 0, Qt::AlignVCenter);
+#endif
+
+    outer->addLayout(layout);
+
+#ifdef _WIN32
+    outer->addSpacing(14);
+    outer->addWidget(TrapShackUi::MakeDivider(card));
+
+    TrapShackToggle* updates_toggle = new TrapShackToggle();
+    updates_toggle->setChecked(TrapShackTheme::Settings()->value("updates/auto", true).toBool());
+    connect(updates_toggle, &QAbstractButton::toggled, this, [](bool checked)
+    {
+        TrapShackTheme::Settings()->setValue("updates/auto", checked);
+    });
+
+    outer->addWidget(MakeSettingRow("Tell me about updates",
+        "Checks for a new version now and then and asks before installing. Nothing downloads on its own.", updates_toggle));
+#endif
 
     return(card);
 }

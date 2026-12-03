@@ -178,6 +178,63 @@ namespace
 /*---------------------------------------------------------*\
 | One fan: name, speed, and its settings when opened        |
 \*---------------------------------------------------------*/
+/*---------------------------------------------------------*\
+| A thin rounded meter: fan speed, temperature              |
+\*---------------------------------------------------------*/
+class MeterBar : public QWidget
+{
+public:
+    explicit MeterBar(int width, QWidget* parent) : QWidget(parent)
+    {
+        setFixedHeight(6);
+        if(width > 0) setFixedWidth(width);
+        else          setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+    }
+
+    void SetValue(double fraction, const QColor& color)
+    {
+        fraction = qBound(0.0, fraction, 1.0);
+        if(qFuzzyCompare(fraction + 1.0, value + 1.0) && color == fill) return;
+        value = fraction;
+        fill  = color;
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+
+        QRectF track = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        qreal  r     = track.height() / 2.0;
+
+        painter.setBrush(TrapShackTheme::SurfaceHover());
+        painter.drawRoundedRect(track, r, r);
+
+        if(value > 0.0)
+        {
+            QRectF filled = track;
+            filled.setWidth(qMax(track.height(), track.width() * value));
+            painter.setBrush(fill);
+            painter.drawRoundedRect(filled, r, r);
+        }
+    }
+
+private:
+    double  value = 0.0;
+    QColor  fill;
+};
+
+static QColor TemperatureColor(double celsius)
+{
+    if(celsius >= 80) return(QColor(0xEF, 0x44, 0x44));
+    if(celsius >= 65) return(QColor(0xF5, 0x9E, 0x0B));
+    return(QColor(0x22, 0xC5, 0x5E));
+}
+
 class FanRow : public QFrame
 {
 public:
@@ -219,6 +276,8 @@ public:
         percent_label->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         percent_label->setMinimumWidth(46);
 
+        speed_bar = new MeterBar(140, this);
+
         QPushButton* find = new QPushButton("Find", this);
         find->setToolTip("Spin this fan at full speed for 5 seconds so you can see which one it is");
         find->setCursor(Qt::PointingHandCursor);
@@ -249,6 +308,8 @@ public:
         line->addWidget(icon, 0, Qt::AlignVCenter);
         line->addLayout(texts, 1);
         line->addWidget(rpm_label);
+        line->addSpacing(6);
+        line->addWidget(speed_bar, 0, Qt::AlignVCenter);
         line->addWidget(percent_label);
         line->addSpacing(8);
         line->addWidget(find);
@@ -411,6 +472,8 @@ public:
 
         rpm_label->setText((rpm >= 0) ? QString("%1 RPM").arg(QLocale().toString(qRound(rpm))) : QString());
         percent_label->setText((percent >= 0 && (driven || percent > 0)) ? QString("%1%").arg(qRound(percent)) : QString("--"));
+        speed_bar->SetValue(percent > 0 ? percent / 100.0 : 0.0,
+                            (driven && enabled) ? TrapShackTheme::Get()->Accent() : TrapShackTheme::TextMuted());
 
         if(!source_combo->view()->isVisible())
         {
@@ -477,6 +540,7 @@ private:
     QLabel*             detail_label;
     QLabel*             rpm_label;
     QLabel*             percent_label;
+    MeterBar*           speed_bar;
     QPushButton*        adjust;
     QWidget*            details;
     QComboBox*          source_combo;
@@ -674,23 +738,29 @@ QWidget* TrapShackFansPage::BuildTemperatureCard()
     QHBoxLayout* stats = new QHBoxLayout();
     stats->setSpacing(40);
 
-    auto make_stat = [card](const QString& title, QLabel** value, QLabel** name)
+    auto make_stat = [card](const QString& title, QLabel** value, QLabel** name, QWidget** gauge)
     {
         QVBoxLayout* column = new QVBoxLayout();
-        column->setSpacing(2);
+        column->setSpacing(4);
         column->addWidget(TrapShackUi::MakeSectionLabel(title, card));
 
         *value = TrapShackUi::MakeLabel("--", "HeroTitle", card);
         *name  = TrapShackUi::MakeLabel("", "Hint", card);
 
+        MeterBar* bar = new MeterBar(0, card);
+        *gauge = bar;
+
         column->addWidget(*value);
+        column->addSpacing(2);
+        column->addWidget(bar);
+        column->addSpacing(2);
         column->addWidget(*name);
         return(column);
     };
 
-    stats->addLayout(make_stat("CPU", &cpu_value, &cpu_name));
-    stats->addLayout(make_stat("GPU", &gpu_value, &gpu_name));
-    stats->addStretch(1);
+    stats->setSpacing(48);
+    stats->addLayout(make_stat("CPU", &cpu_value, &cpu_name, &cpu_gauge), 1);
+    stats->addLayout(make_stat("GPU", &gpu_value, &gpu_name, &gpu_gauge), 1);
     layout->addLayout(stats);
 
     hot_banner = new QFrame(card);
@@ -997,6 +1067,12 @@ void TrapShackFansPage::onReply(QJsonObject status)
 
     cpu_value->setText((cpu_temp >= 0) ? QString("%1°C").arg(qRound(cpu_temp)) : QString("--"));
     gpu_value->setText((gpu_temp >= 0) ? QString("%1°C").arg(qRound(gpu_temp)) : QString("--"));
+
+    /*-----------------------------------------------------*\
+    | Gauges run 25 to 95 C: green, amber from 65, red 80   |
+    \*-----------------------------------------------------*/
+    static_cast<MeterBar*>(cpu_gauge)->SetValue(cpu_temp >= 0 ? (cpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor(cpu_temp));
+    static_cast<MeterBar*>(gpu_gauge)->SetValue(gpu_temp >= 0 ? (gpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor(gpu_temp));
     cpu_name->setText(status.value("cpu_name").toString());
     gpu_name->setText(status.value("gpu_name").toString());
     hot_banner->setVisible(status.value("critical").toBool(false));

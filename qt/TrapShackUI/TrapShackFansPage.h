@@ -96,6 +96,8 @@ private:
     QLabel*                     mode_note           = nullptr;
     QLabel*                     cpu_value           = nullptr;
     QLabel*                     gpu_value           = nullptr;
+    QWidget*                    cpu_gauge           = nullptr;
+    QWidget*                    gpu_gauge           = nullptr;
     QLabel*                     cpu_name            = nullptr;
     QLabel*                     gpu_name            = nullptr;
     QFrame*                     hot_banner          = nullptr;
