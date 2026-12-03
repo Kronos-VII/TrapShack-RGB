@@ -36,6 +36,7 @@
 #include <QTextStream>
 #include <QUrl>
 #include <QTimer>
+#include <QSettings>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>

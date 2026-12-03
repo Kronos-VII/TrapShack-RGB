@@ -83,6 +83,37 @@ jobs:
         shell: pwsh
         run: ./scripts/package-windows.ps1
 
+      - name: Screenshot every page (simulated devices)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cfg = Join-Path $env:RUNNER_TEMP "smoke-config"
+          $out = Join-Path $env:GITHUB_WORKSPACE "smoke-output"
+          New-Item -ItemType Directory -Force -Path $cfg, $out | Out-Null
+          @'
+          {
+            "DebugDevices": {
+              "devices": [
+                {"type": "motherboard"}, {"type": "dram"}, {"type": "dram"}, {"type": "gpu"},
+                {"type": "keyboard"},    {"type": "mouse"}, {"type": "argb"}
+              ]
+            },
+            "Detectors": { "detectors": {} }
+          }
+          '@ | Set-Content -Encoding UTF8 (Join-Path $cfg "TrapShackRGB.json")
+          $env:TRAPSHACK_SMOKE_TEST = $out
+          $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--config", "`"$cfg`"", "--noautoconnect") -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          Get-Content (Join-Path $out "report.txt") -ErrorAction SilentlyContinue
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrapShack-RGB-Screenshots
+          path: smoke-output
+          if-no-files-found: warn
+
       - name: Build installer
         shell: pwsh
         run: |
