@@ -48,7 +48,7 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
     wled_layout->setContentsMargins(20, 18, 20, 18);
     wled_layout->setSpacing(6);
 
-    wled_layout->addWidget(TrapShackUi::MakeSectionLabel("WLED", wled_card));
+    wled_layout->addWidget(TrapShackUi::MakeCardHeading("WLED", wled_card));
 
     QLabel* wled_text = TrapShackUi::MakeLabel("WLED lights on your network are found automatically, and effects run on the "
                                                "lights themselves. If one isn't found (some routers block discovery), add it by its address.",
@@ -95,7 +95,7 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
 
     QVBoxLayout* other_text = new QVBoxLayout();
     other_text->setSpacing(4);
-    other_text->addWidget(TrapShackUi::MakeSectionLabel("Other smart lights", other_card));
+    other_text->addWidget(TrapShackUi::MakeCardHeading("Other smart lights", other_card));
     QLabel* other_label = TrapShackUi::MakeLabel("Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, and E1.31 or DDP devices.",
                                                  "CardText", other_card);
     other_label->setWordWrap(true);

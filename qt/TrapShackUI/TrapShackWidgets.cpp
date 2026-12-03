@@ -66,6 +66,13 @@ QLabel* MakeSectionLabel(const QString& text, QWidget* parent)
     return(label);
 }
 
+QLabel* MakeCardHeading(const QString& text, QWidget* parent)
+{
+    QLabel* label = new QLabel(text, parent);
+    label->setObjectName("GroupTitle");
+    return(label);
+}
+
 QFrame* MakeDivider(QWidget* parent)
 {
     QFrame* divider = new QFrame(parent);
@@ -262,8 +269,13 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
         /*-------------------------------------------------*\
         | Quiet filled pill: no edge bars or glows          |
         \*-------------------------------------------------*/
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 1.0));
-        painter.setBrush(QColor(0x1D, 0x1D, 0x23));
+        QColor tint = theme->Accent();
+        tint.setAlpha(22);
+        painter.setPen(QPen(QColor(255, 255, 255, 12), 1.0));
+        painter.setBrush(QColor(0x1B, 0x1B, 0x21));
+        painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(tint);
         painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
     }
     else if(hovered)
@@ -276,9 +288,9 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
     /*-----------------------------------------------------*\
     | Icon                                                  |
     \*-----------------------------------------------------*/
-    QRectF icon_rect(body.left() + 12.0, body.top(), 22.0, body.height());
+    QRectF icon_rect(body.left() + 12.0, body.top(), 26.0, body.height());
 
-    painter.setFont(IconFont(18));
+    painter.setFont(IconFont(21));
     painter.setPen(isChecked() ? theme->Accent() : (hovered ? TrapShackTheme::TextPrimary() : TrapShackTheme::TextSecondary()));
     painter.drawText(icon_rect, Qt::AlignCenter, TrapShackRGBFont::icon(glyph));
 

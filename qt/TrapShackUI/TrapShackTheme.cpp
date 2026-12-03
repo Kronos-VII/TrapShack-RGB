@@ -412,6 +412,14 @@ QFrame#HealthBanner {
     border-radius: 12px;
 }
 
+QLabel#HealthMark {
+    background: rgba(245, 165, 36, 0.16);
+    color: {WARNING};
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+}
+
 QFrame#HeroCard {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #17171C, stop:1 #121216);
     border: 1px solid #22222A;

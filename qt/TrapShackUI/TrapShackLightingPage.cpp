@@ -248,13 +248,13 @@ QWidget* TrapShackLightingPage::BuildHeroCard()
     QVBoxLayout*    text    = new QVBoxLayout();
 
     card->setObjectName("HeroCard");
-    row->setContentsMargins(18, 16, 20, 16);
-    row->setSpacing(18);
+    row->setContentsMargins(16, 16, 22, 16);
+    row->setSpacing(22);
     text->setSpacing(2);
 
     hero = new TrapShackGlowPreview(card);
-    hero->setFixedSize(68, 68);
-    hero->SetCornerRadius(17.0);
+    hero->setFixedSize(212, 72);      /* wide: moving effects show their motion */
+    hero->SetCornerRadius(16.0);
 
     hero_title  = TrapShackUi::MakeLabel("", "HeroTitle", card);
     hero_detail = TrapShackUi::MakeLabel("", "HeroDetail", card);
@@ -292,7 +292,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     outer->setContentsMargins(24, 22, 24, 24);
     outer->setSpacing(16);
 
-    outer->addWidget(TrapShackUi::MakeSectionLabel("Colour", card));
+    outer->addWidget(TrapShackUi::MakeCardHeading("Colour", card));
 
     color_layout = new QBoxLayout(QBoxLayout::LeftToRight);
     color_layout->setSpacing(32);
@@ -484,7 +484,7 @@ QWidget* TrapShackLightingPage::BuildDevicesCard()
 
     devices_hint = TrapShackUi::MakeLabel("", "Hint", card);
 
-    title_row->addWidget(TrapShackUi::MakeSectionLabel("Applies to", card));
+    title_row->addWidget(TrapShackUi::MakeCardHeading("Applies to", card));
     title_row->addStretch(1);
     title_row->addWidget(devices_hint);
     layout->addLayout(title_row);

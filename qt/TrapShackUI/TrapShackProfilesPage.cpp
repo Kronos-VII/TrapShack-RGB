@@ -161,7 +161,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
 
     looks_layout->setContentsMargins(24, 22, 24, 24);
     looks_layout->setSpacing(14);
-    looks_layout->addWidget(TrapShackUi::MakeSectionLabel("Quick looks", looks_card));
+    looks_layout->addWidget(TrapShackUi::MakeCardHeading("Quick looks", looks_card));
 
     looks_grid->setHorizontalSpacing(12);
     looks_grid->setVerticalSpacing(12);
@@ -198,7 +198,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
     save_layout->setContentsMargins(24, 22, 24, 22);
     save_layout->setSpacing(12);
 
-    save_layout->addWidget(TrapShackUi::MakeSectionLabel("Save current look", save_card));
+    save_layout->addWidget(TrapShackUi::MakeCardHeading("Save current look", save_card));
 
     QHBoxLayout*    save_row    = new QHBoxLayout();
     QPushButton*    save_button = new QPushButton("Save", save_card);
@@ -234,7 +234,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
 
     list_outer->setContentsMargins(24, 22, 24, 14);
     list_outer->setSpacing(6);
-    list_outer->addWidget(TrapShackUi::MakeSectionLabel("Saved looks", list_card));
+    list_outer->addWidget(TrapShackUi::MakeCardHeading("Saved looks", list_card));
 
     list_host   = new QWidget(list_card);
     list_layout = new QVBoxLayout(list_host);

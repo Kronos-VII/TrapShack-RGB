@@ -6,6 +6,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDeviceView.h"
+#include "TrapShackTheme.h"
+#include <QPainter>
 #include "TrapShackColorPicker.h"
 #include "TrapShackWidgets.h"
 #include "ProfileManager.h"
@@ -140,6 +142,78 @@ TrapShackDeviceView::TrapShackDeviceView(RGBController* controller_ptr, QWidget*
 }
 
 /*---------------------------------------------------------*\
+| Live LEDs: one dot per LED in its current colour, read    |
+| from the device twice a second while the page is shown    |
+\*---------------------------------------------------------*/
+class LedPreview : public QWidget
+{
+public:
+    LedPreview(RGBController* device, QWidget* parent) : QWidget(parent), controller(device)
+    {
+        setMinimumHeight(18);
+        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        timer.setInterval(500);
+        QObject::connect(&timer, &QTimer::timeout, this, [this]() { update(); });
+    }
+
+    bool hasHeightForWidth() const override { return(true); }
+
+    int heightForWidth(int width) const override
+    {
+        int count   = Count();
+        int per_row = qMax(1, (width + GAP) / (DOT + GAP));
+        int rows    = qMax(1, (count + per_row - 1) / per_row);
+        return(rows * DOT + (rows - 1) * GAP);
+    }
+
+    QSize sizeHint() const override { return(QSize(400, heightForWidth(400))); }
+
+protected:
+    void showEvent(QShowEvent*) override { timer.start(); }
+    void hideEvent(QHideEvent*) override { timer.stop(); }
+
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+
+        int count   = Count();
+        int per_row = qMax(1, (width() + GAP) / (DOT + GAP));
+
+        for(int i = 0; i < count; i++)
+        {
+            RGBColor c = controller->GetColor((unsigned int)i);
+            QColor   color(RGBGetRValue(c), RGBGetGValue(c), RGBGetBValue(c));
+            QRectF   dot((i % per_row) * (DOT + GAP), (i / per_row) * (DOT + GAP), DOT, DOT);
+
+            /* Off LEDs show as an empty socket */
+            if(color.red() + color.green() + color.blue() < 24)
+            {
+                painter.setBrush(TrapShackTheme::SurfaceHover());
+                painter.drawEllipse(dot);
+                continue;
+            }
+
+            QColor halo = color;
+            halo.setAlpha(60);
+            painter.setBrush(halo);
+            painter.drawEllipse(dot);
+            painter.setBrush(color);
+            painter.drawEllipse(dot.adjusted(3, 3, -3, -3));
+        }
+    }
+
+private:
+    int Count() const { return(qMin<int>(controller ? (int)controller->GetLEDCount() : 0, 240)); }
+
+    static const int DOT = 14;
+    static const int GAP = 6;
+    RGBController*  controller;
+    QTimer          timer;
+};
+
+/*---------------------------------------------------------*\
 | Cards                                                     |
 \*---------------------------------------------------------*/
 QWidget* TrapShackDeviceView::BuildEffectCard()
@@ -150,7 +224,7 @@ QWidget* TrapShackDeviceView::BuildEffectCard()
     layout->setContentsMargins(22, 20, 22, 22);
     layout->setSpacing(14);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Effect", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Effect", card));
 
     QWidget*             chips_host = new QWidget(card);
     TrapShackFlowLayout* chips      = new TrapShackFlowLayout(chips_host, 8, 8);
@@ -207,6 +281,17 @@ QWidget* TrapShackDeviceView::BuildEffectCard()
 
     layout->addWidget(brightness_row);
     layout->addWidget(speed_row);
+
+    /*-----------------------------------------------------*\
+    | What the device is showing right now                  |
+    \*-----------------------------------------------------*/
+    if(controller->GetLEDCount() > 0)
+    {
+        layout->addSpacing(2);
+        layout->addWidget(TrapShackUi::MakeLabel(QString("Live LEDs  ·  %1").arg(controller->GetLEDCount()), "Hint", card));
+        layout->addWidget(new LedPreview(controller, card));
+    }
+
     layout->addStretch(1);
 
     /*-----------------------------------------------------*\
@@ -244,7 +329,7 @@ QWidget* TrapShackDeviceView::BuildColorCard()
     layout->setContentsMargins(22, 20, 22, 22);
     layout->setSpacing(14);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Colour", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Colour", card));
 
     picker = new TrapShackColorPicker(card);
     picker->setColor(color);
@@ -289,7 +374,7 @@ QWidget* TrapShackDeviceView::BuildZonesCard()
 
     unsigned int zone_count = controller->GetZoneCount();
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel(QString("Parts of this device  ·  %1").arg(zone_count), card));
+    layout->addWidget(TrapShackUi::MakeCardHeading(QString("Parts of this device  ·  %1").arg(zone_count), card));
 
     if(zone_count == 0)
     {

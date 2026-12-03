@@ -132,7 +132,7 @@ QWidget* TrapShackSettingsPage::BuildConflictsCard()
     layout->setContentsMargins(24, 22, 24, 16);
     layout->setSpacing(0);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Other RGB apps", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Other RGB apps", card));
     layout->addSpacing(4);
 
     QLabel* intro = TrapShackUi::MakeLabel("Apps that can change the same lights as TrapShack RGB. If one is needed for something else "
@@ -290,7 +290,7 @@ QWidget* TrapShackSettingsPage::BuildEffectsCard()
     layout->setContentsMargins(24, 22, 24, 16);
     layout->setSpacing(0);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Effects", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Effects", card));
     layout->addSpacing(4);
 
     sync_toggle = new TrapShackToggle();
@@ -334,7 +334,7 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
     layout->setContentsMargins(24, 22, 24, 22);
     layout->setSpacing(6);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Appearance", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Appearance", card));
 
     layout->addWidget(MakeSettingRow("Accent colour",
         "Colours the whole app. Black and red is the TrapShack default.", nullptr));
@@ -427,7 +427,7 @@ QWidget* TrapShackSettingsPage::BuildStartupCard()
     layout->setContentsMargins(24, 22, 24, 16);
     layout->setSpacing(0);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Startup & background", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Startup & background", card));
     layout->addSpacing(4);
 
     /*-----------------------------------------------------*\
@@ -680,7 +680,7 @@ QWidget* TrapShackSettingsPage::BuildDevicesCard()
     layout->setContentsMargins(24, 22, 24, 16);
     layout->setSpacing(0);
 
-    layout->addWidget(TrapShackUi::MakeSectionLabel("Devices & advanced", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Devices & advanced", card));
     layout->addSpacing(4);
 
     auto make_button = [this](const QString& text, std::function<void()> action)

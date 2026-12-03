@@ -1450,6 +1450,16 @@ QWidget* TrapShackWindow::BuildHealthBanner()
         health_banner->hide();
     });
 
+    /*-----------------------------------------------------*\
+    | A small amber "!" so the banner reads as a heads-up   |
+    \*-----------------------------------------------------*/
+    QLabel* mark = new QLabel("!", frame);
+    mark->setObjectName("HealthMark");
+    mark->setFixedSize(24, 24);
+    mark->setAlignment(Qt::AlignCenter);
+
+    row->addWidget(mark, 0, Qt::AlignVCenter);
+    row->addSpacing(4);
     row->addWidget(health_text, 1);
     row->addWidget(health_second, 0, Qt::AlignVCenter);
     row->addWidget(health_action, 0, Qt::AlignVCenter);
