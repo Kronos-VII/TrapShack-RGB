@@ -37,6 +37,7 @@ class TrapShackEffectTile;
 class TrapShackSwatch;
 class TrapShackFlowLayout;
 class TrapShackGlowPreview;
+class QHBoxLayout;
 
 class TrapShackLightingPage : public QWidget
 {
@@ -159,6 +160,9 @@ private:
     QLineEdit*                  hex_edit            = nullptr;
     TrapShackSwatch*            current_swatch      = nullptr;
     QVector<TrapShackSwatch*>   swatches;
+    QWidget*                    recent_host         = nullptr;
+    QHBoxLayout*                recent_layout       = nullptr;
+    void                        RefreshRecent();
     struct EffectGroup
     {
         QWidget*                        container   = nullptr;

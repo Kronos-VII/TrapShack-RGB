@@ -143,7 +143,7 @@ QWidget* TrapShackDevicesPage::BuildListView()
     | Notice (only shown when something needs attention)    |
     \*-----------------------------------------------------*/
     notice = new QFrame(page);
-    notice->setObjectName("Banner");
+    notice->setObjectName("HealthBanner");
     notice_layout = new QVBoxLayout(notice);
     notice_layout->setContentsMargins(16, 10, 16, 10);
     notice_layout->setSpacing(0);
@@ -862,6 +862,12 @@ void TrapShackDevicesPage::UpdateNotice()
             QHBoxLayout* row_layout = new QHBoxLayout(row);
             row_layout->setContentsMargins(0, 6, 0, 6);
             row_layout->setSpacing(16);
+
+            QLabel* mark = new QLabel("!", row);
+            mark->setObjectName("HealthMark");
+            mark->setFixedSize(24, 24);
+            mark->setAlignment(Qt::AlignCenter);
+            row_layout->addWidget(mark, 0, Qt::AlignVCenter);
 
             QLabel* text = TrapShackUi::MakeLabel(notices[i].text, "CardText", row);
             text->setWordWrap(true);

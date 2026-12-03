@@ -22,6 +22,7 @@
 #include <QResizeEvent>
 #include <QFontMetrics>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -361,6 +362,17 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     hex_row->addStretch(1);
     side->addSpacing(4);
     side->addLayout(hex_row);
+
+    /*-----------------------------------------------------*\
+    | Recent: your own colours from before, one click away  |
+    \*-----------------------------------------------------*/
+    recent_host   = new QWidget(card);
+    recent_layout = new QHBoxLayout(recent_host);
+    recent_layout->setContentsMargins(0, 6, 0, 0);
+    recent_layout->setSpacing(12);
+    side->addWidget(recent_host);
+    RefreshRecent();
+
     side->addStretch(1);
 
     /*-----------------------------------------------------*\
@@ -1297,9 +1309,70 @@ void TrapShackLightingPage::LoadState()
     }
 }
 
+void TrapShackLightingPage::RefreshRecent()
+{
+    if(recent_layout == nullptr)
+    {
+        return;
+    }
+
+    while(QLayoutItem* item = recent_layout->takeAt(0))
+    {
+        if(item->widget() != nullptr) item->widget()->deleteLater();
+        delete item;
+    }
+
+    QStringList recent = TrapShackTheme::Settings()->value("lighting/recent").toStringList();
+
+    recent_layout->addWidget(TrapShackUi::MakeLabel("Recent", "Hint", recent_host));
+    recent_layout->addSpacing(4);
+
+    for(const QString& name : recent)
+    {
+        QColor color(name);
+        if(!color.isValid()) continue;
+
+        TrapShackSwatch* swatch = new TrapShackSwatch(color, color.name().toUpper(), 26, recent_host);
+        connect(swatch, &QAbstractButton::clicked, this, &TrapShackLightingPage::onSwatchClicked);
+        recent_layout->addWidget(swatch);
+    }
+
+    recent_layout->addStretch(1);
+    recent_host->setVisible(!recent.isEmpty());
+}
+
 void TrapShackLightingPage::SaveState()
 {
     QSettings*  settings = TrapShackTheme::Settings();
+
+    /*-----------------------------------------------------*\
+    | Remember colours that aren't quick picks (newest      |
+    | first, eight at most)                                 |
+    \*-----------------------------------------------------*/
+    {
+        QColor  color     = ToQColor(state.color);
+        bool    is_quick  = false;
+
+        for(const QuickPick& pick : quick_picks)
+        {
+            if(pick.color.rgb() == color.rgb()) { is_quick = true; break; }
+        }
+
+        QStringList recent = settings->value("lighting/recent").toStringList();
+        QString     name   = color.name().toUpper();
+
+        /* Not mid-drag on the picker: only colours you settle on */
+        bool dragging = QGuiApplication::mouseButtons() != Qt::NoButton;
+
+        if(!is_quick && !dragging && (recent.isEmpty() || recent.first() != name))
+        {
+            recent.removeAll(name);
+            recent.prepend(name);
+            while(recent.size() > 8) recent.removeLast();
+            settings->setValue("lighting/recent", recent);
+            RefreshRecent();
+        }
+    }
     QStringList excluded;
 
     for(const QString& key : excluded_devices)
