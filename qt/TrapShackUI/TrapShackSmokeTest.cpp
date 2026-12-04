@@ -354,6 +354,10 @@ void TrapShackSmokeTest::Finish(int code)
         {
             out << line << "\n";
         }
+        for(const QString& line : window->InterfaceWarnings())
+        {
+            if(!interface_warnings.contains(line)) interface_warnings.append(line);
+        }
         out << "INTERFACE WARNINGS " << interface_warnings.size() << "\n";
         for(const QString& line : interface_warnings)
         {

@@ -23,6 +23,7 @@ cat > "$CFG/TrapShackRGB.json" <<'EOF'
 EOF
 
 export QT_QPA_PLATFORM=offscreen
+export QT_QUICK_BACKEND=software
 export TRAPSHACK_SMOKE_TEST="$(cd "$OUT" && pwd)"
 
 timeout 300 "$APP" --config "$CFG" --noautoconnect > "$OUT/app-log.txt" 2>&1

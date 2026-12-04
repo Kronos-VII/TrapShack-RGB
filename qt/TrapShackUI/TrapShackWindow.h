@@ -84,6 +84,7 @@ public:
     \*-----------------------------------------------------*/
     bool                            ModernUi() const    { return(quick != nullptr); }
     QString                         ModernUiErrors() const { return(modern_errors); }
+    QStringList                     InterfaceWarnings() const { return(interface_warnings); }
     class TrapShackBridge*          Bridge() const         { return(bridge); }
     void                            ShowClassicPage(const QString& page);   /* "" hides it */
     void                            SetClassicArea(const QRectF& area);
@@ -284,6 +285,7 @@ private:
     class TrapShackBridge*          bridge              = nullptr;
     QWidget*                        classic_shell       = nullptr;
     QString                         modern_errors;
+    QStringList                     interface_warnings;
     QWidget*                        panel               = nullptr;
     std::function<void()>           panel_closed;
     QString                         panel_return;

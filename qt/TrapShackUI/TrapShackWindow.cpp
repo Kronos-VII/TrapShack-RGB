@@ -7,6 +7,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWindow.h"
+#include <QQmlEngine>
 #include <QFile>
 #include <QWindow>
 #include <QtGui/qpa/qplatformwindow_p.h>
@@ -506,6 +507,21 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     view->setResizeMode(QQuickWidget::SizeRootObjectToView);
     view->setClearColor(QColor(0x08, 0x08, 0x0B));
     view->rootContext()->setContextProperty("app", bridge);
+
+    /* Interface warnings (bad bindings and the like) go to the log, and the
+       CI run lists them so they get fixed */
+    connect(view->engine(), &QQmlEngine::warnings, this, [this](const QList<QQmlError>& list)
+    {
+        for(const QQmlError& error : list)
+        {
+            QString text = error.toString();
+            LOG_WARNING("[TrapShack] Interface: %s", text.toStdString().c_str());
+            if(!interface_warnings.contains(text) && interface_warnings.size() < 60)
+            {
+                interface_warnings.append(text);
+            }
+        }
+    });
     view->setSource(QUrl("qrc:/qml/Main.qml"));
 
     if(view->status() != QQuickWidget::Ready)
