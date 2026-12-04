@@ -110,10 +110,18 @@ jobs:
           $env:QT_QUICK_BACKEND = "software"
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR "Fonts"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins\platforms"
+          # Run like a PC without Qt installed: only what we ship may be used
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch '\\Qt\\') }) -join ';'
+          Remove-Item Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
           $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--config", "`"$cfg`"", "--noautoconnect") -PassThru
           if (-not $p.WaitForExit(300000)) { $p.Kill() }
-          Get-Content (Join-Path $out "report.txt") -ErrorAction SilentlyContinue
+          if (-not (Test-Path (Join-Path $out "report.txt"))) {
+            throw ("The packaged app didn't start (exit code 0x{0:X}). Something it needs isn't being shipped." -f $p.ExitCode)
+          }
+          Get-Content (Join-Path $out "report.txt")
 
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
