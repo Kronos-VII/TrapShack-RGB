@@ -944,6 +944,6 @@ void TrapShackAmbient::paintEvent(QPaintEvent*)
     };
 
     /* One big wash from the top right, a smaller one low on the left */
-    glow(QPointF(area.width() * 0.88, -area.height() * 0.12), span * 0.78, 64);
-    glow(QPointF(area.width() * 0.10,  area.height() * 1.08), span * 0.55, 34);
+    glow(QPointF(area.width() * 0.88, -area.height() * 0.12), span * 0.80, 86);
+    glow(QPointF(area.width() * 0.10,  area.height() * 1.08), span * 0.58, 46);
 }
