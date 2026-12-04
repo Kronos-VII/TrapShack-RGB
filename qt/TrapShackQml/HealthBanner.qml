@@ -1,33 +1,31 @@
 import QtQuick
 import QtQuick.Layouts
 
-Rectangle {
-    implicitHeight: 58
+Card {
+    implicitHeight: 54
     radius: 16
-    color: Qt.rgba(0.96, 0.62, 0.04, 0.10)
-    border.color: Qt.rgba(0.96, 0.62, 0.04, 0.35)
 
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 16; anchors.rightMargin: 10
         spacing: 12
         Rectangle {
-            width: 32; height: 32; radius: 10
-            color: Qt.rgba(0.96, 0.62, 0.04, 0.18)
-            Icon { anchors.centerIn: parent; path: icons.alert; size: 18; color: "#F59E0B" }
+            width: 28; height: 28; radius: 9
+            color: Qt.rgba(0.98, 0.75, 0.14, 0.12)
+            Icon { anchors.centerIn: parent; path: icons.alert; size: 15; stroke: 2; color: "#FBBF24" }
         }
         Text {
             Layout.fillWidth: true
             text: app.healthText
             elide: Text.ElideRight
-            color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
+            color: theme.text; font.family: theme.body; font.pixelSize: 13.5; font.weight: Font.Medium
         }
-        Btn { visible: app.healthSecond !== ""; text: app.healthSecond; variant: "ghost"; implicitHeight: 36; onClicked: app.healthRunSecond() }
-        Btn { visible: app.healthAction !== ""; text: app.healthAction; variant: "primary"; implicitHeight: 36; onClicked: app.healthRun() }
+        Btn { visible: app.healthSecond !== ""; text: app.healthSecond; variant: "ghost"; implicitHeight: 34; onClicked: app.healthRunSecond() }
+        Btn { visible: app.healthAction !== ""; text: app.healthAction; variant: "secondary"; implicitHeight: 34; onClicked: app.healthRun() }
         Rectangle {
-            width: 32; height: 32; radius: 10
-            color: closeMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
-            Text { anchors.centerIn: parent; text: "✕"; color: theme.text2; font.pixelSize: 13 }
+            width: 30; height: 30; radius: 9
+            color: closeMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+            Icon { anchors.centerIn: parent; path: "M7 7l10 10M17 7L7 17"; size: 14; stroke: 2; color: theme.text2 }
             MouseArea { id: closeMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.healthDismiss() }
         }
     }

@@ -115,8 +115,17 @@ public:
     void                        Power()                 { TogglePower(); }
     void                        SetSpeed(int value);
 
+    /*-----------------------------------------------------*\
+    | For the new Colour page                               |
+    \*-----------------------------------------------------*/
+    void                        PickColorLive(const QColor& color)  { onWheelColorChanged(color); }
+    QStringList                 RecentColors() const;
+    bool                        DeviceIncluded(const QString& key) const { return(!excluded_devices.contains(key)); }
+    void                        SetDeviceIncluded(const QString& key, bool included);
+
 signals:
     void                        LookChanged();
+    void                        TargetsChanged();
 
 public:
 

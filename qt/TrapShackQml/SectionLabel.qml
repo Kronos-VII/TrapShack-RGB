@@ -3,11 +3,11 @@ import QtQuick.Layouts
 
 Text {
     Layout.leftMargin: 12
-    Layout.topMargin: 16
+    Layout.topMargin: 18
     Layout.bottomMargin: 6
     color: theme.muted
     font.family: theme.body
-    font.pixelSize: 11
+    font.pixelSize: 10
     font.weight: Font.DemiBold
-    font.letterSpacing: 1.6
+    font.letterSpacing: 1.8
 }

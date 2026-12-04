@@ -268,6 +268,23 @@ void TrapShackLightingPage::SetBrightness(int value)
     }
 }
 
+QStringList TrapShackLightingPage::RecentColors() const
+{
+    return(TrapShackTheme::Settings()->value("lighting/recent").toStringList());
+}
+
+void TrapShackLightingPage::SetDeviceIncluded(const QString& key, bool included)
+{
+    for(QPushButton* chip : chips_container->findChildren<QPushButton*>())
+    {
+        if(chip->property("device_key").toString() == key)
+        {
+            chip->setChecked(included);
+            return;
+        }
+    }
+}
+
 void TrapShackLightingPage::SetSpeed(int value)
 {
     if(speed_slider != nullptr && speed_slider->value() != value)
@@ -673,6 +690,7 @@ void TrapShackLightingPage::RebuildDeviceChips()
         chip->setText(metrics.elidedText(name, Qt::ElideRight, 320));
         chip->setToolTip(QString("%1\n%2").arg(name, QString::fromStdString(controller->GetVendor())));
         chip->setCheckable(true);
+        chip->setProperty("device_key", key);
         chip->setChecked(!excluded_devices.contains(key));
         chip->setCursor(Qt::PointingHandCursor);
         TrapShackUi::SetVariant(chip, "chip");
@@ -696,6 +714,7 @@ void TrapShackLightingPage::RebuildDeviceChips()
             SaveState();
             UpdateSupportNotes();
             PushSyncConfig(true);
+            emit TargetsChanged();
 
             /*---------------------------------------------*\
             | A device added back gets the current look     |
@@ -1408,6 +1427,7 @@ void TrapShackLightingPage::SaveState()
             while(recent.size() > 8) recent.removeLast();
             settings->setValue("lighting/recent", recent);
             RefreshRecent();
+            emit LookChanged();
         }
     }
     QStringList excluded;

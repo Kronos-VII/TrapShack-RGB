@@ -44,6 +44,16 @@ TrapShackTheme::TrapShackTheme() : QObject(nullptr)
     display_family = families.contains("Segoe UI Variable Display") ? QString("Segoe UI Variable Display") : UiFontFamily();
 
     /*-----------------------------------------------------*\
+    | The app's own faces (bundled): Inter for text, Outfit |
+    | for titles. The same ones the new interface uses      |
+    \*-----------------------------------------------------*/
+    if(QCoreApplication::instance() != nullptr)
+    {
+        if(QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf") >= 0)  ui_family = "Inter";
+        if(QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf") >= 0) display_family = "Outfit";
+    }
+
+    /*-----------------------------------------------------*\
     | Load the saved accent                                 |
     \*-----------------------------------------------------*/
     QColor saved(Settings()->value("appearance/accent", DefaultAccent().name()).toString());
@@ -146,6 +156,11 @@ void TrapShackTheme::SetAccent(const QColor& color)
 \*---------------------------------------------------------*/
 QString TrapShackTheme::UiFontFamily()
 {
+    if(theme_instance != nullptr && !theme_instance->ui_family.isEmpty())
+    {
+        return(theme_instance->ui_family);
+    }
+
 #ifdef _WIN32
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
     QStringList families = QFontDatabase::families();
@@ -353,7 +368,7 @@ QLabel#PairIcon {
 
 QLabel#PageTitle {
     font-family: "{DISPLAY}";
-    font-size: 30px;
+    font-size: 32px;
     font-weight: 700;
     color: {TEXT};
 }
@@ -397,9 +412,9 @@ QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
 QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
 
 QFrame#Card {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(24, 24, 31, 0.78), stop:1 rgba(15, 15, 20, 0.78));
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.032);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    border-radius: 20px;
 }
 
 QWidget#PageColumn {

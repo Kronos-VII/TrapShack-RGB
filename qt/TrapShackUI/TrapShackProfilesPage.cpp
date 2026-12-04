@@ -256,6 +256,42 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
     RebuildList();
 }
 
+QVariantList TrapShackProfilesPage::QuickLooks()
+{
+    QVariantList list;
+
+    for(const QuickLook& quick : QUICK_LOOKS)
+    {
+        QVariantMap item;
+        item["name"]       = QString(quick.name);
+        item["effect"]     = quick.effect;
+        item["color"]      = quick.color;
+        item["brightness"] = quick.brightness;
+        item["speed"]      = quick.speed;
+        list.append(item);
+    }
+
+    return(list);
+}
+
+void TrapShackProfilesPage::ApplyQuickLook(int index)
+{
+    if(index < 0 || index >= (int)(sizeof(QUICK_LOOKS) / sizeof(QUICK_LOOKS[0])))
+    {
+        return;
+    }
+
+    const QuickLook& quick = QUICK_LOOKS[index];
+
+    QVariantMap look;
+    look["effect"]      = QString::fromStdString(TrapShackLighting::Effect(quick.effect).key);
+    look["color"]       = quick.color.name();
+    look["brightness"]  = quick.brightness;
+    look["speed"]       = quick.speed;
+
+    window->LightingPage()->ApplyLook(look);
+}
+
 QWidget* TrapShackProfilesPage::BuildRow(const QString& name, bool active, bool at_startup)
 {
     QWidget*        row     = new QWidget(list_host);

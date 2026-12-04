@@ -10,6 +10,7 @@
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
 #include "TrapShackDevicesPage.h"
+#include "TrapShackProfilesPage.h"
 #include "TrapShackLighting.h"
 #include "TrapShackNames.h"
 #include "TrapShackTheme.h"
@@ -28,6 +29,10 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::DevicesChanged,    this, &TrapShackBridge::devicesChanged);
     connect(window,                 &TrapShackWindow::ServiceStateChanged, this, &TrapShackBridge::statusChanged);
     connect(window,                 &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::statusChanged);
+    connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, &TrapShackBridge::targetsChanged);
+    connect(window,                 &TrapShackWindow::DevicesChanged,    this, &TrapShackBridge::targetsChanged);
+    connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::profilesChanged);
+    connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::lookChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, &TrapShackBridge::fansChanged);
 }
 
@@ -265,6 +270,58 @@ void TrapShackBridge::SetHealth(const QString& text, const QString& action, cons
 void TrapShackBridge::applyColor(const QColor& color)   { window->LightingPage()->ApplyQuickColor(color); }
 void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()->ApplyEffectId(effect); }
 void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
+void TrapShackBridge::pickColor(const QColor& color)    { window->LightingPage()->PickColorLive(color); }
+void TrapShackBridge::setTarget(const QString& key, bool included) { window->LightingPage()->SetDeviceIncluded(key, included); }
+QStringList TrapShackBridge::RecentColors() const       { return(window->LightingPage()->RecentColors()); }
+
+QVariantList TrapShackBridge::Targets() const
+{
+    QVariantList list;
+
+    for(RGBController* controller : window->Controllers())
+    {
+        QString key = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+
+        QVariantMap item;
+        item["key"]      = key;
+        item["name"]     = TrapShackNames::Name(controller);
+        item["kind"]     = DeviceKind(controller->GetDeviceType());
+        item["included"] = window->LightingPage()->DeviceIncluded(key);
+        list.append(item);
+    }
+
+    return(list);
+}
+
+QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
+void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); }
+void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); }
+void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); }
+
+QString TrapShackBridge::saveProfile(const QString& name)
+{
+    QString error;
+    return(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error) ? QString() : (error.isEmpty() ? QString("Couldn't save that look") : error));
+}
+
+QVariantList TrapShackBridge::Profiles() const
+{
+    QVariantList list;
+    std::string  active  = window->ActiveProfile();
+    std::string  startup = window->StartupProfile();
+
+    for(const std::string& name : window->UserProfiles())
+    {
+        QVariantMap item;
+        item["name"]    = QString::fromStdString(name);
+        item["active"]  = (name == active);
+        item["startup"] = (name == startup);
+        list.append(item);
+    }
+
+    return(list);
+}
+
 void TrapShackBridge::setSpeed(int value)               { window->LightingPage()->SetSpeed(value); }
 void TrapShackBridge::power()                           { window->LightingPage()->Power(); }
 void TrapShackBridge::openPage(const QString& page)     { window->ShowClassicPage(page); }

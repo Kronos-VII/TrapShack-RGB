@@ -3,6 +3,9 @@
         <file>AccentSlider.qml</file>
         <file>Btn.qml</file>
         <file>Card.qml</file>
+        <file>Chip.qml</file>
+        <file>ColorDot.qml</file>
+        <file>ColourPage.qml</file>
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
@@ -11,6 +14,7 @@
         <file>HealthBanner.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
+        <file>LooksPage.qml</file>
         <file>Main.qml</file>
         <file>NavItem.qml</file>
         <file>NowPlaying.qml</file>
@@ -19,6 +23,7 @@
         <file>Ring.qml</file>
         <file>SectionLabel.qml</file>
         <file>Segmented.qml</file>
+        <file>Sidebar.qml</file>
         <file>SpinningFan.qml</file>
         <file>StatTile.qml</file>
         <file>Toggle.qml</file>

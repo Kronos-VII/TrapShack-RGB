@@ -147,6 +147,7 @@ public:
 
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
     TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }
+    TrapShackProfilesPage*          ProfilesPage() { return(profiles_page); }
     TrapShackFansPage*              FansPage()     { return(fans_page); }
 
     void                            RescanDevices();

@@ -38,6 +38,10 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString lookDetail  READ LookDetail  NOTIFY lookChanged)
     Q_PROPERTY(QVariantList effects     READ Effects     CONSTANT)
     Q_PROPERTY(QVariantList quickColors READ QuickColors CONSTANT)
+    Q_PROPERTY(QStringList  recentColors READ RecentColors NOTIFY lookChanged)
+    Q_PROPERTY(QVariantList targets      READ Targets      NOTIFY targetsChanged)
+    Q_PROPERTY(QVariantList quickLooks   READ QuickLooks   CONSTANT)
+    Q_PROPERTY(QVariantList profiles     READ Profiles     NOTIFY profilesChanged)
 
     /* Devices */
     Q_PROPERTY(QVariantList devices READ Devices NOTIFY devicesChanged)
@@ -81,6 +85,10 @@ public:
     QString         LookDetail() const;
     QVariantList    Effects() const;
     QVariantList    QuickColors() const;
+    QStringList     RecentColors() const;
+    QVariantList    Targets() const;
+    QVariantList    QuickLooks() const;
+    QVariantList    Profiles() const;
 
     QVariantList    Devices() const;
     int             DeviceCount() const;
@@ -117,6 +125,13 @@ public:
     Q_INVOKABLE void    applyEffect(int effect);
     Q_INVOKABLE void    setBrightness(int value);
     Q_INVOKABLE void    setSpeed(int value);
+    Q_INVOKABLE void    pickColor(const QColor& color);
+    Q_INVOKABLE void    applyQuickLook(int index);
+    Q_INVOKABLE void    applyProfile(const QString& name);
+    Q_INVOKABLE QString saveProfile(const QString& name);     /* "" when saved, else why not */
+    Q_INVOKABLE void    deleteProfile(const QString& name);
+    Q_INVOKABLE void    setTarget(const QString& key, bool included);
+    Q_INVOKABLE QColor  hsv(qreal h, qreal s, qreal v) const { return(QColor::fromHsvF(qBound(0.0, h, 1.0) >= 1.0 ? 0.0 : qBound(0.0, h, 1.0), qBound(0.0, s, 1.0), qBound(0.0, v, 1.0))); }
     Q_INVOKABLE void    power();
     Q_INVOKABLE void    openPage(const QString& page);
     Q_INVOKABLE void    openDevice(int index);
@@ -140,6 +155,8 @@ signals:
     void            statusChanged();
     void            healthChanged();
     void            pageRequested(QString page);
+    void            targetsChanged();
+    void            profilesChanged();
 
 private:
     TrapShackWindow*    window;

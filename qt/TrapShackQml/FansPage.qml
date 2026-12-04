@@ -125,7 +125,7 @@ Page {
             Card {
                 id: fanCard
                 readonly property bool gpuDriver: modelData.gpu && modelData.cardAuto
-                readonly property color fanColor: modelData.gpu ? "#22C55E" : (modelData.pump ? "#06B6D4" : theme.accent)
+                readonly property color fanColor: modelData.gpu ? "#22C55E" : (modelData.pump ? "#22D3EE" : theme.soft)
                 readonly property real pct: modelData.percent
                 Layout.fillWidth: true
                 implicitHeight: 168

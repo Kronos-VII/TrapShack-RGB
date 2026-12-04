@@ -87,4 +87,5 @@ private:
 
     QColor                  accent;
     QString                 display_family;
+    QString                 ui_family;
 };

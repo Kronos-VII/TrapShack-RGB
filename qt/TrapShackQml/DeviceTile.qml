@@ -7,9 +7,9 @@ Rectangle {
     property var device
     property bool compact: false
     implicitHeight: compact ? 76 : 96
-    radius: 16
+    radius: 18
     color: mouse.containsMouse ? theme.cardHi : theme.card
-    border.color: mouse.containsMouse ? theme.tint(0.45) : theme.line
+    border.color: mouse.containsMouse ? theme.lineHi : theme.line
     Behavior on border.color { ColorAnimation { duration: 140 } }
     Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -22,11 +22,11 @@ Rectangle {
             Layout.preferredHeight: Layout.preferredWidth
             radius: 14
             gradient: Gradient {
-                GradientStop { position: 0; color: theme.tint(0.30) }
-                GradientStop { position: 1; color: theme.tint(0.10) }
+                GradientStop { position: 0; color: theme.tint(0.17) }
+                GradientStop { position: 1; color: theme.tint(0.05) }
             }
-            border.color: theme.tint(0.40)
-            Icon { anchors.centerIn: parent; path: icons.device(tile.device.kind); size: tile.compact ? 22 : 28; stroke: 1.7; color: Qt.lighter(theme.accent, 1.35) }
+            border.color: theme.tint(0.22)
+            Icon { anchors.centerIn: parent; path: icons.device(tile.device.kind); size: tile.compact ? 22 : 28; stroke: 1.7; color: Qt.lighter(theme.soft, 1.25) }
         }
         ColumnLayout {
             Layout.fillWidth: true

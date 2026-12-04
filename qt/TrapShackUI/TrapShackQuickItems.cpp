@@ -12,6 +12,8 @@
 #include <QFontDatabase>
 #include <cmath>
 #include <QPainter>
+#include <QPixmap>
+#include <QImage>
 #include <QPainterPath>
 #include <QRadialGradient>
 #include <QtQml>
@@ -55,28 +57,67 @@ void TrapShackAmbientItem::SetGlow(const QColor& color)
     emit GlowChanged();
 }
 
+/*---------------------------------------------------------*\
+| A fine grain tile: breaks up gradient banding so the      |
+| backdrop looks smooth on every screen                     |
+\*---------------------------------------------------------*/
+static const QImage& GrainTile()
+{
+    static QImage tile;
+
+    if(tile.isNull())
+    {
+        tile = QImage(160, 160, QImage::Format_ARGB32_Premultiplied);
+        quint32 seed = 0x9E3779B9u;
+
+        for(int y = 0; y < tile.height(); y++)
+        {
+            QRgb* line = reinterpret_cast<QRgb*>(tile.scanLine(y));
+            for(int x = 0; x < tile.width(); x++)
+            {
+                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+                int a = (int)(seed % 7);                 /* 0..6 of 255 */
+                int v = (seed >> 8) & 1 ? 255 : 0;
+                line[x] = qPremultiply(qRgba(v, v, v, a));
+            }
+        }
+    }
+
+    return(tile);
+}
+
 void TrapShackAmbientItem::paint(QPainter* painter)
 {
     QRectF area(0, 0, width(), height());
     qreal  span = qMax(area.width(), area.height());
 
-    painter->fillRect(area, QColor(0x05, 0x05, 0x07));
+    painter->fillRect(area, QColor(0x08, 0x08, 0x0B));
 
-    auto glow = [&](QPointF centre, qreal radius, int alpha)
+    /*-----------------------------------------------------*\
+    | The lighting colour, softened toward grey so it reads |
+    | as a tint rather than a wash                          |
+    \*-----------------------------------------------------*/
+    QColor tint = current;
+    tint.setRgbF(tint.redF() * 0.75 + 0.06, tint.greenF() * 0.75 + 0.06, tint.blueF() * 0.75 + 0.06, tint.alphaF());
+
+    auto glow = [&](QColor colour, QPointF centre, qreal radius, int alpha)
     {
-        QColor inner = current; inner.setAlpha(qBound(0, (int)(alpha * current.alphaF()), 255));
-        QColor mid   = current; mid.setAlpha(qBound(0, (int)(alpha * 0.32 * current.alphaF()), 255));
-        QColor outer = current; outer.setAlpha(0);
+        QColor inner = colour; inner.setAlpha(qBound(0, (int)(alpha * colour.alphaF()), 255));
+        QColor mid   = colour; mid.setAlpha(qBound(0, (int)(alpha * 0.35 * colour.alphaF()), 255));
+        QColor outer = colour; outer.setAlpha(0);
 
         QRadialGradient gradient(centre, radius);
         gradient.setColorAt(0.0, inner);
-        gradient.setColorAt(0.5, mid);
+        gradient.setColorAt(0.45, mid);
         gradient.setColorAt(1.0, outer);
         painter->fillRect(area, gradient);
     };
 
-    glow(QPointF(area.width() * 0.90, -area.height() * 0.10), span * 0.72, 96);
-    glow(QPointF(area.width() * 0.08,  area.height() * 1.10), span * 0.52, 44);
+    glow(tint,                       QPointF(area.width() * 0.82, -area.height() * 0.18), span * 0.62, 34);
+    glow(tint,                       QPointF(area.width() * 0.10,  area.height() * 1.15), span * 0.45, 14);
+    glow(QColor(255, 255, 255, 255), QPointF(area.width() * 0.45, -area.height() * 0.35), span * 0.55, 6);
+
+    painter->fillRect(area, QBrush(GrainTile()));   /* QImage brush: safe on the render thread */
 }
 
 /*---------------------------------------------------------*\

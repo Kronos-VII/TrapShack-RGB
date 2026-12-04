@@ -17,7 +17,7 @@ Item {
         anchors.fill: parent
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: Qt.rgba(1, 1, 1, 0.08); strokeWidth: ring.thickness; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+            strokeColor: Qt.rgba(1, 1, 1, 0.06); strokeWidth: ring.thickness; fillColor: "transparent"; capStyle: ShapePath.RoundCap
             PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: ring.width / 2 - ring.thickness; radiusY: radiusX; startAngle: 135; sweepAngle: 270 }
         }
         ShapePath {

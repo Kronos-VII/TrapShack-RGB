@@ -12,76 +12,90 @@ Page {
     /* Hero: what's playing right now */
     Card {
         Layout.fillWidth: true
-        implicitHeight: 236
-        clip: true
-        EffectPreview {
-            anchors.fill: parent; anchors.margins: 1
-            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness * 0.55 : 0
-            speed: app.speed; radius: 20; animate: true
-            opacity: 0.55
-        }
-        Rectangle {
-            anchors.fill: parent; radius: 20
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0;  color: Qt.rgba(0.03, 0.03, 0.045, 0.94) }
-                GradientStop { position: 0.55; color: Qt.rgba(0.03, 0.03, 0.045, 0.70) }
-                GradientStop { position: 1.0;  color: Qt.rgba(0.03, 0.03, 0.045, 0.15) }
-            }
-        }
+        implicitHeight: 212
+
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 28
-            spacing: 32
+            anchors.margins: 18
+            spacing: 26
+
+            /* The look itself, framed like a light panel */
+            Rectangle {
+                Layout.preferredWidth: 300
+                Layout.fillHeight: true
+                radius: 16
+                color: "#000000"
+                border.color: theme.line
+                EffectPreview {
+                    anchors.fill: parent; anchors.margins: 1
+                    effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
+                    speed: app.speed; radius: 15; animate: true
+                }
+                Rectangle {
+                    anchors.fill: parent; radius: 16
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.06) }
+                        GradientStop { position: 0.4; color: Qt.rgba(1, 1, 1, 0) }
+                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.35) }
+                    }
+                }
+                Rectangle {
+                    anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 12
+                    implicitWidth: liveRow.implicitWidth + 18; implicitHeight: 24; radius: 12
+                    color: Qt.rgba(0, 0, 0, 0.55)
+                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    RowLayout {
+                        id: liveRow
+                        anchors.centerIn: parent; spacing: 6
+                        Rectangle { width: 6; height: 6; radius: 3; color: app.isOn ? "#4ADE80" : theme.muted }
+                        Text { text: app.isOn ? "LIVE" : "OFF"; color: theme.text; font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.2 }
+                    }
+                }
+            }
+
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 10
-                RowLayout {
-                    spacing: 8
-                    Rectangle { width: 8; height: 8; radius: 4; color: app.isOn ? theme.accent : theme.muted }
-                    Text { text: "NOW PLAYING"; color: theme.accent; font.family: theme.body; font.pixelSize: 12; font.weight: Font.Bold; font.letterSpacing: 1.8 }
-                }
-                Text { text: app.lookTitle; color: theme.text; font.family: theme.display; font.pixelSize: 36; font.weight: Font.Bold; elide: Text.ElideRight; Layout.fillWidth: true }
-                Text { text: app.lookDetail; color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
+                Layout.fillHeight: true
+                spacing: 6
+                Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 10.5; font.weight: Font.Bold; font.letterSpacing: 1.8 }
+                Text { text: app.lookTitle; color: theme.text; font.family: theme.display; font.pixelSize: 32; font.weight: Font.Bold; elide: Text.ElideRight; Layout.fillWidth: true }
+                Text { text: app.lookDetail; color: theme.text2; font.family: theme.body; font.pixelSize: 13.5; elide: Text.ElideRight; Layout.fillWidth: true }
                 Item { Layout.fillHeight: true }
                 RowLayout {
-                    spacing: 10
+                    spacing: 8
                     Btn { text: "Change colour"; icon: icons.colour; variant: "primary"; onClicked: root.go("colour") }
-                    Btn { text: "Browse effects"; icon: icons.effects; onClicked: root.go("effects") }
+                    Btn { text: "Effects"; icon: icons.effects; onClicked: root.go("effects") }
                     Btn { text: app.isOn ? "Turn off" : "Turn on"; icon: icons.power; variant: "ghost"; onClicked: app.power() }
                 }
             }
+
+            Rectangle { Layout.fillHeight: true; width: 1; color: theme.line }
+
             ColumnLayout {
-                Layout.preferredWidth: 300
-                spacing: 18
+                Layout.preferredWidth: 290
+                Layout.fillHeight: true
+                spacing: 14
                 ColumnLayout {
-                    spacing: 6; Layout.fillWidth: true
+                    spacing: 4; Layout.fillWidth: true
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
-                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold } }
+                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; Layout.fillWidth: true }
+                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
                 }
                 ColumnLayout {
-                    spacing: 6; Layout.fillWidth: true
-                    opacity: app.usesSpeed ? 1 : 0.35
+                    spacing: 4; Layout.fillWidth: true
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
-                        Text { text: app.usesSpeed ? app.speed + "%" : "—"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold } }
+                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; Layout.fillWidth: true }
+                        Text { text: app.usesSpeed ? app.speed + "%" : "Not used"; color: app.usesSpeed ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.speed; enabled: app.usesSpeed && app.isOn; onMoved2: (v) => app.setSpeed(v) }
                 }
-                RowLayout {
-                    spacing: 8
+                Item { Layout.fillHeight: true }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 7
                     Repeater {
                         model: app.quickColors
-                        Rectangle {
-                            width: 28; height: 28; radius: 14
-                            color: modelData.color
-                            border.color: Qt.colorEqual(app.color, modelData.color) ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.15)
-                            border.width: Qt.colorEqual(app.color, modelData.color) ? 2.5 : 1
-                            scale: swatchMouse.containsMouse ? 1.12 : 1
-                            Behavior on scale { NumberAnimation { duration: 100 } }
-                            MouseArea { id: swatchMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyColor(modelData.color) }
-                        }
+                        ColorDot { swatch: modelData.color; size: 22 }
                     }
                 }
             }
@@ -144,7 +158,7 @@ Page {
                 implicitHeight: 84
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 12
-                    SpinningFan { size: 56; rpm: modelData.rpm; color: modelData.gpu ? "#22C55E" : theme.accent }
+                    SpinningFan { size: 56; rpm: modelData.rpm; color: modelData.gpu ? "#4ADE80" : theme.soft }
                     ColumnLayout {
                         spacing: 2; Layout.fillWidth: true
                         Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }

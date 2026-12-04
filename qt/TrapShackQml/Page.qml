@@ -7,7 +7,7 @@ Flickable {
     id: flick
     default property alias content: column.data
     contentWidth: width
-    contentHeight: column.implicitHeight + 64
+    contentHeight: column.implicitHeight + 44
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
@@ -17,8 +17,8 @@ Flickable {
     ColumnLayout {
         id: column
         parent: flick.contentItem
-        x: 32; y: 28
-        width: flick.width - 64
+        x: 26; y: 20
+        width: flick.width - 52
         spacing: 22
     }
 }

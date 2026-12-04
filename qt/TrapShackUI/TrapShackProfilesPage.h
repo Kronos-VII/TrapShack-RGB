@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QWidget>
+#include <QVariantList>
 
 class QLabel;
 class QLineEdit;
@@ -21,6 +22,10 @@ class TrapShackProfilesPage : public QWidget
 
 public:
     explicit TrapShackProfilesPage(TrapShackWindow* window);
+
+    /* The one-click looks (name, effect, color, brightness, speed) */
+    static QVariantList QuickLooks();
+    void                ApplyQuickLook(int index);
 
 private slots:
     void                RebuildList();

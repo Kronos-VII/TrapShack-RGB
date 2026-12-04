@@ -488,13 +488,16 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
     }
 
+    /* Crisp text: the system's own font rendering (ClearType on Windows) */
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+
     TrapShackQuick::Register();
 
     bridge = new TrapShackBridge(this);
 
     QQuickWidget* view = new QQuickWidget(host);
     view->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    view->setClearColor(QColor(0x05, 0x05, 0x07));
+    view->setClearColor(QColor(0x08, 0x08, 0x0B));
     view->rootContext()->setContextProperty("app", bridge);
     view->setSource(QUrl("qrc:/qml/Main.qml"));
 
@@ -917,7 +920,7 @@ void TrapShackWindow::NavigateTo(int page)
         static const char* names[PAGE_COUNT] = { "colour", "effects", "devices", "fans", "looks", "settings", "home" };
         QString name = names[page];
 
-        bool classic_page = (name == "colour" || name == "looks" || name == "settings");
+        bool classic_page = (name == "settings");
 
         emit bridge->pageRequested(name);
         ShowClassicPage(classic_page ? name : QString());

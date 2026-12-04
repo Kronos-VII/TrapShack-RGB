@@ -6,11 +6,11 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var classicPages: ["colour", "looks", "settings", "fans-classic", "devices-detail"]
+    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans"]
 
     function go(p) {
         page = p
-        app.openPage(classicPages.indexOf(p) >= 0 ? p : "")
+        app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
         updateClassicArea()
     }
 
@@ -20,22 +20,27 @@ Item {
     }
 
     /*---------------------------------------------------*\
-    | Design tokens                                       |
+    | Design tokens: quiet neutrals, the accent used      |
+    | sparingly for what's active or important            |
     \*---------------------------------------------------*/
     QtObject {
         id: theme
         readonly property color accent:  app.accent
-        readonly property color text:    "#F4F4F8"
-        readonly property color text2:   "#A6A6B4"
-        readonly property color muted:   "#6F6F7D"
-        readonly property color card:    Qt.rgba(0.08, 0.08, 0.105, 0.74)
-        readonly property color cardHi:  Qt.rgba(0.11, 0.11, 0.14, 0.82)
-        readonly property color line:    Qt.rgba(1, 1, 1, 0.075)
-        readonly property color glass:   Qt.rgba(1, 1, 1, 0.05)
+        /* The accent eased toward grey: for large fills */
+        readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
+        readonly property color text:    "#F2F2F5"
+        readonly property color text2:   "#9C9CA8"
+        readonly property color muted:   "#666673"
+        readonly property color card:    Qt.rgba(1, 1, 1, 0.032)
+        readonly property color cardHi:  Qt.rgba(1, 1, 1, 0.055)
+        readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
+        readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
+        readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
+        readonly property color panel:   Qt.rgba(0.055, 0.055, 0.07, 0.86)
         readonly property string display: "Outfit"
         readonly property string body:    "Inter"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
-        function tempColor(t) { return t >= 80 ? "#EF4444" : t >= 65 ? "#F59E0B" : "#22C55E" }
+        function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : "#4ADE80" }
     }
 
     /*---------------------------------------------------*\
@@ -66,6 +71,11 @@ Item {
         readonly property string cooler:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 10C13.1 10 14 10.9 14 12C14 13.1 13.1 14 12 14C10.9 14 10 13.1 10 12C10 10.9 10.9 10 12 10ZM12 6L12 10M18 12L14 12M12 18L12 14M6 12L10 12"
         readonly property string headset:  "M4 15L4 12C4 7.58 7.58 4 12 4C16.42 4 20 7.58 20 12L20 15M4 15L7 15L7 20L4 20ZM17 15L20 15L20 20L17 20Z"
         readonly property string other:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
+        readonly property string save:     "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
+        readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
+        readonly property string check:    "M5 12l5 5 9-10"
+        readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
+        readonly property string bolt:     "M13 3L5 13h6l-1 8 8-10h-6z"
         function device(kind) {
             switch(kind) {
             case "board": return board; case "ram": return ram; case "gpu": return gpu
@@ -80,105 +90,22 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 0
+        anchors.margins: 12
+        spacing: 12
 
-        /*-----------------------------------------------*\
-        | Sidebar                                         |
-        \*-----------------------------------------------*/
-        Rectangle {
+        Sidebar {
             Layout.fillHeight: true
-            Layout.preferredWidth: 252
-            color: Qt.rgba(0.035, 0.035, 0.05, 0.80)
-            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: theme.line }
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 16
-                anchors.topMargin: 24
-                spacing: 2
-
-                RowLayout {
-                    Layout.leftMargin: 8
-                    Layout.bottomMargin: 22
-                    spacing: 12
-                    Rectangle {
-                        width: 40; height: 40; radius: 12
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: theme.accent }
-                            GradientStop { position: 1; color: Qt.lighter(theme.accent, 1.35) }
-                        }
-                        Image { anchors.centerIn: parent; width: 32; height: 32; source: "qrc:/images/logo.png"; smooth: true; mipmap: true }
-                    }
-                    Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
-                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.leftMargin: -6 }
-                }
-
-                NavItem { label: "Home";        icon: icons.home;    page: "home" }
-                SectionLabel { text: "LIGHTING" }
-                NavItem { label: "Effects";     icon: icons.effects; page: "effects" }
-                NavItem { label: "Colour";      icon: icons.colour;  page: "colour" }
-                NavItem { label: "Looks";       icon: icons.looks;   page: "looks" }
-                SectionLabel { text: "HARDWARE" }
-                NavItem { label: "Devices";     icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavItem { label: "Fan Control"; icon: icons.fan;     page: "fans" }
-
-                Item { Layout.fillHeight: true }
-
-                NavItem { label: "Settings";    icon: icons.settings; page: "settings" }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 10
-                    implicitHeight: statusColumn.implicitHeight + 26
-                    radius: 14
-                    color: theme.glass
-                    border.color: theme.line
-                    ColumnLayout {
-                        id: statusColumn
-                        anchors.fill: parent
-                        anchors.margins: 13
-                        spacing: 3
-                        RowLayout {
-                            spacing: 8
-                            Rectangle {
-                                width: 8; height: 8; radius: 4
-                                color: app.serviceOn ? "#22C55E" : "#F59E0B"
-                                SequentialAnimation on opacity {
-                                    loops: Animation.Infinite; running: app.serviceOn
-                                    NumberAnimation { to: 0.45; duration: 1200; easing.type: Easing.InOutSine }
-                                    NumberAnimation { to: 1.0;  duration: 1200; easing.type: Easing.InOutSine }
-                                }
-                            }
-                            Text { text: app.serviceOn ? "Background service on" : "Startup restore is off"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        }
-                        Text {
-                            Layout.fillWidth: true; wrapMode: Text.WordWrap
-                            text: app.serviceOn ? "Lighting and fans run with the app closed" : "Turn it on in Settings"
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 12
-                        }
-                        Text {
-                            visible: app.updateVersion !== ""
-                            text: "Update " + app.updateVersion + " ready"
-                            color: theme.accent; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: app.showUpdate() }
-                        }
-                    }
-                }
-            }
+            Layout.preferredWidth: 244
         }
 
-        /*-----------------------------------------------*\
-        | Content                                         |
-        \*-----------------------------------------------*/
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 0
+            spacing: 10
 
             HealthBanner {
                 Layout.fillWidth: true
-                Layout.leftMargin: 32; Layout.rightMargin: 32; Layout.topMargin: 18
+                Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
                 visible: app.healthText !== ""
             }
 
@@ -186,17 +113,25 @@ Item {
                 id: contentArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                clip: true
                 onWidthChanged: root.updateClassicArea()
                 onHeightChanged: root.updateClassicArea()
                 onYChanged: root.updateClassicArea()
 
                 Loader {
+                    id: pageLoader
                     anchors.fill: parent
-                    active: root.classicPages.indexOf(root.page) < 0
-                    source: root.page === "home"    ? "HomePage.qml"
-                          : root.page === "effects" ? "EffectsPage.qml"
-                          : root.page === "devices" ? "DevicesPage.qml"
-                          : root.page === "fans"    ? "FansPage.qml" : ""
+                    active: root.qmlPages.indexOf(root.page) >= 0
+                    source: active ? (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml") : ""
+                    transform: Translate { id: pageShift }
+                    onLoaded: pageIn.restart()
+                }
+
+                /* Each page eases in */
+                ParallelAnimation {
+                    id: pageIn
+                    NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
                 }
             }
 
@@ -209,12 +144,12 @@ Item {
         function onPageRequested(p) { root.page = p; root.updateClassicArea() }
     }
 
-    /* Live fan and temperature readings while a page shows them */
+    /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */
     Timer {
-        interval: root.page === "fans" ? 1000 : 2500
+        interval: root.page === "fans" ? 1000 : (Qt.application.state === Qt.ApplicationActive ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
-        running: (root.page === "fans" || root.page === "home") && root.visible
+        running: true
         onTriggered: app.pollFans()
     }
 

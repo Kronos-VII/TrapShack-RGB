@@ -31,8 +31,8 @@ Page {
                 implicitHeight: 196
                 radius: 18
                 color: tileMouse.containsMouse ? theme.cardHi : theme.card
-                border.color: active ? theme.accent : (tileMouse.containsMouse ? theme.tint(0.35) : theme.line)
-                border.width: active ? 2 : 1
+                border.color: active ? theme.tint(0.75) : (tileMouse.containsMouse ? theme.lineHi : theme.line)
+                border.width: active ? 1.5 : 1
                 Behavior on border.color { ColorAnimation { duration: 140 } }
 
                 ColumnLayout {
