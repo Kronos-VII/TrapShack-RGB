@@ -27,8 +27,7 @@ Item {
             y: pc.h * 0.968
             width: pc.w * 0.16; height: pc.h * 0.032
             radius: height / 2
-            color: "#0B0B0F"
-            border.color: Qt.rgba(1, 1, 1, 0.08)
+            color: "#09090C"
         }
     }
 
