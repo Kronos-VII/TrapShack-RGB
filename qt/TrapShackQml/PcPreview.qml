@@ -84,7 +84,7 @@ Item {
     | Top: two exhaust fans                              |
     \*---------------------------------------------------*/
     Item {
-        id: top
+        id: topFace
         width: pc.sw; height: pc.dl
         /* local x runs along the glass edge, local y from the back edge to the front */
         transform: Matrix4x4 {
@@ -103,9 +103,9 @@ Item {
         Repeater {
             model: 2
             RgbFan {
-                size: top.height * 0.62
-                x: top.width * (0.30 + index * 0.36) - size / 2
-                y: (top.height - size) / 2
+                size: topFace.height * 0.62
+                x: topFace.width * (0.30 + index * 0.36) - size / 2
+                y: (topFace.height - size) / 2
             }
         }
     }
