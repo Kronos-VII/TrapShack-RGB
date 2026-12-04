@@ -345,6 +345,40 @@ QLabel#StatusDetail {
     color: {MUTED};
 }
 
+QPushButton#SettingsSection {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    text-align: left;
+}
+
+QPushButton#SettingsSection:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+QPushButton#SettingsSection:checked {
+    background: rgba(255, 255, 255, 0.075);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+QLabel#SectionName {
+    background: transparent;
+    color: {TEXT2};
+    font-size: 14px;
+    font-weight: 600;
+}
+
+QLabel#SectionHint {
+    background: transparent;
+    color: {MUTED};
+    font-size: 12px;
+}
+
+QPushButton#SettingsSection:checked QLabel#SectionName,
+QPushButton#SettingsSection:hover QLabel#SectionName {
+    color: {TEXT};
+}
+
 QPushButton#StatusAction {
     background: transparent;
     border: none;

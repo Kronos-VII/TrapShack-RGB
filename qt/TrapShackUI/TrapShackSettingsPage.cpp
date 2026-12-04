@@ -16,6 +16,9 @@
 #endif
 #include <QMessageBox>
 #include <QScrollArea>
+#include <QVector>
+#include <QButtonGroup>
+#include <QStackedWidget>
 #include <thread>
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
@@ -45,6 +48,7 @@
 #include <QVBoxLayout>
 
 #include <functional>
+#include <utility>
 
 TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : QWidget(parent_window)
 {
@@ -54,13 +58,67 @@ TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : Q
 
     TrapShackUi::MakePageHeader(body, "Settings", "Make TrapShack RGB yours. Everything here is saved straight away.");
 
-    body->addWidget(BuildAppearanceCard());
-    body->addWidget(BuildStartupCard());
-    body->addWidget(BuildConflictsCard());
-    body->addWidget(BuildEffectsCard());
-    body->addWidget(BuildDevicesCard());
-    body->addWidget(BuildAboutCard());
+    /*-----------------------------------------------------*\
+    | Sections: a list on the left, one section at a time   |
+    | on the right                                          |
+    \*-----------------------------------------------------*/
+    struct Section { QString name; QString hint; QWidget* card; };
+    const QVector<Section> list =
+    {
+        { "Appearance",            "Accent colour and how the app is drawn", BuildAppearanceCard() },
+        { "Startup & background",  "Restore at startup, sign-in and tray",   BuildStartupCard()    },
+        { "Lighting",              "Sync and effects on every device",       BuildEffectsCard()    },
+        { "Other RGB apps",        "Apps that can fight over your lights",   BuildConflictsCard()  },
+        { "Devices & advanced",    "Rescan, network devices, logs",          BuildDevicesCard()    },
+        { "About & updates",       "Version and automatic updates",          BuildAboutCard()      },
+    };
+
+    QHBoxLayout* split = new QHBoxLayout();
+    split->setSpacing(28);
+
+    QWidget*     nav        = new QWidget(this);
+    QVBoxLayout* nav_layout = new QVBoxLayout(nav);
+    nav->setFixedWidth(248);
+    nav_layout->setContentsMargins(0, 0, 0, 0);
+    nav_layout->setSpacing(4);
+
+    sections      = new QStackedWidget(this);
+    section_group = new QButtonGroup(this);
+
+    for(int index = 0; index < list.size(); index++)
+    {
+        QPushButton* button = new QPushButton(nav);
+        button->setObjectName("SettingsSection");
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setMinimumHeight(62);
+
+        QVBoxLayout* texts = new QVBoxLayout(button);
+        texts->setContentsMargins(16, 10, 14, 10);
+        texts->setSpacing(2);
+        for(const auto& [text, name] : { std::pair<QString, const char*>(list[index].name, "SectionName"), std::pair<QString, const char*>(list[index].hint, "SectionHint") })
+        {
+            QLabel* label = new QLabel(text, button);
+            label->setObjectName(name);
+            label->setAttribute(Qt::WA_TransparentForMouseEvents);
+            texts->addWidget(label);
+        }
+
+        section_group->addButton(button, index);
+        nav_layout->addWidget(button);
+        sections->addWidget(list[index].card);
+    }
+
+    nav_layout->addStretch(1);
+
+    connect(section_group, &QButtonGroup::idClicked, this, [this](int index) { ShowSection(index); });
+
+    split->addWidget(nav, 0, Qt::AlignTop);
+    split->addWidget(sections, 1, Qt::AlignTop);
+    body->addLayout(split);
     body->addStretch(1);
+
+    ShowSection(TrapShackTheme::Settings()->value("settings/section", 0).toInt());
 
     connect(window, &TrapShackWindow::ServiceStateChanged, this, &TrapShackSettingsPage::RefreshServiceRow);
     connect(window, &TrapShackWindow::DevicesChanged,      this, &TrapShackSettingsPage::RefreshServiceRow);
@@ -68,6 +126,23 @@ TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : Q
 
     RefreshAccentSwatches();
     RefreshServiceRow();
+}
+
+void TrapShackSettingsPage::ShowSection(int index)
+{
+    index = qBound(0, index, sections->count() - 1);
+
+    /* Only the shown section counts toward the page's height */
+    for(int other = 0; other < sections->count(); other++)
+    {
+        sections->widget(other)->setSizePolicy(other == index ? QSizePolicy::Preferred : QSizePolicy::Ignored,
+                                               other == index ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+    }
+
+    sections->setCurrentIndex(index);
+    section_group->button(index)->setChecked(true);
+    sections->adjustSize();
+    TrapShackTheme::Settings()->setValue("settings/section", index);
 }
 
 void TrapShackSettingsPage::showEvent(QShowEvent* event)
@@ -272,6 +347,7 @@ void TrapShackSettingsPage::RefreshConflicts()
 void TrapShackSettingsPage::ShowConflicts()
 {
     RefreshConflicts();
+    ShowSection(3);
 
     if(QScrollArea* scroll = findChild<QScrollArea*>())
     {

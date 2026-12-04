@@ -1,0 +1,61 @@
+import QtQuick
+import QtQuick.Layouts
+
+/* One effect or look as a card: a glowing orb beside its name and line.
+   The card that's playing gets a fine accent edge and a "Playing" tag */
+Rectangle {
+    id: card
+    property int effect
+    property color tint
+    property int brightness: 100
+    property int speed: 50
+    property string title
+    property string detail
+    property bool active: false
+    signal clicked()
+
+    implicitHeight: 104
+    radius: 22
+    color: m.containsMouse ? theme.cardHi : theme.card
+    border.color: active ? theme.tint(0.65) : (m.containsMouse ? theme.lineHi : theme.line)
+    Behavior on color { ColorAnimation { duration: 150 } }
+    Behavior on border.color { ColorAnimation { duration: 150 } }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 10; anchors.rightMargin: 18
+        spacing: 12
+        EffectFrame {
+            Layout.preferredWidth: 84; Layout.preferredHeight: 84
+            radius: 42
+            glow: true
+            effect: card.effect; color: card.tint; brightness: card.brightness; speed: card.speed
+            animate: card.active || m.containsMouse
+            scale: m.containsMouse ? 1.05 : 1
+            Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Text { Layout.fillWidth: true; text: card.title; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Rectangle {
+                    visible: card.active
+                    implicitWidth: playText.implicitWidth + 16; implicitHeight: 20; radius: 10
+                    color: theme.tint(0.16)
+                    Text { id: playText; anchors.centerIn: parent; text: "Playing"; color: Qt.lighter(theme.soft, 1.35); font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: card.detail !== ""
+                text: card.detail
+                wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                color: theme.text2; font.family: theme.body; font.pixelSize: 12; lineHeight: 1.15
+            }
+        }
+    }
+    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.clicked() }
+}

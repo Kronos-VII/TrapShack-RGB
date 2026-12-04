@@ -14,6 +14,7 @@
 #include <QColor>
 #include <QQuickPaintedItem>
 #include <QTimer>
+#include <QVector>
 #include <QElapsedTimer>
 #include <QVariantAnimation>
 
@@ -104,6 +105,43 @@ private:
     qreal               angle   = 0.0;
     QTimer              timer;
     QElapsedTimer       clock;
+};
+
+/*---------------------------------------------------------*\
+| A clean picture of an effect: a glossy orb or a light bar |
+\*---------------------------------------------------------*/
+class TrapShackEffectSwatchItem : public QQuickPaintedItem
+{
+    Q_OBJECT
+    Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)
+    Q_PROPERTY(QColor color      MEMBER color      NOTIFY Changed)
+    Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
+    Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
+    Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
+    Q_PROPERTY(bool   orb        MEMBER orb        NOTIFY Changed)
+    Q_PROPERTY(bool   glow       MEMBER glow       NOTIFY Changed)
+    Q_PROPERTY(qreal  corner     MEMBER corner     NOTIFY Changed)
+
+public:
+    explicit TrapShackEffectSwatchItem(QQuickItem* parent = nullptr);
+    void                paint(QPainter* painter) override;
+
+signals:
+    void                Changed();
+
+private:
+    void                UpdateTimer();
+    QVector<QColor>     Samples(double t) const;
+
+    int                 effect      = 0;
+    QColor              color       = QColor(255, 42, 61);
+    int                 brightness  = 100;
+    int                 speed       = 50;
+    bool                animate     = false;
+    bool                orb         = true;
+    bool                glow        = false;
+    qreal               corner      = 12.0;
+    QTimer              timer;
 };
 
 /*---------------------------------------------------------*\

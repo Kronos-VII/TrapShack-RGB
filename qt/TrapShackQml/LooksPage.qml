@@ -17,35 +17,19 @@ ScrollPage {
     Text { text: "Ready-made"; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold }
     GridLayout {
         Layout.fillWidth: true
-        columns: Math.max(2, Math.floor(width / 210))
+        columns: Math.max(2, Math.floor(width / 300))
         columnSpacing: 14; rowSpacing: 14
         Repeater {
             model: app.quickLooks
-            Rectangle {
-                id: tile
+            EffectCard {
                 Layout.fillWidth: true
-                implicitHeight: 138
-                radius: 18
-                color: tm.containsMouse ? theme.cardHi : theme.card
-                border.color: tm.containsMouse ? theme.lineHi : theme.line
-                Behavior on color { ColorAnimation { duration: 130 } }
-                ColumnLayout {
-                    anchors.fill: parent; anchors.margins: 10
-                    spacing: 8
-                    EffectFrame {
-                        Layout.fillWidth: true; Layout.fillHeight: true
-                        radius: 12
-                        effect: modelData.effect; color: modelData.color
-                        brightness: modelData.brightness; speed: modelData.speed
-                        animate: tm.containsMouse
-                    }
-                    RowLayout {
-                        Layout.leftMargin: 4; Layout.rightMargin: 4
-                        Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                        Icon { visible: tm.containsMouse; path: "M9 6l6 6-6 6"; size: 14; stroke: 2; color: theme.text2 }
-                    }
-                }
-                MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyQuickLook(index) }
+                implicitHeight: 96
+                effect: modelData.effect
+                tint: modelData.color
+                brightness: modelData.brightness
+                speed: modelData.speed
+                title: modelData.name
+                onClicked: app.applyQuickLook(index)
             }
         }
     }

@@ -39,6 +39,9 @@ private slots:
     void                        RefreshConflicts();
 
 private:
+    void                        ShowSection(int index);
+    class QStackedWidget*       sections            = nullptr;
+    class QButtonGroup*         section_group       = nullptr;
     QWidget*                    BuildAppearanceCard();
     QWidget*                    BuildStartupCard();
     QWidget*                    BuildEffectsCard();

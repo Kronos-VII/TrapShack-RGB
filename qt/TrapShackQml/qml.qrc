@@ -12,6 +12,7 @@
         <file>Dock.qml</file>
         <file>DriftGlow.qml</file>
         <file>Dropdown.qml</file>
+        <file>EffectCard.qml</file>
         <file>EffectFrame.qml</file>
         <file>EffectsPage.qml</file>
         <file>FansPage.qml</file>
@@ -26,9 +27,7 @@
         <file>ScrollPage.qml</file>
         <file>Segmented.qml</file>
         <file>SpinningFan.qml</file>
-        <file>StatTile.qml</file>
         <file>StatusChip.qml</file>
-        <file>Tile.qml</file>
         <file>TitleBar.qml</file>
         <file>Toggle.qml</file>
         <file>WindowButton.qml</file>

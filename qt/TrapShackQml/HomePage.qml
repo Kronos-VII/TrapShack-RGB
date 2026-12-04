@@ -151,21 +151,22 @@ Item {
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 0
-                            width: 80; height: 80; radius: 40
+                            width: 82; height: 82; radius: 41
                             color: "transparent"
-                            border.color: orb.active ? app.color : (orb.hot ? theme.lineHi : "transparent")
-                            border.width: 2
+                            border.color: orb.active ? Qt.rgba(1, 1, 1, 0.85) : (orb.hot ? theme.lineHi : "transparent")
+                            border.width: 1.5
                             Behavior on border.color { ColorAnimation { duration: 160 } }
                         }
                         EffectFrame {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: 6
-                            width: 68; height: 68; radius: 34
+                            y: 1
+                            width: 80; height: 80; radius: 40
                             effect: modelData.id
                             color: app.usesColor ? app.color : theme.accent
                             brightness: 100; speed: 50
+                            glow: true
                             animate: orb.active || orb.hot
-                            scale: orb.hot ? 1.06 : 1
+                            scale: orb.hot ? 1.05 : 1
                             Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                         }
                         Text {

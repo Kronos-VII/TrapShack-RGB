@@ -6,13 +6,16 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackQuickItems.h"
-#include "TrapShackPcScene.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 
 #include <QFontDatabase>
 #include <cmath>
 #include <QPainter>
+#include <QConicalGradient>
+#include <QLinearGradient>
+#include <QRadialGradient>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QImage>
 #include <QPainterPath>
@@ -219,6 +222,154 @@ void TrapShackFanItem::paint(QPainter* painter)
     painter->drawEllipse(centre, size * 0.13, size * 0.13);
 }
 
+/*---------------------------------------------------------*\
+| Effect swatch                                             |
+|                                                           |
+|   The effect is sampled along a line, smoothed, lifted    |
+|   out of the black, and drawn as a glossy orb (colours    |
+|   wrap around it) or a soft light bar. Clean for every    |
+|   effect, including ones added later.                     |
+\*---------------------------------------------------------*/
+TrapShackEffectSwatchItem::TrapShackEffectSwatchItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    timer.setInterval(50);
+    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
+    connect(this, &TrapShackEffectSwatchItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
+}
+
+void TrapShackEffectSwatchItem::UpdateTimer()
+{
+    bool moving = animate && isVisible() && brightness > 0 && TrapShackGlowPreview::IsAnimated(effect);
+
+    if(moving && !timer.isActive())       timer.start();
+    else if(!moving && timer.isActive())  timer.stop();
+}
+
+QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
+{
+    const int count = 48;
+    QImage strip(count, 6, QImage::Format_ARGB32_Premultiplied);
+    strip.fill(Qt::black);
+
+    {
+        QPainter p(&strip);
+        TrapShackGlowPreview::Paint(p, QRectF(0, 0, count, 6), 0.0, effect, color, qMax(1, brightness), speed, t);
+    }
+
+    QVector<QColor> raw(count);
+    QColor peak(0, 0, 0);
+    for(int i = 0; i < count; i++)
+    {
+        raw[i] = QColor(strip.pixel(i, 3));
+        if(raw[i].valueF() > peak.valueF()) peak = raw[i];
+    }
+
+    /* Smooth (wrapping) and lift the dark parts toward the brightest colour */
+    QVector<QColor> out(count);
+    for(int i = 0; i < count; i++)
+    {
+        double r = 0, g = 0, b = 0;
+        for(int k = -3; k <= 3; k++)
+        {
+            const QColor& c = raw[(i + k + count) % count];
+            r += c.redF(); g += c.greenF(); b += c.blueF();
+        }
+        r /= 7.0; g /= 7.0; b /= 7.0;
+        const double lift = 0.28;
+        out[i] = QColor::fromRgbF(r * (1 - lift) + peak.redF() * lift, g * (1 - lift) + peak.greenF() * lift, b * (1 - lift) + peak.blueF() * lift);
+    }
+
+    return(out);
+}
+
+void TrapShackEffectSwatchItem::paint(QPainter* painter)
+{
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    const bool off   = (brightness <= 0) || (effect == EFFECT_OFF);
+    const double t   = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
+    QVector<QColor> samples = off ? QVector<QColor>(48, QColor(38, 38, 46)) : Samples(t);
+
+    double ar = 0, ag = 0, ab = 0;
+    for(const QColor& c : samples) { ar += c.redF(); ag += c.greenF(); ab += c.blueF(); }
+    QColor average = QColor::fromRgbF(ar / samples.size(), ag / samples.size(), ab / samples.size());
+
+    if(orb)
+    {
+        /*-------------------------------------------------*\
+        | Orb: a soft halo, conic colours, glossy shading    |
+        \*-------------------------------------------------*/
+        const qreal  size   = qMin(width(), height());
+        const QPointF c(width() / 2.0, height() / 2.0);
+        const qreal  r      = size / 2.0 - (glow ? size * 0.12 : 0.5);
+
+        if(glow && !off)
+        {
+            QColor inner = average; inner.setAlphaF(0.45);
+            QColor outer = average; outer.setAlphaF(0.0);
+            QRadialGradient halo(c, size / 2.0);
+            halo.setColorAt(r / (size / 2.0) * 0.82, inner);
+            halo.setColorAt(1.0, outer);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(halo);
+            painter->drawEllipse(c, size / 2.0, size / 2.0);
+        }
+
+        QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 40.0, 360.0) : 0.0));
+        for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
+        conic.setColorAt(1.0, samples[0]);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(conic);
+        painter->drawEllipse(c, r, r);
+
+        /* Blend the colours toward the middle so it reads as one light */
+        QColor mid = average; mid.setAlphaF(0.55);
+        QColor clear = average; clear.setAlphaF(0.0);
+        QRadialGradient core(c, r);
+        core.setColorAt(0.0, mid);
+        core.setColorAt(0.75, clear);
+        painter->setBrush(core);
+        painter->drawEllipse(c, r, r);
+
+        /* Gloss and shade */
+        QRadialGradient shade(QPointF(c.x() - r * 0.35, c.y() - r * 0.45), r * 1.55);
+        shade.setColorAt(0.0,  QColor(255, 255, 255, 105));
+        shade.setColorAt(0.28, QColor(255, 255, 255, 18));
+        shade.setColorAt(0.60, QColor(0, 0, 0, 0));
+        shade.setColorAt(1.0,  QColor(0, 0, 0, 150));
+        painter->setBrush(shade);
+        painter->drawEllipse(c, r, r);
+
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QPen(QColor(255, 255, 255, 40), 1.0));
+        painter->drawEllipse(c, r - 0.5, r - 0.5);
+    }
+    else
+    {
+        /*-------------------------------------------------*\
+        | Bar: the light as one smooth band, glass on top    |
+        \*-------------------------------------------------*/
+        QRectF area(0.5, 0.5, width() - 1.0, height() - 1.0);
+        QPainterPath shape;
+        shape.addRoundedRect(area, corner, corner);
+
+        QLinearGradient band(area.topLeft(), area.topRight());
+        for(int i = 0; i < samples.size(); i++) band.setColorAt((qreal)i / (samples.size() - 1), samples[i]);
+        painter->fillPath(shape, band);
+
+        QLinearGradient glass(area.topLeft(), area.bottomLeft());
+        glass.setColorAt(0.0,  QColor(255, 255, 255, 70));
+        glass.setColorAt(0.45, QColor(255, 255, 255, 0));
+        glass.setColorAt(1.0,  QColor(0, 0, 0, 90));
+        painter->fillPath(shape, glass);
+
+        painter->setPen(QPen(QColor(255, 255, 255, 34), 1.0));
+        painter->drawPath(shape);
+    }
+}
+
 void TrapShackQuick::Register()
 {
     static bool done = false;
@@ -228,7 +379,7 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackAmbientItem>("TrapShack", 1, 0, "Ambient");
     qmlRegisterType<TrapShackEffectItem>("TrapShack",  1, 0, "EffectPreview");
     qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
-    qmlRegisterType<TrapShackPcSceneItem>("TrapShack", 1, 0, "PcScene");
+    qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
     QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");
