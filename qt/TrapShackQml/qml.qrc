@@ -21,6 +21,7 @@
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>
         <file>FansPage.qml</file>
+        <file>GlassSheen.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
         <file>LooksPage.qml</file>

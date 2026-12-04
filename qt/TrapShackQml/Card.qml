@@ -1,19 +1,16 @@
 import QtQuick
 
-/* Glass card with a faint top sheen */
+/* Glass card: a faint top-lit gradient, a hairline of light on the top
+   edge, and the lighting's colour barely tinting the rim */
 Rectangle {
+    id: card
     radius: 24
-    color: theme.card
-    border.color: theme.line
     border.width: 1
-
-    Rectangle {
-        x: parent.radius; width: parent.width - parent.radius * 2; height: 1; y: 0
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
-            GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.09) }
-            GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-        }
+    border.color: theme.line
+    gradient: Gradient {
+        GradientStop { position: 0.0; color: theme.cardHi }
+        GradientStop { position: 1.0; color: theme.card }
     }
+
+    GlassSheen { strength: 0.8 }
 }

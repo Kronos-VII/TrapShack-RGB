@@ -11,6 +11,9 @@ Item {
     readonly property real ring: size / 2 - 8
     readonly property real sweep: 270
     property bool dragging: false
+    /* Hovering an effect elsewhere shows it here before you pick it */
+    property int previewEffect: -1
+    readonly property bool previewing: previewEffect >= 0 && previewEffect !== app.effect
 
     function setFromPoint(px, py) {
         var dx = px - width / 2, dy = py - height / 2
@@ -53,7 +56,10 @@ Item {
         anchors.centerIn: parent
         width: dial.size - 44; height: width; radius: width / 2
         glow: true
-        effect: app.effect; color: app.color; brightness: app.isOn ? Math.max(25, app.brightness) : 0; speed: app.speed
+        effect: dial.previewing ? dial.previewEffect : app.effect
+        color: app.color
+        brightness: dial.previewing ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
+        speed: dial.previewing ? 50 : app.speed
         animate: Qt.application.state === Qt.ApplicationActive
     }
 
@@ -61,7 +67,7 @@ Item {
     Column {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: -2
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: app.brightness + "%"; color: theme.text; font.family: theme.display; font.pixelSize: 15; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: dial.previewing ? "Preview" : app.brightness + "%"; color: theme.text; font.family: theme.display; font.pixelSize: 15; font.weight: Font.Bold; font.features: { "tnum": 1 } }
     }
 
     MouseArea {

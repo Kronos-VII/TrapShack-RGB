@@ -71,6 +71,23 @@ ScrollPage {
                 Chip { text: page.d.type || "" }
                 Chip { visible: (page.d.vendor || "") !== ""; text: page.d.vendor || "" }
                 Chip { text: (page.d.leds || 0) + " LEDs" }
+                Rectangle {
+                    visible: page.d.followsLook === false
+                    height: ownRow.implicitHeight + 8; width: ownRow.implicitWidth + 20; radius: height / 2
+                    color: theme.tint(0.10); border.color: theme.tint(0.30)
+                    RowLayout {
+                        id: ownRow
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Text { text: "Own colours"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
+                        Text {
+                            text: "Follow main look"
+                            color: fl.containsMouse ? theme.text : theme.accent
+                            font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold
+                            MouseArea { id: fl; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.painting = false; app.followMainLook() } }
+                        }
+                    }
+                }
             }
         }
     }

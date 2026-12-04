@@ -12,13 +12,22 @@ Rectangle {
     color: Qt.rgba(0.075, 0.075, 0.095, 0.86)
     border.color: Qt.rgba(1, 1, 1, 0.10)
 
-    /* Soft shadow under the dock */
+    /* Soft shadow under the dock, warmed by the light that's playing */
     Rectangle {
         z: -1
         anchors.fill: parent; anchors.margins: -10; anchors.topMargin: 4
         radius: parent.radius + 10
         color: Qt.rgba(0, 0, 0, 0.32)
     }
+    Rectangle {
+        z: -2
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.bottom
+        width: parent.width * 0.7; height: 30; radius: 15
+        color: Qt.rgba(app.color.r, app.color.g, app.color.b, app.isOn ? 0.10 : 0)
+        Behavior on color { ColorAnimation { duration: 300 } }
+    }
+    GlassSheen { }
 
     RowLayout {
         id: row

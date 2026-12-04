@@ -41,6 +41,7 @@ Item {
             color: Qt.rgba(0.08, 0.08, 0.10, 0.80)
             border.color: Qt.rgba(1, 1, 1, 0.08)
             onWidthChanged: Qt.callLater(bar.report)
+            GlassSheen { strength: 0.9 }
             RowLayout {
                 id: navRow
                 anchors.centerIn: parent

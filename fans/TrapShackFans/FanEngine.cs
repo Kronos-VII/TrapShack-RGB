@@ -76,9 +76,18 @@ namespace TrapShackFans
     {
         public const double CpuCritical = 95.0;
         public const double GpuCritical = 88.0;
-        const double StepUp   = 8.0;    // % per second
-        const double StepDown = 2.0;    // % per second: slow, so fans don't hunt
         const double HoldBand = 2.0;    // % : smaller drops than this are ignored
+
+        // How fast fans speed up and slow down (% per second), per preset.
+        // Up is quick enough to stay ahead of heat; down is slow so the
+        // change in sound is never noticed and fans don't hunt
+        double StepUp   { get { return preset == "quiet" ? 5.0 : preset == "performance" ? 15.0 : 8.0; } }
+        double StepDown { get { return preset == "quiet" ? 1.5 : preset == "performance" ? 3.0 : 2.0; } }
+
+        // Cooling has to pass this many degrees before fans slow down, so a
+        // temperature sitting right on a step of the curve can't make them
+        // go up and down
+        double Hysteresis { get { return preset == "quiet" ? 3.0 : preset == "performance" ? 1.5 : 2.0; } }
 
         //--------------------------------------------------------------------//
         // Presets, tuned for today's CPUs and graphics cards. CPUs (Ryzen    //
@@ -611,6 +620,25 @@ namespace TrapShackFans
             double before = a.Fan.Applied;
             run(1, 45, 40);
             check(before - a.Fan.Applied <= 2.01 && a.Fan.Applied < before, "slows down at no more than 2% a second");
+
+            // A temperature wobbling around a step of the curve doesn't make fans hunt
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            run(60, 70, 40);
+            double low = double.MaxValue, high = double.MinValue;
+            for(int i = 0; i < 60; i++)
+            {
+                run(1, (i % 4 < 2) ? 71.5 : 68.5, 40);
+                low  = Math.Min(low,  a.Fan.Applied);
+                high = Math.Max(high, a.Fan.Applied);
+            }
+            check(high - low < 1.5, $"a temperature wobbling by 3 C keeps fans steady ({low:0.0}-{high:0.0}%)");
+
+            // Performance reacts quickly to lasting heat
+            engine.Apply(cmd("{\"preset\":\"performance\"}"));
+            run(30, 50, 40);
+            double cool = a.Fan.Applied;
+            run(8, 80, 40);
+            check(a.Fan.Applied - cool > 20, $"performance ramps up quickly under load ({cool:0.0}% -> {a.Fan.Applied:0.0}%)");
 
             // RPM sync, switched on straight from Balanced with no full-speed
             // run first, so top speeds are unknown (this is how people use it)
@@ -1200,7 +1228,13 @@ namespace TrapShackFans
                 return control + (held - control) * (1.0 - Math.Exp(-dt / tau));
             }
 
-            return Math.Min(control, Math.Max(measured, control - (control - measured) * (1.0 - Math.Exp(-dt / 2.0))));
+            // Cooling: only once it has dropped past the hysteresis, then eased
+            double floor = measured + Hysteresis;
+            if(floor >= control)
+            {
+                return control;
+            }
+            return control - (control - floor) * (1.0 - Math.Exp(-dt / 2.0));
         }
 
         static double PickTemp(IHardware hardware, string[] preferred, out string name)

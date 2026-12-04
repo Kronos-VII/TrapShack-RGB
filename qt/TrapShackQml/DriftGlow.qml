@@ -30,7 +30,7 @@ Shape {
     /* Slow drift on a light timer (about 12 steps a second) instead of
        every frame: it moves a few pixels a second, so it looks the same
        and the app stays idle-cheap */
-    readonly property bool moving: visible && Qt.application.state === Qt.ApplicationActive
+    readonly property bool moving: visible && (fromX !== toX || fromY !== toY) && Qt.application.state === Qt.ApplicationActive
     property real t: 0
     Timer { interval: 80; repeat: true; running: glow.moving; onTriggered: glow.t += interval }
     readonly property real px: 0.5 - 0.5 * Math.cos(2 * Math.PI * t / (2 * duration))

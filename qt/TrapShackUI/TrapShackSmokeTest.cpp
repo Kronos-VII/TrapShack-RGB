@@ -26,6 +26,31 @@
 #include <QTextStream>
 #include <QTimer>
 
+/*---------------------------------------------------------*\
+| Every warning from the new interface (bad bindings, missing|
+| properties, binding loops) is listed in the report        |
+\*---------------------------------------------------------*/
+namespace
+{
+    QStringList         interface_warnings;
+    QtMessageHandler    previous_handler = nullptr;
+
+    void CollectWarnings(QtMsgType type, const QMessageLogContext& context, const QString& message)
+    {
+        if(type != QtDebugMsg && type != QtInfoMsg && (message.contains("qrc:/qml") || message.contains("Binding loop") || message.contains(".qml:")))
+        {
+            if(!interface_warnings.contains(message) && interface_warnings.size() < 60)
+            {
+                interface_warnings.append(message);
+            }
+        }
+        if(previous_handler != nullptr)
+        {
+            previous_handler(type, context, message);
+        }
+    }
+}
+
 bool TrapShackSmokeTest::Enabled()
 {
     return(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_TEST"));
@@ -37,6 +62,8 @@ void TrapShackSmokeTest::Start(TrapShackWindow* window)
     {
         return;
     }
+
+    previous_handler = qInstallMessageHandler(CollectWarnings);
 
     TrapShackSmokeTest* test = new TrapShackSmokeTest(window, qEnvironmentVariable("TRAPSHACK_SMOKE_TEST"));
 
@@ -326,6 +353,11 @@ void TrapShackSmokeTest::Finish(int code)
         for(const QString& line : report)
         {
             out << line << "\n";
+        }
+        out << "INTERFACE WARNINGS " << interface_warnings.size() << "\n";
+        for(const QString& line : interface_warnings)
+        {
+            out << "  " << QString(line).replace('\n', ' ') << "\n";
         }
         out << (code == 0 ? "RESULT PASS" : "RESULT FAIL") << "\n";
     }

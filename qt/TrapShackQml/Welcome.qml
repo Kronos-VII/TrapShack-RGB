@@ -20,7 +20,7 @@ Item {
     readonly property bool hasNotes: app.dynamicLighting || app.conflicts.length > 0
     readonly property int steps: hasNotes ? 5 : 4
 
-    function open()  { step = 0; look = -1; fans = ""; service = app.settings.serviceSupported === true; opacity = 1 }
+    function open()  { step = 0; look = -1; fans = app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : "balanced"; service = app.settings.serviceSupported === true; opacity = 1 }
     function finish(){ app.finishWelcome(service, fans); opacity = 0; app.toast("You're all set") }
     function next()  { if(step >= steps - 1) finish(); else step++ }
 
@@ -78,7 +78,7 @@ Item {
                     text: "Skip setup"
                     color: skip.containsMouse ? theme.text : theme.muted
                     font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium
-                    MouseArea { id: skip; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { welcome.fans = ""; welcome.finish() } }
+                    MouseArea { id: skip; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
                 }
             }
 

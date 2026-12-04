@@ -411,6 +411,7 @@ QVariantMap TrapShackBridge::Device() const
     detail("Serial",      controller->GetSerial());
     out["details"]       = details;
     out["canPaint"]      = view->AppCanPaint();
+    out["followsLook"]   = window->LightingPage()->DeviceIncluded(QString::fromStdString(TrapShackLighting::ControllerKey(controller)));
     out["type"]          = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
     out["kind"]          = DeviceKind(controller->GetDeviceType());
     out["leds"]          = (int)controller->GetLEDCount();
@@ -438,7 +439,41 @@ void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelec
 void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
 void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
 void TrapShackBridge::setDeviceSpeed(int value)             { WITH_VIEW(AppSetSpeed(value)) }
-void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color) { WITH_VIEW(AppPaint(leds, color)) }
+void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color)
+{
+    TrapShackDeviceView* view = window->DevicesPage()->OpenView();
+    if(view == nullptr || view->Controller() == nullptr)
+    {
+        return;
+    }
+
+    /* A painted device keeps its own colours: the main look (and its
+       moving effects) leave it alone until you hand it back */
+    QString key = QString::fromStdString(TrapShackLighting::ControllerKey(view->Controller()));
+    if(window->LightingPage()->DeviceIncluded(key))
+    {
+        window->LightingPage()->SetDeviceIncluded(key, false);
+        emit targetsChanged();
+        emit deviceChanged();
+        emit toast(TrapShackNames::Name(view->Controller()) + " keeps its own colours now");
+    }
+
+    view->AppPaint(leds, color);
+}
+
+void TrapShackBridge::followMainLook()
+{
+    TrapShackDeviceView* view = window->DevicesPage()->OpenView();
+    if(view == nullptr || view->Controller() == nullptr)
+    {
+        return;
+    }
+    QString key = QString::fromStdString(TrapShackLighting::ControllerKey(view->Controller()));
+    window->LightingPage()->SetDeviceIncluded(key, true);
+    emit targetsChanged();
+    emit deviceChanged();
+    emit toast(TrapShackNames::Name(view->Controller()) + " follows the main look again");
+}
 void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast(QString("Colour applied to %1 devices").arg(window->Controllers().size())); }
 void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
 #undef WITH_VIEW

@@ -179,6 +179,7 @@ public:
     Q_INVOKABLE void    deviceColorEverywhere();
     Q_INVOKABLE void    renameDevice(const QString& name);
     Q_INVOKABLE void    paintLeds(const QVariantList& leds, const QColor& color);
+    Q_INVOKABLE void    followMainLook();
     Q_INVOKABLE void    deviceInfo();
     Q_INVOKABLE void    deviceAdvanced();
     Q_INVOKABLE void    minimize();

@@ -20,6 +20,7 @@ Item {
         return n > 0 ? Math.round(sum / n) : 0
     }
     property string filter: "all"
+    property int hovered: -1
     readonly property var shown: app.effects.filter(function(e) {
         return filter === "all" || (filter === "scenes" ? e.scene : !e.scene)
     })
@@ -97,7 +98,20 @@ Item {
                     spacing: 10
                     OrbDial {
                         id: dial
+                        previewEffect: page.hovered
                         Layout.alignment: Qt.AlignHCenter
+                        /* The light itself, softly lighting the page behind the orb */
+                        DriftGlow {
+                            z: -1
+                            visible: !app.softwareRendering
+                            size: dial.size * 2.4
+                            tint: app.color
+                            strength: app.isOn ? 0.10 : 0
+                            fromX: (dial.width - size) / 2; toX: fromX
+                            fromY: (dial.height - size) / 2; toY: fromY
+                            duration: 60000
+                            Behavior on strength { NumberAnimation { duration: 300 } }
+                        }
                         size: Math.min(280, Math.max(220, page.height * 0.36))
                     }
                     RowLayout {
@@ -126,7 +140,7 @@ Item {
                         text: modelData.t
                         color: page.filter === modelData.v ? theme.text : (fm.containsMouse ? theme.text2 : theme.muted)
                         font.family: theme.body; font.pixelSize: 13; font.weight: page.filter === modelData.v ? Font.DemiBold : Font.Medium
-                        MouseArea { id: fm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.filter = modelData.v; strip.contentX = 0 } }
+                        MouseArea { id: fm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
                     }
                 }
                 Item { Layout.fillWidth: true }
@@ -176,6 +190,8 @@ Item {
                         width: 86; height: 122
                         readonly property bool active: app.effect === modelData.id
                         readonly property bool hot: om.containsMouse
+                        onHotChanged: if(hot) page.hovered = modelData.id; else if(page.hovered === modelData.id) page.hovered = -1
+                        Component.onDestruction: if(page.hovered === modelData.id) page.hovered = -1
 
                         /* Ring around the effect that's playing */
                         Rectangle {
