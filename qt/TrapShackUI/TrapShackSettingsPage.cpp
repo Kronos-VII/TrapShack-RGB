@@ -65,7 +65,7 @@ TrapShackSettingsPage::TrapShackSettingsPage(TrapShackWindow* parent_window) : Q
     struct Section { QString name; QString hint; QWidget* card; };
     const QVector<Section> list =
     {
-        { "Appearance",            "Accent colour and how the app is drawn", BuildAppearanceCard() },
+        { "Appearance",            "Accent colour and drawing", BuildAppearanceCard() },
         { "Startup & background",  "Restore at startup, sign-in and tray",   BuildStartupCard()    },
         { "Lighting",              "Sync and effects on every device",       BuildEffectsCard()    },
         { "Other RGB apps",        "Apps that can fight over your lights",   BuildConflictsCard()  },
