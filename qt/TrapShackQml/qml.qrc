@@ -36,6 +36,7 @@
         <file>SettingRow.qml</file>
         <file>SettingsPage.qml</file>
         <file>Sheet.qml</file>
+        <file>Shimmer.qml</file>
         <file>SpinningFan.qml</file>
         <file>StatusChip.qml</file>
         <file>TitleBar.qml</file>

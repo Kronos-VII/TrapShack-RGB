@@ -41,7 +41,7 @@ Item {
             Flow {
                 Layout.fillWidth: true
                 spacing: 8
-                StatusChip { dot: true; text: app.scanning ? "Scanning for devices…" : app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " in sync" }
+                StatusChip { dot: true; text: root.scanShown ? "Scanning for devices…" : app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " in sync" }
                 StatusChip { visible: app.cpuTemp > 0; text: "CPU " + Math.round(app.cpuTemp) + "°"; tone: app.cpuTemp >= 65 ? theme.tempColor(app.cpuTemp) : theme.text }
                 StatusChip { visible: app.gpuTemp > 0; text: "GPU " + Math.round(app.gpuTemp) + "°"; tone: app.gpuTemp >= 65 ? theme.tempColor(app.gpuTemp) : theme.text }
                 StatusChip { visible: page.avgRpm > 0; text: page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM"; fanRpm: page.avgRpm; onClicked: root.go("fans") }
@@ -319,6 +319,24 @@ Item {
                     }
                 }
 
+                /* Still looking, nothing yet: placeholder rows */
+                Repeater {
+                    model: root.scanShown && app.deviceCount === 0 ? 4 : 0
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 12; Layout.rightMargin: 14
+                        Layout.preferredHeight: 62
+                        spacing: 14
+                        opacity: 1 - index * 0.18
+                        Shimmer { width: 40; height: 40; radius: 12 }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 7
+                            Shimmer { Layout.preferredWidth: 150 - index * 12; height: 11; radius: 5 }
+                            Shimmer { Layout.preferredWidth: 80; height: 9; radius: 4 }
+                        }
+                    }
+                }
                 Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
 
                 /* Quick looks: one tap, every device */
@@ -371,9 +389,9 @@ Item {
                 }
 
                 Text {
-                    visible: app.deviceCount === 0
+                    visible: app.deviceCount === 0 && !root.scanShown
                     Layout.margins: 12
-                    text: app.scanning ? "Looking for your RGB hardware…" : "No devices found yet. Close other RGB apps, then press Rescan on Devices."
+                    text: root.scanShown ? "Looking for your RGB hardware…" : "No devices found yet. Close other RGB apps, then press Rescan on Devices."
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                     color: theme.text2; font.family: theme.body; font.pixelSize: 13

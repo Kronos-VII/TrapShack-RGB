@@ -8,6 +8,13 @@ Item {
     property string page: "home"
     readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "devices-detail", "settings"]
 
+    /* Scanning shows only when it matters: nothing found yet, or a rescan
+       you asked for, and only once it has taken longer than a moment.
+       The quiet check at every start stays out of sight */
+    property bool scanLong: false
+    Timer { interval: 700; running: app.scanning; onTriggered: root.scanLong = true; onRunningChanged: if(!running) root.scanLong = false }
+    readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
+
     function go(p) {
         page = p
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)

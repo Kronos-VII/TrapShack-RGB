@@ -11,6 +11,17 @@ Item {
     readonly property string shape: info ? info.shape : "linear"
     readonly property int count: info ? info.count : 0
     readonly property int start: info ? info.start : 0
+    /* Painting: press and drag across lights to colour them */
+    property bool painting: false
+    signal paint(int led)
+    function ledAt(x, y) {
+        var box = shape === "linear" ? strip : shape === "ring" ? ring : shape === "matrix" ? grid : single
+        var p = zone.mapToItem(box, x, y)
+        if(box === single) return (p.x >= 0 && p.y >= 0 && p.x <= single.width && p.y <= single.height) ? start : -1
+        var hit = box.childAt(p.x, p.y)
+        return (hit && hit.ledIndex !== undefined) ? hit.ledIndex : -1
+    }
+    property int lastPainted: -1
     function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? "#1C1C24" : c }
 
     implicitHeight: shape === "ring" ? 170 : shape === "matrix" ? grid.implicitHeight : shape === "single" ? 64 : strip.implicitHeight
@@ -24,7 +35,8 @@ Item {
         Repeater {
             model: zone.shape === "linear" ? zone.count : 0
             Rectangle {
-                width: 14; height: 14; radius: 7
+                readonly property int ledIndex: zone.start + index
+                width: zone.painting ? 18 : 14; height: width; radius: width / 2
                 color: zone.led(index)
                 border.color: Qt.rgba(1, 1, 1, 0.10)
                 Rectangle { anchors.centerIn: parent; width: 22; height: 22; radius: 11; z: -1; color: zone.led(index); opacity: 0.18 }
@@ -34,6 +46,7 @@ Item {
 
     /* Ring */
     Item {
+        id: ring
         visible: zone.shape === "ring"
         anchors.horizontalCenter: parent.horizontalCenter
         width: 170; height: 170
@@ -41,6 +54,7 @@ Item {
         Repeater {
             model: zone.shape === "ring" ? zone.count : 0
             Rectangle {
+                readonly property int ledIndex: zone.start + index
                 readonly property real a: 2 * Math.PI * index / zone.count - Math.PI / 2
                 width: Math.max(6, Math.min(16, 420 / zone.count)); height: width; radius: width / 2
                 x: 85 + Math.cos(a) * 72 - width / 2
@@ -62,6 +76,7 @@ Item {
         Repeater {
             model: zone.shape === "matrix" && zone.info.map ? zone.info.map : []
             Rectangle {
+                readonly property int ledIndex: modelData >= 0 ? zone.start + modelData : -1
                 width: grid.cell; height: grid.cell; radius: grid.cell * 0.22
                 color: modelData >= 0 ? zone.led(modelData) : "transparent"
                 border.color: modelData >= 0 ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
@@ -71,10 +86,22 @@ Item {
 
     /* Single */
     Rectangle {
+        id: single
         visible: zone.shape === "single"
         width: 48; height: 48; radius: 24
         color: zone.led(0)
         border.color: Qt.rgba(1, 1, 1, 0.14)
         Rectangle { anchors.centerIn: parent; width: 64; height: 64; radius: 32; z: -1; color: zone.led(0); opacity: 0.18 }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        visible: zone.painting
+        cursorShape: Qt.CrossCursor
+        preventStealing: true
+        function hit(x, y) { var i = zone.ledAt(x, y); if(i >= 0 && i !== zone.lastPainted) { zone.lastPainted = i; zone.paint(i) } }
+        onPressed: (m) => { zone.lastPainted = -1; hit(m.x, m.y) }
+        onPositionChanged: (m) => hit(m.x, m.y)
+        onReleased: zone.lastPainted = -1
     }
 }

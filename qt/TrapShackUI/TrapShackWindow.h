@@ -40,11 +40,9 @@ class TrapShackFanClient;
 class TrapShackDevicesPage;
 class TrapShackEffectsPage;
 class TrapShackFansPage;
-class TrapShackHomePage;
 class TrapShackGlowPreview;
 class QSlider;
 class TrapShackProfilesPage;
-class TrapShackSettingsPage;
 
 class TrapShackWindow : public QMainWindow, private SuspendResumeListener
 {
@@ -167,7 +165,6 @@ public:
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
     TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }
     TrapShackProfilesPage*          ProfilesPage() { return(profiles_page); }
-    TrapShackSettingsPage*          SettingsPage() { return(settings_page); }
     TrapShackFansPage*              FansPage()     { return(fans_page); }
 
     void                            RescanDevices();
@@ -282,7 +279,6 @@ private:
     \*-----------------------------------------------------*/
     QStackedWidget*                 page_stack          = nullptr;
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
-    TrapShackHomePage*              home_page           = nullptr;
     class TrapShackAmbient*         ambient             = nullptr;
     class QQuickWidget*             quick               = nullptr;
     class TrapShackBridge*          bridge              = nullptr;
@@ -317,7 +313,6 @@ private:
     TrapShackFansPage*              fans_page           = nullptr;
     TrapShackDevicesPage*           devices_page        = nullptr;
     TrapShackProfilesPage*          profiles_page       = nullptr;
-    TrapShackSettingsPage*          settings_page       = nullptr;
     QWidget*                        status_box          = nullptr;
     QLabel*                         status_text         = nullptr;
     QLabel*                         status_detail       = nullptr;

@@ -81,7 +81,7 @@ Item {
                     }
                 }
                 Text {
-                    text: pill.problem ? "1 issue" : (app.scanning ? "Scanning…" : "All good")
+                    text: pill.problem ? "1 issue" : (root.scanShown ? "Scanning…" : "All good")
                     color: pill.problem ? theme.text : theme.text2
                     font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
                 }

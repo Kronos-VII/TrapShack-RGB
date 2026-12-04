@@ -19,9 +19,7 @@
 #include "TrapShackBridge.h"
 #include <QSlider>
 #include "TrapShackGlowPreview.h"
-#include "TrapShackHomePage.h"
 #include <QJsonObject>
-#include "TrapShackSetupDialog.h"
 #include "TrapShackNames.h"
 #include "TrapShackFanClient.h"
 #include "TrapShackUpdater.h"
@@ -35,7 +33,6 @@
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
 #include "TrapShackProfilesPage.h"
-#include "TrapShackSettingsPage.h"
 
 #include "TrapShackRGBFont.h"
 #include "TrapShackRGBSettingsPage.h"
@@ -445,16 +442,17 @@ void TrapShackWindow::BuildInterface()
     devices_page    = new TrapShackDevicesPage(this);
     fans_page       = new TrapShackFansPage(this);
     profiles_page   = new TrapShackProfilesPage(this);
-    settings_page   = new TrapShackSettingsPage(this);
-    home_page       = new TrapShackHomePage(this);
+    /* Settings and Home are part of the new interface; the stack keeps their places */
+    QWidget* settings_slot = new QWidget(this);
+    QWidget* home_slot     = new QWidget(this);
 
     page_stack->addWidget(lighting_page);
     page_stack->addWidget(effects_page);
     page_stack->addWidget(devices_page);
     page_stack->addWidget(fans_page);
     page_stack->addWidget(profiles_page);
-    page_stack->addWidget(settings_page);
-    page_stack->addWidget(home_page);
+    page_stack->addWidget(settings_slot);
+    page_stack->addWidget(home_slot);
 
     QWidget*     column        = new QWidget(shell);
     QVBoxLayout* column_layout = new QVBoxLayout(column);
@@ -475,10 +473,7 @@ void TrapShackWindow::BuildInterface()
     | The new interface on top; if it can't load for any    |
     | reason the classic one simply stays                   |
     \*-----------------------------------------------------*/
-    bool classic = TrapShackTheme::Settings()->value("ui/classic", false).toBool()
-                || qEnvironmentVariableIsSet("TRAPSHACK_CLASSIC_UI");
-
-    if(!classic && BuildModernUi(central))
+    if(BuildModernUi(central))
     {
         shell->hide();
         layout->addWidget(quick, 1);
@@ -2598,10 +2593,7 @@ void TrapShackWindow::ShowConflicts()
     if(quick != nullptr && bridge != nullptr)
     {
         emit bridge->settingsSectionRequested("apps");
-        return;
     }
-
-    settings_page->ShowConflicts();
 }
 
 void TrapShackWindow::InstallUpdate()
@@ -2618,14 +2610,7 @@ void TrapShackWindow::ShowSetup()
     if(quick != nullptr && bridge != nullptr)
     {
         emit bridge->welcomeRequested();
-        return;
     }
-
-    TrapShackSetupDialog dialog(this);
-    dialog.exec();
-
-    TrapShackTheme::Settings()->setValue("setup/done", true);
-    TrapShackTheme::Settings()->sync();
 }
 
 /*---------------------------------------------------------*\

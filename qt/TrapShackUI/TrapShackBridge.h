@@ -48,6 +48,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QVariantList devices READ Devices NOTIFY devicesChanged)
     Q_PROPERTY(int     deviceCount READ DeviceCount NOTIFY devicesChanged)
     Q_PROPERTY(bool    scanning    READ Scanning    NOTIFY devicesChanged)
+    Q_PROPERTY(bool    userScan    READ UserScan    NOTIFY devicesChanged)
 
     /* Fans */
     Q_PROPERTY(QVariantList fans   READ Fans        NOTIFY fansChanged)
@@ -112,6 +113,7 @@ public:
     QVariantList    Devices() const;
     int             DeviceCount() const;
     bool            Scanning() const        { return(scanning); }
+    bool            UserScan() const        { return(rescan_toast); }
 
     QVariantList    Fans() const;
     QString         FanPreset() const;
@@ -176,6 +178,7 @@ public:
     Q_INVOKABLE void    setDeviceSpeed(int value);
     Q_INVOKABLE void    deviceColorEverywhere();
     Q_INVOKABLE void    renameDevice(const QString& name);
+    Q_INVOKABLE void    paintLeds(const QVariantList& leds, const QColor& color);
     Q_INVOKABLE void    deviceInfo();
     Q_INVOKABLE void    deviceAdvanced();
     Q_INVOKABLE void    minimize();

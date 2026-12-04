@@ -12,7 +12,7 @@
 #include <QUrl>
 #include <QDesktopServices>
 #include "TrapShackConflicts.h"
-#include "TrapShackSettingsPage.h"
+#include "TrapShackDiagnostics.h"
 #include "TrapShackWindow.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
@@ -61,6 +61,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
         if(!running && rescan_toast)
         {
             rescan_toast = false;
+            emit devicesChanged();
             int count = (int)window->Controllers().size();
             emit toast(count == 1 ? QString("Found 1 device") : QString("Found %1 devices").arg(count));
         }
@@ -409,6 +410,7 @@ QVariantMap TrapShackBridge::Device() const
     detail("Location",    controller->GetLocation());
     detail("Serial",      controller->GetSerial());
     out["details"]       = details;
+    out["canPaint"]      = view->AppCanPaint();
     out["type"]          = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
     out["kind"]          = DeviceKind(controller->GetDeviceType());
     out["leds"]          = (int)controller->GetLEDCount();
@@ -436,6 +438,7 @@ void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelec
 void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
 void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
 void TrapShackBridge::setDeviceSpeed(int value)             { WITH_VIEW(AppSetSpeed(value)) }
+void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color) { WITH_VIEW(AppPaint(leds, color)) }
 void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast(QString("Colour applied to %1 devices").arg(window->Controllers().size())); }
 void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
 #undef WITH_VIEW
@@ -461,7 +464,6 @@ QVariantMap TrapShackBridge::Settings() const
     out["accent"]          = TrapShackTheme::Get()->Accent();
     out["followLighting"]  = TrapShackLightingPage::AccentFollowsLighting();
     out["gpuDrawing"]      = !ini->value("ui/software", false).toBool();
-    out["newLook"]         = !ini->value("ui/classic", false).toBool();
     out["ownTitleBar"]     = !ini->value("ui/system_titlebar", false).toBool();
 #ifdef _WIN32
     out["windows"]         = true;
@@ -532,7 +534,6 @@ void TrapShackBridge::setSetting(const QString& key, const QVariant& value)
 
     if(key == "followLighting")      window->LightingPage()->SetAccentFollowsLighting(on);
     else if(key == "gpuDrawing")     ini->setValue("ui/software", !on);
-    else if(key == "newLook")        ini->setValue("ui/classic", !on);
     else if(key == "ownTitleBar")    ini->setValue("ui/system_titlebar", !on);
     else if(key == "syncEffects")    window->LightingPage()->SetSyncEnabled(on);
     else if(key == "fillIn")         window->LightingPage()->SetFillInEnabled(on);
@@ -541,7 +542,7 @@ void TrapShackBridge::setSetting(const QString& key, const QVariant& value)
     else if(key == "autoUpdates")    ini->setValue("updates/auto", on);
     else if(key == "serviceOn")      { if(on != window->ServiceInstalled()) window->SetServiceEnabled(on); }
 
-    if(key == "gpuDrawing" || key == "newLook" || key == "ownTitleBar")
+    if(key == "gpuDrawing" || key == "ownTitleBar")
     {
         emit toast("Saved. Applies the next time the app opens");
     }
@@ -565,7 +566,7 @@ void TrapShackBridge::checkUpdates()
 
 void TrapShackBridge::collectDiagnostics()
 {
-    QString folder = TrapShackSettingsPage::CollectDiagnosticsNow(window->Controllers());
+    QString folder = TrapShackDiagnostics::Collect(window->Controllers());
     if(!folder.isEmpty())
     {
         emit toast("Diagnostics saved to your Desktop");
@@ -622,7 +623,12 @@ void TrapShackBridge::turnOffConflict(const QString& id)
         QVariantMap app = value.toMap();
         if(app.value("id").toString() == id)
         {
-            window->SettingsPage()->TurnOffServices(app.value("services").toString().split(", ", Qt::SkipEmptyParts));
+            TrapShackDiagnostics::TurnOffServices(app.value("services").toString().split(", ", Qt::SkipEmptyParts), this, [this]()
+            {
+                emit conflictsChanged();
+                window->DevicesPage()->RefreshNotices();
+                window->RescanDevices();
+            });
             emit toast("Turning it off. Windows will ask for permission");
         }
     }
@@ -710,7 +716,7 @@ void TrapShackBridge::setUiSetting(const QString& key, const QVariant& value)
 void TrapShackBridge::setSpeed(int value)               { window->LightingPage()->SetSpeed(value); }
 void TrapShackBridge::power()                           { window->LightingPage()->Power(); }
 void TrapShackBridge::openPage(const QString& page)     { window->ShowClassicPage(page); }
-void TrapShackBridge::rescan()                          { rescan_toast = true; window->RescanDevices(); }
+void TrapShackBridge::rescan()                          { rescan_toast = true; emit devicesChanged(); window->RescanDevices(); }
 void TrapShackBridge::setFanPreset(const QString& key)  { window->FansPage()->SetPresetFromApp(key); if(!key.isEmpty()) emit toast(key.left(1).toUpper() + key.mid(1) + " fan preset on"); }
 void TrapShackBridge::identifyFan(const QString& id)    { window->FansPage()->IdentifyFromApp(id); }
 void TrapShackBridge::healthRun()                       { window->HealthRun(false); }

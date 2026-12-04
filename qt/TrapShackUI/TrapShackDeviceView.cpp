@@ -837,3 +837,92 @@ QStringList TrapShackDeviceView::AppLeds() const
 
     return(list);
 }
+
+/*---------------------------------------------------------*\
+| Painting single lights: needs a mode that takes a colour  |
+| per LED (usually Direct). Switches to it when needed      |
+\*---------------------------------------------------------*/
+bool TrapShackDeviceView::AppCanPaint() const
+{
+    for(unsigned int mode = 0; mode < controller->GetModeCount(); mode++)
+    {
+        if(controller->GetModeFlags(mode) & MODE_FLAG_HAS_PER_LED_COLOR)
+        {
+            return(true);
+        }
+    }
+    return(false);
+}
+
+bool TrapShackDeviceView::EnsurePerLed()
+{
+    int  active  = controller->GetActiveMode();
+    auto per_led = [this](int mode) { return(mode >= 0 && (controller->GetModeFlags((unsigned int)mode) & MODE_FLAG_HAS_PER_LED_COLOR)); };
+
+    if(!per_led(active))
+    {
+        int found = -1;
+        for(unsigned int mode = 0; mode < controller->GetModeCount(); mode++)
+        {
+            if(!per_led((int)mode))
+            {
+                continue;
+            }
+            if(QString::fromStdString(controller->GetModeName(mode)).compare("Direct", Qt::CaseInsensitive) == 0)
+            {
+                found = (int)mode;
+                break;
+            }
+            if(found < 0)
+            {
+                found = (int)mode;
+            }
+        }
+
+        if(found < 0)
+        {
+            return(false);
+        }
+
+        controller->SetActiveMode(found);
+        active = found;
+    }
+
+    if(controller->GetModeColorMode((unsigned int)active) != MODE_COLORS_PER_LED)
+    {
+        controller->SetModeColorMode((unsigned int)active, MODE_COLORS_PER_LED);
+        controller->UpdateMode();
+        RefreshForMode();
+    }
+    return(true);
+}
+
+void TrapShackDeviceView::AppPaint(const QVariantList& leds, const QColor& new_color)
+{
+    if(leds.isEmpty() || !EnsurePerLed())
+    {
+        return;
+    }
+
+    RGBColor     value = ToRGB(new_color);
+    unsigned int count = controller->GetLEDCount();
+
+    for(const QVariant& led : leds)
+    {
+        int index = led.toInt();
+        if(index >= 0 && (unsigned int)index < count)
+        {
+            controller->SetColor((unsigned int)index, value);
+        }
+    }
+    controller->UpdateLEDs();
+
+    if(!paint_timer.isActive())
+    {
+        paint_timer.setSingleShot(true);
+        paint_timer.setInterval(500);
+        connect(&paint_timer, &QTimer::timeout, this, &TrapShackDeviceView::LightingChanged, Qt::UniqueConnection);
+    }
+    paint_timer.start();
+    emit AppStateChanged();
+}

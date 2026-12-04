@@ -8,6 +8,17 @@ ScrollPage {
         for(var i = 0; i < app.fans.length; i++) if(app.fans[i].id === selId) return app.fans[i]
         return app.fans.length > 0 ? app.fans[0] : null
     }
+    /* Live summary of the preset: average speed, duty and where the curve sits now */
+    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu })
+    readonly property int avgRpm: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].rpm > 0) { t += caseFans[i].rpm; n++ } return n ? Math.round(t / n) : 0 }
+    readonly property int avgDuty: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { t += caseFans[i].percent; n++ } return n ? Math.round(t / n) : -1 }
+    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset) : []
+    function curveAt(points, t) {
+        if(points.length === 0) return -1
+        if(t <= points[0].t) return points[0].p
+        for(var i = 1; i < points.length; i++) if(t <= points[i].t) { var a = points[i - 1], b = points[i]; return a.p + (b.p - a.p) * (t - a.t) / Math.max(1, b.t - a.t) }
+        return points[points.length - 1].p
+    }
     readonly property var sourceOptions: [
         { text: "Follow CPU",     value: "cpu" },
         { text: "Follow GPU",     value: "gpu" },
@@ -52,7 +63,7 @@ ScrollPage {
 
         Card {
             Layout.fillWidth: true
-            implicitHeight: 196
+            implicitHeight: 268
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22
                 spacing: 14
@@ -77,7 +88,62 @@ ScrollPage {
                         : app.fanPreset === "full" ? "Every case fan at 100%."
                         : "Your own curves for each fan."
                 }
-                Item { Layout.fillHeight: true }
+                /* Live: the preset's curve with where you are on it, and the numbers */
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 18
+                    Canvas {
+                        id: mini
+                        visible: page.presetPoints.length > 0 && app.fansEnabled
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 56
+                        property var pts: page.presetPoints
+                        property real now: app.cpuTemp
+                        property color tint: theme.accent
+                        onPtsChanged: requestPaint(); onNowChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
+                        onPaint: {
+                            var c = getContext("2d"); c.reset()
+                            if(pts.length === 0) return
+                            var w = width, h = height - 4
+                            function X(t) { return (t - 20) / 80 * w }
+                            function Y(p) { return 2 + h - p / 100 * h }
+                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.06); c.lineWidth = 1
+                            for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Y(g * 25)); c.lineTo(w, Y(g * 25)); c.stroke() }
+                            var grad = c.createLinearGradient(0, 0, 0, h)
+                            grad.addColorStop(0, Qt.rgba(tint.r, tint.g, tint.b, 0.22)); grad.addColorStop(1, Qt.rgba(tint.r, tint.g, tint.b, 0))
+                            c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
+                            for(var t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
+                            c.lineTo(w, h + 2); c.lineTo(0, h + 2); c.closePath(); c.fillStyle = grad; c.fill()
+                            c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
+                            for(t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
+                            c.strokeStyle = tint; c.lineWidth = 2; c.stroke()
+                            if(now > 0) {
+                                var px = X(Math.max(20, Math.min(100, now))), py = Y(page.curveAt(pts, now))
+                                c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.25); c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2); c.fill()
+                                c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fill()
+                            }
+                        }
+                    }
+                    Item { visible: !mini.visible; Layout.fillWidth: true }
+                    ColumnLayout {
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 10
+                        Repeater {
+                            model: [
+                                { k: "Average speed", v: page.avgRpm > 0 ? page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM" : "—" },
+                                { k: "Fans running at", v: page.avgDuty >= 0 ? page.avgDuty + "%" : "—" },
+                                { k: "CPU right now", v: app.cpuTemp > 0 ? Math.round(app.cpuTemp) + "°C" : "—" }
+                            ]
+                            ColumnLayout {
+                                spacing: 1
+                                Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                                Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                            }
+                        }
+                    }
+                }
                 RowLayout {
                     spacing: 14
                     Toggle { checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
@@ -95,10 +161,11 @@ ScrollPage {
             ]
             Card {
                 Layout.preferredWidth: 210
-                implicitHeight: 196
+                implicitHeight: 268
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 16
                     spacing: 6
+                    Item { Layout.fillHeight: true }
                     Ring {
                         Layout.alignment: Qt.AlignHCenter
                         implicitWidth: 118; implicitHeight: 118; thickness: 10; labelSize: 26
@@ -108,6 +175,7 @@ ScrollPage {
                     }
                     Text { Layout.alignment: Qt.AlignHCenter; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
                     Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 11; elide: Text.ElideRight }
+                    Item { Layout.fillHeight: true }
                 }
             }
         }

@@ -9,6 +9,11 @@ ScrollPage {
     id: page
     readonly property var d: app.device
     property var leds: []
+    property bool painting: false
+    property color brush: app.color
+    /* Paint a few lights at once; the view answers with the live colours */
+    function paint(list) { app.paintLeds(list, brush); var copy = leds.slice(); for(var i = 0; i < list.length; i++) copy[list[i]] = brush.toString(); leds = copy }
+    function range(start, count) { var out = []; for(var i = 0; i < count; i++) out.push(start + i); return out }
     /* Few lights: show one big glow of what it's showing instead of a sparse strip */
     readonly property bool few: (d.leds || 0) > 0 && (d.leds || 0) <= 16
     readonly property color average: {
@@ -88,17 +93,49 @@ ScrollPage {
                 spacing: 18
                 RowLayout {
                     Layout.fillWidth: true
-                    Overline { text: "LIVE"; Layout.fillWidth: true }
+                    Overline { text: page.painting ? "PAINT" : "LIVE"; Layout.fillWidth: true }
                     Rectangle { width: 7; height: 7; radius: 3.5; color: theme.accent
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: true
                             NumberAnimation { to: 0.3; duration: 900 } NumberAnimation { to: 1; duration: 900 } } }
-                    Text { text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                    Text { visible: !page.painting; text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                    Segmented {
+                        visible: page.d.canPaint === true
+                        Layout.leftMargin: 10
+                        options: [{ text: "Watch", value: false }, { text: "Paint", value: true }]
+                        current: page.painting
+                        onPicked: (v) => page.painting = v
+                    }
+                }
+                /* Brush */
+                RowLayout {
+                    visible: page.painting
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text { text: "Drag across lights to colour them."; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                    Repeater {
+                        model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
+                        Rectangle {
+                            width: 24; height: 24; radius: 12
+                            color: modelData
+                            border.width: Qt.colorEqual(page.brush, modelData) ? 2 : 1
+                            border.color: Qt.colorEqual(page.brush, modelData) ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.14)
+                            MouseArea { anchors.fill: parent; anchors.margins: -2; cursorShape: Qt.PointingHandCursor; onClicked: page.brush = modelData }
+                        }
+                    }
+                    Rectangle {
+                        width: 24; height: 24; radius: 12; color: "#0C0C11"; border.color: Qt.rgba(1, 1, 1, 0.2)
+                        Icon { anchors.centerIn: parent; path: icons.power; size: 12; color: theme.text2 }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.brush = "#000000" }
+                        ToolTip.visible: offTip.containsMouse; ToolTip.text: "Off (paint lights dark)"; ToolTip.delay: 300
+                        MouseArea { id: offTip; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
+                    }
+                    Btn { text: "Fill all"; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                 }
                 /* Big glow for devices with only a few lights */
                 Item {
-                    visible: page.few
+                    visible: page.few && !page.painting
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 260
+                    Layout.preferredHeight: page.painting ? 0 : 260
                     Rectangle {
                         anchors.centerIn: parent
                         width: 250; height: 250; radius: 125
@@ -138,8 +175,9 @@ ScrollPage {
                             Layout.fillWidth: true
                             Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
                             Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                            Btn { visible: page.painting; Layout.leftMargin: 8; implicitHeight: 28; text: "Fill zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
                         }
-                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds }
+                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; painting: page.painting; onPaint: (i) => page.paint([i]) }
                         Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: theme.line }
                     }
                 }

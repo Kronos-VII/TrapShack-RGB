@@ -133,10 +133,8 @@ Item {
                             Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
                             SettingRow { title: "Match the app to my lighting"; text: "The accent colour follows the colour you pick for your devices."
                                 Toggle { checked: page.s.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
-                            SettingRow { title: "Draw the app with the graphics card"; text: "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens."
+                            SettingRow { divider: page.s.windows === true; title: "Draw the app with the graphics card"; text: "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens."
                                 Toggle { checked: page.s.gpuDrawing === true; onToggled: (on) => app.setSetting("gpuDrawing", on) } }
-                            SettingRow { title: "Use the new look"; text: "Turn off to go back to the previous layout. Applies the next time the app opens."; divider: page.s.windows === true
-                                Toggle { checked: page.s.newLook === true; onToggled: (on) => app.setSetting("newLook", on) } }
                             SettingRow { visible: page.s.windows === true; divider: false; title: "TrapShack title bar"; text: "The app draws its own title bar to match. Turn off to use the standard Windows one. Applies the next time the app opens."
                                 Toggle { checked: page.s.ownTitleBar === true; onToggled: (on) => app.setSetting("ownTitleBar", on) } }
                         }
@@ -220,7 +218,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 0
                             SettingRow { title: "Rescan devices"; text: "Devices are found automatically when TrapShack RGB starts and when you plug them in. Use this only if something you just connected did not show up."
-                                Btn { text: app.scanning ? "Scanning…" : "Rescan"; icon: icons.refresh; onClicked: app.rescan() } }
+                                Btn { text: app.userScan ? "Scanning…" : "Rescan"; icon: icons.refresh; onClicked: app.rescan() } }
                             SettingRow { title: "Network and manual devices"; text: "Smart lights and LED controllers on your network or on a serial port (Philips Hue, Nanoleaf, WLED, E1.31 and more)."
                                 Btn { text: "Set up"; onClicked: app.openAdvanced("network") } }
                             SettingRow { title: "Supported device list"; text: "See every device family TrapShack RGB knows, and switch off any you never want it to touch."

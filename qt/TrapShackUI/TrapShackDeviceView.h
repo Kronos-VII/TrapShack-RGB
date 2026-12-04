@@ -57,6 +57,8 @@ public:
     void                    AppSetSpeed(int value);
     void                    AppColorEverywhere()        { emit ApplyColorEverywhere(color); }
     void                    AppAdvanced()               { emit AdvancedRequested(); }
+    bool                    AppCanPaint() const;
+    void                    AppPaint(const QVariantList& leds, const QColor& color);
 
 signals:
     void                    AppStateChanged();
@@ -113,5 +115,7 @@ private:
 
     QTimer                  live_timer;     /* ~20 updates a second while dragging   */
     QTimer                  final_timer;    /* one write after the last change       */
+    QTimer                  paint_timer;    /* saves once painting pauses            */
+    bool                    EnsurePerLed();
     QTimer                  params_timer;
 };
