@@ -171,7 +171,7 @@ namespace
           "Turn off AlienFX lighting in Command Center." },
     };
 
-    QStringList Split(const char* text)
+    [[maybe_unused]] QStringList Split(const char* text)
     {
         return(QString(text).split('|', Qt::SkipEmptyParts));
     }
