@@ -40,7 +40,7 @@ Item {
         anchors.fill: parent
         source: "qrc:/images/logo_mark.png"
         sourceSize.width: Math.max(64, mark.width * 2)
-        sourceSize.height: sourceSize.width
+        sourceSize.height: Math.max(64, mark.width * 2)
         smooth: true; mipmap: true
     }
 }
