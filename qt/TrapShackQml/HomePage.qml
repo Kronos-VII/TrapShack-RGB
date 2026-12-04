@@ -90,6 +90,7 @@ Item {
                         Layout.fillHeight: true
                         spacing: 0
 
+                        Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
                         Overline { text: dial.previewing ? "PREVIEW" : "NOW PLAYING"; color: dial.previewing ? theme.accent : theme.muted }
 
                         /* The look: the effect in white, the colour in its own colour */
@@ -121,11 +122,10 @@ Item {
                             color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.25
                         }
 
-                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14 }
-
                         /* Colour */
                         RowLayout {
                             Layout.fillWidth: true
+                            Layout.topMargin: Math.round(Math.max(16, Math.min(34, lightCard.height * 0.05)))
                             spacing: 10
                             Overline { text: "COLOUR"; Layout.preferredWidth: 64 }
                             Flow {
@@ -172,14 +172,14 @@ Item {
                                 Layout.preferredWidth: 64
                                 text: root.scanShown ? "LOOKING" : (app.deviceCount === 1 ? "1 DEVICE" : app.deviceCount + " DEVICES")
                             }
-                            Flow {
+                            Row {
                                 id: devFlow
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 36
-                                clip: true
                                 spacing: 8
+                                readonly property int fit: Math.max(1, Math.floor((width + 8) / 44))
+                                readonly property int shownCount: app.deviceCount <= fit ? app.deviceCount : fit - 1
                                 Repeater {
-                                    model: app.devices
+                                    model: app.devices.slice(0, devFlow.shownCount)
                                     Rectangle {
                                         width: 36; height: 36; radius: 11
                                         color: dm.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
@@ -192,6 +192,14 @@ Item {
                                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
                                         ToolTip.visible: dm.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 300
                                     }
+                                }
+                                Rectangle {
+                                    visible: app.deviceCount > devFlow.shownCount
+                                    width: 36; height: 36; radius: 11
+                                    color: mo.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
+                                    border.color: theme.line
+                                    Text { anchors.centerIn: parent; text: "+" + (app.deviceCount - devFlow.shownCount); color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
+                                    MouseArea { id: mo; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
                                 }
                                 Repeater {
                                     model: root.scanShown && app.deviceCount === 0 ? 5 : 0
@@ -305,8 +313,8 @@ Item {
                                 var max = 0
                                 for(var i = 0; i < n; i++) max = Math.max(max, rpm[i])
                                 max = Math.max(600, max * 1.25)
-                                var step = w / (Math.max(n, 40) - 1)
-                                var x0 = w - (n - 1) * step
+                                var step = (w - 4) / (n - 1)
+                                var x0 = 0
                                 /* CPU temperature, faint, on a 20-100 C scale */
                                 c.beginPath()
                                 var started = false
