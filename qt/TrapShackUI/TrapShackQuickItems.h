@@ -14,6 +14,7 @@
 #include <QColor>
 #include <QQuickPaintedItem>
 #include <QTimer>
+#include <QElapsedTimer>
 #include <QVariantAnimation>
 
 /*---------------------------------------------------------*\
@@ -72,6 +73,37 @@ private:
     qreal               radius      = 16.0;
     bool                animate     = true;
     QTimer              timer;
+};
+
+/*---------------------------------------------------------*\
+| A fan whose blades turn at a speed that follows its RPM.  |
+| Painted (not a rotated shape) so it clips correctly on    |
+| every renderer, and only ticks while it's moving          |
+\*---------------------------------------------------------*/
+class TrapShackFanItem : public QQuickPaintedItem
+{
+    Q_OBJECT
+    Q_PROPERTY(qreal  rpm    MEMBER rpm    NOTIFY Changed)
+    Q_PROPERTY(QColor color  MEMBER color  NOTIFY Changed)
+    Q_PROPERTY(int    blades MEMBER blades NOTIFY Changed)
+
+public:
+    explicit TrapShackFanItem(QQuickItem* parent = nullptr);
+    void                paint(QPainter* painter) override;
+
+signals:
+    void                Changed();
+
+private:
+    void                UpdateTimer();
+    void                Tick();
+
+    qreal               rpm     = 0.0;
+    QColor              color   = QColor(255, 42, 61);
+    int                 blades  = 7;
+    qreal               angle   = 0.0;
+    QTimer              timer;
+    QElapsedTimer       clock;
 };
 
 /*---------------------------------------------------------*\

@@ -10,6 +10,7 @@
 #include "TrapShackLighting.h"
 
 #include <QFontDatabase>
+#include <cmath>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRadialGradient>
@@ -120,6 +121,92 @@ void TrapShackEffectItem::paint(QPainter* painter)
 /*---------------------------------------------------------*\
 | Registration                                              |
 \*---------------------------------------------------------*/
+/*---------------------------------------------------------*\
+| Fan                                                       |
+\*---------------------------------------------------------*/
+TrapShackFanItem::TrapShackFanItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    timer.setInterval(16);
+    timer.setTimerType(Qt::PreciseTimer);
+    connect(&timer, &QTimer::timeout, this, [this]() { Tick(); });
+    connect(this, &TrapShackFanItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(this, &QQuickItem::visibleChanged, this, [this]() { UpdateTimer(); });
+}
+
+void TrapShackFanItem::UpdateTimer()
+{
+    bool moving = isVisible() && rpm > 50.0;
+
+    if(moving && !timer.isActive())
+    {
+        clock.start();
+        timer.start();
+    }
+    else if(!moving && timer.isActive())
+    {
+        timer.stop();
+    }
+}
+
+void TrapShackFanItem::Tick()
+{
+    /*-----------------------------------------------------*\
+    | One turn every 1.2 M / rpm ms (2000 rpm = 0.6 s), so  |
+    | a new reading changes the speed without a jump        |
+    \*-----------------------------------------------------*/
+    qreal period  = qBound(260.0, 1200000.0 / qMax(1.0, rpm), 4000.0);
+    qreal elapsed = (qreal)clock.restart();
+
+    angle = std::fmod(angle + elapsed * 360.0 / period, 360.0);
+    update();
+}
+
+void TrapShackFanItem::paint(QPainter* painter)
+{
+    const qreal size = qMin(width(), height());
+    const QPointF centre(width() / 2.0, height() / 2.0);
+    const qreal r = size / 2.0;
+
+    painter->setRenderHint(QPainter::Antialiasing, true);
+
+    /* Frame */
+    QColor ring = color;
+    ring.setAlphaF(0.35);
+    painter->setPen(QPen(ring, 1.5));
+    painter->setBrush(QColor(255, 255, 255, 8));
+    painter->drawEllipse(centre, r - 1.0, r - 1.0);
+
+    /* Blades: swept from the hub out to the rim */
+    QPainterPath blade;
+    blade.moveTo(-0.05 * size, -0.10 * size);
+    blade.quadTo(-0.20 * size, -0.28 * size, -0.10 * size, -0.43 * size);
+    blade.quadTo( 0.06 * size, -0.47 * size,  0.18 * size, -0.39 * size);
+    blade.quadTo( 0.08 * size, -0.26 * size,  0.06 * size, -0.10 * size);
+    blade.closeSubpath();
+
+    QColor fill = color;
+    fill.setAlphaF(0.80);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(fill);
+
+    for(int i = 0; i < blades; i++)
+    {
+        painter->save();
+        painter->translate(centre);
+        painter->rotate(angle + i * 360.0 / blades);
+        painter->drawPath(blade);
+        painter->restore();
+    }
+
+    /* Hub */
+    QColor hub_line = color;
+    hub_line.setAlphaF(0.6);
+    painter->setPen(QPen(hub_line, 1.5));
+    painter->setBrush(QColor(11, 11, 16));
+    painter->drawEllipse(centre, size * 0.13, size * 0.13);
+}
+
 void TrapShackQuick::Register()
 {
     static bool done = false;
@@ -128,6 +215,7 @@ void TrapShackQuick::Register()
 
     qmlRegisterType<TrapShackAmbientItem>("TrapShack", 1, 0, "Ambient");
     qmlRegisterType<TrapShackEffectItem>("TrapShack",  1, 0, "EffectPreview");
+    qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
     QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");
