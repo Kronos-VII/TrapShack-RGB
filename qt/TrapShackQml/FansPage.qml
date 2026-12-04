@@ -63,7 +63,7 @@ ScrollPage {
 
         Card {
             Layout.fillWidth: true
-            implicitHeight: 268
+            implicitHeight: 316
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22
                 spacing: 14
@@ -129,7 +129,7 @@ ScrollPage {
                     Item { visible: !mini.visible; Layout.fillWidth: true }
                     ColumnLayout {
                         Layout.alignment: Qt.AlignVCenter
-                        spacing: 10
+                        spacing: 6
                         Repeater {
                             model: [
                                 { k: "Average speed", v: page.avgRpm > 0 ? page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM" : "—" },
@@ -161,7 +161,8 @@ ScrollPage {
             ]
             Card {
                 Layout.preferredWidth: 210
-                implicitHeight: 268
+                Layout.fillHeight: true
+                implicitHeight: 316
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 16
                     spacing: 6
