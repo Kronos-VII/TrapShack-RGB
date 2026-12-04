@@ -31,9 +31,11 @@ Item {
                 ShapePath {
                     fillColor: Qt.rgba(fan.color.r, fan.color.g, fan.color.b, 0.78)
                     strokeColor: "transparent"
-                    startX: fan.size * 0.5; startY: fan.size * 0.5
-                    PathQuad { x: fan.size * 0.5;  y: fan.size * 0.08; controlX: fan.size * 0.30; controlY: fan.size * 0.30 }
-                    PathQuad { x: fan.size * 0.5;  y: fan.size * 0.5;  controlX: fan.size * 0.70; controlY: fan.size * 0.12 }
+                    /* A swept blade from the hub out to the rim */
+                    startX: fan.size * 0.45; startY: fan.size * 0.40
+                    PathQuad { x: fan.size * 0.40; y: fan.size * 0.07; controlX: fan.size * 0.30; controlY: fan.size * 0.22 }
+                    PathQuad { x: fan.size * 0.68; y: fan.size * 0.11; controlX: fan.size * 0.56; controlY: fan.size * 0.03 }
+                    PathQuad { x: fan.size * 0.56; y: fan.size * 0.40; controlX: fan.size * 0.58; controlY: fan.size * 0.24 }
                 }
             }
         }

@@ -167,15 +167,14 @@ void TrapShackSmokeTest::Run()
     | A device's own page                                   |
     \*-----------------------------------------------------*/
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
-    window->ShowClassicPage("devices");
-    bool opened = window->DevicesPage()->OpenDeviceAt(0);
+    bool opened = window->OpenDeviceAt(0);
     Step("open a device page", opened);
     if(opened)
     {
         Shot(window, "page-device-detail");
         window->DevicesPage()->ShowList();
     }
-    window->ShowClassicPage(QString());
+    window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
 
     /*-----------------------------------------------------*\
     | Every effect, then colours                            |

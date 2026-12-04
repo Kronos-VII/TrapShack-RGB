@@ -14,11 +14,10 @@ Page {
         title: "Fan Control"
         subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the NVIDIA driver on presets."
                                   : "Fan control is off: your motherboard is in charge."
-        RowLayout {
-            spacing: 10
-            Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        actions: [
+            Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 },
             Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
-        }
+        ]
     }
 
     /* Problem */
@@ -80,7 +79,7 @@ Page {
                     Text { text: "Match fan speeds"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                     Text { text: "slows faster fans to the slowest"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
-                    Btn { text: "Edit curves"; variant: "ghost"; implicitHeight: 34; onClicked: app.openPage("fans-classic") }
+                    Btn { text: "Edit curves"; variant: "ghost"; implicitHeight: 34; onClicked: root.go("fans-classic") }
                 }
             }
         }
@@ -155,7 +154,7 @@ Page {
                             Layout.alignment: Qt.AlignTop
                             implicitWidth: pctText.implicitWidth + 18; implicitHeight: 26; radius: 13
                             color: Qt.rgba(fanCard.fanColor.r, fanCard.fanColor.g, fanCard.fanColor.b, 0.16)
-                            Text { id: pctText; anchors.centerIn: parent; text: fanCard.pct >= 0 ? Math.round(fanCard.pct) + "%" : "Auto"; color: fanCard.fanColor; font.family: theme.body; font.pixelSize: 12; font.weight: Font.Bold }
+                            Text { id: pctText; anchors.centerIn: parent; text: fanCard.gpuDriver || fanCard.pct < 0 ? "Auto" : Math.round(fanCard.pct) + "%"; color: fanCard.fanColor; font.family: theme.body; font.pixelSize: 12; font.weight: Font.Bold }
                         }
                     }
                     Rectangle {

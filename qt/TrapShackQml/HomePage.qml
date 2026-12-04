@@ -6,7 +6,7 @@ Page {
     PageHeader {
         title: "Home"
         subtitle: app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " connected  ·  " + (app.isOn ? app.effectName : "Lights off")
-        Btn { text: app.scanning ? "Scanning…" : "Rescan"; icon: icons.refresh; onClicked: app.rescan() }
+        actions: [ Btn { text: app.scanning ? "Scanning…" : "Rescan"; icon: icons.refresh; onClicked: app.rescan() } ]
     }
 
     /* Hero: what's playing right now */

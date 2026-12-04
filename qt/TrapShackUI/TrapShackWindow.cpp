@@ -514,6 +514,13 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     quick = view;
 
     connect(this, &TrapShackWindow::DetectionStateChanged, bridge, [this](bool running, int, QString) { bridge->SetScanning(running); });
+
+    /* Back from a device's page: the new device list again */
+    connect(devices_page, &TrapShackDevicesPage::BackToList, this, [this]()
+    {
+        ShowClassicPage(QString());
+        emit bridge->pageRequested("devices");
+    });
     return(true);
 }
 
@@ -563,6 +570,20 @@ void TrapShackWindow::HealthRun(bool second)
         if(health_run) health_run();
         QTimer::singleShot(1500, this, [this]() { UpdateHealth(); });
     }
+}
+
+bool TrapShackWindow::OpenDeviceAt(int index)
+{
+    if(quick == nullptr)
+    {
+        NavigateTo(PAGE_DEVICES);
+        return(devices_page->OpenDeviceAt(index));
+    }
+
+    /* The device's own page is still a classic one: clear the new page under it */
+    emit bridge->pageRequested("devices-detail");
+    ShowClassicPage("devices");
+    return(devices_page->OpenDeviceAt(index));
 }
 
 void TrapShackWindow::HealthDismiss()

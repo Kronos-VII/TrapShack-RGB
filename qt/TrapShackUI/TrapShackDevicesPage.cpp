@@ -240,7 +240,7 @@ QWidget* TrapShackDevicesPage::BuildDetailView()
     info->setCursor(Qt::PointingHandCursor);
     rename->setCursor(Qt::PointingHandCursor);
 
-    connect(back, &QPushButton::clicked, this, [this]() { CloseDevice(); });
+    connect(back, &QPushButton::clicked, this, [this]() { CloseDevice(); emit BackToList(); });
     connect(info, &QPushButton::clicked, this, [this]() { ShowDeviceInfo(); });
     connect(rename, &QPushButton::clicked, this, [this]() { RenameDevice(); });
 

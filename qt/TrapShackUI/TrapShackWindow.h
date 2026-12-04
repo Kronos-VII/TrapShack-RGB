@@ -89,6 +89,7 @@ public:
     void                            SetClassicArea(const QRectF& area);
     void                            HealthRun(bool second);
     void                            HealthDismiss();
+    bool                            OpenDeviceAt(int index);
     void                            InstallUpdate();
     void                            ShowUpdate(bool start_now = false);
 

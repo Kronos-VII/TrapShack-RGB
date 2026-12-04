@@ -17,7 +17,7 @@ Page {
     PageHeader {
         title: "Devices"
         subtitle: app.scanning ? "Scanning for hardware…" : app.deviceCount + " connected. Open one to set its own colours or zones."
-        Btn { text: app.scanning ? "Scanning…" : "Rescan"; icon: icons.refresh; variant: "primary"; onClicked: app.rescan() }
+        actions: [ Btn { text: app.scanning ? "Scanning…" : "Rescan"; icon: icons.refresh; variant: "primary"; onClicked: app.rescan() } ]
     }
 
     Segmented {

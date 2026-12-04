@@ -279,8 +279,7 @@ void TrapShackBridge::pollFans()                        { window->FansPage()->Po
 
 void TrapShackBridge::openDevice(int index)
 {
-    window->ShowClassicPage("devices");
-    window->DevicesPage()->OpenDeviceAt(index);
+    window->OpenDeviceAt(index);
 }
 
 void TrapShackBridge::setFansEnabled(bool on)

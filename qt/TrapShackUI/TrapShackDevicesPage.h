@@ -49,6 +49,7 @@ public:
 
 signals:
     void                            NoticesChanged();
+    void                            BackToList();
 
 protected:
     bool                            eventFilter(QObject* watched, QEvent* event) override;

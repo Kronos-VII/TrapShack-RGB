@@ -7,7 +7,7 @@ Rectangle {
     property string icon
     property string page
     property string badge: ""
-    readonly property bool active: root.page === page
+    readonly property bool active: root.page === page || root.page.indexOf(page + "-") === 0
 
     Layout.fillWidth: true
     implicitHeight: 44

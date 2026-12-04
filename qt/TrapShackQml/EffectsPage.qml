@@ -10,11 +10,11 @@ Page {
     PageHeader {
         title: "Effects"
         subtitle: "Pick how every light moves. Colour effects use your colour; scenes bring their own."
-        Segmented {
+        actions: [ Segmented {
             options: [{ text: "Colour effects", value: false }, { text: "Scenes", value: true }]
             current: page.scenes
             onPicked: (v) => page.scenes = v
-        }
+        } ]
     }
 
     GridLayout {
