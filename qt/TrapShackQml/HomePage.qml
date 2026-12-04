@@ -57,8 +57,8 @@ Item {
                 id: lightCard
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                /* The PC is 1.2 times taller than wide */
-                readonly property real pcHeight: Math.max(200, Math.min(520, height - 52, width * 0.40 * 1.2))
+                /* The PC is square */
+                readonly property real pcHeight: Math.max(200, Math.min(520, height - 40, width * 0.44))
 
                 RowLayout {
                     anchors.fill: parent
@@ -67,13 +67,13 @@ Item {
 
                     /* Your PC, lit by your lighting */
                     Item {
-                        Layout.preferredWidth: lightCard.pcHeight / 1.2
+                        Layout.preferredWidth: lightCard.pcHeight
                         Layout.fillHeight: true
                         DriftGlow {
                             visible: !app.softwareRendering
                             anchors.centerIn: pcView
                             size: lightCard.pcHeight * 1.7
-                            tint: app.color
+                            tint: pcView.lightA
                             strength: app.isOn ? 0.10 : 0
                             fromX: (parent.width - size) / 2; toX: fromX
                             fromY: (parent.height - size) / 2; toY: fromY
@@ -83,7 +83,7 @@ Item {
                             id: pcView
                             anchors.centerIn: parent
                             height: lightCard.pcHeight
-                            width: height / 1.2
+                            width: height
                             effect: page.previewing ? page.hovered : app.effect
                             brightness: page.previewing ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
                             speed: page.previewing ? 50 : app.speed
