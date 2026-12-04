@@ -16,7 +16,7 @@ Item {
 
     function updateClassicArea() {
         var pos = contentArea.mapToItem(root, 0, 0)
-        app.setClassicArea(pos.x, pos.y, contentArea.width, contentArea.height)
+        app.setClassicArea(pos.x + 20, pos.y, contentArea.width - 40, contentArea.height)   /* lines older pages up with the new ones */
     }
 
     /*---------------------------------------------------*\
@@ -147,29 +147,23 @@ Item {
         anchors.bottomMargin: 22
     }
 
-    /* Underglow: the live effect runs along the window's bottom edge */
-    Item {
+    /* Underglow: the live effect runs along the window's bottom edge,
+       with a soft haze of the colour rising from it */
+    Rectangle {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 26
-        EffectPreview {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            height: 26; opacity: 0.16
-            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-            animate: Qt.application.state === Qt.ApplicationActive
-            Rectangle {
-                anchors.fill: parent
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "#08080B" }
-                    GradientStop { position: 1.0; color: Qt.rgba(0.03, 0.03, 0.04, 0) }
-                }
-            }
+        height: 70
+        opacity: app.isOn ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 250 } }
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0) }
+            GradientStop { position: 1.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.10) }
         }
-        EffectPreview {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            height: 3
-            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-            animate: Qt.application.state === Qt.ApplicationActive
-        }
+    }
+    EffectPreview {
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: 2
+        effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
+        animate: Qt.application.state === Qt.ApplicationActive
     }
 
     Connections {

@@ -42,8 +42,8 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 StatusChip { dot: true; text: app.scanning ? "Scanning for devices…" : app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " in sync" }
-                StatusChip { visible: app.cpuTemp > 0; text: "CPU " + Math.round(app.cpuTemp) + "°"; tone: theme.tempColor(app.cpuTemp) }
-                StatusChip { visible: app.gpuTemp > 0; text: "GPU " + Math.round(app.gpuTemp) + "°"; tone: theme.tempColor(app.gpuTemp) }
+                StatusChip { visible: app.cpuTemp > 0; text: "CPU " + Math.round(app.cpuTemp) + "°"; tone: app.cpuTemp >= 65 ? theme.tempColor(app.cpuTemp) : theme.text }
+                StatusChip { visible: app.gpuTemp > 0; text: "GPU " + Math.round(app.gpuTemp) + "°"; tone: app.gpuTemp >= 65 ? theme.tempColor(app.gpuTemp) : theme.text }
                 StatusChip { visible: page.avgRpm > 0; text: page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM"; fanRpm: page.avgRpm; onClicked: root.go("fans") }
             }
 
