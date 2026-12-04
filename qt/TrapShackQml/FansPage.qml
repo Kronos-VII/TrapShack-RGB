@@ -120,7 +120,9 @@ ScrollPage {
         spacing: 16
 
         ColumnLayout {
+            Layout.fillWidth: false
             Layout.preferredWidth: 360
+            Layout.maximumWidth: 360
             Layout.alignment: Qt.AlignTop
             spacing: 8
             Text { text: "YOUR FANS"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 2; Layout.bottomMargin: 4 }

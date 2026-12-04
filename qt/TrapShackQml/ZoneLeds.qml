@@ -11,7 +11,7 @@ Item {
     readonly property string shape: info ? info.shape : "linear"
     readonly property int count: info ? info.count : 0
     readonly property int start: info ? info.start : 0
-    function led(i) { var c = leds[start + i]; return c ? c : "#202028" }
+    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? "#1C1C24" : c }
 
     implicitHeight: shape === "ring" ? 170 : shape === "matrix" ? grid.implicitHeight : shape === "single" ? 64 : strip.implicitHeight
 
