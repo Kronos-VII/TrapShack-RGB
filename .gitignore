@@ -49,7 +49,7 @@ build-tests/
 
 # Files the double-click scripts create on your PC
 downloads/
-screenshots/
+/screenshots/
 last-error-log.txt
 smoke-output/
 build-tests/

@@ -1,142 +1,114 @@
+<div align="center">
+
+<img src="qt/images/logo.png" width="104" alt="TrapShack RGB logo">
+
 # TrapShack RGB
 
-One app for all your RGB. Pick a colour, pick an effect, done. Your lighting comes back by itself every time your PC starts, without the app being open, and costs your PC next to nothing while it runs.
+**One app for all your RGB and fans.**<br>
+Pick a colour, pick an effect, done. Every brand, one place, and it stays that way after every restart.
 
-![TrapShack RGB](qt/images/logo.png)
+[![Download](https://img.shields.io/github/v/release/Kronos-VII/TrapShack-RGB?label=download&style=for-the-badge&color=e3171e)](https://github.com/Kronos-VII/TrapShack-RGB/releases/latest)
+&nbsp;
+[![Build](https://img.shields.io/github/actions/workflow/status/Kronos-VII/TrapShack-RGB/build-windows.yml?branch=main&label=build&style=for-the-badge)](https://github.com/Kronos-VII/TrapShack-RGB/actions/workflows/build-windows.yml)
+&nbsp;
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-1f1f26?style=for-the-badge&logo=windows11&logoColor=white)
+&nbsp;
+[![License](https://img.shields.io/badge/license-GPL--2.0--or--later-1f1f26?style=for-the-badge)](LICENSE)
 
-## What you get
+<br>
 
-- **One-click lighting.** A colour wheel and pure LED-true quick colours that apply to every device at once, with a live preview of exactly what you picked.
-- **Sixteen effects on their own tab.** Effects in your colour (Static, Breathing, Flash, Heartbeat, Wave, Comet, Scanner, Starlight) and scenes with their own colours (Color Cycle, Rainbow, Aurora, Fire, Ocean, Neon, Sunset, Galaxy).
-- **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU. When a device doesn't have an effect built in, the background service draws it for that device so everything matches (Settings → Effects can turn this off).
-- **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
-- **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.
-- **Profiles.** One-click Quick looks (Crimson, Ice, Toxic, Rainbow, Stealth and more), plus your own saved looks like "Gaming" or "Night", from the app or the tray menu.
-- **Per-device control when you want it.** Open any device for its own effects, colour, brightness, speed and LED counts, with the full single-LED editor under "Advanced controls".
-- **Your colours.** Black and red by default, with ten accent themes or any custom colour.
+<img src="docs/media/demo.webp" width="900" alt="TrapShack RGB in action: the lit PC on Home changing with each effect and colour, then the Effects, Colour, Fans and Devices pages">
 
-## Lian Li wireless fans and Strimers
+<sub>▶ <a href="docs/media/trapshack-rgb-demo.mp4">Watch the tour in full quality</a> (24 s)</sub>
 
-UNI FAN SL Wireless, TL Wireless, SL-INF, SL V4, CL Wireless and Strimer Wireless cables work through Lian Li's two USB dongles (TX and RX).
+</div>
 
-- **Pairing is built in.** Devices → Wireless pairing lists every Lian Li wireless device in range. Press Pair and it joins this PC and takes your current lighting. Devices already paired in L-Connect 3 just work. You don't need L-Connect 3 at all.
-- **Devices that turn on later show up by themselves**, within about ten seconds, with your current lighting. So do the dongles if you plug them in later.
-- **L-Connect 3 must be closed** (tray icon too) because it locks the dongles. The Devices page tells you if it is running, and your devices appear on their own a few seconds after you quit it.
+<br>
 
-Each effect is rendered once, compressed and uploaded to the devices, which play it on their own. A running effect uses no CPU. The background service checks on the devices every few seconds and re-sends the effect if a device ever drops it, for example after a power cut.
+## Why TrapShack RGB
 
-## Sync effects across all devices
+- **One click, every device.** A colour or an effect goes to your motherboard, RAM, graphics card, keyboard, mouse, fans, strips and coolers at once, whatever the brand.
+- **Remembers your look.** A tiny background service puts your lighting back at startup and after sleep, without the app open.
+- **Fan control built in.** Quiet, Balanced, Performance or your own curves. Fans follow your CPU and graphics card smoothly and never hunt up and down.
+- **Light on your PC.** Effects run on the devices themselves where they can. An idle PC costs next to nothing, and games always come first.
+- **Finds everything on its own,** including devices you plug in later, Lian Li wireless fans and WLED lights on your network.
 
-Off by default (Settings → Effects). Every brand runs hardware effects on its own clock, so a rainbow on the motherboard, RAM and keyboard drifts apart. With sync on, moving effects are drawn by the background service and streamed to every device that supports direct control. That's 20 frames a second, or 10 for motherboard and RAM lighting, whose bus is slower. Everything moves together, even with the app closed.
+## A look around
 
-- It only writes to the volatile "Direct" mode, never to modes that save to device memory, so it can't wear anything out.
-- It uses a little CPU while a moving effect is on, and none at all for static colours, Off, or when sync is off.
-- Devices without direct control, and Lian Li wireless devices, keep their hardware effect at the same speed.
-- Saved profiles remember whether they were synced.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Colour, brightness, effects, quick looks and fans, one click each.</td>
+    <td width="50%"><img src="docs/screenshots/effects.png" alt="Effects"><br><b>Effects.</b> Sixteen effects: eight in your colour and eight scenes with their own colours.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/colour.png" alt="Colour"><br><b>Colour.</b> Any colour, quick picks, recent colours, and which devices follow.</td>
+    <td><img src="docs/screenshots/fans.png" alt="Fan Control"><br><b>Fan Control.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/device.png" alt="A device"><br><b>Any device on its own.</b> Its own effect and colour, a live view of every light, and Paint mode for single LEDs.</td>
+    <td><img src="docs/screenshots/looks.png" alt="Looks"><br><b>Looks.</b> Ready-made looks like Crimson, Ice and Aurora, plus your own saved ones.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/devices.png" alt="Devices"><br><b>Devices.</b> Everything that was found, by type, with a heads-up when another RGB app gets in the way.</td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings.</b> Accent colour, startup, sync, other RGB apps, updates. Everything saves straight away.</td>
+  </tr>
+</table>
 
+## What it works with
 
-## Fan Control
+| | |
+|---|---|
+| **Motherboards** | ASUS, MSI, Gigabyte, ASRock and more, including the ARGB headers (sized for you) |
+| **RAM** | Most RGB memory: G.Skill, Corsair, Kingston FURY, TeamGroup, ADATA XPG and more |
+| **Graphics cards** | NVIDIA and AMD cards from the major brands |
+| **Fans and coolers** | Lian Li UNI FAN (wired and wireless) and Strimers, Corsair Commander, NZXT Kraken and Grid, and any ARGB fans on your motherboard's headers |
+| **Peripherals** | Keyboards, mice, headsets and mousepads from Razer, Logitech, Corsair, SteelSeries, HyperX and many more |
+| **Smart lights** | WLED (found on its own), Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, E1.31 and DDP |
 
-TrapShack Fan Control lives on its own page: Quiet, Balanced, Performance and Full speed presets, or your own curve, fixed speed or BIOS control per fan. Case fans follow whichever runs hotter, the CPU or the graphics card, each on its own curve. Pumps run at a steady speed, and graphics cards keep their own fan control (including zero RPM at idle) in Quiet and Balanced. Every fan is learned as it runs: its real top and bottom speed, and a higher minimum if it ever stalls. "Match fan speeds" steers case fans on different controllers to the same real RPM. It runs in the background service, so your fans keep their settings with the app closed. If the CPU passes 95 °C or the GPU 88 °C, every fan goes to full speed. If the service stops or crashes, the fans go back to the BIOS.
-
-It drives motherboard fan headers, graphics card fans, Lian Li wireless fans and HydroShift pumps, wired Lian Li UNI HUBs (SL, AL, SL V2, AL V2, SL-Infinity), Corsair Commander Core / Core XT (fans and pump) and Commander Pro, and the USB fan controllers LibreHardwareMonitor supports (NZXT Kraken and Grid, Aqua Computer, Razer PWM hub and more). Devices the lighting side already owns pass speeds on through it, so lighting and fan commands never fight over a device.
-
-It stays light: temperatures are checked every two seconds once things settle (every second while you watch the page or temperatures climb), and it hands its start-up memory back to Windows.
-
-Temperatures and fans are read through [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0), using the PawnIO driver. Building it needs the .NET SDK, which `6 - Build on this PC.bat` installs for you.
-
-## Smart lights
-
-**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Smart lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.
-
-## Dependable by design
-
-- **Late devices at boot.** The background service remembers which devices you normally have. If some aren't ready when Windows starts (the SMBus driver, USB hubs or the network still waking up), it looks again after about 20 and 60 seconds and lights them up.
-- **One bad driver can't take everything down.** If a device's driver crashes twice in a row, or freezes, it is skipped from then on and the Devices page tells you which one, with a Try again button. If one freezes inside the background service, the service restarts itself without it.
-- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If another brand's lighting service (ASUS Aura, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB) is fighting over hardware you actually have, it says so and can turn it off for you (manual start, put back if you uninstall). Armoury Crate itself is left alone, so ASUS AIO screens like the Ryujin III keep working. It also warns when HWiNFO can cause flicker.
-- **New devices every month.** `upstream/` pulls new device support from upstream OpenRGB, rebrands it and merges it. GitHub does this automatically each month and opens a pull request with a fresh installer to try. See `upstream/README.md`.
-
-## Built to stay out of the way
-
-- The background service has no window and runs below normal priority, so games always win.
-- Device update threads sleep until there is actually something to send. The old engine woke every device up a thousand times a second just to check; now an idle device costs nothing. In a test with ten idle devices, CPU use went from about 9% of one core to about 0.04%.
-- Once the lighting is applied, the service hands its start-up memory back to Windows.
-- The app window is only needed to change things. Close it and the lighting stays.
+TrapShack RGB is built on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), so it supports the same huge list of devices, and new ones arrive every month.
 
 ## Install
 
-Run **TrapShack-RGB-Setup.exe**. It installs:
+1. Download **TrapShack-RGB-Setup.exe** from the [latest release](https://github.com/Kronos-VII/TrapShack-RGB/releases/latest).
+2. Run it. It installs the app, the PawnIO driver (for motherboard and RAM lighting) and the background service.
+3. Open TrapShack RGB. A short welcome walks you through your devices, a look, your fans and startup.
 
-1. TrapShack RGB
-2. The PawnIO driver (needed for motherboard and RAM lighting)
-3. The background service that restores your lighting
+The installer spots other RGB apps that are running (L-Connect 3, iCUE, SignalRGB, RGB Fusion and others) and offers to close them so nothing fights over your devices. Upgrades keep your settings. Uninstalling puts everything back.
 
-The installer also:
+## Good to know
 
-- **Spots other RGB apps that are running** (L-Connect 3, iCUE, SignalRGB, RGB Fusion and others) and offers to close them, so nothing fights over your devices.
-- **Can stop L-Connect 3 starting with Windows**, since TrapShack RGB replaces it and it locks the Lian Li wireless receiver. Every change is recorded and put back if you uninstall TrapShack RGB.
-- **Upgrades cleanly.** It stops the background service and closes the app first, and keeps your settings and profiles.
+<details>
+<summary><b>Can I keep Armoury Crate, iCUE or L-Connect?</b></summary>
+<br>
+Two apps driving the same lights will fight. TrapShack RGB tells you when one is running and which of your devices it affects. If you need one (for example Armoury Crate for an ASUS cooler's screen), choose Ignore in Settings → Other RGB apps and it won't be flagged again.
+</details>
 
-Uninstalling removes the service and the sign-in shortcut, and puts L-Connect 3's startup back. It also asks whether to keep your settings and saved profiles. The PawnIO driver stays, because other apps may use it too. You can remove it from Windows Settings if you want.
+<details>
+<summary><b>Will it slow down my games?</b></summary>
+<br>
+No. Effects run on the devices' own hardware wherever possible, the background service runs below normal priority, and an idle device costs nothing. Closing the app keeps your lighting and fans running.
+</details>
 
-## Build it yourself
+<details>
+<summary><b>What happens to my fans if something goes wrong?</b></summary>
+<br>
+If the CPU passes 95 °C or the graphics card 88 °C, every fan goes to full speed straight away. If the fan service ever stops, your fans go back to your motherboard's own BIOS curve.
+</details>
 
-### Easiest: let GitHub build it
+<details>
+<summary><b>Some of my lights don't change</b></summary>
+<br>
+Turn off Windows Dynamic Lighting (Windows Settings → Personalization → Dynamic Lighting → "Use Dynamic Lighting on my devices"), close other RGB apps, then press Rescan on the Devices page. Settings → Devices & advanced → Collect diagnostics puts everything needed for a bug report in one folder.
+</details>
 
-Double-click the numbered scripts in the project folder:
+## More
 
-| Script | What it does |
-|---|---|
-| **1 - First time setup.bat** | Run once. Installs Git and the GitHub tool if needed, signs you in through your browser, uploads the project and turns on the monthly device update. |
-| **2 - Push my changes.bat** | Sends your changes to GitHub, which builds and tests them. |
-| **3 - Check build results.bat** | Shows whether everything passed. Can watch a build live, save the error log of a failed run, and download the app screenshots. |
-| **4 - Download latest installer.bat** | Downloads the newest finished installer and offers to install it. |
-| **5 - Get new device support.bat** | Optional. GitHub already does this monthly. Pulls new devices from upstream right now. |
-| **6 - Build on this PC.bat** | Optional. Builds everything locally (needs the tools below). |
+- [Everything in detail](docs/DETAILS.md): Lian Li wireless pairing, effect sync, fan control internals, smart lights, reliability, and how it stays light
+- [Build it yourself](docs/DETAILS.md#build-it-yourself) with the numbered scripts in the project folder
+- [Automatic testing](docs/DETAILS.md#automatic-testing): every change is built and clicked through on Windows and Linux
 
-The first build takes about 20 to 30 minutes. Every push after that builds a fresh installer.
+## Credits and license
 
-### On your own PC
+TrapShack RGB is built on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) by Adam Honse and its contributors. Temperatures and fans are read with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) through the [PawnIO](https://pawnio.eu/) driver. Fonts: [Outfit](https://fonts.google.com/specimen/Outfit) and [Inter](https://rsms.me/inter/) (SIL Open Font License).
 
-You need:
-
-- **Visual Studio 2022** with the "Desktop development with C++" workload
-- **Qt 6.8** for **MSVC 2022 64-bit** (from the Qt Online Installer)
-- Optional: **Inno Setup 6** to build the installer
-
-Then double-click **6 - Build on this PC.bat**. The finished app ends up in `dist\TrapShack RGB`, and the installer in `dist\TrapShack-RGB-Setup.exe`.
-
-## Automatic testing
-
-Every push and pull request is checked on GitHub before anything ships:
-
-- the whole app is built from scratch
-- eight test suites run under memory and thread-race checkers
-- the code is scanned for crash and leak bugs (clang-tidy) and for security issues (CodeQL)
-- the real app is started headless with six virtual devices and clicked through every screen, effect, profile and dialog, with screenshots saved for you to look at
-
-Results are on the repo's **Actions** tab. See [tests/README.md](tests/README.md) to run any of it yourself.
-
-## Project layout
-
-| Folder | What's in it |
-|---|---|
-| `qt/TrapShackUI` | The new interface: window, Lighting, Devices, Profiles and Settings pages, theme, effect engine |
-| `qt/images`, `qt/fonts` | Logo, tray icon, brand font and icon font |
-| `service` | Installing, starting and removing the background service |
-| `startup` | Program entry, service mode, sleep / resume handling |
-| `Controllers` | Support for each device family |
-| `installer` | Inno Setup script and installer artwork |
-| `scripts` | Packaging script used by the local build and GitHub |
-
-## Command line
-
-| Switch | What it does |
-|---|---|
-| `--startminimized` | Start hidden in the tray |
-| `--service-install` | Install and start the background service (admin) |
-| `--service-uninstall` | Stop and remove the background service (admin) |
-
-## License
-
-TrapShack RGB is free software under the GNU General Public License v2 or later. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Free software under the GNU General Public License v2 or later. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
