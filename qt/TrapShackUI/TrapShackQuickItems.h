@@ -13,6 +13,7 @@
 
 #include <QColor>
 #include <QQuickPaintedItem>
+#include <QImage>
 #include <QTimer>
 #include <QVector>
 #include <QElapsedTimer>
