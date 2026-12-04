@@ -19,6 +19,7 @@
 #include "RGBController.h"
 
 #include <QJsonArray>
+#include <QSettings>
 #include <QJsonObject>
 
 TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(parent_window)
