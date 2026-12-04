@@ -30,6 +30,7 @@
         <file>OrbDial.qml</file>
         <file>Overline.qml</file>
         <file>PageHeader.qml</file>
+        <file>PcPreview.qml</file>
         <file>Ring.qml</file>
         <file>RoundIcon.qml</file>
         <file>ScrollPage.qml</file>

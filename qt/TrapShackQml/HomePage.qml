@@ -28,6 +28,7 @@ Item {
     }
     property string filter: "all"
     property int hovered: -1
+    readonly property bool previewing: hovered >= 0 && hovered !== app.effect
     readonly property var shown: app.effects.filter(function(e) {
         return filter === "all" || (filter === "scenes" ? e.scene : !e.scene)
     })
@@ -56,32 +57,37 @@ Item {
                 id: lightCard
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                readonly property real orbSize: Math.max(170, Math.min(300, height - 52, width * 0.36))
+                /* The PC is 1.2 times taller than wide */
+                readonly property real pcHeight: Math.max(200, Math.min(400, height - 60, width * 0.36 * 1.2))
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.margins: 26
                     spacing: 34
 
-                    /* The look itself, inside its brightness dial */
+                    /* Your PC, lit by your lighting */
                     Item {
-                        Layout.preferredWidth: lightCard.orbSize
+                        Layout.preferredWidth: lightCard.pcHeight / 1.2
                         Layout.fillHeight: true
-                        OrbDial {
-                            id: dial
+                        DriftGlow {
+                            visible: !app.softwareRendering
+                            anchors.centerIn: pcView
+                            size: lightCard.pcHeight * 1.7
+                            tint: app.color
+                            strength: app.isOn ? 0.10 : 0
+                            fromX: (parent.width - size) / 2; toX: fromX
+                            fromY: (parent.height - size) / 2; toY: fromY
+                            Behavior on strength { NumberAnimation { duration: 300 } }
+                        }
+                        PcPreview {
+                            id: pcView
                             anchors.centerIn: parent
-                            size: lightCard.orbSize
-                            previewEffect: page.hovered
-                            DriftGlow {
-                                z: -1
-                                visible: !app.softwareRendering
-                                size: dial.size * 2.2
-                                tint: app.color
-                                strength: app.isOn ? 0.09 : 0
-                                fromX: (dial.width - size) / 2; toX: fromX
-                                fromY: (dial.height - size) / 2; toY: fromY
-                                Behavior on strength { NumberAnimation { duration: 300 } }
-                            }
+                            height: lightCard.pcHeight
+                            width: height / 1.2
+                            effect: page.previewing ? page.hovered : app.effect
+                            brightness: page.previewing ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
+                            speed: page.previewing ? 50 : app.speed
+                            fanRpm: page.avgRpm
                         }
                     }
 
@@ -91,7 +97,7 @@ Item {
                         spacing: 0
 
                         Item { Layout.fillHeight: true; Layout.minimumHeight: 14; Layout.preferredHeight: 14 }
-                        Overline { text: dial.previewing ? "PREVIEW" : "NOW PLAYING"; color: dial.previewing ? theme.accent : theme.muted }
+                        Overline { text: page.previewing ? "PREVIEW" : "NOW PLAYING"; color: page.previewing ? theme.accent : theme.muted }
 
                         /* The look: the effect in white, the colour in its own colour */
                         Text {
@@ -127,7 +133,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.topMargin: Math.round(Math.max(16, Math.min(34, lightCard.height * 0.05)))
                             spacing: 10
-                            Overline { text: "COLOUR"; Layout.preferredWidth: 64 }
+                            Overline { text: "COLOUR"; Layout.preferredWidth: 96 }
                             Flow {
                                 Layout.fillWidth: true
                                 spacing: 2
@@ -147,14 +153,25 @@ Item {
                             }
                         }
 
-                        /* Speed, for moving effects */
+                        /* Brightness */
                         RowLayout {
                             Layout.fillWidth: true
                             Layout.topMargin: 14
                             spacing: 10
+                            Overline { text: "BRIGHTNESS"; Layout.preferredWidth: 96 }
+                            AccentSlider { Layout.fillWidth: true; Layout.maximumWidth: 380; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
+                            Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 36 }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        /* Speed, for moving effects */
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 10
+                            spacing: 10
                             opacity: app.usesSpeed ? 1 : 0.35
                             enabled: app.usesSpeed
-                            Overline { text: "SPEED"; Layout.preferredWidth: 64 }
+                            Overline { text: "SPEED"; Layout.preferredWidth: 96 }
                             AccentSlider { Layout.fillWidth: true; Layout.maximumWidth: 380; value: app.speed; onMoved2: (v) => app.setSpeed(v) }
                             Text { text: app.usesSpeed ? app.speed + "%" : "—"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 36 }
                             Item { Layout.fillWidth: true }
@@ -169,7 +186,7 @@ Item {
                             Layout.topMargin: 14
                             spacing: 10
                             Overline {
-                                Layout.preferredWidth: 64
+                                Layout.preferredWidth: 96
                                 text: root.scanShown ? "LOOKING" : (app.deviceCount === 1 ? "1 DEVICE" : app.deviceCount + " DEVICES")
                             }
                             Row {
