@@ -134,7 +134,7 @@ Item {
 
                 /* 0: devices */
                 Flow {
-                    anchors.fill: parent
+                    anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 0
                     spacing: 10
                     Repeater {
