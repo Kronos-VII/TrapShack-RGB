@@ -10,7 +10,9 @@
 #include <QQmlEngine>
 #include <QFile>
 #include <QWindow>
+#ifdef _WIN32
 #include <QtGui/qpa/qplatformwindow_p.h>
+#endif
 #include <QQmlError>
 #include <QQmlContext>
 #include <QQuickWidget>
