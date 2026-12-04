@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-Page {
+ScrollPage {
     id: page
     readonly property var sourceOptions: [
         { text: "Follow CPU",     value: "cpu" },

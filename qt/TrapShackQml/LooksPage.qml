@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-Page {
+ScrollPage {
     id: page
     property string saveError: ""
     property string confirmDelete: ""

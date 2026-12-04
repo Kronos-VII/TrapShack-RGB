@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-Page {
+ScrollPage {
     PageHeader {
         title: "Home"
         subtitle: app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " connected  ·  " + (app.isOn ? app.effectName : "Lights off")
@@ -92,10 +92,10 @@ Page {
                 Item { Layout.fillHeight: true }
                 Flow {
                     Layout.fillWidth: true
-                    spacing: 7
+                    spacing: 4
                     Repeater {
                         model: app.quickColors
-                        ColorDot { swatch: modelData.color; size: 22 }
+                        ColorDot { swatch: modelData.color; size: 19 }
                     }
                 }
             }

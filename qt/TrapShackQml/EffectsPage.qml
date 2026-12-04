@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-Page {
+ScrollPage {
     id: page
     property bool scenes: false
     readonly property var shown: app.effects.filter(function(e) { return e.scene === page.scenes })

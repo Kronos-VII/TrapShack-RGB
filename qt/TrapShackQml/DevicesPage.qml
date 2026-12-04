@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-Page {
+ScrollPage {
     id: page
     property string filter: ""
     readonly property var kinds: {

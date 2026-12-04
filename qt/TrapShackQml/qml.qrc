@@ -18,7 +18,7 @@
         <file>Main.qml</file>
         <file>NavItem.qml</file>
         <file>NowPlaying.qml</file>
-        <file>Page.qml</file>
+        <file>ScrollPage.qml</file>
         <file>PageHeader.qml</file>
         <file>Ring.qml</file>
         <file>SectionLabel.qml</file>

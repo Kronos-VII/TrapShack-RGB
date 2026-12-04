@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-Page {
+ScrollPage {
     id: page
 
     /* Picker state in HSV; follows the lights unless you're dragging */
