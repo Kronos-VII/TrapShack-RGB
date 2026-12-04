@@ -5,6 +5,9 @@ import TrapShack 1.0
 ScrollPage {
     id: page
     property bool scenes: false
+    /* Colour effects preview in your colour, even while a scene is playing */
+    property color previewColor: app.usesColor ? app.color : theme.accent
+    Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color } }
     readonly property var shown: app.effects.filter(function(e) { return e.scene === page.scenes })
 
     PageHeader {
@@ -43,7 +46,7 @@ ScrollPage {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 104
                         effect: modelData.id
-                        color: app.color
+                        color: page.previewColor
                         brightness: 100
                         speed: 50
                         radius: 12
