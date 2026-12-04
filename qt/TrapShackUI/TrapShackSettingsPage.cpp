@@ -782,17 +782,83 @@ QWidget* TrapShackSettingsPage::BuildAboutCard()
     layout->addWidget(logo);
     layout->addLayout(texts, 1);
 
-#ifdef _WIN32
-    QPushButton* check = new QPushButton("Check for updates", card);
-    check->setCursor(Qt::PointingHandCursor);
-    connect(check, &QPushButton::clicked, this, [this]() { window->CheckForUpdates(true); });
-    layout->addWidget(check, 0, Qt::AlignVCenter);
-#endif
-
     outer->addLayout(layout);
 
 #ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | Updates: where things stand, and one button that      |
+    | always does the obvious next thing                    |
+    \*-----------------------------------------------------*/
     outer->addSpacing(14);
+    outer->addWidget(TrapShackUi::MakeDivider(card));
+
+    QPushButton* update_button = new QPushButton("Check for updates", card);
+    update_button->setCursor(Qt::PointingHandCursor);
+
+    QLabel* update_title = nullptr;
+    QWidget* update_row  = MakeSettingRow("Updates", "New versions install in about a minute.", update_button);
+    for(QLabel* label : update_row->findChildren<QLabel*>())
+    {
+        if(label->text() == "Updates") update_title = label;
+    }
+    QLabel* update_status = nullptr;
+    for(QLabel* label : update_row->findChildren<QLabel*>())
+    {
+        if(label != update_title) update_status = label;
+    }
+    outer->addWidget(update_row);
+
+    auto refresh = [this, update_button, update_status]()
+    {
+        QDateTime last = TrapShackTheme::Settings()->value("updates/last_check").toDateTime();
+        QString   when;
+        if(last.isValid())
+        {
+            qint64 minutes = last.secsTo(QDateTime::currentDateTimeUtc()) / 60;
+            when = (minutes < 1) ? QString("just now") : (minutes < 60) ? QString("%1 min ago").arg(minutes)
+                 : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("d MMM");
+        }
+
+        QString text;
+        QString button = "Check for updates";
+        bool    enabled = true;
+
+        switch(window->GetUpdateState())
+        {
+            case TrapShackWindow::UPDATE_CHECKING:
+                text = "Checking for a new version...";
+                enabled = false;
+                break;
+            case TrapShackWindow::UPDATE_AVAILABLE:
+                text   = QString("TrapShack RGB %1 is ready to install.").arg(window->UpdateVersion());
+                button = "See what's new";
+                break;
+            case TrapShackWindow::UPDATE_CURRENT:
+                text = QString("You're on the latest version%1.").arg(when.isEmpty() ? QString() : "  ·  checked " + when);
+                break;
+            case TrapShackWindow::UPDATE_FAILED:
+                text = QString("Couldn't check: %1.").arg(window->UpdateError());
+                break;
+            default:
+                text = when.isEmpty() ? QString("New versions install in about a minute and keep all your settings.")
+                                      : QString("Last checked %1.").arg(when);
+                break;
+        }
+
+        if(update_status) update_status->setText(text);
+        update_button->setText(button);
+        update_button->setEnabled(enabled);
+        TrapShackUi::SetVariant(update_button, window->GetUpdateState() == TrapShackWindow::UPDATE_AVAILABLE ? "primary" : "");
+    };
+
+    connect(window, &TrapShackWindow::UpdateStateChanged, update_button, refresh);
+    connect(update_button, &QPushButton::clicked, this, [this]()
+    {
+        if(window->GetUpdateState() == TrapShackWindow::UPDATE_AVAILABLE) window->ShowUpdate();
+        else                                                              window->CheckForUpdates(true);
+    });
+    refresh();
+
     outer->addWidget(TrapShackUi::MakeDivider(card));
 
     TrapShackToggle* updates_toggle = new TrapShackToggle();
@@ -802,8 +868,8 @@ QWidget* TrapShackSettingsPage::BuildAboutCard()
         TrapShackTheme::Settings()->setValue("updates/auto", checked);
     });
 
-    outer->addWidget(MakeSettingRow("Tell me about updates",
-        "Checks for a new version now and then and asks before installing. Nothing downloads on its own.", updates_toggle));
+    outer->addWidget(MakeSettingRow("Check when the app opens",
+        "Shows what's new and asks before installing. Nothing downloads on its own.", updates_toggle));
 #endif
 
     return(card);

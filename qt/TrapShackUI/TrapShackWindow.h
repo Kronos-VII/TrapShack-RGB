@@ -77,6 +77,12 @@ public:
     \*-----------------------------------------------------*/
     void                            ShowConflicts();
     void                            InstallUpdate();
+    void                            ShowUpdate(bool start_now = false);
+
+    enum UpdateState { UPDATE_IDLE, UPDATE_CHECKING, UPDATE_CURRENT, UPDATE_AVAILABLE, UPDATE_FAILED };
+    UpdateState                     GetUpdateState() const   { return(update_state); }
+    QString                         UpdateVersion() const    { return(update_version); }
+    QString                         UpdateError() const      { return(update_error); }
 
     /*-----------------------------------------------------*\
     | Shared state for the pages                            |
@@ -159,6 +165,7 @@ signals:
     void                            DetectionStateChanged(bool running, int percent, QString text);
     void                            BootLightingSaved();
     void                            ServiceStateChanged();
+    void                            UpdateStateChanged();
 
 public slots:
     /*-----------------------------------------------------*\
@@ -216,6 +223,10 @@ private:
     qint64                          update_size         = 0;
     int                             update_progress     = -1;   /* -1 = not downloading */
     bool                            update_checking     = false;
+    QString                         update_notes;
+    QString                         update_error;
+    UpdateState                     update_state        = UPDATE_IDLE;
+    bool                            update_prompted     = false;    /* popped up once this session */
     int                             fan_misses          = 0;
     QStringList                     missing_seen;
     QElapsedTimer                   started;

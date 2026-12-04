@@ -414,6 +414,32 @@ QFrame#HealthBanner {
     border-radius: 12px;
 }
 
+QLabel#DialogTitle {
+    color: {TEXT};
+    font-size: 21px;
+    font-weight: 700;
+}
+
+QTextBrowser#ReleaseNotes {
+    background: #111115;
+    border: 1px solid {BORDER};
+    border-radius: 12px;
+    padding: 10px 12px;
+    color: {TEXT2};
+    font-size: 13px;
+}
+
+QProgressBar#UpdateProgress {
+    background: #1E1E25;
+    border: none;
+    border-radius: 4px;
+}
+
+QProgressBar#UpdateProgress::chunk {
+    background: {ACCENT};
+    border-radius: 4px;
+}
+
 QLabel#HealthMark {
     background: rgba(245, 165, 36, 0.16);
     color: {WARNING};

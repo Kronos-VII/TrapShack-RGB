@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSmokeTest.h"
+#include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
 #include "TrapShackPairingDialog.h"
@@ -133,6 +134,24 @@ void TrapShackSmokeTest::Run()
     {
         window->NavigateTo(p.page);
         Shot(window, QString("page-%1").arg(p.name));
+    }
+
+    /*-----------------------------------------------------*\
+    | The update window, with sample release notes          |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackUpdater::Release sample;
+        sample.version = "2026.12.10.1530";
+        sample.size    = 48 * 1024 * 1024;
+        sample.notes   = "### New\n- Home page with everything at a glance\n- Recent colours on the Lighting page\n\n"
+                         "### Fixed\n- Lights no longer go dark when the app opens\n- Lian Li UNI HUBs on newer firmware";
+
+        TrapShackUpdateDialog* dialog = new TrapShackUpdateDialog(sample, window);
+        dialog->show();
+        Settle(300);
+        Shot(dialog, "dialog-update");
+        dialog->hide();
+        dialog->deleteLater();
     }
 
     /*-----------------------------------------------------*\

@@ -12,6 +12,7 @@
 #include "TrapShackNames.h"
 #include "TrapShackFanClient.h"
 #include "TrapShackUpdater.h"
+#include "TrapShackUpdateDialog.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackLighting.h"
@@ -1042,7 +1043,12 @@ void TrapShackWindow::FinishFirstDetection()
     /*-------------------------------------------------*\
     | Updates: a quiet look shortly after start-up      |
     \*-------------------------------------------------*/
-    QTimer::singleShot(15000, this, [this]() { CheckForUpdates(false); });
+    QTimer::singleShot(4000, this, [this]()
+    {
+        /* Every time the app opens, so a new version is offered straight away */
+        TrapShackTheme::Settings()->remove("updates/last_check");
+        CheckForUpdates(false);
+    });
 
     /*-------------------------------------------------*\
     | First run: a short setup guide                    |
@@ -1594,11 +1600,7 @@ void TrapShackWindow::UpdateHealth(bool tick)
     /*-----------------------------------------------------*\
     | 0. An update being downloaded                         |
     \*-----------------------------------------------------*/
-    if(update_progress >= 0)
-    {
-        id   = "updating";
-        text = QString("Downloading TrapShack RGB %1... %2%").arg(update_version).arg(update_progress);
-    }
+    (void)update_progress;
 
     /*-----------------------------------------------------*\
     | 1. Devices that stopped responding (missing on two    |
@@ -1701,8 +1703,8 @@ void TrapShackWindow::UpdateHealth(bool tick)
     {
         id     = "update";
         text   = QString("TrapShack RGB %1 is ready. It takes about a minute and keeps all your settings.").arg(update_version);
-        action = "Update now";
-        run    = [this]() { InstallUpdate(); };
+        action = "See what's new";
+        run    = [this]() { ShowUpdate(); };
     }
 
     health_signature = (id == "updating") ? id : id + QStringLiteral("\n") + text;
@@ -1735,7 +1737,7 @@ void TrapShackWindow::CheckForUpdates(bool manual)
 #ifdef _WIN32
     QSettings* settings = TrapShackTheme::Settings();
 
-    if(update_checking || update_progress >= 0 || TrapShackSmokeTest::Enabled())
+    if(update_checking || TrapShackSmokeTest::Enabled())
     {
         return;
     }
@@ -1755,7 +1757,8 @@ void TrapShackWindow::CheckForUpdates(bool manual)
     }
 
     update_checking = true;
-    settings->setValue("updates/last_check", QDateTime::currentDateTimeUtc());
+    update_state    = UPDATE_CHECKING;
+    emit UpdateStateChanged();
 
     std::thread([this, manual]()
     {
@@ -1765,7 +1768,10 @@ void TrapShackWindow::CheckForUpdates(bool manual)
 
         QMetaObject::invokeMethod(this, [this, manual, ok, release, error]()
         {
+            QSettings* settings = TrapShackTheme::Settings();
+
             update_checking = false;
+            settings->setValue("updates/last_check", QDateTime::currentDateTimeUtc());
 
             bool newer = ok && TrapShackUpdater::IsNewer(release.version, TrapShackUpdater::CurrentVersion());
 
@@ -1774,41 +1780,67 @@ void TrapShackWindow::CheckForUpdates(bool manual)
                 update_version = release.version;
                 update_url     = release.url;
                 update_size    = release.size;
+                update_notes   = release.notes;
+                update_state   = UPDATE_AVAILABLE;
                 LOG_INFO("[TrapShack] Update available: %s", release.version.toStdString().c_str());
             }
-
-            if(manual)
+            else if(ok)
             {
-                if(newer)
-                {
-                    QMessageBox box(this);
-                    box.setWindowTitle("Update available");
-                    box.setText(QString("TrapShack RGB %1 is ready (you have %2).").arg(release.version, TrapShackUpdater::CurrentVersion()));
-                    box.setInformativeText("It takes about a minute and keeps all your settings.");
-                    QPushButton* now = box.addButton("Update now", QMessageBox::AcceptRole);
-                    box.addButton("Later", QMessageBox::RejectRole);
-                    box.exec();
-
-                    if(box.clickedButton() == now)
-                    {
-                        InstallUpdate();
-                    }
-                }
-                else if(ok)
-                {
-                    QMessageBox::information(this, "No update", QString("You're on the latest version (%1).").arg(TrapShackUpdater::CurrentVersion()));
-                }
-                else
-                {
-                    QMessageBox::information(this, "Couldn't check", QString("Couldn't check for updates: %1.").arg(error));
-                }
+                update_state = UPDATE_CURRENT;
+            }
+            else
+            {
+                update_error = error;
+                update_state = UPDATE_FAILED;
             }
 
+            emit UpdateStateChanged();
             UpdateHealth();
+
+            /*---------------------------------------------*\
+            | Pop the update window: when asked, or once a  |
+            | session on start-up unless that version was   |
+            | skipped                                       |
+            \*---------------------------------------------*/
+            if(newer)
+            {
+                bool skipped = settings->value("updates/skipped").toString() == release.version;
+
+                if(manual || (!update_prompted && !skipped && isVisible()))
+                {
+                    update_prompted = true;
+                    ShowUpdate();
+                }
+            }
         }, Qt::QueuedConnection);
     }).detach();
 #else
     (void)manual;
+#endif
+}
+
+void TrapShackWindow::ShowUpdate(bool start_now)
+{
+#ifdef _WIN32
+    if(update_version.isEmpty())
+    {
+        return;
+    }
+
+    TrapShackUpdater::Release release;
+    release.version = update_version;
+    release.url     = update_url;
+    release.size    = update_size;
+    release.notes   = update_notes;
+
+    TrapShackUpdateDialog dialog(release, this);
+    if(start_now)
+    {
+        dialog.StartNow();
+    }
+    dialog.exec();
+#else
+    (void)start_now;
 #endif
 }
 
@@ -1820,56 +1852,7 @@ void TrapShackWindow::ShowConflicts()
 
 void TrapShackWindow::InstallUpdate()
 {
-#ifdef _WIN32
-    if(update_version.isEmpty() || update_progress >= 0)
-    {
-        return;
-    }
-
-    TrapShackUpdater::Release release;
-    release.version = update_version;
-    release.url     = update_url;
-    release.size    = update_size;
-
-    QString path = QDir(QDir::tempPath()).filePath(QString("TrapShack-RGB-Setup-%1.exe").arg(update_version));
-
-    update_progress  = 0;
-    health_dismissed.clear();
-    UpdateHealth();
-
-    std::thread([this, release, path]()
-    {
-        QString error;
-        bool    ok = TrapShackUpdater::Download(release, path, [this](int percent)
-        {
-            QMetaObject::invokeMethod(this, [this, percent]()
-            {
-                update_progress = percent;
-                UpdateHealth();
-            }, Qt::QueuedConnection);
-        }, error);
-
-        QMetaObject::invokeMethod(this, [this, ok, path, error]()
-        {
-            update_progress = -1;
-
-            if(ok && TrapShackUpdater::RunInstaller(path))
-            {
-                /*-----------------------------------------*\
-                | The installer closes us anyway; leave     |
-                | quietly so it doesn't have to             |
-                \*-----------------------------------------*/
-                LOG_INFO("[TrapShack] Installing update %s", update_version.toStdString().c_str());
-                QTimer::singleShot(1500, qApp, &QCoreApplication::quit);
-                return;
-            }
-
-            UpdateHealth();
-            QMessageBox::warning(this, "Update failed", ok ? QString("The update downloaded but couldn't start. Windows may have blocked it.")
-                                                           : QString("The update couldn't be downloaded: %1.").arg(error));
-        }, Qt::QueuedConnection);
-    }).detach();
-#endif
+    ShowUpdate(true);
 }
 
 /*---------------------------------------------------------*\
