@@ -141,9 +141,9 @@ namespace
             q->drawPolygon(poly);
         }
 
-        void Line(QPainter* q, V3 a, V3 b, const QColor& c, double w) const
+        void Line(QPainter* q, V3 a, V3 b, const QColor& c, double w, Qt::PenCapStyle cap = Qt::RoundCap) const
         {
-            q->setPen(QPen(c, w, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            q->setPen(QPen(c, w, Qt::SolidLine, cap, Qt::RoundJoin));
             q->drawLine(P(a), P(b));
         }
 
@@ -245,8 +245,8 @@ namespace
                 V3     p0  = a + (b - a) * ((double)i / n);
                 V3     p1  = a + (b - a) * ((double)(i + 1) / n);
                 QColor col = Light((double)i / n, dev, dev * 64 + i);
-                Line(p, p0, p1, lit ? Lift(col, 0.45) : QColor(40, 40, 48), width);
-                if(lit && glow_width > 0) Line(e, p0, p1, col, glow_width);
+                Line(p, p0, p1, lit ? Lift(col, 0.45) : QColor(40, 40, 48), width, Qt::FlatCap);
+                if(lit && glow_width > 0) Line(e, p0, p1, col, glow_width, Qt::FlatCap);
             }
         }
     };
@@ -330,8 +330,8 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
     if(!sc.lit) { wall_a = QColor(70, 70, 84); wall_b = wall_a; }
 
     {
-        QPointF c = sc.P(V3{ L * 0.5, 0.55, D });
-        QRadialGradient g(c, S * 0.62);
+        QPointF c(sc.ox + S * 0.5, sc.oy + S * 0.47);
+        QRadialGradient g(c, S * 0.5);
         g.setColorAt(0.0, Scene::A(wall_a, sc.lit ? 0.20 : 0.06));
         g.setColorAt(1.0, Scene::A(wall_a, 0.0));
         painter->fillRect(QRectF(0, 0, width(), height()), g);
@@ -341,13 +341,14 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
         painter->save();
         painter->translate(c);
         painter->scale(1.0, 0.30);
-        QRadialGradient g(QPointF(0, 0), S * 0.56);
+        const double fr = std::min(S * 0.5, std::min(c.x() - sc.ox, sc.ox + S - c.x()));
+        QRadialGradient g(QPointF(0, 0), fr);
         g.setColorAt(0.0, Scene::A(wall_b, sc.lit ? 0.46 : 0.10));
         g.setColorAt(0.45, Scene::A(wall_a, sc.lit ? 0.14 : 0.03));
         g.setColorAt(1.0, Scene::A(wall_a, 0.0));
         painter->setPen(Qt::NoPen);
         painter->setBrush(g);
-        painter->drawEllipse(QPointF(0, 0), S * 0.56, S * 0.56);
+        painter->drawEllipse(QPointF(0, 0), fr, fr);
         painter->restore();
     }
 
