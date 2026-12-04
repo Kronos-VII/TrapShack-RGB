@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 import TrapShack 1.0
 
 /* The floating control dock: what's playing, quick colours, brightness, power */
@@ -68,13 +69,35 @@ Rectangle {
                 color: theme.tint(app.isOn ? 0.20 : 0)
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
+            /* A ripple goes out when the lights switch */
+            Rectangle {
+                id: ripple
+                anchors.centerIn: parent
+                width: 46; height: 46; radius: 23
+                color: "transparent"
+                border.color: theme.accent; border.width: 2
+                opacity: 0
+                ParallelAnimation {
+                    id: rippleAnim
+                    NumberAnimation { target: ripple; property: "scale"; from: 1; to: 2.1; duration: 650; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: ripple; property: "opacity"; from: 0.8; to: 0; duration: 650; easing.type: Easing.OutCubic }
+                }
+                Connections {
+                    target: app
+                    property bool was: app.isOn
+                    function onLookChanged() { if(app.isOn !== was) { was = app.isOn; rippleAnim.restart() } }
+                }
+            }
             Rectangle {
                 anchors.fill: parent; radius: 23
                 color: app.isOn ? theme.accent : Qt.rgba(1, 1, 1, 0.07)
                 border.color: app.isOn ? "transparent" : theme.line
                 Behavior on color { ColorAnimation { duration: 200 } }
                 Icon { anchors.centerIn: parent; path: icons.power; size: 19; stroke: 2.2; color: "#FFFFFF" }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: app.power() }
+                MouseArea { id: pw; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.power() }
+                ToolTip.visible: pw.containsMouse
+                ToolTip.text: app.isOn ? "Turn the lights off" : "Turn the lights on"
+                ToolTip.delay: 400
             }
         }
     }

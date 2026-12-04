@@ -5,8 +5,11 @@
         <file>Card.qml</file>
         <file>Chip.qml</file>
         <file>ColorDot.qml</file>
+        <file>ColorPickerBox.qml</file>
         <file>ColourPage.qml</file>
+        <file>CurveCard.qml</file>
         <file>DeviceIcon.qml</file>
+        <file>DevicePage.qml</file>
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dock.qml</file>
@@ -15,12 +18,15 @@
         <file>EffectCard.qml</file>
         <file>EffectFrame.qml</file>
         <file>EffectsPage.qml</file>
+        <file>EmptyState.qml</file>
+        <file>FanRow.qml</file>
         <file>FansPage.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
         <file>LooksPage.qml</file>
         <file>Main.qml</file>
         <file>NavPill.qml</file>
+        <file>OrbDial.qml</file>
         <file>PageHeader.qml</file>
         <file>Ring.qml</file>
         <file>RoundIcon.qml</file>
@@ -31,6 +37,7 @@
         <file>TitleBar.qml</file>
         <file>Toggle.qml</file>
         <file>WindowButton.qml</file>
+        <file>ZoneLeds.qml</file>
         <file>fonts/Inter.ttf</file>
         <file>fonts/Outfit.ttf</file>
     </qresource>

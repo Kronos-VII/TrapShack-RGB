@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDeviceView.h"
+#include <QVariantMap>
 #include "TrapShackTheme.h"
 #include <QPainter>
 #include "TrapShackColorPicker.h"
@@ -709,4 +710,130 @@ void TrapShackDeviceView::PushModeParams()
 
     controller->UpdateMode();
     emit LightingChanged();
+}
+
+/*---------------------------------------------------------*\
+| The new device page                                       |
+\*---------------------------------------------------------*/
+QVariantList TrapShackDeviceView::AppModes() const
+{
+    QVariantList list;
+
+    for(unsigned int mode = 0; mode < controller->GetModeCount(); mode++)
+    {
+        QVariantMap item;
+        item["index"] = (int)mode;
+        item["name"]  = QString::fromStdString(controller->GetModeName(mode));
+        item["flash"] = ModeSavesToFlash((int)mode);
+        item["color"] = ModeTakesColor((int)mode);
+        list.append(item);
+    }
+
+    return(list);
+}
+
+int TrapShackDeviceView::AppMode() const            { return(controller->GetActiveMode()); }
+QString TrapShackDeviceView::AppModeHint() const    { return(mode_hint != nullptr ? mode_hint->text() : QString()); }
+bool TrapShackDeviceView::AppTakesColor() const     { return(ModeTakesColor(controller->GetActiveMode())); }
+bool TrapShackDeviceView::AppHasBrightness() const  { return(brightness_row != nullptr && !brightness_row->isHidden()); }
+int TrapShackDeviceView::AppBrightness() const      { return(brightness_slider != nullptr ? brightness_slider->value() : 100); }
+bool TrapShackDeviceView::AppHasSpeed() const       { return(speed_row != nullptr && !speed_row->isHidden()); }
+int TrapShackDeviceView::AppSpeed() const           { return(speed_slider != nullptr ? speed_slider->value() : 50); }
+
+void TrapShackDeviceView::AppSelectMode(int mode)
+{
+    SelectMode(mode);
+    emit AppStateChanged();
+}
+
+void TrapShackDeviceView::AppSetColor(const QColor& new_color)
+{
+    SetColor(new_color, false);
+    emit AppStateChanged();
+}
+
+void TrapShackDeviceView::AppSetBrightness(int value)
+{
+    if(brightness_slider != nullptr) brightness_slider->setValue(value);
+    emit AppStateChanged();
+}
+
+void TrapShackDeviceView::AppSetSpeed(int value)
+{
+    if(speed_slider != nullptr) speed_slider->setValue(value);
+    emit AppStateChanged();
+}
+
+QVariantList TrapShackDeviceView::AppZones() const
+{
+    QVariantList list;
+
+    for(unsigned int z = 0; z < controller->GetZoneCount(); z++)
+    {
+        QVariantMap item;
+        unsigned int count = controller->GetZoneLEDsCount(z);
+        zone_type    type  = controller->GetZoneType(z);
+
+        item["name"]  = QString::fromStdString(controller->GetZoneDisplayName(z).empty() ? controller->GetZoneName(z) : controller->GetZoneDisplayName(z));
+        item["start"] = (int)controller->GetZoneStartIndex(z);
+        item["count"] = (int)count;
+
+        QString shape = "linear";
+        if(count <= 1)                                                  shape = "single";
+        else if(type == ZONE_TYPE_LINEAR_LOOP)                          shape = "ring";
+        else if(type == ZONE_TYPE_MATRIX || type == ZONE_TYPE_MATRIX_LOOP_X || type == ZONE_TYPE_MATRIX_LOOP_Y) shape = "matrix";
+
+        if(shape == "matrix")
+        {
+            unsigned int        w    = controller->GetZoneMatrixMapWidth(z);
+            unsigned int        h    = controller->GetZoneMatrixMapHeight(z);
+            const unsigned int* data = controller->GetZoneMatrixMapData(z);
+
+            if(w == 0 || h == 0 || data == nullptr)
+            {
+                shape = "linear";
+            }
+            else
+            {
+                QVariantList map;
+                for(unsigned int i = 0; i < w * h; i++)
+                {
+                    map.append(data[i] == 0xFFFFFFFF ? -1 : (int)data[i]);
+                }
+                item["w"]   = (int)w;
+                item["h"]   = (int)h;
+                item["map"] = map;
+            }
+        }
+
+        item["shape"] = shape;
+        list.append(item);
+    }
+
+    return(list);
+}
+
+QStringList TrapShackDeviceView::AppLeds() const
+{
+    QStringList list;
+    unsigned int count = controller->GetLEDCount();
+    int          mode  = controller->GetActiveMode();
+
+    /* A mode with its own colours shows those on every LED */
+    bool   specific = false;
+    QColor shared;
+    if((mode >= 0) && ((unsigned int)mode < controller->GetModeCount())
+    && (controller->GetModeColorMode((unsigned int)mode) == MODE_COLORS_MODE_SPECIFIC)
+    && (controller->GetModeColorsCount((unsigned int)mode) > 0))
+    {
+        specific = true;
+        shared   = ToQColor(controller->GetModeColor((unsigned int)mode, 0));
+    }
+
+    for(unsigned int led = 0; led < count; led++)
+    {
+        list.append((specific ? shared : ToQColor(controller->GetColor(led))).name());
+    }
+
+    return(list);
 }

@@ -133,9 +133,10 @@ ScrollPage {
         }
     }
 
-    Text {
+    EmptyState {
         visible: app.profiles.length === 0
-        text: "No saved looks yet. Set things up the way you like, then name and save it above."
-        color: theme.text2; font.family: theme.body; font.pixelSize: 13
+        icon: icons.looks
+        title: "No saved looks yet"
+        text: "Set your lights the way you like, give it a name above and save it. It'll be one click away from here."
     }
 }

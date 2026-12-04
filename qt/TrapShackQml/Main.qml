@@ -6,7 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans"]
+    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "devices-detail"]
 
     function go(p) {
         page = p
@@ -126,7 +126,7 @@ Item {
             id: pageLoader
             anchors.fill: parent
             active: root.qmlPages.indexOf(root.page) >= 0
-            source: active ? (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml") : ""
+            source: !active ? "" : root.page === "devices-detail" ? "DevicePage.qml" : (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml")
             transform: Translate { id: pageShift }
             onLoaded: pageIn.restart()
         }
@@ -159,9 +159,35 @@ Item {
             GradientStop { position: 1.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.10) }
         }
     }
+    /* A pulse of the new light whenever the effect or colour changes */
+    Rectangle {
+        id: pulse
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: 140
+        opacity: 0
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0) }
+            GradientStop { position: 1.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.22) }
+        }
+        SequentialAnimation {
+            id: pulseAnim
+            NumberAnimation { target: pulse; property: "opacity"; to: 1; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { target: pulse; property: "opacity"; to: 0; duration: 900; easing.type: Easing.InOutSine }
+        }
+        property string last: ""
+        Connections {
+            target: app
+            function onLookChanged() {
+                var key = app.effect + "/" + app.color
+                if(pulse.last !== "" && key !== pulse.last && app.isOn) pulseAnim.restart()
+                pulse.last = key
+            }
+        }
+        Component.onCompleted: last = app.effect + "/" + app.color
+    }
     EffectPreview {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 2
+        height: 2 + pulse.opacity * 3
         effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
         animate: Qt.application.state === Qt.ApplicationActive
     }

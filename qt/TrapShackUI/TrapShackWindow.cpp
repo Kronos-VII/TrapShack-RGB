@@ -596,10 +596,11 @@ bool TrapShackWindow::OpenDeviceAt(int index)
         return(devices_page->OpenDeviceAt(index));
     }
 
-    /* The device's own page is still a classic one: clear the new page under it */
+    /* The device's page is part of the new interface */
+    bool opened = devices_page->OpenDeviceAt(index);
+    ShowClassicPage(QString());
     emit bridge->pageRequested("devices-detail");
-    ShowClassicPage("devices");
-    return(devices_page->OpenDeviceAt(index));
+    return(opened);
 }
 
 void TrapShackWindow::HealthDismiss()

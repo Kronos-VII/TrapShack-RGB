@@ -1,9 +1,11 @@
 import QtQuick
+import QtQuick.Controls.Basic
 
 /* Small round icon button (carousel arrows and similar) */
 Rectangle {
     id: btn
     property string icon
+    property string tip: ""
     signal clicked()
     width: 32; height: 32; radius: 16
     opacity: enabled ? 1 : 0.35
@@ -11,5 +13,8 @@ Rectangle {
     border.color: Qt.rgba(1, 1, 1, 0.08)
     Behavior on opacity { NumberAnimation { duration: 150 } }
     Icon { anchors.centerIn: parent; path: btn.icon; size: 14; stroke: 2.2; color: theme.text }
+    ToolTip.visible: tip !== "" && m.containsMouse
+    ToolTip.text: tip
+    ToolTip.delay: 400
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; enabled: btn.enabled; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
 }

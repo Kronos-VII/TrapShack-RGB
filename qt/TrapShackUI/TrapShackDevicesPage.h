@@ -46,10 +46,15 @@ public:
     int                             NoticeCount() const { return(notice_count); }
     void                            RefreshNotices()    { UpdateNotice(); }
     void                            ShowList()              { CloseDevice(); }
+    TrapShackDeviceView*            OpenView() const        { return(device_view); }
+    RGBController*                  OpenController() const  { return(open_controller); }
+    void                            RenameOpenDevice()      { RenameDevice(); }
+    void                            InfoOpenDevice()        { ShowDeviceInfo(); }
 
 signals:
     void                            NoticesChanged();
     void                            BackToList();
+    void                            DeviceOpened();
 
 protected:
     bool                            eventFilter(QObject* watched, QEvent* event) override;

@@ -69,6 +69,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString updateVersion READ UpdateVersion NOTIFY statusChanged)
     Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
     Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
+    Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
@@ -93,6 +94,7 @@ public:
     QVariantList    Targets() const;
     bool            CustomFrame() const;
     bool            SoftwareRendering() const;
+    QVariantMap     Device() const;
     bool            Maximized() const;
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;
@@ -135,6 +137,24 @@ public:
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    pickColor(const QColor& color);
     Q_INVOKABLE bool    openDeviceKind(const QString& kind);
+
+    /* The open device's page */
+    Q_INVOKABLE QStringList deviceLeds() const;
+
+    /* Fans: a mode, curve, fixed speed or temperature source for one fan */
+    Q_INVOKABLE QVariantList presetCurve(const QString& key) const;
+    Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode, const QVariantList& curve);
+    Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve);
+    Q_INVOKABLE void    setFanFixed(const QString& id, int percent);
+    Q_INVOKABLE void    setFanFollow(const QString& id, const QString& source);
+    Q_INVOKABLE void    setDeviceMode(int mode);
+    Q_INVOKABLE void    setDeviceColor(const QColor& color);
+    Q_INVOKABLE void    setDeviceBrightness(int value);
+    Q_INVOKABLE void    setDeviceSpeed(int value);
+    Q_INVOKABLE void    deviceColorEverywhere();
+    Q_INVOKABLE void    renameDevice();
+    Q_INVOKABLE void    deviceInfo();
+    Q_INVOKABLE void    deviceAdvanced();
     Q_INVOKABLE void    minimize();
     Q_INVOKABLE void    toggleMaximize();
     Q_INVOKABLE void    closeWindow();
@@ -172,6 +192,7 @@ signals:
     void            pageRequested(QString page);
     void            targetsChanged();
     void            frameChanged();
+    void            deviceChanged();
     void            profilesChanged();
 
 private:

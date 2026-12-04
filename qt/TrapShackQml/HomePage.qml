@@ -49,38 +49,68 @@ Item {
 
             Item { Layout.preferredHeight: 34 }
 
-            Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 2.6 }
-
-            /* The look, big: the effect in white, the colour in its own colour */
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                textFormat: Text.StyledText
-                text: page.parts.length > 1
-                      ? page.parts[0] + " <font color='" + app.color + "'>" + page.parts.slice(1).join(" ") + "</font>"
-                      : app.lookTitle
-                color: theme.text
-                font.family: theme.display; font.pixelSize: Math.min(92, Math.max(56, page.width / 16)); font.weight: Font.ExtraBold
-                font.letterSpacing: -2.5
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                opacity: app.isOn ? 1 : 0.45
-                Behavior on opacity { NumberAnimation { duration: 200 } }
-            }
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 14
-                Layout.maximumWidth: 520
-                wrapMode: Text.WordWrap
-                text: !app.isOn ? "Lights are off. Press the power button to bring them back."
-                      : (page.current ? page.current.description : app.lookDetail)
-                color: theme.text2; font.family: theme.body; font.pixelSize: 15; lineHeight: 1.3
-            }
             RowLayout {
-                Layout.topMargin: 22
-                spacing: 10
-                Btn { text: "Change colour"; icon: icons.colour; variant: "primary"; onClicked: root.go("colour") }
-                Btn { text: "Save this look"; icon: icons.save; onClicked: root.go("looks") }
+                Layout.fillWidth: true
+                spacing: 28
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 0
+                    Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 2.6 }
+
+                    /* The look, big: the effect in white, the colour in its own colour */
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        textFormat: Text.StyledText
+                        text: page.parts.length > 1
+                              ? page.parts[0] + " <font color='" + app.color + "'>" + page.parts.slice(1).join(" ") + "</font>"
+                              : app.lookTitle
+                        color: theme.text
+                        font.family: theme.display; font.pixelSize: Math.min(92, Math.max(56, page.width / 16)); font.weight: Font.ExtraBold
+                        font.letterSpacing: -2.5
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        opacity: app.isOn ? 1 : 0.45
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 14
+                        Layout.maximumWidth: 520
+                        wrapMode: Text.WordWrap
+                        text: !app.isOn ? "Lights are off. Press the power button to bring them back."
+                              : (page.current ? page.current.description : app.lookDetail)
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 15; lineHeight: 1.3
+                    }
+                    RowLayout {
+                        Layout.topMargin: 22
+                        spacing: 10
+                        Btn { text: "Change colour"; icon: icons.colour; variant: "primary"; onClicked: root.go("colour") }
+                        Btn { text: "Save this look"; icon: icons.save; onClicked: root.go("looks") }
+                    }
+                }
+                /* The look itself, big, inside its brightness dial */
+                ColumnLayout {
+                    visible: page.width > 1100
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 10
+                    OrbDial {
+                        id: dial
+                        Layout.alignment: Qt.AlignHCenter
+                        size: Math.min(280, Math.max(220, page.height * 0.36))
+                    }
+                    RowLayout {
+                        Layout.preferredWidth: dial.size
+                        Layout.alignment: Qt.AlignHCenter
+                        opacity: app.usesSpeed ? 1 : 0
+                        enabled: app.usesSpeed
+                        spacing: 10
+                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                        AccentSlider { Layout.fillWidth: true; value: app.speed; onMoved2: (v) => app.setSpeed(v) }
+                        Text { text: app.speed + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 34 }
+                    }
+                }
             }
 
             Item { Layout.fillHeight: true; Layout.minimumHeight: 20 }
@@ -101,8 +131,8 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 Text { text: page.shown.length + " effects"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                RoundIcon { icon: "M15 6l-6 6 6 6"; enabled: strip.contentX > 1; onClicked: strip.slide(-1) }
-                RoundIcon { icon: "M9 6l6 6-6 6"; enabled: strip.contentX < strip.contentWidth - strip.width - 1; onClicked: strip.slide(1) }
+                RoundIcon { tip: "Back"; icon: "M15 6l-6 6 6 6"; enabled: strip.contentX > 1; onClicked: strip.slide(-1) }
+                RoundIcon { tip: "More effects"; icon: "M9 6l6 6-6 6"; enabled: strip.contentX < strip.contentWidth - strip.width - 1; onClicked: strip.slide(1) }
             }
 
             Item {

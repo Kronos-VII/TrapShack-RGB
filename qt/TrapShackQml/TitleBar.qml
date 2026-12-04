@@ -138,6 +138,9 @@ Item {
             border.color: active ? "transparent" : theme.line
             Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("settings") }
+            ToolTip.visible: sm.containsMouse
+            ToolTip.text: "Settings"
+            ToolTip.delay: 400
         }
 
         Item { width: app.customFrame ? 4 : 12 }
@@ -147,9 +150,9 @@ Item {
             visible: app.customFrame
             spacing: 0
             Layout.alignment: Qt.AlignTop
-            WindowButton { id: minBtn; icon: icons.minimize; onClicked: app.minimize() }
+            WindowButton { id: minBtn; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
             WindowButton { id: maxBtn; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }
-            WindowButton { id: closeBtn; icon: icons.close; danger: true; onClicked: app.closeWindow() }
+            WindowButton { id: closeBtn; tip: "Close"; icon: icons.close; danger: true; onClicked: app.closeWindow() }
         }
     }
 }

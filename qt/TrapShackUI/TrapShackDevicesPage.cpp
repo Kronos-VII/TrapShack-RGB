@@ -515,6 +515,7 @@ void TrapShackDevicesPage::OpenDevice(RGBController* controller)
     views->setCurrentIndex(1);
 
     window->MarkLightingDirty();
+    emit DeviceOpened();
 }
 
 /*---------------------------------------------------------*\

@@ -16,6 +16,8 @@
 #include <QList>
 #include <QTimer>
 #include <QWidget>
+#include <QVariantList>
+#include <QStringList>
 
 class QLabel;
 class QPushButton;
@@ -33,7 +35,31 @@ class TrapShackDeviceView : public QWidget
 public:
     TrapShackDeviceView(RGBController* controller, QWidget* parent = nullptr);
 
+    /*-----------------------------------------------------*\
+    | For the new device page: the same logic, driven from  |
+    | the new interface                                     |
+    \*-----------------------------------------------------*/
+    RGBController*          Controller() const          { return(controller); }
+    QVariantList            AppModes() const;
+    int                     AppMode() const;
+    QString                 AppModeHint() const;
+    bool                    AppTakesColor() const;
+    QColor                  AppColor() const            { return(color); }
+    bool                    AppHasBrightness() const;
+    int                     AppBrightness() const;
+    bool                    AppHasSpeed() const;
+    int                     AppSpeed() const;
+    QVariantList            AppZones() const;
+    QStringList             AppLeds() const;
+    void                    AppSelectMode(int mode);
+    void                    AppSetColor(const QColor& color);
+    void                    AppSetBrightness(int value);
+    void                    AppSetSpeed(int value);
+    void                    AppColorEverywhere()        { emit ApplyColorEverywhere(color); }
+    void                    AppAdvanced()               { emit AdvancedRequested(); }
+
 signals:
+    void                    AppStateChanged();
     /*-----------------------------------------------------*\
     | The device's lighting or zones changed (so startup    |
     | lighting can be saved)                                |

@@ -37,16 +37,12 @@ ScrollPage {
         }
     }
 
-    Card {
+    EmptyState {
         visible: app.deviceCount === 0
-        Layout.fillWidth: true
-        implicitHeight: 180
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 10
-            Icon { Layout.alignment: Qt.AlignHCenter; path: icons.devices; size: 40; color: theme.accent }
-            Text { Layout.alignment: Qt.AlignHCenter; text: app.scanning ? "Looking for your RGB hardware…" : "No devices found"; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold }
-            Text { Layout.alignment: Qt.AlignHCenter; text: "Close other RGB apps, then rescan."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
-        }
+        icon: icons.devices
+        title: app.scanning ? "Looking for your RGB hardware…" : "No devices found yet"
+        text: app.scanning ? "This takes a few seconds." : "Close other RGB apps like Armoury Crate or iCUE so TrapShack can reach your hardware, then rescan."
+        action: app.scanning ? "" : "Rescan"
+        onActed: app.rescan()
     }
 }

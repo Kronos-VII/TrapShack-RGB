@@ -16,6 +16,16 @@ Rectangle {
 
     implicitHeight: 104
     radius: 22
+
+    /* Lifts a touch on hover and eases in on arrival */
+    transform: Translate { y: (m.containsMouse ? -2 : 0) + arrive.y; Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
+    Item { id: arrive; visible: false; y: 10 }
+    opacity: 0
+    ParallelAnimation {
+        running: true
+        NumberAnimation { target: arrive.parent; property: "opacity"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
+        NumberAnimation { target: arrive; property: "y"; from: 10; to: 0; duration: 320; easing.type: Easing.OutCubic }
+    }
     color: m.containsMouse ? theme.cardHi : theme.card
     border.color: active ? theme.tint(0.65) : (m.containsMouse ? theme.lineHi : theme.line)
     Behavior on color { ColorAnimation { duration: 150 } }

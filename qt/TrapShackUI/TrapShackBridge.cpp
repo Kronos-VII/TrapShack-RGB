@@ -10,6 +10,7 @@
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
 #include "TrapShackDevicesPage.h"
+#include "TrapShackDeviceView.h"
 #include "TrapShackProfilesPage.h"
 #include "TrapShackLighting.h"
 #include "TrapShackNames.h"
@@ -38,6 +39,15 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::profilesChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::lookChanged);
     connect(window,                 &TrapShackWindow::FrameStateChanged, this, &TrapShackBridge::frameChanged);
+    connect(window->DevicesPage(), &TrapShackDevicesPage::DeviceOpened, this, [this]()
+    {
+        if(TrapShackDeviceView* view = window->DevicesPage()->OpenView())
+        {
+            connect(view, &TrapShackDeviceView::AppStateChanged, this, &TrapShackBridge::deviceChanged);
+        }
+        emit deviceChanged();
+    });
+    connect(window, &TrapShackWindow::DevicesChanged, this, &TrapShackBridge::deviceChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, &TrapShackBridge::fansChanged);
 }
 
@@ -223,6 +233,15 @@ QVariantList TrapShackBridge::Fans() const
         item["driven"]   = fan.value("software").toBool();
         item["mode"]     = fan.value("mode").toString();
         item["source"]   = fan.value("source").toString();
+        item["fixed"]    = fan.value("fixed").toDouble(50);
+
+        QVariantList curve;
+        for(const QJsonValue& point : fan.value("curve").toArray())
+        {
+            QJsonArray pair = point.toArray();
+            if(pair.size() == 2) curve.append(QVariantList({ pair[0].toDouble(), pair[1].toDouble() }));
+        }
+        item["curve"]    = curve;
         list.append(item);
     }
 
@@ -335,6 +354,55 @@ bool TrapShackBridge::SoftwareRendering() const
 
 bool TrapShackBridge::Maximized() const     { return(window->isMaximized()); }
 bool TrapShackBridge::MaxHover() const      { return(window->MaxButtonHover()); }
+/*---------------------------------------------------------*\
+| The open device's page                                    |
+\*---------------------------------------------------------*/
+QVariantMap TrapShackBridge::Device() const
+{
+    QVariantMap          out;
+    TrapShackDeviceView* view       = window->DevicesPage()->OpenView();
+    RGBController*       controller = view ? view->Controller() : nullptr;
+
+    if(controller == nullptr)
+    {
+        return(out);
+    }
+
+    out["name"]          = TrapShackNames::Name(controller);
+    out["vendor"]        = QString::fromStdString(controller->GetVendor());
+    out["type"]          = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
+    out["kind"]          = DeviceKind(controller->GetDeviceType());
+    out["leds"]          = (int)controller->GetLEDCount();
+    out["modes"]         = view->AppModes();
+    out["mode"]          = view->AppMode();
+    out["modeHint"]      = view->AppModeHint();
+    out["takesColor"]    = view->AppTakesColor();
+    out["color"]         = view->AppColor();
+    out["hasBrightness"] = view->AppHasBrightness();
+    out["brightness"]    = view->AppBrightness();
+    out["hasSpeed"]      = view->AppHasSpeed();
+    out["speed"]         = view->AppSpeed();
+    out["zones"]         = view->AppZones();
+    return(out);
+}
+
+QStringList TrapShackBridge::deviceLeds() const
+{
+    TrapShackDeviceView* view = window->DevicesPage()->OpenView();
+    return(view ? view->AppLeds() : QStringList());
+}
+
+#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { view->call; }
+void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelectMode(mode)) }
+void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
+void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
+void TrapShackBridge::setDeviceSpeed(int value)             { WITH_VIEW(AppSetSpeed(value)) }
+void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) }
+void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
+#undef WITH_VIEW
+void TrapShackBridge::renameDevice()                        { window->DevicesPage()->RenameOpenDevice(); emit deviceChanged(); emit devicesChanged(); }
+void TrapShackBridge::deviceInfo()                          { window->DevicesPage()->InfoOpenDevice(); }
+
 bool TrapShackBridge::openDeviceKind(const QString& kind)
 {
     /* The fans picture stands for whatever lights them */
@@ -429,6 +497,58 @@ void TrapShackBridge::setFanSource(const QString& id, const QString& source)
         changes["source"] = source;
     }
 
+    window->FansPage()->SendFanFromApp(id, changes);
+}
+
+QVariantList TrapShackBridge::presetCurve(const QString& key) const
+{
+    QVariantList list;
+    for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key))
+    {
+        list.append(QVariantList({ point.x(), point.y() }));
+    }
+    return(list);
+}
+
+static QJsonArray CurveJson(const QVariantList& points)
+{
+    QJsonArray array;
+    for(const QVariant& point : points)
+    {
+        QVariantList pair = point.toList();
+        if(pair.size() == 2) array.append(QJsonArray({ qBound(0.0, pair[0].toDouble(), 110.0), qBound(0.0, pair[1].toDouble(), 100.0) }));
+    }
+    return(array);
+}
+
+void TrapShackBridge::setFanMode(const QString& id, const QString& mode, const QVariantList& curve)
+{
+    QJsonObject changes;
+    changes["mode"] = mode;
+    if(mode == "curve" && !curve.isEmpty()) changes["curve"] = CurveJson(curve);
+    window->FansPage()->SendFanFromApp(id, changes);
+}
+
+void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve)
+{
+    QJsonObject changes;
+    changes["mode"]  = QString("curve");
+    changes["curve"] = CurveJson(curve);
+    window->FansPage()->SendFanFromApp(id, changes);
+}
+
+void TrapShackBridge::setFanFixed(const QString& id, int percent)
+{
+    QJsonObject changes;
+    changes["mode"]  = QString("fixed");
+    changes["fixed"] = qBound(0, percent, 100);
+    window->FansPage()->SendFanFromApp(id, changes);
+}
+
+void TrapShackBridge::setFanFollow(const QString& id, const QString& source)
+{
+    QJsonObject changes;
+    changes["source"] = source;
     window->FansPage()->SendFanFromApp(id, changes);
 }
 
