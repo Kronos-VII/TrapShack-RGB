@@ -236,6 +236,7 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
     window_icon.addFile(":/images/logo_small.png");
     window_icon.addFile(":/images/logo.png");
     setWindowIcon(window_icon);
+    ApplyTintedIcons();
 
     TrapShackTheme::Get()->ApplyToApplication();
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackWindow::onAccentChanged);
@@ -1109,8 +1110,24 @@ void TrapShackWindow::ApplyWindowChrome()
 #endif
 }
 
+void TrapShackWindow::ApplyTintedIcons()
+{
+    QColor accent = TrapShackTheme::Get()->Accent();
+    QIcon  icon;
+    icon.addPixmap(QPixmap::fromImage(TrapShackTheme::TintedLogo(":/images/logo_small.png", accent)));
+    icon.addPixmap(QPixmap::fromImage(TrapShackTheme::TintedLogo(":/images/logo.png", accent)));
+    setWindowIcon(icon);
+
+    if(tray_icon != nullptr)
+    {
+        tray_icon->setIcon(QIcon(QPixmap::fromImage(TrapShackTheme::TintedLogo(":/images/logo_small.png", accent))));
+    }
+}
+
 void TrapShackWindow::onAccentChanged()
 {
+    ApplyTintedIcons();
+
     QLabel* wordmark = findChild<QLabel*>("Wordmark");
 
     if(wordmark != nullptr)
@@ -1161,6 +1178,7 @@ void TrapShackWindow::BuildTray()
     tray_icon = new QSystemTrayIcon(this);
     tray_icon->setIcon(QIcon(":/images/logo_small.png"));
     tray_icon->setToolTip("TrapShack RGB");
+    ApplyTintedIcons();
 
     tray_menu           = new QMenu(this);
     tray_profiles_menu  = new QMenu("Profiles", tray_menu);

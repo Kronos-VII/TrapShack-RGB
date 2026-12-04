@@ -39,7 +39,7 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: 14
-            SpinningFan { size: 44; rpm: card.fan ? card.fan.rpm : 0; color: theme.soft }
+            SpinningFan { size: 44; rpm: card.fan ? card.fan.rpm : 0; color: theme.accent }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
@@ -121,8 +121,8 @@ Card {
                     x: card.px(80); y: 0; width: chart.width - card.px(80); height: chart.height
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(0.97, 0.44, 0.44, 0) }
-                        GradientStop { position: 1; color: Qt.rgba(0.97, 0.44, 0.44, 0.08) }
+                        GradientStop { position: 0; color: theme.tint(0) }
+                        GradientStop { position: 1; color: theme.tint(0.08) }
                     }
                 }
 

@@ -209,7 +209,7 @@ Item {
                                         DeviceIcon {
                                             anchors.centerIn: parent
                                             kind: modelData.kind; size: 19
-                                            color: app.isOn ? Qt.lighter(app.color, 1.15) : theme.muted
+                                            color: theme.accent
                                         }
                                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
                                         ToolTip.visible: dm.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 300

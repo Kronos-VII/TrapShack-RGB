@@ -7,7 +7,7 @@ Rectangle {
     property var fan
     property bool selected: false
     signal clicked()
-    readonly property color tone: fan && fan.pump ? Qt.lighter(theme.soft, 1.25) : theme.soft
+    readonly property color tone: fan && fan.pump ? Qt.lighter(theme.accent, 1.2) : theme.accent
     readonly property string modeText: !fan ? "" : fan.gpu && fan.cardAuto ? "Graphics driver"
                                       : fan.mode === "curve" ? "Custom curve" : fan.mode === "fixed" ? "Fixed " + Math.round(fan.fixed) + "%"
                                       : fan.mode === "auto" ? "Motherboard" : "Preset"

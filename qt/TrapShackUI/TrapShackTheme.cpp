@@ -8,6 +8,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackTheme.h"
+#include <QHash>
+#include <QImage>
 #include "ResourceManager.h"
 
 #include <QApplication>
@@ -75,6 +77,49 @@ QColor TrapShackTheme::TextSecondary()  { return(QColor(0xB2, 0xB2, 0xBC)); }
 QColor TrapShackTheme::TextMuted()      { return(QColor(0x7C, 0x7C, 0x88)); }
 QColor TrapShackTheme::Success()        { return(QColor(0x2E, 0xCC, 0x71)); }
 QColor TrapShackTheme::Warning()        { return(QColor(0xF5, 0xA5, 0x24)); }
+
+QImage TrapShackTheme::TintedLogo(const QString& path, const QColor& accent)
+{
+    static QHash<QString, QImage> cache;
+    QString key = path + "|" + accent.name();
+
+    if(cache.contains(key))
+    {
+        return(cache.value(key));
+    }
+
+    QImage image = QImage(path).convertToFormat(QImage::Format_ARGB32);
+
+    float ah = 0, as = 0, av = 0;
+    accent.getHsvF(&ah, &as, &av);
+    if(ah < 0) ah = 0;     /* grey or white accent: hue doesn't matter */
+
+    for(int y = 0; y < image.height(); y++)
+    {
+        QRgb* line = reinterpret_cast<QRgb*>(image.scanLine(y));
+        for(int x = 0; x < image.width(); x++)
+        {
+            QRgb   px = line[x];
+            int    a  = qAlpha(px);
+            if(a == 0) continue;
+
+            QColor c = QColor::fromRgb(px);
+            float  h = 0, sat = 0, v = 0;
+            c.getHsvF(&h, &sat, &v);
+
+            /* Only the coloured parts take the accent */
+            if(sat > 0.18f)
+            {
+                c.setHsvF(ah, qBound(0.0f, sat * as, 1.0f), qBound(0.0f, v * (0.85f + 0.15f * av), 1.0f));
+                line[x] = qRgba(c.red(), c.green(), c.blue(), a);
+            }
+        }
+    }
+
+    if(cache.size() > 16) cache.clear();
+    cache.insert(key, image);
+    return(image);
+}
 
 QColor TrapShackTheme::DefaultAccent()
 {

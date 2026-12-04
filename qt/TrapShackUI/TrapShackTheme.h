@@ -11,6 +11,7 @@
 #pragma once
 
 #include <QColor>
+#include <QImage>
 #include <QFont>
 #include <QObject>
 #include <QString>
@@ -59,6 +60,10 @@ public:
 
     static QVector<TrapShackAccentPreset> Presets();
     static QColor           DefaultAccent();
+
+    /* The logo in the accent colour: its red recoloured, its blacks,
+       greys and whites kept. Cached per colour */
+    static QImage           TintedLogo(const QString& path, const QColor& accent);
 
     /*-----------------------------------------------------*\
     | Fonts                                                 |

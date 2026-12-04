@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackQuickItems.h"
+#include "TrapShackTheme.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 
@@ -413,6 +414,27 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
     }
 }
 
+TrapShackTintedImageItem::TrapShackTintedImageItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    connect(this, &TrapShackTintedImageItem::Changed, this, [this]() { update(); });
+}
+
+void TrapShackTintedImageItem::paint(QPainter* painter)
+{
+    if(source.isEmpty())
+    {
+        return;
+    }
+
+    QString path = source.startsWith("qrc:") ? source.mid(3) : source;
+    QImage  logo = TrapShackTheme::TintedLogo(path, tint);
+
+    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    painter->drawImage(QRectF(0, 0, width(), height()), logo);
+}
+
 void TrapShackQuick::Register()
 {
     static bool done = false;
@@ -423,6 +445,7 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackEffectItem>("TrapShack",  1, 0, "EffectPreview");
     qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
     qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
+    qmlRegisterType<TrapShackTintedImageItem>("TrapShack", 1, 0, "TintedImage");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
     QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");

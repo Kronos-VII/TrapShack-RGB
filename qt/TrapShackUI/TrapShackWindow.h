@@ -157,6 +157,7 @@ public:
     | First-run setup guide (also from Settings)            |
     \*-----------------------------------------------------*/
     void                            ShowSetup();
+    void                            ApplyTintedIcons();
 
     bool                            LaunchAtLogin();
     void                            SetLaunchAtLogin(bool enabled);

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 import QtQuick.Controls.Basic
 
 /* The window's title bar: brand, a status pill, window buttons.
@@ -26,7 +27,7 @@ Item {
         anchors.leftMargin: 22
         spacing: 10
 
-        Image { source: "qrc:/images/logo.png"; Layout.preferredWidth: 28; Layout.preferredHeight: 28; smooth: true; mipmap: true }
+        TintedImage { source: "qrc:/images/logo.png"; tint: app.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
         Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
         Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
 

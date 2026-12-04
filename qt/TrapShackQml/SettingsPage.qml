@@ -243,7 +243,7 @@ Item {
                                 Rectangle {
                                     width: 76; height: 76; radius: 22
                                     color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
-                                    Image { anchors.centerIn: parent; width: 60; height: 60; source: "qrc:/images/logo.png"; smooth: true; mipmap: true }
+                                    TintedImage { anchors.centerIn: parent; width: 60; height: 60; source: "qrc:/images/logo.png"; tint: app.accent }
                                 }
                                 ColumnLayout {
                                     spacing: 3

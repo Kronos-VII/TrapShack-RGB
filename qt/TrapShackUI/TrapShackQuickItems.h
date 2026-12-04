@@ -153,3 +153,24 @@ namespace TrapShackQuick
 {
     void                Register();
 }
+
+/*---------------------------------------------------------*\
+| The logo, drawn in the accent colour                      |
+\*---------------------------------------------------------*/
+class TrapShackTintedImageItem : public QQuickPaintedItem
+{
+    Q_OBJECT
+    Q_PROPERTY(QString source MEMBER source NOTIFY Changed)
+    Q_PROPERTY(QColor  tint   MEMBER tint   NOTIFY Changed)
+
+public:
+    explicit TrapShackTintedImageItem(QQuickItem* parent = nullptr);
+    void                paint(QPainter* painter) override;
+
+signals:
+    void                Changed();
+
+private:
+    QString             source;
+    QColor              tint = QColor(227, 23, 30);
+};

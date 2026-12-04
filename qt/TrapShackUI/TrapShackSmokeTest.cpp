@@ -7,6 +7,7 @@
 
 #include "TrapShackSmokeTest.h"
 #include "TrapShackBridge.h"
+#include "TrapShackTheme.h"
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
@@ -165,6 +166,21 @@ void TrapShackSmokeTest::Run()
     {
         window->NavigateTo(p.page);
         Shot(window, QString("page-%1").arg(p.name));
+    }
+
+    /* Another accent colour: everything that was red follows it */
+    {
+        QColor original = TrapShackTheme::Get()->Accent();
+        TrapShackTheme::Get()->SetAccent(QColor(43, 140, 255));
+        window->NavigateTo(TrapShackWindow::PAGE_HOME);
+        Settle(800);
+        Shot(window, "accent-home");
+        window->NavigateTo(TrapShackWindow::PAGE_FANS);
+        Shot(window, "accent-fans");
+        window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+        Shot(window, "accent-devices");
+        TrapShackTheme::Get()->SetAccent(original);
+        Settle(600);
     }
 
     /* Home again at a small window size: nothing may overlap or clip */
