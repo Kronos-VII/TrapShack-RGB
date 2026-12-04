@@ -19,7 +19,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 <img src="docs/media/demo.webp" width="900" alt="TrapShack RGB in action: the lit PC on Home changing with each effect and colour, then the Effects, Colour, Fans and Devices pages">
 
-<sub>▶ <a href="docs/media/trapshack-rgb-demo.mp4">Watch the tour in full quality</a> (24 s)</sub>
+<sub>▶ <a href="docs/media/trapshack-rgb-demo.mp4">Watch the tour in full quality</a> (23 s). Recorded with "Match the app to my lighting" on.</sub>
 
 </div>
 
@@ -31,6 +31,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 - **Remembers your look.** A tiny background service puts your lighting back at startup and after sleep, without the app open.
 - **Fan control built in.** Quiet, Balanced, Performance or your own curves. Fans follow your CPU and graphics card smoothly and never hunt up and down.
 - **Light on your PC.** Effects run on the devices themselves where they can. An idle PC costs next to nothing, and games always come first.
+- **The app matches your lights.** Pick any accent colour, or let the app follow your lighting. With Rainbow or Aurora playing, the whole app slowly flows through the same colours.
 - **Finds everything on its own,** including devices you plug in later, Lian Li wireless fans and WLED lights on your network.
 
 ## A look around

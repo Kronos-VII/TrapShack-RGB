@@ -11,7 +11,7 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 - **Finds devices on its own.** Keyboards, mice, headsets, coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.
 - **Profiles.** One-click Quick looks (Crimson, Ice, Toxic, Rainbow, Stealth and more), plus your own saved looks like "Gaming" or "Night", from the app or the tray menu.
 - **Per-device control when you want it.** Open any device for its own effects, colour, brightness, speed and LED counts, and a Paint mode to colour single lights by dragging across them. The full engine controls are under "Advanced".
-- **Your colours.** Black and red by default, with ten accent themes or any custom colour.
+- **Your colours.** Black and red by default, with ten accent themes or any custom colour. "Match the app to my lighting" makes the accent follow your lighting; with a scene like Rainbow it flows slowly through the scene's colours (a lap every 18 seconds, paused while the app is in the background). The logo, window and tray icons follow the accent too.
 
 ## Lian Li wireless fans and Strimers
 
