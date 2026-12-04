@@ -89,7 +89,7 @@ build lianli_effects -I$LL -I$TUZ $ROOT/tests/lianli/test_effects.cpp $LL/LianLi
 build lianli_wireless $LL_INC $ROOT/tests/lianli/test_wireless.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_wireless 120
 build lianli_pairing $LL_INC $ROOT/tests/lianli/test_pairing.cpp $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_pairing 120
 build lianli_fans $LL_INC -I$ROOT/RGBController $ROOT/tests/lianli/test_fans.cpp $ROOT/service/TrapShackFanBridge.cpp -I$ROOT/service -I$ROOT/dependencies/json $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_fans 120
-build fanbridge $LL_INC -I$ROOT/RGBController -I$ROOT/service -I$ROOT/dependencies/json -I$ROOT/dependencies/hidapi-hotplug-win/include $ROOT/tests/fans/test_fanbridge.cpp $ROOT/service/TrapShackFanBridge.cpp $ROOT/service/TrapShackUniHubFans.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" $ROOT/tests/lianli/mock_dongles.cpp -w && run fanbridge 60
+build fanbridge $LL_INC -I$ROOT/RGBController -I$ROOT/service -I$ROOT/dependencies/json -I$ROOT/dependencies/hidapi-hotplug-win/include $ROOT/tests/fans/test_fanbridge.cpp $ROOT/service/TrapShackFanBridge.cpp $ROOT/service/TrapShackUniHubFans.cpp $ROOT/service/TrapShackLianLiCommandFans.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" $ROOT/tests/lianli/mock_dongles.cpp -w && run fanbridge 60
 
 #--- WLED (needs ports 80, 4048 and 5353: uses sudo if not root) ------------#
 SUDO=""

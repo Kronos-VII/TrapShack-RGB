@@ -112,11 +112,11 @@ namespace LianLiWireless
         else if(b >= 28 && b <= 31)     { info.family = FAMILY_TL;     info.name = "Lian Li UNI FAN TL Wireless";      info.leds_per_fan = 26; }
         else if(b >= 36 && b <= 39)     { info.family = FAMILY_SL_INF; info.name = "Lian Li UNI FAN SL-INF Wireless";  info.leds_per_fan = 44; }
         else if(b >= 40 && b <= 42)     { info.family = FAMILY_CL;     info.name = "Lian Li UNI FAN CL Wireless";      info.leds_per_fan = 24; }
-        else if(b >= 43 && b <= 50)     { info.family = FAMILY_SL_INF; info.name = "Lian Li UNI FAN SL-INF V3 Wireless"; info.leds_per_fan = 44; }
-        else if(b >= 51 && b <= 58)     { info.family = FAMILY_TL;     info.name = "Lian Li UNI FAN TL V3 Wireless";   info.leds_per_fan = 26; }
-        else if(b >= 59 && b <= 62)     { info.family = FAMILY_SL_V4;  info.name = "Lian Li UNI FAN SL V4 Wireless";   info.leds_per_fan = 52; }
+        else if(b >= 43 && b <= 50)     { info.family = FAMILY_SL_INF; info.name = "Lian Li UNI FAN SL-INF FLEX Wireless"; info.leds_per_fan = 44; }
+        else if(b >= 51 && b <= 58)     { info.family = FAMILY_TL;     info.name = "Lian Li UNI FAN TL FLEX Wireless";   info.leds_per_fan = 26; }
+        else if(b >= 59 && b <= 62)     { info.family = FAMILY_SL_V4;  info.name = "Lian Li UNI FAN SL FLEX Wireless";   info.leds_per_fan = 52; }
         else if(b == 63)                { info.family = FAMILY_P28;    info.name = "Lian Li UNI FAN P28 V2 Wireless";  info.leds_per_fan = 9;  }
-        else if(b == 126 || b == 127)   { info.family = FAMILY_CL;     info.name = "Lian Li UNI FAN CL V2 Wireless";   info.leds_per_fan = 24; }
+        else if(b == 126 || b == 127)   { info.family = FAMILY_CL;     info.name = "Lian Li UNI FAN CL FLEX Wireless"; info.leds_per_fan = 24; }
         else                            { info.family = FAMILY_UNKNOWN; info.leds_per_fan = 0; }
     }
 
@@ -271,7 +271,16 @@ namespace LianLiWireless
 
     inline bool HasFans(const DeviceInfo& info)
     {
-        return((info.family != FAMILY_STRIMER) && (info.family != FAMILY_CASE) && (info.family != FAMILY_UNKNOWN)
+        /*-------------------------------------------------*\
+        | The Lancool 217 and V150 cases carry fans too:    |
+        | a front pair (slots 0-1) and a rear fan (slot 2)  |
+        \*-------------------------------------------------*/
+        if(info.family == FAMILY_CASE)
+        {
+            return(true);
+        }
+
+        return((info.family != FAMILY_STRIMER) && (info.family != FAMILY_UNKNOWN)
             && ((info.fan_count > 0) || (info.family == FAMILY_AIO)));
     }
 
@@ -285,15 +294,28 @@ namespace LianLiWireless
     \*-----------------------------------------------------*/
     inline unsigned int MinDutyPercent(const DeviceInfo& info)
     {
-        switch(info.family)
+        if(info.family == FAMILY_CASE) return(11);
+        if(info.family == FAMILY_AIO)  return(10);
+
+        uint8_t first = info.fan_types[0];
+        bool    lcd   = false;
+        for(uint8_t t : info.fan_types)
         {
-            case FAMILY_SL:
-            case FAMILY_SL_V4:  return(14);
-            case FAMILY_TL:
-            case FAMILY_SL_INF: return(11);
-            case FAMILY_P28:    return(8);
-            default:            return(10);
+            if((t >= 23 && t <= 27) || (t >= 32 && t <= 35) || t == 43 || t == 44 || t == 47 || t == 48
+            || t == 51 || t == 52 || t == 55 || t == 56)
+            {
+                lcd = true;
+            }
         }
+
+        if(first >= 20 && first <= 26) return(14);              /* SL V3                        */
+        if(first >= 27 && first <= 35) return(lcd ? 10 : 11);   /* TL V2, 10 with any LCD fan   */
+        if(first >= 36 && first <= 39) return(11);              /* SL-Infinity Wireless         */
+        if(first >= 43 && first <= 50) return(10);              /* SL-INF FLEX                  */
+        if(first >= 51 && first <= 58) return(11);              /* TL FLEX                      */
+        if(first == 59 || first == 60) return(14);              /* SL FLEX 120 mm               */
+        if(first == 63)                return(8);               /* P28 V2                       */
+        return(10);                                             /* CL, CL FLEX, 140 mm SL FLEX  */
     }
 
     /*-----------------------------------------------------*\
@@ -310,6 +332,19 @@ namespace LianLiWireless
             percent = (std::max)(min, (std::min)(100u, percent));
             return((uint8_t)((percent * 255u + 50u) / 100u));
         };
+
+        /*-------------------------------------------------*\
+        | Cases: the front duty on slots 0 and 1, the rear  |
+        | (passed as the second value) on slot 2, slot 3 0  |
+        \*-------------------------------------------------*/
+        if(info.family == FAMILY_CASE)
+        {
+            pwm[0] = duty(fan_percent);
+            pwm[1] = duty(fan_percent);
+            pwm[2] = duty(pump_percent);
+            pwm[3] = 0;
+            return(pwm);
+        }
 
         for(unsigned int slot = 0; slot < 4; slot++)
         {

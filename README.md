@@ -62,7 +62,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 | **Motherboards** | ASUS, MSI, Gigabyte, ASRock and more, including the ARGB headers (sized for you) |
 | **RAM** | Most RGB memory: G.Skill, Corsair, Kingston FURY, TeamGroup, ADATA XPG and more |
 | **Graphics cards** | NVIDIA and AMD cards from the major brands |
-| **Fans and coolers** | Lian Li UNI FAN (wired and wireless) and Strimers, Corsair Commander, NZXT Kraken and Grid, and any ARGB fans on your motherboard's headers |
+| **Fans and coolers** | Lian Li UNI FAN wired hubs, the TL hub and every wireless generation, GALAHAD II and HydroShift coolers, Strimers and Lancool case fans; Corsair Commander; NZXT Kraken and Grid; any ARGB fans on your motherboard's headers |
 | **Peripherals** | Keyboards, mice, headsets and mousepads from Razer, Logitech, Corsair, SteelSeries, HyperX and many more |
 | **Smart lights** | WLED (found on its own), Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, E1.31 and DDP |
 

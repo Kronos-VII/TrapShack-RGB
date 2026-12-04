@@ -25,6 +25,7 @@
 #include <windows.h>
 #include <sddl.h>
 #include "TrapShackUniHubFans.h"
+#include "TrapShackLianLiCommandFans.h"
 #endif
 
 using json = nlohmann::json;
@@ -133,7 +134,9 @@ namespace
             mac[i] = (uint8_t)byte;
         }
 
-        pump = id.size() > prefix.size() + 12 && id.compare(prefix.size() + 12, std::string::npos, ":pump") == 0;
+        /* A water block's pump, or a case's rear fan, rides on the second value */
+        pump = id.size() > prefix.size() + 12
+            && (id.compare(prefix.size() + 12, std::string::npos, ":pump") == 0 || id.compare(prefix.size() + 12, std::string::npos, ":rear") == 0);
         return(true);
     }
 
@@ -156,6 +159,44 @@ namespace
         {
             std::string  base     = "lianli:" + MacText(info.mac);
             unsigned int min      = LianLiWireless::MinDutyPercent(info);
+
+            /*---------------------------------------------*\
+            | Lancool 217 / V150: a front pair and a rear   |
+            | fan, each its own control once fitted (type 1 |
+            | in its slot); the V150 always offers front    |
+            \*---------------------------------------------*/
+            if(info.family == LianLiWireless::FAMILY_CASE)
+            {
+                bool v150   = (info.device_type == 66);
+                bool front  = v150 || info.fan_types[0] == 1 || info.fan_types[1] == 1;
+                bool rear   = info.fan_types[2] == 1;
+
+                if(front)
+                {
+                    fans.push_back({
+                        { "id",       base },
+                        { "name",     info.name + " front fans" },
+                        { "hardware", "Lian Li Wireless" },
+                        { "rpm",      (int)(info.fan_types[0] == 1 ? info.fan_rpm[0] : info.fan_rpm[1]) },
+                        { "percent",  (int)ToPercent(info.current_pwm[0]) },
+                        { "min",      min },
+                        { "pump",     false },
+                    });
+                }
+                if(rear)
+                {
+                    fans.push_back({
+                        { "id",       base + ":rear" },
+                        { "name",     info.name + " rear fan" },
+                        { "hardware", "Lian Li Wireless" },
+                        { "rpm",      (int)info.fan_rpm[2] },
+                        { "percent",  (int)ToPercent(info.current_pwm[2]) },
+                        { "min",      min },
+                        { "pump",     false },
+                    });
+                }
+                continue;
+            }
             bool         aio      = (info.family == LianLiWireless::FAMILY_AIO);
             unsigned int rpm_sum  = 0;
             unsigned int rpm_n    = 0;
@@ -206,7 +247,7 @@ namespace
         return(fans);
     }
 
-    void DriveLianLi(const LianLiWireless::Mac& mac, bool pump, bool release, unsigned int percent)
+    void DriveLianLi(const LianLiWireless::Mac& mac, bool pump, bool release, unsigned int percent, bool rear = false)
     {
         std::shared_ptr<LianLiWireless::Dongle> dongle = LianLiWireless::Dongle::Existing();
 
@@ -216,12 +257,31 @@ namespace
         }
 
         std::lock_guard<std::mutex> lock(wanted_mutex);
+        bool                        fresh = (wanted.find(mac) == wanted.end());
         Wanted&                     w = wanted[mac];
+
+        /*-------------------------------------------------*\
+        | A case's other control starts at what the case    |
+        | runs now, so driving the front never sends the    |
+        | rear to full (and the reverse)                    |
+        \*-------------------------------------------------*/
+        if(fresh)
+        {
+            for(const LianLiWireless::DeviceInfo& info : dongle->GetFanDevices())
+            {
+                if(info.mac == mac && info.family == LianLiWireless::FAMILY_CASE)
+                {
+                    w.fans = ToPercent(info.current_pwm[0]);
+                    w.pump = ToPercent(info.current_pwm[2]);
+                }
+            }
+        }
 
         if(pump)
         {
             w.pump_driven = !release;
-            w.pump        = release ? 100 : percent;
+            /* A released pump runs safe at full; a released case rear fan keeps its speed */
+            w.pump        = release ? (rear ? w.pump : 100) : percent;
         }
         else
         {
@@ -279,7 +339,8 @@ std::string Handle(const std::string& request)
 
         if(ParseId(id, mac, pump))
         {
-            DriveLianLi(mac, pump, cmd == "release", (unsigned int)percent);
+            bool rear = id.size() > 5 && id.compare(id.size() - 5, 5, ":rear") == 0;
+            DriveLianLi(mac, pump, cmd == "release", (unsigned int)percent, rear);
             return("{\"ok\":true}");
         }
 
@@ -339,6 +400,7 @@ namespace
         unsigned int ticks = 0;
 
         TrapShackUniHub::Rescan();
+        TrapShackLianLiCommand::Rescan();
 
         while(!stopping)
         {
@@ -357,6 +419,7 @@ namespace
             if(++ticks % 15 == 0)
             {
                 TrapShackUniHub::Rescan();
+                TrapShackLianLiCommand::Rescan();
             }
         }
     }
@@ -473,6 +536,7 @@ void Stop()
     | Wired hubs back to motherboard PWM                    |
     \*-----------------------------------------------------*/
     TrapShackUniHub::CloseAll();
+    TrapShackLianLiCommand::CloseAll();
 }
 #else
 void Start() {}

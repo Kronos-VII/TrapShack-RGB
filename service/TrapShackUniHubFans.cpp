@@ -30,6 +30,8 @@ bool ModelFromPid(unsigned short pid, Model& model)
 {
     switch(pid)
     {
+        case 0x7750:                        /* the first UNI HUB         */
+        case 0xA106:                        /* SL, Redragon edition      */
         case 0xA100: model = MODEL_SL;      return(true);
         case 0xA101: model = MODEL_AL;      return(true);
         case 0xA102: model = MODEL_SL_INF;  return(true);
@@ -51,17 +53,19 @@ unsigned char ModeCommand(Model model)
 }
 
 /*---------------------------------------------------------*\
-| Each generation maps percent onto its own RPM range       |
+| The duty byte, as L-Connect 3 sends it: the percent as-is |
+| on SL / AL, and on SL-Infinity / V2 at least 10 with 0    |
+| sent as 1 (the firmware decides whether that stops)       |
 \*---------------------------------------------------------*/
 unsigned char SpeedByte(Model model, unsigned int percent)
 {
-    double p = (double)(std::min)(percent, 100u);
+    unsigned int p = (std::min)(percent, 100u);
 
     switch(model)
     {
-        case MODEL_SL_INF:  return((unsigned char)((unsigned int)(200.0 + 19.0 * p) / 21));
-        case MODEL_V2:      return((unsigned char)((unsigned int)(250.0 + 17.5 * p) / 20));
-        default:            return((unsigned char)((unsigned int)(800.0 + 11.0 * p) / 19));
+        case MODEL_SL_INF:
+        case MODEL_V2:      return((unsigned char)((p == 0) ? 1 : (std::max)(10u, p)));
+        default:            return((unsigned char)p);
     }
 }
 
@@ -123,7 +127,28 @@ bool Hub::Send(const std::array<unsigned char, 4>& command)
     memset(buffer, 0, sizeof(buffer));
     memcpy(buffer, command.data(), command.size());
 
-    bool ok = hid_write((hid_device*)dev, buffer, sizeof(buffer)) > 0;
+    /*-----------------------------------------------------*\
+    | L-Connect sends fan commands as feature reports, and  |
+    | the hubs read the two report types differently at the |
+    | bottom of the range. Fall back to an output report on |
+    | a hub that refuses features (older firmware)          |
+    \*-----------------------------------------------------*/
+    bool ok = false;
+
+    if(!feature_refused)
+    {
+        ok = hid_send_feature_report((hid_device*)dev, buffer, sizeof(buffer)) > 0;
+        if(!ok)
+        {
+            feature_refused = true;
+            LOG_INFO("[TrapShack Fans] %s takes output reports for fan commands", name.c_str());
+        }
+    }
+
+    if(!ok)
+    {
+        ok = hid_write((hid_device*)dev, buffer, sizeof(buffer)) > 0;
+    }
 
     /*-----------------------------------------------------*\
     | The hub needs a moment between commands               |
@@ -156,22 +181,58 @@ std::vector<TrapShackFanChannel> Hub::FanChannels()
         return(cache);
     }
 
+    /*-----------------------------------------------------*\
+    | Ask the hub to refresh its RPM report first: some     |
+    | SL-Infinity revisions answer 0 or garbage without it  |
+    \*-----------------------------------------------------*/
+    Send(std::array<unsigned char, 4>{ REPORT_ID, 0x50, 0x00, 0x00 });
+
     unsigned char report[65];
     memset(report, 0, sizeof(report));
     report[0] = REPORT_ID;
 
     bool read = hid_get_input_report((hid_device*)dev, report, sizeof(report)) > 9;
 
+    for(unsigned int channel = 0; channel < 4; channel++)
+    {
+        /*-------------------------------------------------*\
+        | No UNI fan passes ~3000 rpm: a bigger number is a |
+        | stale or half-read buffer (after hibernate the    |
+        | SL-Infinity reports ~50000). Keep the last good   |
+        \*-------------------------------------------------*/
+        if(read)
+        {
+            int rpm = RpmFromReport(model, report, channel);
+            if(rpm >= 0 && rpm <= 6000)
+            {
+                last_rpm[channel] = rpm;
+                if(rpm > 0) present[channel] = true;
+            }
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | Only channels with a fan on them. Until any channel   |
+    | has spun (a few seconds after start, or every fan     |
+    | stopped), all four are shown rather than none         |
+    \*-----------------------------------------------------*/
+    bool any = present[0] || present[1] || present[2] || present[3];
+
     cache.clear();
 
     for(unsigned int channel = 0; channel < 4; channel++)
     {
+        if(any && !present[channel])
+        {
+            continue;
+        }
+
         TrapShackFanChannel fan;
 
         fan.id          = "unihub:" + serial + ":" + std::to_string(channel);
         fan.name        = "Fan group " + std::to_string(channel + 1);
         fan.hardware    = name;
-        fan.rpm         = read ? RpmFromReport(model, report, channel) : -1;
+        fan.rpm         = last_rpm[channel];
         fan.percent     = wanted[channel];
         fan.min_percent = 0;
 
@@ -239,7 +300,7 @@ namespace
     {
         switch(model)
         {
-            case MODEL_SL:      return("Lian Li UNI HUB SL");
+            case MODEL_SL:      return((pid == 0x7750) ? "Lian Li UNI HUB" : (pid == 0xA106) ? "Lian Li UNI HUB SL Redragon" : "Lian Li UNI HUB SL");
             case MODEL_AL:      return("Lian Li UNI HUB AL");
             case MODEL_SL_INF:  return("Lian Li UNI HUB SL-Infinity");
             default:            return((pid == 0xA104) ? "Lian Li UNI HUB AL V2" : "Lian Li UNI HUB SL V2");

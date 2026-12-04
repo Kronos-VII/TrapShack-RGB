@@ -1,8 +1,9 @@
 /*---------------------------------------------------------*\
 | TrapShackUniHubFans.h                                     |
 |                                                           |
-|   Fan speeds for wired Lian Li UNI HUBs: SL, AL, SL V2,   |
-|   AL V2 and SL-Infinity (0CF2:A100-A105). Uses its own    |
+|   Fan speeds for wired Lian Li UNI HUBs: the first UNI   |
+|   HUB (7750), SL, SL Redragon, AL, SL V2, AL V2 and       |
+|   SL-Infinity (0CF2:A100-A106). Uses its own              |
 |   handle to the hub's control interface; lighting keeps   |
 |   its own, and each command is a single HID report.       |
 |                                                           |
@@ -31,7 +32,7 @@ namespace TrapShackUniHub
 {
     enum Model
     {
-        MODEL_SL,           /* A100        */
+        MODEL_SL,           /* A100, A106, 7750 */
         MODEL_AL,           /* A101        */
         MODEL_SL_INF,       /* A102        */
         MODEL_V2,           /* A103-A105   */
@@ -72,6 +73,9 @@ namespace TrapShackUniHub
         std::string                         name;
         int                                 wanted[4]   = { -1, -1, -1, -1 };
         bool                                manual[4]   = { false, false, false, false };
+        bool                                present[4]  = { false, false, false, false };
+        int                                 last_rpm[4] = { -1, -1, -1, -1 };
+        bool                                feature_refused = false;
         std::vector<TrapShackFanChannel>    cache;
         std::chrono::steady_clock::time_point cache_time;
     };
