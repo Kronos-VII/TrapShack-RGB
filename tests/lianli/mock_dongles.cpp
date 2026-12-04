@@ -53,6 +53,7 @@ void LIBUSB_CALL libusb_close(libusb_device_handle*){}
 int LIBUSB_CALL libusb_set_auto_detach_kernel_driver(libusb_device_handle*, int){return 0;}
 int LIBUSB_CALL libusb_claim_interface(libusb_device_handle*, int){return 0;}
 int LIBUSB_CALL libusb_release_interface(libusb_device_handle*, int){return 0;}
+const char* LIBUSB_CALL libusb_error_name(int){ return "MOCK_ERROR"; }
 int LIBUSB_CALL libusb_get_active_config_descriptor(libusb_device*, struct libusb_config_descriptor** c){ *c=nullptr; return LIBUSB_ERROR_NOT_FOUND;}
 void LIBUSB_CALL libusb_free_config_descriptor(struct libusb_config_descriptor*){}
 uint8_t LIBUSB_CALL libusb_get_bus_number(libusb_device*){return 1;}
