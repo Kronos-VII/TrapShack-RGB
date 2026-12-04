@@ -239,7 +239,7 @@ QVariantList TrapShackBridge::Fans() const
         for(const QJsonValue& point : fan.value("curve").toArray())
         {
             QJsonArray pair = point.toArray();
-            if(pair.size() == 2) curve.append(QVariantList({ pair[0].toDouble(), pair[1].toDouble() }));
+            if(pair.size() == 2) curve.append(QVariantMap({ { "t", pair[0].toDouble() }, { "p", pair[1].toDouble() } }));
         }
         item["curve"]    = curve;
         list.append(item);
@@ -505,7 +505,7 @@ QVariantList TrapShackBridge::presetCurve(const QString& key) const
     QVariantList list;
     for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key))
     {
-        list.append(QVariantList({ point.x(), point.y() }));
+        list.append(QVariantMap({ { "t", point.x() }, { "p", point.y() } }));
     }
     return(list);
 }
@@ -515,8 +515,8 @@ static QJsonArray CurveJson(const QVariantList& points)
     QJsonArray array;
     for(const QVariant& point : points)
     {
-        QVariantList pair = point.toList();
-        if(pair.size() == 2) array.append(QJsonArray({ qBound(0.0, pair[0].toDouble(), 110.0), qBound(0.0, pair[1].toDouble(), 100.0) }));
+        QVariantMap pair = point.toMap();
+        if(pair.contains("t") && pair.contains("p")) array.append(QJsonArray({ qBound(0.0, pair.value("t").toDouble(), 110.0), qBound(0.0, pair.value("p").toDouble(), 100.0) }));
     }
     return(array);
 }

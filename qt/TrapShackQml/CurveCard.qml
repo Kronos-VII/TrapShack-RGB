@@ -187,7 +187,7 @@ Card {
                     Item {
                         id: handle
                         readonly property var pt: card.points[index]
-                        x: card.px(pt[0]); y: card.py(pt[1])
+                        x: card.px(pt.t); y: card.py(pt.p)
                         Rectangle {
                             anchors.centerIn: parent
                             width: hm.containsMouse || hm.pressed ? 18 : 14; height: width; radius: width / 2
@@ -200,16 +200,16 @@ Card {
                             enabled: app.fansEnabled && card.mode !== "auto"
                             hoverEnabled: true
                             cursorShape: Qt.SizeAllCursor
-                            onPressed: card.editPoints = card.points.map(function(p) { return [p[0], p[1]] })
+                            onPressed: card.editPoints = card.points.map(function(p) { return { t: p.t, p: p.p } })
                             onPositionChanged: (m) => {
                                 if(!pressed) return
                                 var pos = mapToItem(chart, m.x, m.y)
                                 var pts = card.editPoints.slice()
-                                var lo = index > 0 ? pts[index - 1][0] + 2 : card.tMin
-                                var hi = index < pts.length - 1 ? pts[index + 1][0] - 2 : card.tMax
+                                var lo = index > 0 ? pts[index - 1].t + 2 : card.tMin
+                                var hi = index < pts.length - 1 ? pts[index + 1].t - 2 : card.tMax
                                 var t = card.tMin + pos.x / chart.width * (card.tMax - card.tMin)
                                 var p = (chart.height - pos.y) / chart.height * 100
-                                pts[index] = [Math.round(Math.max(lo, Math.min(hi, t))), Math.round(Math.max(0, Math.min(100, p)))]
+                                pts[index] = { t: Math.round(Math.max(lo, Math.min(hi, t))), p: Math.round(Math.max(0, Math.min(100, p))) }
                                 card.editPoints = pts
                             }
                             onReleased: {
@@ -222,7 +222,7 @@ Card {
                             anchors.bottom: parent.top; anchors.bottomMargin: 16; anchors.horizontalCenter: parent.horizontalCenter
                             implicitWidth: dragText.implicitWidth + 16; implicitHeight: 24; radius: 12
                             color: theme.accent
-                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt[0]) + "°  →  " + Math.round(handle.pt[1]) + "%"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold }
+                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt.t) + "°  →  " + Math.round(handle.pt.p) + "%"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold }
                         }
                     }
                 }
@@ -270,9 +270,9 @@ Card {
     function linePath(w, h) {
         var pts = points, out = []
         if(!pts || pts.length === 0) return out
-        out.push(Qt.point(0, py(pts[0][1])))
-        for(var i = 0; i < pts.length; i++) out.push(Qt.point(px(Math.max(tMin, Math.min(tMax, pts[i][0]))), py(pts[i][1])))
-        out.push(Qt.point(w, py(pts[pts.length - 1][1])))
+        out.push(Qt.point(0, py(pts[0].p)))
+        for(var i = 0; i < pts.length; i++) out.push(Qt.point(px(Math.max(tMin, Math.min(tMax, pts[i].t))), py(pts[i].p)))
+        out.push(Qt.point(w, py(pts[pts.length - 1].p)))
         return out
     }
     function fillPath(w, h) {
