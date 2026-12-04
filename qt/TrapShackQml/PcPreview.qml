@@ -19,20 +19,6 @@ Item {
     /* What the parts show: the effect while the lights are on, dark when off */
     readonly property bool lit: brightness > 0
 
-    /* Soft light spilling onto the desk under the case */
-    Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.bottom; anchors.topMargin: -pc.h * 0.02
-        width: pc.w * 1.1; height: pc.h * 0.08; radius: height / 2
-        opacity: pc.lit ? 0.5 : 0
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.5; color: Qt.rgba(pc.tint.r, pc.tint.g, pc.tint.b, 0.35) }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
-    }
-
     /* The case */
     Rectangle {
         id: shell
@@ -137,14 +123,14 @@ Item {
 
             /* AIO pump on the CPU */
             RgbFan {
-                x: pc.w * 0.20; y: pc.h * 0.12
+                x: pc.w * 0.235; y: pc.h * 0.13
                 size: pc.w * 0.17
                 pump: true
             }
 
             /* Rear exhaust */
             RgbFan {
-                x: pc.w * 0.005; y: pc.h * 0.035
+                x: pc.w * 0.03; y: pc.h * 0.06
                 size: pc.w * 0.17
             }
 

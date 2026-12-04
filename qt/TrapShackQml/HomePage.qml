@@ -58,7 +58,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 /* The PC is 1.2 times taller than wide */
-                readonly property real pcHeight: Math.max(200, Math.min(400, height - 60, width * 0.36 * 1.2))
+                readonly property real pcHeight: Math.max(200, Math.min(480, height - 60, width * 0.36 * 1.2))
 
                 RowLayout {
                     anchors.fill: parent
@@ -134,15 +134,20 @@ Item {
                             Layout.topMargin: Math.round(Math.max(16, Math.min(34, lightCard.height * 0.05)))
                             spacing: 10
                             Overline { text: "COLOUR"; Layout.preferredWidth: 96 }
-                            Flow {
+                            Row {
+                                id: swatchRow
                                 Layout.fillWidth: true
                                 spacing: 2
+                                /* One row only: as many swatches as fit, then the + */
+                                readonly property real dot: lightCard.height > 520 ? 30 : 26
+                                readonly property int fit: Math.max(2, Math.floor((width + 2) / (dot + 8)) - 1)
                                 Repeater {
-                                    model: app.quickColors
-                                    ColorDot { swatch: modelData.color; size: lightCard.height > 520 ? 30 : 26 }
+                                    model: app.quickColors.slice(0, swatchRow.fit)
+                                    ColorDot { swatch: modelData.color; size: swatchRow.dot }
                                 }
                                 /* Any other colour */
                                 Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
                                     width: 26; height: 26; radius: 13
                                     color: mc.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
                                     border.color: theme.line
