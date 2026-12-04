@@ -119,7 +119,7 @@ Item {
                 Layout.fillHeight: true
                 Layout.topMargin: panel.height < 520 ? 14 : 22
                 clip: true
-                contentWidth: width - (contentHeight > height ? 14 : 0)
+                contentWidth: width - 14
                 contentHeight: {
                     var h = 0
                     for(var i = 0; i < contentItem.children.length; i++) {

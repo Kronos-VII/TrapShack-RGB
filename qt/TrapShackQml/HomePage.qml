@@ -35,20 +35,47 @@ Item {
 
     /* The right column is a third of the width, on both rows, so the two
        rows line up exactly */
-    readonly property real side: Math.max(330, Math.round((width - 112 - 18) / 3))
+    readonly property real side: Math.max(330, Math.round((width - margin * 2 - 18) / 3))
+
+    /*---------------------------------------------------*\
+    | Small windows (laptops, display scaling): the cards  |
+    | stack instead of squeezing, and the page scrolls     |
+    | when it's taller than the window                     |
+    \*---------------------------------------------------*/
+    readonly property bool narrow: width < 1120
+    readonly property real margin: width < 1000 ? 28 : 56
+    readonly property real minRow1: narrow ? 0 : 430
+    readonly property real needed: narrow ? (14 + 400 + 18 + 330 + 18 + 196 + 18 + 196 + 24) : (14 + minRow1 + 18 + 196 + 6)
+
+    Flickable {
+        id: scroller
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: Math.max(height, page.needed)
+        clip: true
+        interactive: contentHeight > height + 1
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar {
+            policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+            contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
+        }
 
     ColumnLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 56; anchors.rightMargin: 56; anchors.topMargin: 14; anchors.bottomMargin: 6
+        width: scroller.width - page.margin * 2
+        height: scroller.contentHeight - 14 - 6
+        x: page.margin; y: 14
         spacing: 18
 
         /*===============================================*\
         | Row 1: Lighting | Fans                          |
         \*===============================================*/
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 18
+            Layout.fillHeight: !page.narrow
+            Layout.minimumHeight: page.minRow1
+            columns: page.narrow ? 1 : 2
+            rowSpacing: 18
+            columnSpacing: 18
 
             /*-------------------------------------------*\
             | Lighting                                    |
@@ -56,7 +83,8 @@ Item {
             Card {
                 id: lightCard
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.fillHeight: !page.narrow
+                Layout.preferredHeight: page.narrow ? 400 : -1
                 /* The PC is square */
                 readonly property real pcHeight: Math.max(220, Math.min(580, height - 24, width * 0.47))
 
@@ -237,8 +265,10 @@ Item {
             \*-------------------------------------------*/
             Card {
                 id: fanCard
-                Layout.preferredWidth: page.side
-                Layout.fillHeight: true
+                Layout.preferredWidth: page.narrow ? -1 : page.side
+                Layout.fillWidth: page.narrow
+                Layout.fillHeight: !page.narrow
+                Layout.preferredHeight: page.narrow ? 330 : -1
 
                 readonly property var presets: [
                     { text: "Quiet", value: "quiet" }, { text: "Balanced", value: "balanced" },
@@ -408,11 +438,13 @@ Item {
         /*===============================================*\
         | Row 2: Effects | Quick looks                    |
         \*===============================================*/
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 196
-            Layout.maximumHeight: 196
-            spacing: 18
+            Layout.preferredHeight: page.narrow ? 196 * 2 + 18 : 196
+            Layout.maximumHeight: page.narrow ? 196 * 2 + 18 : 196
+            columns: page.narrow ? 1 : 2
+            rowSpacing: 18
+            columnSpacing: 18
 
             /*-------------------------------------------*\
             | Effects: every effect as an orb, a page at  |
@@ -494,7 +526,8 @@ Item {
             \*-------------------------------------------*/
             Card {
                 id: lookCard
-                Layout.preferredWidth: page.side
+                Layout.preferredWidth: page.narrow ? -1 : page.side
+                Layout.fillWidth: page.narrow
                 Layout.fillHeight: true
 
                 ColumnLayout {
@@ -575,5 +608,6 @@ Item {
                 }
             }
         }
+    }
     }
 }

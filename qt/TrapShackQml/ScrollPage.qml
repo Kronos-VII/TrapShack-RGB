@@ -17,8 +17,10 @@ Flickable {
     ColumnLayout {
         id: column
         parent: flick.contentItem
-        x: 56; y: 18
-        width: flick.width - 112
+        /* Narrower margins in small windows */
+        readonly property real margin: flick.width < 1000 ? 28 : 56
+        x: margin; y: 18
+        width: flick.width - margin * 2
         spacing: 22
     }
 }

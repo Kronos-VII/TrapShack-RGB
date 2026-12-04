@@ -56,13 +56,18 @@ ScrollPage {
     }
 
     /* Preset + temperatures */
-    RowLayout {
+    GridLayout {
+        id: topRow
         Layout.fillWidth: true
-        spacing: 16
+        columnSpacing: 16
+        rowSpacing: 16
+        /* Narrow windows: the preset on its own row, CPU and GPU under it */
+        columns: width < 900 ? 2 : 3
         visible: app.fansProblem === ""
 
         Card {
             Layout.fillWidth: true
+            Layout.columnSpan: topRow.columns === 2 ? 2 : 1
             implicitHeight: 316
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22
@@ -166,9 +171,10 @@ ScrollPage {
                 { name: "GPU", t: app.gpuTemp, detail: app.gpuName }
             ]
             Card {
-                Layout.preferredWidth: 210
+                Layout.preferredWidth: topRow.columns === 2 ? -1 : 210
+                Layout.fillWidth: topRow.columns === 2
                 Layout.fillHeight: true
-                implicitHeight: 316
+                implicitHeight: topRow.columns === 2 ? 220 : 316
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 16
                     spacing: 6
