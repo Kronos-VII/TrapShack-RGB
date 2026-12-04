@@ -12,7 +12,7 @@ Item {
     property int   brightness: app.isOn ? Math.max(25, app.brightness) : 0
     property int   speed: app.speed
     property real  fanRpm: 0
-    readonly property bool live: Qt.application.state === Qt.ApplicationActive
+    readonly property bool live: Qt.application.state === Qt.ApplicationActive || app.demo
     readonly property real w: width
     readonly property real h: height
 

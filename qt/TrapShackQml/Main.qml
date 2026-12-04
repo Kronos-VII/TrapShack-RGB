@@ -223,7 +223,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: 2 + pulse.opacity * 3
         effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-        animate: Qt.application.state === Qt.ApplicationActive
+        animate: Qt.application.state === Qt.ApplicationActive || app.demo
     }
 
     Connections {

@@ -23,6 +23,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPixmap>
+#include <QImage>
 #include <QTextStream>
 #include <QTimer>
 
@@ -70,7 +71,7 @@ void TrapShackSmokeTest::Start(TrapShackWindow* window)
     /*-----------------------------------------------------*\
     | Hard limit: a hang is a failure too                   |
     \*-----------------------------------------------------*/
-    QTimer::singleShot(240000, qApp, [test]()
+    QTimer::singleShot(285000, qApp, [test]()
     {
         test->report.append("FAIL timed out after 240 s");
         test->Finish(2);
@@ -353,7 +354,109 @@ void TrapShackSmokeTest::Run()
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
     Shot(window, "page-devices-after-rescan");
 
+    if(qEnvironmentVariableIsSet("TRAPSHACK_DEMO"))
+    {
+        RecordDemo();
+    }
+
     Finish(failures == 0 ? 0 : 1);
+}
+
+/*---------------------------------------------------------*| A short tour of the app, saved frame by frame with the    |
+| time each frame stayed on screen. The README video is     |
+| made from these                                           |
+\*---------------------------------------------------------*/
+void TrapShackSmokeTest::Record(int ms)
+{
+    QDir().mkpath(QDir(folder).filePath("demo"));
+
+    if(!demo_clock.isValid())
+    {
+        demo_clock.start();
+    }
+
+    qint64 until = demo_clock.elapsed() + ms;
+
+    while(demo_clock.elapsed() < until)
+    {
+        QApplication::processEvents(QEventLoop::AllEvents, 20);
+        QImage image = window->grab().toImage();
+        qint64 now   = demo_clock.elapsed();
+
+        QString name = QString("frame_%1.jpg").arg(++demo_frame, 4, 10, QChar('0'));
+        image.save(QDir(folder).filePath("demo/" + name), "JPG", 92);
+
+        /* The previous frame stayed on screen until this one */
+        if(!demo_timing.isEmpty())
+        {
+            demo_timing.last() += QString::number((now - demo_last) / 1000.0, 'f', 3);
+        }
+        demo_timing.append(QString("file '%1'\nduration ").arg(name));
+        demo_last = now;
+
+        /* About 20 frames a second at most */
+        while(demo_clock.elapsed() < now + 50)
+        {
+            QApplication::processEvents(QEventLoop::AllEvents, 5);
+        }
+    }
+}
+
+void TrapShackSmokeTest::RecordDemo()
+{
+    TrapShackLightingPage* lighting = window->LightingPage();
+
+    window->NavigateTo(TrapShackWindow::PAGE_HOME);
+    lighting->ApplyEffectId(EFFECT_STATIC);
+    lighting->ApplyQuickColor(QColor(227, 23, 30));
+    Settle(1500);
+    Record(1800);
+
+    lighting->ApplyEffectId(EFFECT_RAINBOW);
+    Record(3200);
+
+    lighting->ApplyQuickColor(QColor(0, 200, 255));
+    lighting->ApplyEffectId(EFFECT_BREATHING);
+    Record(2600);
+
+    lighting->ApplyQuickColor(QColor(150, 60, 255));
+    lighting->ApplyEffectId(EFFECT_WAVE);
+    Record(2600);
+
+    window->NavigateTo(TrapShackWindow::PAGE_EFFECTS);
+    Record(1700);
+    window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+    Record(1700);
+    window->NavigateTo(TrapShackWindow::PAGE_FANS);
+    Record(2200);
+    window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+    Record(1200);
+    if(window->OpenDeviceAt(0))
+    {
+        Record(1800);
+    }
+
+    window->NavigateTo(TrapShackWindow::PAGE_HOME);
+    lighting->ApplyEffectId(EFFECT_AURORA);
+    Record(3400);
+
+    /* The last frame holds for a moment */
+    if(!demo_timing.isEmpty())
+    {
+        demo_timing.last() += "1.000";
+        demo_timing.append(demo_timing.last().section('\n', 0, 0));
+    }
+
+    QFile list(QDir(folder).filePath("demo/frames.txt"));
+    if(list.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        QTextStream out(&list);
+        for(const QString& line : demo_timing)
+        {
+            out << line << "\n";
+        }
+    }
+    Step("demo recorded", demo_frame > 20, QString("%1 frames").arg(demo_frame));
 }
 
 void TrapShackSmokeTest::Finish(int code)

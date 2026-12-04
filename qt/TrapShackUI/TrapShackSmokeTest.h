@@ -17,6 +17,7 @@
 #pragma once
 
 #include <QObject>
+#include <QElapsedTimer>
 #include <QStringList>
 
 class TrapShackWindow;
@@ -36,10 +37,16 @@ private:
     void                    Step(const QString& name, bool ok, const QString& detail = QString());
     void                    Shot(QWidget* widget, const QString& name);
     void                    Settle(int ms);
+    void                    Record(int ms);
+    void                    RecordDemo();
     void                    Finish(int code);
 
     TrapShackWindow*        window;
     QString                 folder;
     QStringList             report;
     int                     failures    = 0;
+    int                     demo_frame  = 0;
+    QStringList             demo_timing;
+    QElapsedTimer           demo_clock;
+    qint64                  demo_last   = 0;
 };

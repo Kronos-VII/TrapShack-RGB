@@ -73,6 +73,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString updateVersion READ UpdateVersion NOTIFY statusChanged)
     Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
     Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
+    Q_PROPERTY(bool    demo READ Demo CONSTANT)
     Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
     Q_PROPERTY(QVariantMap settings READ Settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantList accentPresets READ AccentPresets CONSTANT)
@@ -116,6 +117,7 @@ public:
     int             DeviceCount() const;
     bool            Scanning() const        { return(scanning); }
     bool            UserScan() const        { return(rescan_toast); }
+    bool            Demo() const            { return(qEnvironmentVariableIsSet("TRAPSHACK_DEMO")); }
 
     QVariantList    Fans() const;
     QString         FanPreset() const;

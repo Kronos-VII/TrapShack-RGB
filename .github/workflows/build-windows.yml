@@ -106,6 +106,7 @@ jobs:
           '@ | Set-Content -Encoding UTF8 (Join-Path $cfg "TrapShackRGB.json")
           $env:TRAPSHACK_SMOKE_TEST = $out
           $env:TRAPSHACK_SMOKE_SIZE = "1680x1000"
+          $env:TRAPSHACK_DEMO = "1"
           $env:QT_QPA_PLATFORM = "offscreen"
           $env:QT_QUICK_BACKEND = "software"
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR "Fonts"

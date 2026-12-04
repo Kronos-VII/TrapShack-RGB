@@ -28,7 +28,6 @@
         <file>LooksPage.qml</file>
         <file>Main.qml</file>
         <file>NavPill.qml</file>
-        <file>OrbDial.qml</file>
         <file>Overline.qml</file>
         <file>PageHeader.qml</file>
         <file>PcPreview.qml</file>
@@ -41,7 +40,6 @@
         <file>Sheet.qml</file>
         <file>Shimmer.qml</file>
         <file>SpinningFan.qml</file>
-        <file>StatusChip.qml</file>
         <file>TitleBar.qml</file>
         <file>Toasts.qml</file>
         <file>Toggle.qml</file>
