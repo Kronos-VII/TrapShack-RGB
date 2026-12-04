@@ -18,11 +18,11 @@ Rectangle {
     Rectangle {
         anchors.fill: parent; radius: frame.radius
         gradient: Gradient {
-            GradientStop { position: 0.0;  color: Qt.rgba(1, 1, 1, 0.16) }
+            GradientStop { position: 0.0;  color: Qt.rgba(1, 1, 1, 0.12) }
             GradientStop { position: 0.35; color: Qt.rgba(1, 1, 1, 0.02) }
             GradientStop { position: 0.7;  color: Qt.rgba(0, 0, 0, 0) }
             GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, 0.28) }
         }
     }
-    Rectangle { anchors.fill: parent; radius: frame.radius; color: "transparent"; border.color: Qt.rgba(1, 1, 1, 0.10) }
+    Rectangle { anchors.fill: parent; radius: frame.radius; color: "transparent"; border.color: Qt.rgba(1, 1, 1, 0.07) }
 }
