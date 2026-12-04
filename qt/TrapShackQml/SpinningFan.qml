@@ -10,7 +10,7 @@ Item {
     property real size: 64
     width: size; height: size
 
-    /* 2000 rpm reads as about one turn every 0.6 s; slow fans still visibly move */
+    /* Milliseconds per turn: 2000 rpm reads as one turn every 0.6 s */
     readonly property int period: rpm > 50 ? Math.max(260, Math.min(4000, 1200000 / rpm)) : 0
 
     Rectangle {
@@ -39,11 +39,11 @@ Item {
                 }
             }
         }
-        RotationAnimator on rotation {
-            from: 0; to: 360
-            duration: Math.max(1, fan.period)
-            loops: Animation.Infinite
+        /* Turns by elapsed time, so a new RPM reading changes the speed
+           smoothly instead of restarting the spin */
+        FrameAnimation {
             running: fan.running && fan.visible
+            onTriggered: rotor.rotation = (rotor.rotation + frameTime * 360000 / Math.max(260, fan.period)) % 360
         }
     }
     Rectangle {
