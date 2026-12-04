@@ -14,7 +14,7 @@ ScrollPage {
     }
 
     /* Ready-made looks */
-    Text { text: "Ready-made"; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold }
+    Text { text: "Ready-made"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
     GridLayout {
         Layout.fillWidth: true
         columns: Math.max(2, Math.floor(width / 300))
@@ -38,7 +38,7 @@ ScrollPage {
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 6
-        Text { text: "Your looks"; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold; Layout.fillWidth: true }
+        Text { text: "Your looks"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
     }
 
     Card {

@@ -191,7 +191,7 @@ ScrollPage {
 
                 ColumnLayout {
                     spacing: 10
-                    Text { text: "QUICK PICKS"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    Overline { text: "QUICK PICKS" }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
@@ -202,7 +202,7 @@ ScrollPage {
                 ColumnLayout {
                     visible: app.recentColors.length > 0
                     spacing: 10
-                    Text { text: "RECENT"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    Overline { text: "RECENT" }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
@@ -213,7 +213,7 @@ ScrollPage {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 10
-                    Text { text: "TRY IT WITH"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    Overline { text: "TRY IT WITH" }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
@@ -266,7 +266,7 @@ ScrollPage {
             spacing: 14
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Applies to"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                Text { text: "Applies to"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
                 Text {
                     readonly property int included: app.targets.filter(function(t) { return t.included }).length
                     text: included + " of " + app.targets.length + " devices"

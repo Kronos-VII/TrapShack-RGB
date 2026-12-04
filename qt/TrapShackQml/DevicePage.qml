@@ -9,6 +9,14 @@ ScrollPage {
     id: page
     readonly property var d: app.device
     property var leds: []
+    /* Few lights: show one big glow of what it's showing instead of a sparse strip */
+    readonly property bool few: (d.leds || 0) > 0 && (d.leds || 0) <= 16
+    readonly property color average: {
+        var n = leds.length, r = 0, g = 0, b = 0
+        if(n === 0) return "#000000"
+        for(var i = 0; i < n; i++) { var c = Qt.color(leds[i]); r += c.r; g += c.g; b += c.b }
+        return Qt.rgba(r / n, g / n, b / n, 1)
+    }
 
     Timer {
         interval: 100; repeat: true; running: true; triggeredOnStart: true
@@ -31,7 +39,7 @@ ScrollPage {
             MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
         }
         Item { Layout.fillWidth: true }
-        Btn { text: "Rename"; variant: "ghost"; onClicked: app.renameDevice() }
+        Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
         Btn { text: "Device info"; variant: "ghost"; onClicked: app.deviceInfo() }
         Btn { text: "Advanced"; icon: icons.settings; onClicked: app.deviceAdvanced() }
     }
@@ -80,11 +88,38 @@ ScrollPage {
                 spacing: 18
                 RowLayout {
                     Layout.fillWidth: true
-                    Text { text: "LIVE"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 2; Layout.fillWidth: true }
+                    Overline { text: "LIVE"; Layout.fillWidth: true }
                     Rectangle { width: 7; height: 7; radius: 3.5; color: theme.accent
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: true
                             NumberAnimation { to: 0.3; duration: 900 } NumberAnimation { to: 1; duration: 900 } } }
                     Text { text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                }
+                /* Big glow for devices with only a few lights */
+                Item {
+                    visible: page.few
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 260
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 250; height: 250; radius: 125
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
+                            GradientStop { position: 0.5; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.10) }
+                            GradientStop { position: 1.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
+                        }
+                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering
+                            NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
+                    }
+                    EffectFrame {
+                        anchors.centerIn: parent
+                        width: 168; height: 168; radius: 84
+                        effect: 0
+                        color: page.average
+                        brightness: 100
+                        glow: true
+                        animate: false
+                        Behavior on color { ColorAnimation { duration: 90 } }
+                    }
                 }
                 Repeater {
                     model: page.d.zones || []
@@ -117,7 +152,7 @@ ScrollPage {
                 anchors.margins: 22
                 spacing: 14
 
-                Text { text: "EFFECT"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 2 }
+                Overline { text: "EFFECT" }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 8
@@ -145,7 +180,7 @@ ScrollPage {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
 
-                Text { text: "COLOUR"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 2 }
+                Overline { text: "COLOUR" }
                 Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colours."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
@@ -201,6 +236,40 @@ ScrollPage {
                     onClicked: app.deviceColorEverywhere()
                 }
             }
+        }
+    }
+
+    /* Rename, in the app */
+    Sheet {
+        id: renameSheet
+        parent: page.parent ? page.parent : page
+        title: "Rename device"
+        subtitle: "Give it a name you'll recognise. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 46; radius: 14
+            color: Qt.rgba(1, 1, 1, 0.05)
+            border.color: renameField.activeFocus ? theme.tint(0.6) : theme.line
+            TextField {
+                id: renameField
+                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                placeholderText: page.d.originalName || ""
+                placeholderTextColor: theme.muted
+                color: theme.text
+                font.family: theme.body; font.pixelSize: 14
+                background: null
+                selectByMouse: true
+                maximumLength: 48
+                onAccepted: { app.renameDevice(text.trim()); renameSheet.close() }
+                Keys.onEscapePressed: renameSheet.close()
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Btn { text: "Reset name"; variant: "ghost"; onClicked: { app.renameDevice(""); renameSheet.close() } }
+            Item { Layout.fillWidth: true }
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: renameSheet.close() }
+            Btn { text: "Save"; variant: "primary"; onClicked: { app.renameDevice(renameField.text.trim()); renameSheet.close() } }
         }
     }
 }

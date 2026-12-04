@@ -38,7 +38,7 @@ ScrollPage {
             RowLayout {
                 spacing: 10
                 Icon { path: icons.alert; size: 20; color: "#F59E0B" }
-                Text { text: app.fansProblem; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold }
+                Text { text: app.fansProblem; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
             }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblemText; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
         }
@@ -56,7 +56,7 @@ ScrollPage {
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 22
                 spacing: 14
-                Text { text: "PRESET"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 1.2 }
+                Overline { text: "PRESET" }
                 Segmented {
                     enabled: app.fansEnabled
                     opacity: app.fansEnabled ? 1 : 0.5
@@ -125,7 +125,7 @@ ScrollPage {
             Layout.maximumWidth: 360
             Layout.alignment: Qt.AlignTop
             spacing: 8
-            Text { text: "YOUR FANS"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 2; Layout.bottomMargin: 4 }
+            Overline { text: "YOUR FANS"; Layout.bottomMargin: 4 }
             Repeater {
                 model: app.fans
                 FanRow {

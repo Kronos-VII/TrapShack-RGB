@@ -11,6 +11,8 @@
 
 #include <QVector>
 #include <QWidget>
+#include <QStringList>
+#include <vector>
 
 class QLabel;
 class QVBoxLayout;
@@ -37,6 +39,11 @@ private slots:
     void                        RefreshServiceRow();
     void                        RefreshAccentSwatches();
     void                        RefreshConflicts();
+
+public:
+    /* For the new Settings page */
+    static QString              CollectDiagnosticsNow(const std::vector<class RGBController*>& controllers);
+    void                        TurnOffServices(const QStringList& services);
 
 private:
     void                        ShowSection(int index);

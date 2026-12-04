@@ -21,6 +21,7 @@ class TrapShackWindow;
 
 class TrapShackBridge : public QObject
 {
+    bool rescan_toast = false;
     Q_OBJECT
 
     /* Look */
@@ -70,6 +71,10 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
     Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
     Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
+    Q_PROPERTY(QVariantMap settings READ Settings NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantList accentPresets READ AccentPresets CONSTANT)
+    Q_PROPERTY(QVariantList conflicts READ Conflicts NOTIFY conflictsChanged)
+    Q_PROPERTY(bool dynamicLighting READ DynamicLighting CONSTANT)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
@@ -95,6 +100,10 @@ public:
     bool            CustomFrame() const;
     bool            SoftwareRendering() const;
     QVariantMap     Device() const;
+    QVariantMap     Settings() const;
+    QVariantList    AccentPresets() const;
+    QVariantList    Conflicts() const;
+    bool            DynamicLighting() const;
     bool            Maximized() const;
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;
@@ -141,6 +150,19 @@ public:
     /* The open device's page */
     Q_INVOKABLE QStringList deviceLeds() const;
 
+    /* Settings */
+    Q_INVOKABLE void    setSetting(const QString& key, const QVariant& value);
+    Q_INVOKABLE void    setAccent(const QColor& color);
+    Q_INVOKABLE void    resetAccent();
+    Q_INVOKABLE void    checkUpdates();
+    Q_INVOKABLE void    collectDiagnostics();
+    Q_INVOKABLE void    openAdvanced(const QString& which);
+    Q_INVOKABLE void    refreshConflicts();
+    Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);
+    Q_INVOKABLE void    turnOffConflict(const QString& id);
+    Q_INVOKABLE void    showWelcome();
+    Q_INVOKABLE void    finishWelcome(bool service, const QString& fans);
+
     /* Fans: a mode, curve, fixed speed or temperature source for one fan */
     Q_INVOKABLE QVariantList presetCurve(const QString& key) const;
     Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode, const QVariantList& curve);
@@ -152,7 +174,7 @@ public:
     Q_INVOKABLE void    setDeviceBrightness(int value);
     Q_INVOKABLE void    setDeviceSpeed(int value);
     Q_INVOKABLE void    deviceColorEverywhere();
-    Q_INVOKABLE void    renameDevice();
+    Q_INVOKABLE void    renameDevice(const QString& name);
     Q_INVOKABLE void    deviceInfo();
     Q_INVOKABLE void    deviceAdvanced();
     Q_INVOKABLE void    minimize();
@@ -193,6 +215,12 @@ signals:
     void            targetsChanged();
     void            frameChanged();
     void            deviceChanged();
+    void            toast(QString text);
+    void            settingsChanged();
+    void            settingsSectionRequested(QString section);
+    void            conflictsChanged();
+    void            welcomeRequested();
+    void            welcomeDismissRequested();
     void            profilesChanged();
 
 private:

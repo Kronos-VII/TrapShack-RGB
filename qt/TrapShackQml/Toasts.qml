@@ -1,0 +1,50 @@
+import QtQuick
+import QtQuick.Layouts
+
+/* Short confirmations that slide up above the dock and fade */
+Item {
+    id: toasts
+    width: 520; height: 140
+    ListModel { id: items }
+
+    Connections {
+        target: app
+        function onToast(text) {
+            items.append({ text: text, born: Date.now() })
+            if(items.count > 3) items.remove(0)
+        }
+    }
+
+    ListView {
+        anchors.fill: parent
+        verticalLayoutDirection: ListView.BottomToTop
+        spacing: 8
+        interactive: false
+        model: items
+        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: 200 } NumberAnimation { properties: "y"; from: 40; duration: 260; easing.type: Easing.OutCubic } }
+        displaced: Transition { NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic } }
+        remove: Transition { NumberAnimation { properties: "opacity"; to: 0; duration: 220 } }
+        delegate: Item {
+            width: ListView.view.width; height: 44
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                height: 40; radius: 20
+                width: row.implicitWidth + 32
+                color: Qt.rgba(0.09, 0.09, 0.11, 0.96)
+                border.color: theme.lineHi
+                RowLayout {
+                    id: row
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Rectangle {
+                        width: 20; height: 20; radius: 10
+                        color: theme.tint(0.18)
+                        Icon { anchors.centerIn: parent; path: icons.check; size: 12; stroke: 2.4; color: theme.accent }
+                    }
+                    Text { text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
+                }
+            }
+            Timer { running: true; interval: 2600; onTriggered: { for(var i = 0; i < items.count; i++) if(items.get(i).born === model.born) { items.remove(i); break } } }
+        }
+    }
+}

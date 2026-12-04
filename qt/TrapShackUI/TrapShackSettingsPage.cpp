@@ -853,6 +853,29 @@ QWidget* TrapShackSettingsPage::BuildDevicesCard()
     return(card);
 }
 
+QString TrapShackSettingsPage::CollectDiagnosticsNow(const std::vector<RGBController*>& controllers)
+{
+    return(CollectDiagnostics(controllers));
+}
+
+void TrapShackSettingsPage::TurnOffServices(const QStringList& services)
+{
+#ifdef _WIN32
+    std::wstring args = L"--disable-conflicts " + services.join(",").toStdWString();
+    std::thread([this, args]()
+    {
+        TrapShackService::RunElevated(args);
+        QMetaObject::invokeMethod(this, [this]()
+        {
+            RefreshConflicts();
+            window->RescanDevices();
+        }, Qt::QueuedConnection);
+    }).detach();
+#else
+    (void)services;
+#endif
+}
+
 /*---------------------------------------------------------*\
 | About                                                     |
 \*---------------------------------------------------------*/

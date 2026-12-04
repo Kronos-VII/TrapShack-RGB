@@ -47,7 +47,7 @@ Item {
                 StatusChip { visible: page.avgRpm > 0; text: page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM"; fanRpm: page.avgRpm; onClicked: root.go("fans") }
             }
 
-            Item { Layout.preferredHeight: 34 }
+            Item { Layout.fillHeight: true; Layout.minimumHeight: 24 }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -56,7 +56,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
                     spacing: 0
-                    Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 2.6 }
+                    Overline { text: "NOW PLAYING" }
 
                     /* The look, big: the effect in white, the colour in its own colour */
                     Text {
@@ -113,13 +113,13 @@ Item {
                 }
             }
 
-            Item { Layout.fillHeight: true; Layout.minimumHeight: 20 }
+            Item { Layout.fillHeight: true; Layout.minimumHeight: 24 }
 
             /* Effects: one clean scrolling row, as many as there are */
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 14
-                Text { text: "EFFECTS"; color: theme.muted; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 2.6 }
+                Overline { text: "EFFECTS" }
                 Repeater {
                     model: [{ t: "All", v: "all" }, { t: "Colour", v: "colour" }, { t: "Scenes", v: "scenes" }]
                     Text {
@@ -243,8 +243,6 @@ Item {
         Rectangle {
             Layout.preferredWidth: Math.min(440, page.width * 0.36)
             Layout.fillHeight: true
-            Layout.maximumHeight: setupCol.implicitHeight + 34
-            Layout.alignment: Qt.AlignTop
             radius: 28
             color: Qt.rgba(0.065, 0.065, 0.085, 0.70)
             border.color: Qt.rgba(1, 1, 1, 0.08)
@@ -258,7 +256,7 @@ Item {
 
                 RowLayout {
                     Layout.leftMargin: 12; Layout.rightMargin: 10; Layout.bottomMargin: 8
-                    Text { text: "Your setup"; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold; Layout.fillWidth: true }
+                    Text { text: "Your setup"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
                     Text {
                         text: "Manage"
                         color: mm.containsMouse ? theme.text : theme.text2
@@ -272,6 +270,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: contentHeight
+                    Layout.maximumHeight: contentHeight
                     clip: true
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
@@ -317,6 +316,57 @@ Item {
                             }
                         }
                         MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
+                    }
+                }
+
+                Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
+
+                /* Quick looks: one tap, every device */
+                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 6; height: 1; color: theme.line }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 14
+                    Overline { text: "QUICK LOOKS"; Layout.fillWidth: true }
+                    Text {
+                        text: "All looks"
+                        color: lk.containsMouse ? theme.text : theme.text2
+                        font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                        MouseArea { id: lk; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 6; Layout.rightMargin: 6; Layout.topMargin: 10; Layout.bottomMargin: 6
+                    spacing: 0
+                    Repeater {
+                        model: Math.min(5, app.quickLooks.length)
+                        Item {
+                            readonly property var look: app.quickLooks[index]
+                            Layout.fillWidth: true
+                            implicitHeight: 84
+                            EffectFrame {
+                                id: qf
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 2
+                                width: 52; height: 52; radius: 26
+                                effect: look.effect; color: look.color; brightness: look.brightness; speed: look.speed
+                                animate: ql.containsMouse
+                                glow: ql.containsMouse
+                                scale: ql.containsMouse ? 1.08 : 1
+                                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: qf.bottom; anchors.topMargin: 8
+                                width: parent.width - 4
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                text: look.name
+                                color: ql.containsMouse ? theme.text : theme.text2
+                                font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                            }
+                            MouseArea { id: ql; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyQuickLook(index) }
+                        }
                     }
                 }
 

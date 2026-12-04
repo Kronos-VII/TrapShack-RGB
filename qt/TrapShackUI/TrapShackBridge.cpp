@@ -6,6 +6,11 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackBridge.h"
+#include <QDateTime>
+#include <QUrl>
+#include <QDesktopServices>
+#include "TrapShackConflicts.h"
+#include "TrapShackSettingsPage.h"
 #include "TrapShackWindow.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
@@ -48,6 +53,18 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
         emit deviceChanged();
     });
     connect(window, &TrapShackWindow::DevicesChanged, this, &TrapShackBridge::deviceChanged);
+    connect(window, &TrapShackWindow::ServiceStateChanged, this, &TrapShackBridge::settingsChanged);
+    connect(window, &TrapShackWindow::DetectionStateChanged, this, [this](bool running, int, QString)
+    {
+        if(!running && rescan_toast)
+        {
+            rescan_toast = false;
+            int count = (int)window->Controllers().size();
+            emit toast(count == 1 ? QString("Found 1 device") : QString("Found %1 devices").arg(count));
+        }
+    });
+    connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
+    connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, &TrapShackBridge::fansChanged);
 }
 
@@ -318,14 +335,19 @@ QVariantList TrapShackBridge::Targets() const
 }
 
 QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
-void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); }
-void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); }
-void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); }
+void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast(QString("Look applied to %1 devices").arg(window->Controllers().size())); }
+void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
+void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
 
 QString TrapShackBridge::saveProfile(const QString& name)
 {
     QString error;
-    return(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error) ? QString() : (error.isEmpty() ? QString("Couldn't save that look") : error));
+    if(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error))
+    {
+        emit toast(QString("%1 saved").arg(name.trimmed()));
+        return(QString());
+    }
+    return(error.isEmpty() ? QString("Couldn't save that look") : error);
 }
 
 QVariantList TrapShackBridge::Profiles() const
@@ -369,6 +391,7 @@ QVariantMap TrapShackBridge::Device() const
     }
 
     out["name"]          = TrapShackNames::Name(controller);
+    out["originalName"]  = TrapShackNames::OriginalName(controller);
     out["vendor"]        = QString::fromStdString(controller->GetVendor());
     out["type"]          = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
     out["kind"]          = DeviceKind(controller->GetDeviceType());
@@ -397,11 +420,223 @@ void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelec
 void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
 void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
 void TrapShackBridge::setDeviceSpeed(int value)             { WITH_VIEW(AppSetSpeed(value)) }
-void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) }
+void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast(QString("Colour applied to %1 devices").arg(window->Controllers().size())); }
 void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
 #undef WITH_VIEW
-void TrapShackBridge::renameDevice()                        { window->DevicesPage()->RenameOpenDevice(); emit deviceChanged(); emit devicesChanged(); }
+void TrapShackBridge::renameDevice(const QString& name)
+{
+    RGBController* controller = window->DevicesPage()->OpenController();
+    if(controller == nullptr) return;
+    TrapShackNames::SetName(controller, name.trimmed());
+    emit window->DevicesChanged();
+    emit deviceChanged();
+    emit toast(name.trimmed().isEmpty() ? QString("Name reset") : QString("Renamed to %1").arg(name.trimmed()));
+}
 void TrapShackBridge::deviceInfo()                          { window->DevicesPage()->InfoOpenDevice(); }
+
+/*---------------------------------------------------------*\
+| Settings                                                  |
+\*---------------------------------------------------------*/
+QVariantMap TrapShackBridge::Settings() const
+{
+    QVariantMap out;
+    QSettings*  ini = TrapShackTheme::Settings();
+
+    out["accent"]          = TrapShackTheme::Get()->Accent();
+    out["followLighting"]  = TrapShackLightingPage::AccentFollowsLighting();
+    out["gpuDrawing"]      = !ini->value("ui/software", false).toBool();
+    out["newLook"]         = !ini->value("ui/classic", false).toBool();
+    out["ownTitleBar"]     = !ini->value("ui/system_titlebar", false).toBool();
+#ifdef _WIN32
+    out["windows"]         = true;
+#else
+    out["windows"]         = false;
+#endif
+    out["syncEffects"]     = window->LightingPage()->SyncEnabled();
+    out["fillIn"]          = window->LightingPage()->FillInEnabled();
+    out["launchAtLogin"]   = window->LaunchAtLogin();
+    out["keepInTray"]      = window->KeepInTray();
+    out["autoUpdates"]     = ini->value("updates/auto", true).toBool();
+
+    bool supported = window->ServiceSupported();
+    bool busy      = supported && window->ServiceBusy();
+    bool installed = supported && window->ServiceInstalled();
+    bool running   = window->IsServiceMode();
+    out["serviceSupported"] = supported;
+    out["serviceBusy"]      = busy;
+    out["serviceOn"]        = installed;
+    out["serviceText"]      = busy ? QString("Waiting for Windows permission...")
+                            : running ? QString("Running. Your lighting is restored at startup and after sleep.")
+                            : installed ? QString("Installed but not running. It starts with Windows next time.")
+                            : QString("Off. Lighting is only restored while the app is open.");
+
+    QString version = TrapShackUpdater::CurrentVersion();
+    out["version"] = (version == "0") ? QString("Development build") : QString("Version ") + version;
+
+    QDateTime last = ini->value("updates/last_check").toDateTime();
+    QString   when;
+    if(last.isValid())
+    {
+        qint64 minutes = last.secsTo(QDateTime::currentDateTimeUtc()) / 60;
+        when = (minutes < 1) ? QString("just now") : (minutes < 60) ? QString("%1 min ago").arg(minutes)
+             : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("d MMM");
+    }
+
+    QString text, button = "Check for updates";
+    bool    checking = false, available = false;
+    switch(window->GetUpdateState())
+    {
+        case TrapShackWindow::UPDATE_CHECKING:  text = "Checking for a new version..."; checking = true; break;
+        case TrapShackWindow::UPDATE_AVAILABLE: text = QString("TrapShack RGB %1 is ready to install.").arg(window->UpdateVersion()); button = "See what's new"; available = true; break;
+        case TrapShackWindow::UPDATE_CURRENT:   text = QString("You're on the latest version%1.").arg(when.isEmpty() ? QString() : "  ·  checked " + when); break;
+        case TrapShackWindow::UPDATE_FAILED:    text = QString("Couldn't check: %1.").arg(window->UpdateError()); break;
+        default: text = when.isEmpty() ? QString("New versions install in about a minute and keep all your settings.") : QString("Last checked %1.").arg(when); break;
+    }
+    out["updateText"]      = text;
+    out["updateButton"]    = button;
+    out["updateChecking"]  = checking;
+    out["updateAvailable"] = available;
+    return(out);
+}
+
+QVariantList TrapShackBridge::AccentPresets() const
+{
+    QVariantList list;
+    for(const TrapShackAccentPreset& preset : TrapShackTheme::Presets())
+    {
+        list.append(QVariantMap({ { "name", preset.name }, { "color", preset.color } }));
+    }
+    return(list);
+}
+
+void TrapShackBridge::setSetting(const QString& key, const QVariant& value)
+{
+    QSettings* ini = TrapShackTheme::Settings();
+    bool       on  = value.toBool();
+
+    if(key == "followLighting")      window->LightingPage()->SetAccentFollowsLighting(on);
+    else if(key == "gpuDrawing")     ini->setValue("ui/software", !on);
+    else if(key == "newLook")        ini->setValue("ui/classic", !on);
+    else if(key == "ownTitleBar")    ini->setValue("ui/system_titlebar", !on);
+    else if(key == "syncEffects")    window->LightingPage()->SetSyncEnabled(on);
+    else if(key == "fillIn")         window->LightingPage()->SetFillInEnabled(on);
+    else if(key == "launchAtLogin")  window->SetLaunchAtLogin(on);
+    else if(key == "keepInTray")     window->SetKeepInTray(on);
+    else if(key == "autoUpdates")    ini->setValue("updates/auto", on);
+    else if(key == "serviceOn")      { if(on != window->ServiceInstalled()) window->SetServiceEnabled(on); }
+
+    if(key == "gpuDrawing" || key == "newLook" || key == "ownTitleBar")
+    {
+        emit toast("Saved. Applies the next time the app opens");
+    }
+    emit settingsChanged();
+}
+
+void TrapShackBridge::setAccent(const QColor& color)
+{
+    window->LightingPage()->SetAccentFollowsLighting(false);
+    TrapShackTheme::Get()->SetAccent(color);
+    emit settingsChanged();
+}
+
+void TrapShackBridge::resetAccent()     { setAccent(TrapShackTheme::DefaultAccent()); }
+
+void TrapShackBridge::checkUpdates()
+{
+    if(window->GetUpdateState() == TrapShackWindow::UPDATE_AVAILABLE) window->ShowUpdate();
+    else                                                              window->CheckForUpdates(true);
+}
+
+void TrapShackBridge::collectDiagnostics()
+{
+    QString folder = TrapShackSettingsPage::CollectDiagnosticsNow(window->Controllers());
+    if(!folder.isEmpty())
+    {
+        emit toast("Diagnostics saved to your Desktop");
+        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+    }
+}
+
+void TrapShackBridge::openAdvanced(const QString& which)
+{
+    int page = (which == "engine") ? TrapShackWindow::ADVANCED_ENGINE
+             : (which == "network") ? TrapShackWindow::ADVANCED_MANUAL_DEVICES
+             : (which == "supported") ? TrapShackWindow::ADVANCED_SUPPORTED_DEVICES : TrapShackWindow::ADVANCED_LOG;
+    window->OpenAdvancedPage(page);
+}
+
+QVariantList TrapShackBridge::Conflicts() const
+{
+    QStringList vendors;
+    for(RGBController* controller : window->Controllers())
+    {
+        vendors.append(QString::fromStdString(controller->GetVendor() + " " + controller->GetName()));
+    }
+
+    QVariantList list;
+    for(const TrapShackConflicts::App& app : TrapShackConflicts::Running(vendors))
+    {
+        QVariantMap item;
+        item["id"]       = app.id;
+        item["name"]     = app.name;
+        item["text"]     = app.affects + " " + app.advice;
+        item["ignored"]  = app.ignored;
+        item["relevant"] = app.relevant;
+        item["services"] = app.services.join(", ");
+        item["canStop"]  = !app.services.isEmpty();
+        list.append(item);
+    }
+    return(list);
+}
+
+void TrapShackBridge::refreshConflicts()            { emit conflictsChanged(); }
+
+void TrapShackBridge::ignoreConflict(const QString& id, bool ignored)
+{
+    TrapShackConflicts::SetIgnored(id, ignored);
+    window->DevicesPage()->RefreshNotices();
+    emit conflictsChanged();
+    emit toast(ignored ? "Ignored. It won't be flagged again" : "Watching it again");
+}
+
+void TrapShackBridge::turnOffConflict(const QString& id)
+{
+    for(const QVariant& value : Conflicts())
+    {
+        QVariantMap app = value.toMap();
+        if(app.value("id").toString() == id)
+        {
+            window->SettingsPage()->TurnOffServices(app.value("services").toString().split(", ", Qt::SkipEmptyParts));
+            emit toast("Turning it off. Windows will ask for permission");
+        }
+    }
+}
+
+bool TrapShackBridge::DynamicLighting() const
+{
+#ifdef _WIN32
+    QSettings lighting("HKEY_CURRENT_USER\\Software\\Microsoft\\Lighting", QSettings::NativeFormat);
+    return(lighting.value("AmbientLightingEnabled", 0).toInt() != 0);
+#else
+    return(false);
+#endif
+}
+
+void TrapShackBridge::showWelcome()                 { emit welcomeRequested(); }
+
+void TrapShackBridge::finishWelcome(bool service, const QString& fans)
+{
+    TrapShackTheme::Settings()->setValue("setup/done", true);
+    TrapShackTheme::Settings()->sync();
+
+    if(fans == "bios")      setFansEnabled(false);
+    else if(!fans.isEmpty()) { setFansEnabled(true); setFanPreset(fans); }
+
+    if(service && window->ServiceSupported() && !window->ServiceInstalled())
+    {
+        window->SetServiceEnabled(true);
+    }
+}
 
 bool TrapShackBridge::openDeviceKind(const QString& kind)
 {
@@ -453,8 +688,8 @@ void TrapShackBridge::setUiSetting(const QString& key, const QVariant& value)
 void TrapShackBridge::setSpeed(int value)               { window->LightingPage()->SetSpeed(value); }
 void TrapShackBridge::power()                           { window->LightingPage()->Power(); }
 void TrapShackBridge::openPage(const QString& page)     { window->ShowClassicPage(page); }
-void TrapShackBridge::rescan()                          { window->RescanDevices(); }
-void TrapShackBridge::setFanPreset(const QString& key)  { window->FansPage()->SetPresetFromApp(key); }
+void TrapShackBridge::rescan()                          { rescan_toast = true; window->RescanDevices(); }
+void TrapShackBridge::setFanPreset(const QString& key)  { window->FansPage()->SetPresetFromApp(key); if(!key.isEmpty()) emit toast(key.left(1).toUpper() + key.mid(1) + " fan preset on"); }
 void TrapShackBridge::identifyFan(const QString& id)    { window->FansPage()->IdentifyFromApp(id); }
 void TrapShackBridge::healthRun()                       { window->HealthRun(false); }
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
@@ -535,6 +770,7 @@ void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve)
     changes["mode"]  = QString("curve");
     changes["curve"] = CurveJson(curve);
     window->FansPage()->SendFanFromApp(id, changes);
+    emit toast("Fan curve saved");
 }
 
 void TrapShackBridge::setFanFixed(const QString& id, int percent)

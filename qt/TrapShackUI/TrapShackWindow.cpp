@@ -547,6 +547,11 @@ void TrapShackWindow::ShowClassicPage(const QString& page)
         return;
     }
 
+    if(panel != nullptr)
+    {
+        ClosePanel();
+    }
+
     static const QMap<QString, int> pages =
     {
         { "colour", PAGE_LIGHTING }, { "looks", PAGE_PROFILES }, { "settings", PAGE_SETTINGS },
@@ -563,6 +568,134 @@ void TrapShackWindow::ShowClassicPage(const QString& page)
     nav_buttons[pages.value(page)]->setChecked(true);
     page_stack->show();
     page_stack->raise();
+}
+
+void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close, const QString& return_page, bool own_buttons)
+{
+    /*-----------------------------------------------------*\
+    | Old look: a window, as before                         |
+    \*-----------------------------------------------------*/
+    if(quick == nullptr)
+    {
+        QDialog         dialog(this);
+        QVBoxLayout*    layout = new QVBoxLayout(&dialog);
+        layout->setContentsMargins(22, 20, 22, 18);
+        layout->setSpacing(14);
+        layout->addWidget(TrapShackUi::MakeLabel(title, "PageTitle", &dialog));
+        content->setParent(&dialog);
+        layout->addWidget(content, 1);
+        if(!own_buttons)
+        {
+            QPushButton* done = new QPushButton("Done", &dialog);
+            TrapShackUi::SetVariant(done, "primary");
+            connect(done, &QPushButton::clicked, &dialog, &QDialog::accept);
+            QHBoxLayout* footer = new QHBoxLayout();
+            footer->addStretch(1);
+            footer->addWidget(done);
+            layout->addLayout(footer);
+        }
+        if(QDialog* inner = qobject_cast<QDialog*>(content))
+        {
+            connect(inner, &QDialog::finished, &dialog, &QDialog::accept);
+        }
+        dialog.setWindowTitle("TrapShack RGB - " + title);
+        dialog.resize(960, 680);
+        dialog.exec();
+        delete content;
+        if(on_close) on_close();
+        return;
+    }
+
+    if(panel != nullptr)
+    {
+        ClosePanel();
+    }
+
+    /*-----------------------------------------------------*\
+    | New look: Back, the title, Done, then the content,    |
+    | in the page area                                      |
+    \*-----------------------------------------------------*/
+    panel = new QWidget(page_stack);
+    panel->setObjectName("PanelHost");
+
+    QVBoxLayout* layout = new QVBoxLayout(panel);
+    layout->setContentsMargins(36, 24, 36, 24);
+    layout->setSpacing(18);
+
+    QHBoxLayout* header = new QHBoxLayout();
+    header->setSpacing(14);
+
+    QPushButton* back = new QPushButton(QString::fromUtf8("\u2039  Back"), panel);
+    back->setCursor(Qt::PointingHandCursor);
+    TrapShackUi::SetVariant(back, "ghost");
+    connect(back, &QPushButton::clicked, this, [this]() { ClosePanel(); });
+
+    header->addWidget(back, 0, Qt::AlignVCenter);
+    header->addWidget(TrapShackUi::MakeLabel(title, "PageTitle", panel), 0, Qt::AlignVCenter);
+    header->addStretch(1);
+
+    if(!own_buttons)
+    {
+        QPushButton* done = new QPushButton("Done", panel);
+        done->setCursor(Qt::PointingHandCursor);
+        TrapShackUi::SetVariant(done, "primary");
+        connect(done, &QPushButton::clicked, this, [this]() { ClosePanel(); });
+        header->addWidget(done, 0, Qt::AlignVCenter);
+    }
+
+    layout->addLayout(header);
+
+    QFrame*      card        = TrapShackUi::MakeCard(panel);
+    QVBoxLayout* card_layout = new QVBoxLayout(card);
+    card_layout->setContentsMargins(20, 18, 20, 18);
+    content->setParent(card);
+    if(QDialog* inner = qobject_cast<QDialog*>(content))
+    {
+        inner->setWindowFlags(Qt::Widget);
+        connect(inner, &QDialog::finished, this, [this]() { QTimer::singleShot(0, this, [this]() { ClosePanel(); }); });
+    }
+    card_layout->addWidget(content);
+    content->show();
+    layout->addWidget(card, 1);
+
+    panel_closed = on_close;
+    panel_return = return_page;
+
+    page_stack->addWidget(panel);
+    page_stack->setCurrentWidget(panel);
+    page_stack->show();
+    page_stack->raise();
+    emit bridge->pageRequested("panel");
+}
+
+void TrapShackWindow::ClosePanel()
+{
+    if(panel == nullptr)
+    {
+        return;
+    }
+
+    QWidget*              closing   = panel;
+    std::function<void()> on_close  = panel_closed;
+    QString               back_to   = panel_return;
+
+    panel        = nullptr;
+    panel_closed = nullptr;
+    panel_return.clear();
+
+    page_stack->removeWidget(closing);
+    page_stack->hide();
+    delete closing;
+
+    if(on_close)
+    {
+        on_close();
+    }
+
+    if(!back_to.isEmpty() && bridge != nullptr)
+    {
+        emit bridge->pageRequested(back_to);
+    }
 }
 
 void TrapShackWindow::SetClassicArea(const QRectF& area)
@@ -934,7 +1067,7 @@ void TrapShackWindow::NavigateTo(int page)
         static const char* names[PAGE_COUNT] = { "colour", "effects", "devices", "fans", "looks", "settings", "home" };
         QString name = names[page];
 
-        bool classic_page = (name == "settings");
+        bool classic_page = false;   /* every page is part of the new interface */
 
         emit bridge->pageRequested(name);
         ShowClassicPage(classic_page ? name : QString());
@@ -2439,12 +2572,20 @@ void TrapShackWindow::ShowUpdate(bool start_now)
     release.size    = update_size;
     release.notes   = update_notes;
 
-    TrapShackUpdateDialog dialog(release, this);
+    TrapShackUpdateDialog* dialog = new TrapShackUpdateDialog(release, this);
     if(start_now)
     {
-        dialog.StartNow();
+        dialog->StartNow();
     }
-    dialog.exec();
+
+    if(quick == nullptr)
+    {
+        dialog->exec();
+        delete dialog;
+        return;
+    }
+
+    ShowPanel("Update", dialog, nullptr, "home", true);
 #else
     (void)start_now;
 #endif
@@ -2453,6 +2594,13 @@ void TrapShackWindow::ShowUpdate(bool start_now)
 void TrapShackWindow::ShowConflicts()
 {
     NavigateTo(PAGE_SETTINGS);
+
+    if(quick != nullptr && bridge != nullptr)
+    {
+        emit bridge->settingsSectionRequested("apps");
+        return;
+    }
+
     settings_page->ShowConflicts();
 }
 
@@ -2466,6 +2614,13 @@ void TrapShackWindow::InstallUpdate()
 \*---------------------------------------------------------*/
 void TrapShackWindow::ShowSetup()
 {
+    /* New look: the welcome is part of the new interface */
+    if(quick != nullptr && bridge != nullptr)
+    {
+        emit bridge->welcomeRequested();
+        return;
+    }
+
     TrapShackSetupDialog dialog(this);
     dialog.exec();
 
@@ -2732,53 +2887,32 @@ void TrapShackWindow::RescanDevices()
 
 void TrapShackWindow::OpenAdvancedPage(int page)
 {
-    QDialog         dialog(this);
-    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
-    QWidget*        content = nullptr;
-    QString         title;
-
-    layout->setContentsMargins(22, 20, 22, 18);
-    layout->setSpacing(14);
+    QWidget* content = nullptr;
+    QString  title;
 
     switch(page)
     {
         case ADVANCED_ENGINE:
-            content = new TrapShackRGBSettingsPage(&dialog);
+            content = new TrapShackRGBSettingsPage();
             title   = "Engine settings";
             break;
 
         case ADVANCED_MANUAL_DEVICES:
-            content = new ManualDevicesSettingsPage(&dialog);
+            content = new ManualDevicesSettingsPage();
             title   = "Network & manual devices";
             break;
 
         case ADVANCED_SUPPORTED_DEVICES:
-            content = new TrapShackRGBSupportedDevicesPage(&dialog);
+            content = new TrapShackRGBSupportedDevicesPage();
             title   = "Supported device list";
             break;
 
         case ADVANCED_LOG:
         default:
-            content = new TrapShackRGBLogConsolePage(&dialog);
+            content = new TrapShackRGBLogConsolePage();
             title   = "Log";
             break;
     }
 
-    QLabel*         heading = TrapShackUi::MakeLabel(title, "PageTitle", &dialog);
-    QPushButton*    done    = new QPushButton("Done", &dialog);
-
-    TrapShackUi::SetVariant(done, "primary");
-    connect(done, &QPushButton::clicked, &dialog, &QDialog::accept);
-
-    QHBoxLayout* footer = new QHBoxLayout();
-    footer->addStretch(1);
-    footer->addWidget(done);
-
-    layout->addWidget(heading);
-    layout->addWidget(content, 1);
-    layout->addLayout(footer);
-
-    dialog.setWindowTitle(QString("TrapShack RGB - %1").arg(title));
-    dialog.resize(960, 680);
-    dialog.exec();
+    ShowPanel(title, content, nullptr, "settings");
 }

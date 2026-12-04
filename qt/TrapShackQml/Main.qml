@@ -6,7 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "devices-detail"]
+    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "devices-detail", "settings"]
 
     function go(p) {
         page = p
@@ -147,6 +147,14 @@ Item {
         anchors.bottomMargin: 22
     }
 
+    /* Confirmations, just above the dock */
+    Toasts {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: dock.top
+        anchors.bottomMargin: 14
+        z: 50
+    }
+
     /* Underglow: the live effect runs along the window's bottom edge,
        with a soft haze of the colour rising from it */
     Rectangle {
@@ -215,4 +223,7 @@ Item {
     }
 
     Component.onCompleted: updateClassicArea()
+
+    /* First start and the setup guide */
+    Welcome { id: welcomeOverlay }
 }

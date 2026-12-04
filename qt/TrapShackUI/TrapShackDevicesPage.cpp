@@ -531,14 +531,7 @@ void TrapShackDevicesPage::ShowAdvancedControls()
         return;
     }
 
-    QDialog         dialog(this);
-    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
-
-    dialog.setWindowTitle(QString("%1 - Advanced controls").arg(TrapShackNames::Name(controller)));
-    dialog.resize(980, 680);
-    layout->setContentsMargins(16, 16, 16, 16);
-
-    TrapShackRGBDevicePage* page = new TrapShackRGBDevicePage(controller, &dialog);
+    TrapShackRGBDevicePage* page = new TrapShackRGBDevicePage(controller);
 
     connect(page, &TrapShackRGBDevicePage::SetAllDevices, this, [this](unsigned char red, unsigned char green, unsigned char blue)
     {
@@ -550,22 +543,22 @@ void TrapShackDevicesPage::ShowAdvancedControls()
         QMetaObject::invokeMethod(window, "onDeviceListUpdated", Qt::QueuedConnection);
     });
 
-    layout->addWidget(page);
     page->ShowDeviceView();
 
-    dialog.exec();
-
     /*-----------------------------------------------------*\
-    | Show what changed in there on the simple page         |
+    | Afterwards, show what changed in there on the device  |
+    | page                                                  |
     \*-----------------------------------------------------*/
-    delete page;
-    window->MarkLightingDirty();
-    window->ScheduleBootSave();
-
-    if(open_controller == controller)
+    window->ShowPanel(QString("%1 · Advanced").arg(TrapShackNames::Name(controller)), page, [this, controller]()
     {
-        OpenDevice(controller);
-    }
+        window->MarkLightingDirty();
+        window->ScheduleBootSave();
+
+        if(open_controller == controller)
+        {
+            OpenDevice(controller);
+        }
+    }, "devices-detail");
 }
 
 bool TrapShackDevicesPage::OpenDeviceAt(int index)
@@ -608,27 +601,8 @@ void TrapShackDevicesPage::ShowDeviceInfo()
         return;
     }
 
-    QDialog         dialog(this);
-    QVBoxLayout*    layout  = new QVBoxLayout(&dialog);
-    QPushButton*    done    = new QPushButton("Done", &dialog);
-
-    layout->setContentsMargins(22, 20, 22, 18);
-    layout->setSpacing(14);
-
-    layout->addWidget(TrapShackUi::MakeLabel(TrapShackNames::Name(open_controller), "PageTitle", &dialog));
-    layout->addWidget(new TrapShackRGBDeviceInfoPage(open_controller, &dialog), 1);
-
-    TrapShackUi::SetVariant(done, "primary");
-    connect(done, &QPushButton::clicked, &dialog, &QDialog::accept);
-
-    QHBoxLayout* footer = new QHBoxLayout();
-    footer->addStretch(1);
-    footer->addWidget(done);
-    layout->addLayout(footer);
-
-    dialog.setWindowTitle("TrapShack RGB - Device info");
-    dialog.resize(640, 460);
-    dialog.exec();
+    window->ShowPanel(TrapShackNames::Name(open_controller) + " · Device info",
+                      new TrapShackRGBDeviceInfoPage(open_controller), nullptr, "devices-detail");
 }
 
 /*---------------------------------------------------------*\

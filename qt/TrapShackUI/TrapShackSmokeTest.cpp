@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSmokeTest.h"
+#include "TrapShackBridge.h"
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
@@ -162,6 +163,22 @@ void TrapShackSmokeTest::Run()
     window->ShowConflicts();
     Settle(300);
     Shot(window, "page-settings-apps");
+    if(window->Bridge() != nullptr)
+    {
+        emit window->Bridge()->settingsSectionRequested("about");
+        Settle(300);
+        Shot(window, "page-settings-about");
+        emit window->Bridge()->settingsSectionRequested("appearance");
+
+        /* The first-run welcome, then a toast */
+        window->ShowSetup();
+        Settle(600);
+        Shot(window, "welcome");
+        emit window->Bridge()->welcomeDismissRequested();
+        emit window->Bridge()->toast("Look applied to 7 devices");
+        Settle(500);
+        Shot(window, "toast");
+    }
 
     /*-----------------------------------------------------*\
     | A device's own page                                   |
@@ -172,6 +189,11 @@ void TrapShackSmokeTest::Run()
     if(opened)
     {
         Shot(window, "page-device-detail");
+        window->DevicesPage()->InfoOpenDevice();
+        Settle(400);
+        Shot(window, "panel-device-info");
+        window->ClosePanel();
+        Settle(200);
         window->DevicesPage()->ShowList();
     }
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);

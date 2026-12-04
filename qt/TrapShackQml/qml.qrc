@@ -27,15 +27,21 @@
         <file>Main.qml</file>
         <file>NavPill.qml</file>
         <file>OrbDial.qml</file>
+        <file>Overline.qml</file>
         <file>PageHeader.qml</file>
         <file>Ring.qml</file>
         <file>RoundIcon.qml</file>
         <file>ScrollPage.qml</file>
         <file>Segmented.qml</file>
+        <file>SettingRow.qml</file>
+        <file>SettingsPage.qml</file>
+        <file>Sheet.qml</file>
         <file>SpinningFan.qml</file>
         <file>StatusChip.qml</file>
         <file>TitleBar.qml</file>
+        <file>Toasts.qml</file>
         <file>Toggle.qml</file>
+        <file>Welcome.qml</file>
         <file>WindowButton.qml</file>
         <file>ZoneLeds.qml</file>
         <file>fonts/Inter.ttf</file>

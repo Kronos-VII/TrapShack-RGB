@@ -86,11 +86,20 @@ public:
     \*-----------------------------------------------------*/
     bool                            ModernUi() const    { return(quick != nullptr); }
     QString                         ModernUiErrors() const { return(modern_errors); }
+    class TrapShackBridge*          Bridge() const         { return(bridge); }
     void                            ShowClassicPage(const QString& page);   /* "" hides it */
     void                            SetClassicArea(const QRectF& area);
     void                            HealthRun(bool second);
     void                            HealthDismiss();
     bool                            OpenDeviceAt(int index);
+
+    /*-----------------------------------------------------*\
+    | A page-sized panel inside the app (instead of a       |
+    | separate window) with Back and Done; on_close runs    |
+    | when it goes. Falls back to a window in the old look  |
+    \*-----------------------------------------------------*/
+    void                            ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close = nullptr, const QString& return_page = QString(), bool own_buttons = false);
+    void                            ClosePanel();
 
     /*-----------------------------------------------------*\
     | Our own title bar (drawn by the new interface), with  |
@@ -158,6 +167,7 @@ public:
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
     TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }
     TrapShackProfilesPage*          ProfilesPage() { return(profiles_page); }
+    TrapShackSettingsPage*          SettingsPage() { return(settings_page); }
     TrapShackFansPage*              FansPage()     { return(fans_page); }
 
     void                            RescanDevices();
@@ -278,6 +288,9 @@ private:
     class TrapShackBridge*          bridge              = nullptr;
     QWidget*                        classic_shell       = nullptr;
     QString                         modern_errors;
+    QWidget*                        panel               = nullptr;
+    std::function<void()>           panel_closed;
+    QString                         panel_return;
     bool                            custom_frame        = false;
     qreal                           title_height        = 0.0;
     QVector<QRectF>                 title_holes;
