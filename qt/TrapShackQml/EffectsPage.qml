@@ -42,14 +42,14 @@ ScrollPage {
                     anchors.fill: parent
                     anchors.margins: 12
                     spacing: 10
-                    EffectPreview {
+                    EffectFrame {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 104
+                        radius: 12
                         effect: modelData.id
                         color: page.previewColor
                         brightness: 100
                         speed: 50
-                        radius: 12
                         /* Only the hovered and active tiles move: keeps the page light */
                         animate: tile.active || tileMouse.containsMouse
                     }

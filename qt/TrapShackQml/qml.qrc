@@ -10,6 +10,7 @@
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
+        <file>EffectFrame.qml</file>
         <file>EffectsPage.qml</file>
         <file>FansPage.qml</file>
         <file>HomePage.qml</file>

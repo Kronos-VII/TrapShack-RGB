@@ -41,7 +41,7 @@ ScrollPage {
         /* Picker */
         Card {
             Layout.preferredWidth: 420
-            implicitHeight: 404
+            implicitHeight: 452
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 20
@@ -140,7 +140,7 @@ ScrollPage {
         /* Current colour, swatches, brightness */
         Card {
             Layout.fillWidth: true
-            implicitHeight: 404
+            implicitHeight: 452
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 22
@@ -207,6 +207,38 @@ ScrollPage {
                         Layout.fillWidth: true
                         spacing: 8
                         Repeater { model: app.recentColors; ColorDot { swatch: modelData; size: 26 } }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text { text: "TRY IT WITH"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Repeater {
+                            model: app.effects.filter(function(e) { return !e.scene }).slice(0, 5)
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                spacing: 6
+                                readonly property bool active: app.effect === modelData.id
+                                EffectFrame {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 46
+                                    radius: 11
+                                    effect: modelData.id
+                                    color: app.hsv(page.h, page.s, page.v)
+                                    brightness: 100; speed: 50
+                                    animate: tryMouse.containsMouse || parent.active
+                                    border.width: 0
+                                    Rectangle { anchors.fill: parent; radius: 11; color: "transparent"; border.color: parent.parent.active ? theme.tint(0.8) : "transparent"; border.width: 1.5 }
+                                    MouseArea { id: tryMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
+                                }
+                                Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: modelData.name; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: parent.active ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
+                            }
+                        }
                     }
                 }
 

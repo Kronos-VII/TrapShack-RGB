@@ -13,15 +13,11 @@ Card {
         anchors.leftMargin: 12; anchors.rightMargin: 14
         spacing: 14
 
-        Rectangle {
+        EffectFrame {
             Layout.preferredWidth: 92; Layout.preferredHeight: 46
-            radius: 13; color: "#000000"
-            border.color: theme.line
-            EffectPreview {
-                anchors.fill: parent; anchors.margins: 1
-                effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
-                speed: app.speed; radius: 12; animate: true
-            }
+            radius: 13
+            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
+            speed: app.speed; animate: true
         }
         ColumnLayout {
             spacing: 2

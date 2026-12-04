@@ -32,15 +32,12 @@ ScrollPage {
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 10
                     spacing: 8
-                    Rectangle {
+                    EffectFrame {
                         Layout.fillWidth: true; Layout.fillHeight: true
-                        radius: 12; color: "#000000"
-                        EffectPreview {
-                            anchors.fill: parent
-                            effect: modelData.effect; color: modelData.color
-                            brightness: modelData.brightness; speed: modelData.speed
-                            radius: 12; animate: tm.containsMouse
-                        }
+                        radius: 12
+                        effect: modelData.effect; color: modelData.color
+                        brightness: modelData.brightness; speed: modelData.speed
+                        animate: tm.containsMouse
                     }
                     RowLayout {
                         Layout.leftMargin: 4; Layout.rightMargin: 4

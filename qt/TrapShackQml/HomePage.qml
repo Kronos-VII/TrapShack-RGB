@@ -106,15 +106,11 @@ ScrollPage {
                     }
                 }
 
-                Rectangle {
+                EffectFrame {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 72
-                    radius: 14; color: "#000000"; border.color: theme.line
-                    EffectPreview {
-                        anchors.fill: parent; anchors.margins: 1
-                        effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
-                        speed: app.speed; radius: 13; animate: true
-                    }
+                    effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
+                    speed: app.speed; animate: true
                 }
 
                 ColumnLayout {
