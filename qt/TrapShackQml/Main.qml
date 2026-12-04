@@ -120,7 +120,7 @@ Item {
         }
     }
 
-    Ambient { anchors.fill: parent; glow: app.glow }
+    Ambient { anchors.fill: parent; glow: app.isOn ? theme.accent : Qt.rgba(0.35, 0.35, 0.43, 0.43) }
 
     /* Two soft lights drift slowly behind everything: the app feels alive
        even when the lighting is a still colour. Off when the CPU draws */
