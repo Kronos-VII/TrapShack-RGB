@@ -9,6 +9,7 @@
         <file>DeviceIcon.qml</file>
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
+        <file>DriftGlow.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectFrame.qml</file>
         <file>EffectsPage.qml</file>

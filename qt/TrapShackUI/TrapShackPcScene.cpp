@@ -10,6 +10,7 @@
 #include "TrapShackLighting.h"
 
 #include <QImage>
+#include <QVariantMap>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QRadialGradient>
@@ -51,7 +52,7 @@ static QPainterPath Ring(QPointF c, qreal outer, qreal inner)
     return(path.subtracted(hole));
 }
 
-QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_out, QRectF* desk_out) const
+QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_out, QRectF* desk_out, QVector<QPointF>* fan_spots, qreal* fan_radius) const
 {
     QVector<Part> parts;
 
@@ -132,6 +133,8 @@ QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_ou
         {
             QPointF c = pt(0.875, 0.20 + i * 0.235);
             p.body.addEllipse(c, unit * 0.095, unit * 0.095);
+            if(fan_spots != nullptr && i < count) fan_spots->append(c);
+            if(fan_radius != nullptr) *fan_radius = unit * 0.068;
             if(i < count)
             {
                 p.light = p.light.united(Ring(c, unit * 0.088, unit * 0.068));
@@ -183,23 +186,35 @@ QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_ou
         {
             Part p; p.id = "keyboard"; p.present = true;
             p.body = Rounded(kb, kh * 0.10);
-            qreal gap = kh * 0.06;
+            qreal gap = kh * 0.055;
             qreal key = (kb.height() - gap * 6.0) / 5.0;
             int   cols = qMax(8, (int)((kb.width() - gap) / (key + gap)));
             qreal kwid = (kb.width() - gap * (cols + 1)) / cols;
+
+            /* Underglow: the plate between the keys */
+            p.light = Rounded(kb.adjusted(gap * 0.6, gap * 0.6, -gap * 0.6, -gap * 0.6), kh * 0.07);
+
+            auto cap = [&](qreal x, qreal y, qreal w)
+            {
+                QRectF r(x, y, w, key);
+                p.caps.addRoundedRect(r, key * 0.18, key * 0.18);
+                /* A small lit legend in the middle of each key */
+                qreal lw = qMin(w * 0.36, key * 0.36);
+                p.glyphs.addRoundedRect(QRectF(r.center().x() - lw / 2.0, r.center().y() - key * 0.05, lw, key * 0.10), key * 0.05, key * 0.05);
+            };
+
             for(int row = 0; row < 5; row++)
             {
                 for(int col = 0; col < cols; col++)
                 {
+                    qreal x = kb.x() + gap + col * (kwid + gap);
+                    qreal y = kb.y() + gap + row * (key + gap);
                     if(row == 4 && col > 2 && col < cols - 3)
                     {
-                        if(col == 3)
-                        {
-                            p.light.addRoundedRect(QRectF(kb.x() + gap + col * (kwid + gap), kb.y() + gap + row * (key + gap), (kwid + gap) * (cols - 6) - gap, key), key * 0.2, key * 0.2);
-                        }
+                        if(col == 3) cap(x, y, (kwid + gap) * (cols - 6) - gap);
                         continue;
                     }
-                    p.light.addRoundedRect(QRectF(kb.x() + gap + col * (kwid + gap), kb.y() + gap + row * (key + gap), kwid, key), key * 0.2, key * 0.2);
+                    cap(x, y, kwid);
                 }
             }
             parts.append(p);
@@ -262,9 +277,9 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
     /* Halo behind the case in the lighting colour */
     if(on)
     {
-        QColor inner = average; inner.setAlpha(70);
+        QColor inner = average; inner.setAlpha(34);
         QColor outer = average; outer.setAlpha(0);
-        QRadialGradient halo(box.center(), box.height() * 0.75);
+        QRadialGradient halo(box.center(), box.height() * 0.62);
         halo.setColorAt(0.0, inner);
         halo.setColorAt(1.0, outer);
         painter->fillRect(scene, halo);
@@ -300,22 +315,46 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
 
         if(part.present && on)
         {
-            /* Bloom, then the light itself */
+            if(!part.caps.isEmpty())
+            {
+                /*---------------------------------*\
+                | Per-key board: light glows up     |
+                | between dark keycaps, legends lit |
+                \*---------------------------------*/
+                painter->save();
+                painter->setOpacity(0.55);
+                painter->fillPath(part.light, glow_brush);
+                painter->restore();
+
+                painter->setPen(QPen(glow_brush, 1.1));
+                painter->setBrush(QColor(16, 16, 21, 240));
+                painter->drawPath(part.caps);
+                painter->fillPath(part.glyphs, glow_brush);
+                continue;
+            }
+
+            /* A tight bloom, then the light itself, kept crisp */
             painter->save();
             painter->setBrush(Qt::NoBrush);
-            painter->setOpacity(0.16);
-            painter->strokePath(part.light, QPen(glow_brush, box.width() * 0.04, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-            painter->setOpacity(0.30);
-            painter->strokePath(part.light, QPen(glow_brush, box.width() * 0.016, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setOpacity(0.12);
+            painter->strokePath(part.light, QPen(glow_brush, box.width() * 0.022, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+            painter->setOpacity(0.28);
+            painter->strokePath(part.light, QPen(glow_brush, box.width() * 0.008, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
             painter->restore();
 
             painter->fillPath(part.light, glow_brush);
 
             /* A touch of white at the core reads as brightness */
             painter->save();
-            painter->setOpacity(0.10);
+            painter->setOpacity(0.12);
             painter->fillPath(part.light, Qt::white);
             painter->restore();
+        }
+        else if(!part.caps.isEmpty())
+        {
+            painter->setPen(QPen(QColor(255, 255, 255, 30), 1.0));
+            painter->setBrush(QColor(18, 18, 23));
+            painter->drawPath(part.caps);
         }
         else
         {
@@ -356,6 +395,27 @@ QPointF TrapShackPcSceneItem::partCentre(const QString& id) const
     }
 
     return(QPointF());
+}
+
+QVariantList TrapShackPcSceneItem::fanSpots() const
+{
+    QRectF           box, desk;
+    QVector<QPointF> spots;
+    qreal            radius = 0.0;
+    QVariantList     list;
+
+    Layout(&box, &desk, &spots, &radius);
+
+    for(const QPointF& spot : spots)
+    {
+        QVariantMap item;
+        item["x"] = spot.x();
+        item["y"] = spot.y();
+        item["r"] = radius;
+        list.append(item);
+    }
+
+    return(list);
 }
 
 QString TrapShackPcSceneItem::partLabel(const QString& id) const

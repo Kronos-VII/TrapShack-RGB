@@ -68,6 +68,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString version     READ Version     CONSTANT)
     Q_PROPERTY(QString updateVersion READ UpdateVersion NOTIFY statusChanged)
     Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
+    Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
@@ -91,6 +92,7 @@ public:
     QStringList     RecentColors() const;
     QVariantList    Targets() const;
     bool            CustomFrame() const;
+    bool            SoftwareRendering() const;
     bool            Maximized() const;
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;

@@ -16,6 +16,7 @@
 #include <QQuickPaintedItem>
 #include <QTimer>
 #include <QVector>
+#include <QVariantList>
 
 class TrapShackPcSceneItem : public QQuickPaintedItem
 {
@@ -39,6 +40,9 @@ public:
     Q_INVOKABLE QPointF partCentre(const QString& part) const;
     Q_INVOKABLE QString partLabel(const QString& part) const;
 
+    /* Where the case fans sit, so real spinning rotors can go on top: [{x, y, r}] */
+    Q_INVOKABLE QVariantList fanSpots() const;
+
 signals:
     void                Changed();
 
@@ -48,10 +52,12 @@ private:
         QString         id;         /* the device kind it stands for */
         QPainterPath    body;       /* the part itself */
         QPainterPath    light;      /* what glows */
+        QPainterPath    caps;       /* keycaps: dark, lit around the edges */
+        QPainterPath    glyphs;     /* key legends: lit */
         bool            present;
     };
 
-    QVector<Part>       Layout(QRectF* case_rect, QRectF* desk_rect) const;
+    QVector<Part>       Layout(QRectF* case_rect, QRectF* desk_rect, QVector<QPointF>* fan_spots = nullptr, qreal* fan_radius = nullptr) const;
     void                UpdateTimer();
     bool                Has(const QString& kind) const { return(kinds.contains(kind)); }
 

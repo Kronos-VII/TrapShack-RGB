@@ -20,6 +20,8 @@
 
 #include <QJsonArray>
 #include <QSettings>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QJsonObject>
 
 TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(parent_window)
@@ -326,6 +328,11 @@ QVariantList TrapShackBridge::Profiles() const
 }
 
 bool TrapShackBridge::CustomFrame() const   { return(window->CustomFrame() || TrapShackSmokeTest::Enabled()); }
+bool TrapShackBridge::SoftwareRendering() const
+{
+    return(QQuickWindow::graphicsApi() == QSGRendererInterface::Software || qEnvironmentVariable("QT_QUICK_BACKEND") == "software");
+}
+
 bool TrapShackBridge::Maximized() const     { return(window->isMaximized()); }
 bool TrapShackBridge::MaxHover() const      { return(window->MaxButtonHover()); }
 bool TrapShackBridge::openDeviceKind(const QString& kind)

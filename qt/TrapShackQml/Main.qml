@@ -96,6 +96,15 @@ Item {
 
     Ambient { anchors.fill: parent; glow: app.glow }
 
+    /* Two soft lights drift slowly behind everything: the app feels alive
+       even when the lighting is a still colour. Off when the CPU draws */
+    Item {
+        anchors.fill: parent
+        visible: !app.softwareRendering
+        DriftGlow { size: Math.max(root.width, root.height) * 0.75; tint: theme.accent; strength: 0.07; fromX: root.width * 0.55; toX: root.width * 0.75; fromY: -size * 0.45; toY: -size * 0.25; duration: 26000 }
+        DriftGlow { size: Math.max(root.width, root.height) * 0.6;  tint: theme.soft;   strength: 0.045; fromX: -size * 0.3; toX: root.width * 0.1; fromY: root.height * 0.55; toY: root.height * 0.75; duration: 34000 }
+    }
+
     TitleBar {
         id: titleBar
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top

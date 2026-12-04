@@ -64,6 +64,19 @@ ScrollPage {
                     onClicked: if(scene.hoverPart !== "") app.openDeviceKind(scene.hoverPart)
                 }
 
+                /* Real rotors in the case fans, at their real speeds */
+                Repeater {
+                    model: { scene.width; scene.height; scene.caseFans; scene.kinds; return scene.fanSpots() }
+                    FanRotor {
+                        readonly property var fan: index < page.caseFans.length ? page.caseFans[index] : null
+                        x: modelData.x - width / 2; y: modelData.y - height / 2
+                        width: modelData.r * 1.9; height: width
+                        rpm: fan ? fan.rpm : 0
+                        color: "#6E6E7C"
+                        blades: 9
+                    }
+                }
+
                 Rectangle {
                     id: tip
                     visible: scene.hoverPart !== ""
@@ -71,6 +84,28 @@ ScrollPage {
                     color: Qt.rgba(0.07, 0.07, 0.09, 0.94)
                     border.color: theme.lineHi
                     Text { id: tipText; anchors.centerIn: parent; text: scene.partLabel(scene.hoverPart) + "  ›"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
+                }
+            }
+
+            /* A soft reflection passes over the glass now and then */
+            Rectangle {
+                id: sheen
+                visible: !app.softwareRendering
+                width: parent.width * 0.35; height: parent.height * 2.2
+                y: -parent.height * 0.6
+                rotation: 20
+                opacity: 0.9
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.035) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                }
+                SequentialAnimation on x {
+                    running: sheen.visible && Qt.application.state === Qt.ApplicationActive
+                    loops: Animation.Infinite
+                    NumberAnimation { from: -pcTile.width * 0.6; to: pcTile.width * 1.2; duration: 2600; easing.type: Easing.InOutSine }
+                    PauseAnimation { duration: 7000 }
                 }
             }
 
