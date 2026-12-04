@@ -173,4 +173,15 @@ signals:
 private:
     QString             source;
     QColor              tint = QColor(227, 23, 30);
+
+    /* The logo at the size it's drawn, and its colours split once into
+       hue-free parts, so recolouring for a new accent is quick enough to
+       follow a flowing accent */
+    QImage              base;
+    QString             base_source;
+    QSize               base_size;
+    QVector<float>      base_sat;
+    QVector<float>      base_val;
+    QImage              tinted;
+    QColor              tinted_for;
 };

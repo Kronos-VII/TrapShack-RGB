@@ -131,7 +131,7 @@ Item {
                                 Btn { implicitHeight: 36; text: "Reset"; variant: "ghost"; onClicked: app.resetAccent() }
                             }
                             Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
-                            SettingRow { title: "Match the app to my lighting"; text: "The accent colour follows the colour you pick for your devices."
+                            SettingRow { title: "Match the app to my lighting"; text: "The accent colour follows the colour you pick for your devices. With a scene like Rainbow or Aurora, it flows slowly through the scene's colours."
                                 Toggle { checked: page.s.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
                             SettingRow { divider: page.s.windows === true; title: "Draw the app with the graphics card"; text: "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens."
                                 Toggle { checked: page.s.gpuDrawing === true; onToggled: (on) => app.setSetting("gpuDrawing", on) } }
@@ -243,7 +243,7 @@ Item {
                                 Rectangle {
                                     width: 76; height: 76; radius: 22
                                     color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
-                                    TintedImage { anchors.centerIn: parent; width: 60; height: 60; source: "qrc:/images/logo.png"; tint: app.accent }
+                                    TintedImage { anchors.centerIn: parent; width: 60; height: 60; source: "qrc:/images/logo.png"; tint: theme.accent }
                                 }
                                 ColumnLayout {
                                     spacing: 3

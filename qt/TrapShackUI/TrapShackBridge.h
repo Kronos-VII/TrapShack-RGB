@@ -29,6 +29,8 @@ class TrapShackBridge : public QObject
     /* Look */
     Q_PROPERTY(QColor  accent      READ Accent      NOTIFY lookChanged)
     Q_PROPERTY(QColor  glow        READ Glow        NOTIFY lookChanged)
+    Q_PROPERTY(bool    accentCycles  READ AccentCycles  NOTIFY lookChanged)
+    Q_PROPERTY(QVariantList accentPalette READ AccentPalette NOTIFY lookChanged)
     Q_PROPERTY(int     effect      READ Effect      NOTIFY lookChanged)
     Q_PROPERTY(QString effectName  READ EffectName  NOTIFY lookChanged)
     Q_PROPERTY(QColor  color       READ Color       NOTIFY lookChanged)
@@ -105,6 +107,8 @@ public:
     bool            SoftwareRendering() const;
     QVariantMap     Device() const;
     QVariantMap     Settings() const;
+    bool            AccentCycles() const;
+    QVariantList    AccentPalette() const;
     QVariantList    AccentPresets() const;
     QVariantList    Conflicts() const;
     bool            DynamicLighting() const;

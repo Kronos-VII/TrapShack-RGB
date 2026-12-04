@@ -422,6 +422,11 @@ void TrapShackSmokeTest::RecordDemo()
 {
     TrapShackLightingPage* lighting = window->LightingPage();
 
+    /* The app matches the lighting for the tour, Rainbow included */
+    bool   followed = TrapShackLightingPage::AccentFollowsLighting();
+    QColor accent   = TrapShackTheme::Get()->Accent();
+    lighting->SetAccentFollowsLighting(true);
+
     window->NavigateTo(TrapShackWindow::PAGE_HOME);
     lighting->ApplyEffectId(EFFECT_STATIC);
     lighting->ApplyQuickColor(QColor(227, 23, 30));
@@ -473,6 +478,9 @@ void TrapShackSmokeTest::RecordDemo()
         }
     }
     Step("demo recorded", demo_frame > 20, QString("%1 frames").arg(demo_frame));
+
+    lighting->SetAccentFollowsLighting(followed);
+    TrapShackTheme::Get()->SetAccent(accent);
 }
 
 void TrapShackSmokeTest::Finish(int code)

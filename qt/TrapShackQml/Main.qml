@@ -52,8 +52,26 @@ Item {
     Item {
         id: theme
         visible: false
-        property color accent: app.accent
-        Behavior on accent { ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+        /* With "Match the app to my lighting" on and a scene like Rainbow
+           playing, the accent flows slowly through the scene's colours: a
+           full lap every 18 seconds, a dozen small steps a second, paused
+           while the app is in the background */
+        readonly property var  palette: app.accentPalette
+        readonly property bool cycling: app.accentCycles && palette.length >= 2
+        property real phase: 0
+        Timer {
+            interval: 80; repeat: true
+            running: theme.cycling && (Qt.application.state === Qt.ApplicationActive || app.demo)
+            onTriggered: theme.phase = (theme.phase + interval / 18000) % 1
+        }
+        function flow(p) {
+            var list = theme.palette, n = list.length
+            var x = p * n, i = Math.floor(x) % n, f = x - Math.floor(x)
+            var a = list[i], b = list[(i + 1) % n]
+            return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, 1)
+        }
+        property color accent: cycling ? flow(phase) : app.accent
+        Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* The accent eased toward grey: for large fills */
         readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
         readonly property color text:    "#F2F2F5"

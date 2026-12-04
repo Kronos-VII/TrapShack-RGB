@@ -22,6 +22,7 @@
 #include <QPainterPath>
 #include <QRadialGradient>
 #include <QtQml>
+#include <QQuickWindow>
 
 /*---------------------------------------------------------*\
 | Ambient                                                   |
@@ -422,17 +423,63 @@ TrapShackTintedImageItem::TrapShackTintedImageItem(QQuickItem* parent) : QQuickP
 
 void TrapShackTintedImageItem::paint(QPainter* painter)
 {
-    if(source.isEmpty())
+    if(source.isEmpty() || width() < 1 || height() < 1)
     {
         return;
     }
 
-    QString path = source.startsWith("qrc:") ? source.mid(3) : source;
-    QImage  logo = TrapShackTheme::TintedLogo(path, tint);
+    qreal dpr = (window() != nullptr) ? window()->effectiveDevicePixelRatio() : 1.0;
+    QSize px(qMax(1, qRound(width() * dpr)), qMax(1, qRound(height() * dpr)));
+
+    if(source != base_source || px != base_size)
+    {
+        QString path = source.startsWith("qrc:") ? source.mid(3) : source;
+        base        = QImage(path).scaled(px, Qt::KeepAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
+        base_source = source;
+        base_size   = px;
+        base_sat.resize(base.width() * base.height());
+        base_val.resize(base.width() * base.height());
+
+        for(int y = 0; y < base.height(); y++)
+        {
+            const QRgb* line = reinterpret_cast<const QRgb*>(base.constScanLine(y));
+            for(int x = 0; x < base.width(); x++)
+            {
+                float h = 0, sat = 0, v = 0;
+                QColor::fromRgb(line[x]).getHsvF(&h, &sat, &v);
+                base_sat[y * base.width() + x] = sat;
+                base_val[y * base.width() + x] = v;
+            }
+        }
+        tinted_for = QColor();
+    }
+
+    if(tinted_for != tint)
+    {
+        float ah = 0, as = 0, av = 0;
+        tint.getHsvF(&ah, &as, &av);
+        if(ah < 0) ah = 0;
+
+        tinted = base;
+        for(int y = 0; y < tinted.height(); y++)
+        {
+            QRgb* line = reinterpret_cast<QRgb*>(tinted.scanLine(y));
+            for(int x = 0; x < tinted.width(); x++)
+            {
+                int   i   = y * tinted.width() + x;
+                float sat = base_sat[i];
+                if(qAlpha(line[x]) == 0 || sat <= 0.18f) continue;
+
+                QColor c = QColor::fromHsvF(ah, qBound(0.0f, sat * as, 1.0f), qBound(0.0f, base_val[i] * (0.85f + 0.15f * av), 1.0f));
+                line[x] = qRgba(c.red(), c.green(), c.blue(), qAlpha(line[x]));
+            }
+        }
+        tinted_for = tint;
+    }
 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    painter->drawImage(QRectF(0, 0, width(), height()), logo);
+    QSizeF drawn = QSizeF(tinted.size()) / dpr;
+    painter->drawImage(QRectF((width() - drawn.width()) / 2.0, (height() - drawn.height()) / 2.0, drawn.width(), drawn.height()), tinted);
 }
 
 void TrapShackQuick::Register()

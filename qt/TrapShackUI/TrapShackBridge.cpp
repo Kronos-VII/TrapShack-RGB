@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackBridge.h"
+#include "TrapShackGlowPreview.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QDateTime>
@@ -553,6 +554,60 @@ QVariantMap TrapShackBridge::Settings() const
     return(out);
 }
 
+/*---------------------------------------------------------*\
+| "Match the app to my lighting" with a scene like Rainbow: |
+| the accent flows slowly through the scene's own colours.  |
+| The interface does the flowing; this gives it the colours |
+\*---------------------------------------------------------*/
+bool TrapShackBridge::AccentCycles() const
+{
+    TrapShackLightingPage*  page   = window->LightingPage();
+    const TrapShackEffect&  effect = TrapShackLighting::Effect(page->CurrentEffect());
+
+    return(TrapShackLightingPage::AccentFollowsLighting() && page->IsOn() && !effect.uses_color && AccentPalette().size() >= 2);
+}
+
+QVariantList TrapShackBridge::AccentPalette() const
+{
+    TrapShackLightingPage*  page   = window->LightingPage();
+    int                     effect = page->CurrentEffect();
+    QVariantList            list;
+
+    if(TrapShackLighting::Effect(effect).uses_color || !page->IsOn())
+    {
+        return(list);
+    }
+
+    const int    count = 16;
+    const double start = TrapShackGlowPreview::PosterTime(effect);
+    QColor       first;
+    bool         varied = false;
+
+    for(int i = 0; i < count; i++)
+    {
+        /* Spread over the strip and over time, so both moving rainbows
+           and whole-device colour cycles give their full range */
+        QColor c = TrapShackGlowPreview::LedColor(effect, page->CurrentColor(), 100, 50, (double)i / count, start + i * 0.7, (unsigned int)i);
+
+        /* Bright enough to read as an accent on a dark app */
+        float h = 0, sat = 0, v = 0;
+        c.getHsvF(&h, &sat, &v);
+        if(v < 0.15f) continue;
+        c.setHsvF(h < 0 ? 0 : h, qMin(1.0f, sat), qMax(v, 0.82f));
+
+        if(!first.isValid())                 first = c;
+        else if(c.rgb() != first.rgb())     varied = true;
+
+        list.append(c);
+    }
+
+    if(!varied)
+    {
+        list.clear();
+    }
+    return(list);
+}
+
 QVariantList TrapShackBridge::AccentPresets() const
 {
     QVariantList list;
@@ -568,7 +623,7 @@ void TrapShackBridge::setSetting(const QString& key, const QVariant& value)
     QSettings* ini = TrapShackTheme::Settings();
     bool       on  = value.toBool();
 
-    if(key == "followLighting")      window->LightingPage()->SetAccentFollowsLighting(on);
+    if(key == "followLighting")      { window->LightingPage()->SetAccentFollowsLighting(on); emit lookChanged(); }
     else if(key == "gpuDrawing")     ini->setValue("ui/software", !on);
     else if(key == "ownTitleBar")    ini->setValue("ui/system_titlebar", !on);
     else if(key == "syncEffects")    window->LightingPage()->SetSyncEnabled(on);
