@@ -30,15 +30,18 @@ ScrollPage {
     /*---------------------------------------------------*\
     | Row one: your PC, and what's playing                |
     \*---------------------------------------------------*/
-    RowLayout {
+    GridLayout {
+        id: rowOne
         Layout.fillWidth: true
-        spacing: 16
+        columns: width > 900 ? 2 : 1
+        columnSpacing: 16; rowSpacing: 16
 
         Tile {
             id: pcTile
             order: 0
             Layout.fillWidth: true
-            implicitHeight: 404
+            /* Fill the window: the picture is the centrepiece */
+            implicitHeight: Math.max(rowOne.columns === 2 ? 420 : 340, Math.min(580, page.height - 150 - 170))
             clip: true
 
             PcScene {
@@ -81,7 +84,9 @@ ScrollPage {
 
         Tile {
             order: 1
-            Layout.preferredWidth: 340
+            Layout.preferredWidth: rowOne.columns === 2 ? 330 : -1
+            Layout.fillWidth: rowOne.columns === 1
+            Layout.fillHeight: true
             implicitHeight: 404
 
             ColumnLayout {
@@ -103,7 +108,7 @@ ScrollPage {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 86
+                    Layout.preferredHeight: 72
                     radius: 14; color: "#000000"; border.color: theme.line
                     EffectPreview {
                         anchors.fill: parent; anchors.margins: 1
@@ -137,10 +142,11 @@ ScrollPage {
 
                 Item { Layout.fillHeight: true }
 
-                Flow {
+                Row {
                     Layout.fillWidth: true
-                    spacing: 2
-                    Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; size: 18 } }
+                    spacing: 0
+                    clip: true
+                    Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; size: 16 } }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -155,9 +161,10 @@ ScrollPage {
     /*---------------------------------------------------*\
     | Row two: temperatures, fans, devices                |
     \*---------------------------------------------------*/
-    RowLayout {
+    GridLayout {
         Layout.fillWidth: true
-        spacing: 16
+        columns: width > 1060 ? 4 : 2
+        columnSpacing: 16; rowSpacing: 16
 
         Repeater {
             model: [

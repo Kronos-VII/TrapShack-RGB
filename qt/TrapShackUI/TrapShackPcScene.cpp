@@ -61,11 +61,17 @@ QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_ou
     const bool desk     = keyboard || mouse || headset;
 
     const qreal pad  = 14.0;
+    const qreal gap  = 36.0;
     const qreal h    = height() - pad * 2.0;
-    qreal       cw   = qMin(h * 0.80, (width() - pad * 2.0) * (desk ? 0.56 : 0.9));
-    qreal       ch   = qMin(h, cw / 0.80);
-    QRectF      box((desk ? pad + 6.0 : (width() - cw) / 2.0), pad + (h - ch) / 2.0, cw, ch);
+    const qreal room = width() - pad * 2.0;
 
+    /* The case as big as the height allows; the desk beside it, never
+       wider than about twice the case; the pair centred */
+    qreal cw = qMin(h * 0.78, room * (desk ? 0.42 : 0.9));
+    qreal ch = qMin(h, cw / 0.78);
+    qreal dw = desk ? qMin(room - cw - gap, cw * 1.9) : 0.0;
+    qreal x0 = pad + (room - (cw + (desk ? gap + dw : 0.0))) / 2.0;
+    QRectF box(x0, pad + (h - ch) / 2.0, cw, ch);
     *case_out = box;
 
     auto at = [&](qreal x, qreal y, qreal w, qreal hh) { return(QRectF(box.x() + x * box.width(), box.y() + y * box.height(), w * box.width(), hh * box.height())); };
@@ -146,8 +152,7 @@ QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_ou
     /* Desk: headset, keyboard, mouse to the right of the case */
     if(desk)
     {
-        qreal  left = box.right() + pad * 2.0;
-        QRectF area(left, box.y(), width() - left - pad, box.height());
+        QRectF area(box.right() + gap, box.y(), dw, box.height());
         *desk_out = area;
 
         qreal kw = qMin(area.width(), area.height() * 1.6);
