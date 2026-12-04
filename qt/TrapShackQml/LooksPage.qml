@@ -44,7 +44,7 @@ Page {
                     }
                     RowLayout {
                         Layout.leftMargin: 4; Layout.rightMargin: 4
-                        Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 13.5; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                         Icon { visible: tm.containsMouse; path: "M9 6l6 6-6 6"; size: 14; stroke: 2; color: theme.text2 }
                     }
                 }
@@ -77,7 +77,7 @@ Page {
                     placeholderText: "Name the current look, e.g. Night mode"
                     placeholderTextColor: theme.muted
                     color: theme.text
-                    font.family: theme.body; font.pixelSize: 13.5
+                    font.family: theme.body; font.pixelSize: 14
                     leftPadding: 14
                     selectByMouse: true
                     background: Rectangle {
@@ -96,7 +96,7 @@ Page {
                     }
                 }
             }
-            Text { visible: page.saveError !== ""; text: page.saveError; color: "#F87171"; font.family: theme.body; font.pixelSize: 12.5 }
+            Text { visible: page.saveError !== ""; text: page.saveError; color: "#F87171"; font.family: theme.body; font.pixelSize: 13 }
         }
     }
 
@@ -142,7 +142,7 @@ Page {
                             icon: icons.trash; variant: "ghost"; implicitHeight: 34
                             onClicked: page.confirmDelete = modelData.name
                         }
-                        Text { visible: page.confirmDelete === modelData.name; text: "Delete this look?"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5 }
+                        Text { visible: page.confirmDelete === modelData.name; text: "Delete this look?"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                         Btn { visible: page.confirmDelete === modelData.name; text: "Cancel"; variant: "ghost"; implicitHeight: 34; onClicked: page.confirmDelete = "" }
                         Btn { visible: page.confirmDelete === modelData.name; text: "Delete"; variant: "danger"; implicitHeight: 34; onClicked: { app.deleteProfile(modelData.name); page.confirmDelete = "" } }
                     }

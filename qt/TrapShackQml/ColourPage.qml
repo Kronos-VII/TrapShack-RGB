@@ -162,7 +162,7 @@ Page {
                     }
                     ColumnLayout {
                         spacing: 6
-                        Text { text: "Current colour"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5 }
+                        Text { text: "Current colour"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                         TextField {
                             id: hexField
                             implicitWidth: 140; implicitHeight: 36
@@ -191,7 +191,7 @@ Page {
 
                 ColumnLayout {
                     spacing: 10
-                    Text { text: "QUICK PICKS"; color: theme.muted; font.family: theme.body; font.pixelSize: 10.5; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    Text { text: "QUICK PICKS"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
@@ -202,7 +202,7 @@ Page {
                 ColumnLayout {
                     visible: app.recentColors.length > 0
                     spacing: 10
-                    Text { text: "RECENT"; color: theme.muted; font.family: theme.body; font.pixelSize: 10.5; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                    Text { text: "RECENT"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.6 }
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
@@ -216,8 +216,8 @@ Page {
                     Layout.fillWidth: true
                     spacing: 4
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; Layout.fillWidth: true }
-                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
+                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
                 }
             }
@@ -239,7 +239,7 @@ Page {
                 Text {
                     readonly property int included: app.targets.filter(function(t) { return t.included }).length
                     text: included + " of " + app.targets.length + " devices"
-                    color: theme.text2; font.family: theme.body; font.pixelSize: 12.5
+                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
                 }
             }
             Flow {
@@ -259,7 +259,7 @@ Page {
                             anchors.centerIn: parent
                             spacing: 8
                             Icon { path: modelData.included ? icons.check : icons.device(modelData.kind); size: 14; stroke: 2.2; color: modelData.included ? theme.accent : theme.text2 }
-                            Text { text: modelData.name; color: modelData.included ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.Medium }
+                            Text { text: modelData.name; color: modelData.included ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: app.setTarget(modelData.key, !modelData.included) }
                     }

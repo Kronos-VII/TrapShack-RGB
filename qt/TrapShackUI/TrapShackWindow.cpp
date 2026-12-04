@@ -506,6 +506,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
         for(const QQmlError& error : view->errors())
         {
             LOG_ERROR("[TrapShack] New interface failed to load: %s", error.toString().toStdString().c_str());
+            modern_errors += error.toString() + " | ";
         }
 
         delete view;

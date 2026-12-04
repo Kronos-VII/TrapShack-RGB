@@ -116,7 +116,7 @@ void TrapShackSmokeTest::Run()
     std::vector<RGBController*> devices = window->Controllers();
     Step("detection finished", !window->IsDetecting());
     Step("devices found", !devices.empty(), QString("%1 devices").arg(devices.size()));
-    Step("new interface loaded", window->ModernUi());
+    Step("new interface loaded", window->ModernUi(), window->ModernUiErrors());
 
     /*-----------------------------------------------------*\
     | Every page                                            |

@@ -85,6 +85,7 @@ public:
     | haven't moved over yet in this area                   |
     \*-----------------------------------------------------*/
     bool                            ModernUi() const    { return(quick != nullptr); }
+    QString                         ModernUiErrors() const { return(modern_errors); }
     void                            ShowClassicPage(const QString& page);   /* "" hides it */
     void                            SetClassicArea(const QRectF& area);
     void                            HealthRun(bool second);
@@ -266,6 +267,7 @@ private:
     class QQuickWidget*             quick               = nullptr;
     class TrapShackBridge*          bridge              = nullptr;
     QWidget*                        classic_shell       = nullptr;
+    QString                         modern_errors;
     bool                            BuildModernUi(QWidget* host);
 
     /* Now playing bar */

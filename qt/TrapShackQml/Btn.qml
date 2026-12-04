@@ -47,7 +47,7 @@ Rectangle {
             visible: btn.text !== ""
             text: btn.text
             color: btn.ink
-            font.family: theme.body; font.pixelSize: 13.5; font.weight: Font.DemiBold
+            font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
         }
     }
 

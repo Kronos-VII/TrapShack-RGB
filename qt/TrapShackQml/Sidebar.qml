@@ -120,7 +120,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         text: app.serviceOn ? "Running in background" : "Startup restore off"
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 11.5; elide: Text.ElideRight
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight
                     }
                 }
 
@@ -130,7 +130,7 @@ Rectangle {
                     implicitHeight: 30; radius: 9
                     color: updMouse.containsMouse ? theme.tint(0.22) : theme.tint(0.14)
                     border.color: theme.tint(0.35)
-                    Text { anchors.centerIn: parent; text: "Update " + app.updateVersion + " ready"; color: theme.text; font.family: theme.body; font.pixelSize: 11.5; font.weight: Font.DemiBold }
+                    Text { anchors.centerIn: parent; text: "Update " + app.updateVersion + " ready"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
                     MouseArea { id: updMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.showUpdate() }
                 }
             }

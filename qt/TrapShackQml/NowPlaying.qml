@@ -28,7 +28,7 @@ Card {
             Layout.preferredWidth: 280
             RowLayout {
                 spacing: 8
-                Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 9.5; font.weight: Font.Bold; font.letterSpacing: 1.6 }
+                Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.6 }
                 Rectangle { width: 5; height: 5; radius: 2.5; color: app.isOn ? "#4ADE80" : theme.muted }
             }
             Text { Layout.fillWidth: true; text: app.lookTitle; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight }
@@ -41,7 +41,7 @@ Card {
             enabled: app.isOn
             onMoved2: (v) => app.setBrightness(v)
         }
-        Text { text: app.brightness + "%"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; font.features: { "tnum": 1 }; Layout.preferredWidth: 38 }
+        Text { text: app.brightness + "%"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 }; Layout.preferredWidth: 38 }
         Rectangle {
             width: 42; height: 42; radius: 21
             color: app.isOn ? theme.tint(0.16) : Qt.rgba(1, 1, 1, 0.05)

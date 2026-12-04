@@ -57,9 +57,9 @@ Page {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 6
-                Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 10.5; font.weight: Font.Bold; font.letterSpacing: 1.8 }
+                Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.8 }
                 Text { text: app.lookTitle; color: theme.text; font.family: theme.display; font.pixelSize: 32; font.weight: Font.Bold; elide: Text.ElideRight; Layout.fillWidth: true }
-                Text { text: app.lookDetail; color: theme.text2; font.family: theme.body; font.pixelSize: 13.5; elide: Text.ElideRight; Layout.fillWidth: true }
+                Text { text: app.lookDetail; color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight; Layout.fillWidth: true }
                 Item { Layout.fillHeight: true }
                 RowLayout {
                     spacing: 8
@@ -78,15 +78,15 @@ Page {
                 ColumnLayout {
                     spacing: 4; Layout.fillWidth: true
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; Layout.fillWidth: true }
-                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
+                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                        Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
                 }
                 ColumnLayout {
                     spacing: 4; Layout.fillWidth: true
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12.5; Layout.fillWidth: true }
-                        Text { text: app.usesSpeed ? app.speed + "%" : "Not used"; color: app.usesSpeed ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: 12.5; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
+                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                        Text { text: app.usesSpeed ? app.speed + "%" : "Not used"; color: app.usesSpeed ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.speed; enabled: app.usesSpeed && app.isOn; onMoved2: (v) => app.setSpeed(v) }
                 }
                 Item { Layout.fillHeight: true }

@@ -44,7 +44,7 @@ Item {
             Layout.fillWidth: true
             text: item.label
             color: item.active || mouse.containsMouse ? theme.text : theme.text2
-            font.family: theme.body; font.pixelSize: 13.5
+            font.family: theme.body; font.pixelSize: 14
             font.weight: item.active ? Font.DemiBold : Font.Medium
         }
         Rectangle {

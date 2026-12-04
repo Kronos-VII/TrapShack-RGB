@@ -18,7 +18,7 @@ Card {
             Layout.fillWidth: true
             text: app.healthText
             elide: Text.ElideRight
-            color: theme.text; font.family: theme.body; font.pixelSize: 13.5; font.weight: Font.Medium
+            color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
         }
         Btn { visible: app.healthSecond !== ""; text: app.healthSecond; variant: "ghost"; implicitHeight: 34; onClicked: app.healthRunSecond() }
         Btn { visible: app.healthAction !== ""; text: app.healthAction; variant: "secondary"; implicitHeight: 34; onClicked: app.healthRun() }
