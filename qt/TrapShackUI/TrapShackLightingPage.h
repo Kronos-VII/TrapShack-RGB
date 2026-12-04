@@ -101,6 +101,24 @@ public:
     QWidget*                    EffectsPanel()      { return(effects_panel); }
     void                        ReleaseSync();
 
+    /*-----------------------------------------------------*\
+    | The current look, for Home and the Now playing bar    |
+    \*-----------------------------------------------------*/
+    int                         CurrentEffect() const   { return(state.effect); }
+    QColor                      CurrentColor() const;
+    int                         CurrentBrightness() const { return(state.brightness); }
+    int                         CurrentSpeed() const    { return(state.speed); }
+    QString                     LookTitle() const       { return(look_title); }
+    QString                     LookDetail() const      { return(look_detail); }
+    bool                        IsOn() const;
+    void                        SetBrightness(int value);
+    void                        Power()                 { TogglePower(); }
+
+signals:
+    void                        LookChanged();
+
+public:
+
 protected:
     bool                        eventFilter(QObject* watched, QEvent* event) override;
     void                        resizeEvent(QResizeEvent* event) override;
@@ -175,6 +193,8 @@ private:
     QVector<TrapShackEffectTile*> effect_tiles;
     QButtonGroup*               effect_buttons      = nullptr;
     QSlider*                    brightness_slider   = nullptr;
+    QString                     look_title;
+    QString                     look_detail;
     QSlider*                    speed_slider        = nullptr;
     QLabel*                     brightness_value    = nullptr;
     QLabel*                     speed_value         = nullptr;

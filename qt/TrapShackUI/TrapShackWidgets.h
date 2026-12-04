@@ -46,6 +46,7 @@ namespace TrapShackUi
     QLabel*         MakeLabel(const QString& text, const char* object_name, QWidget* parent = nullptr);
     QLabel*         MakeSectionLabel(const QString& text, QWidget* parent = nullptr);  /* small caption */
     QLabel*         MakeCardHeading(const QString& text, QWidget* parent = nullptr);   /* a card's title */
+    QLabel*         MakeIconLabel(int glyph, int pixel_size, QWidget* parent = nullptr);
     QFrame*         MakeDivider(QWidget* parent = nullptr);
     void            SetVariant(QWidget* widget, const char* variant);
     QPixmap         LoadLogo(int logical_size, qreal device_pixel_ratio, bool small_variant = false);

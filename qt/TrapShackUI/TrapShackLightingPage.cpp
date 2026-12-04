@@ -99,7 +99,7 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     LoadState();
 
     QVBoxLayout* body   = TrapShackUi::MakeScrollPage(this);
-    QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Lighting",
+    QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Colour",
                             "One colour for every device. It comes back on its own every time your PC starts.");
 
     saved_label = new QLabel(this);
@@ -237,6 +237,28 @@ void TrapShackLightingPage::UpdateHero()
     hero_title->setText(title);
     hero_detail->setText(details.join(QString("   ·   ")));
     power_button->setText((state.effect == EFFECT_OFF) ? QString("Turn on") : QString("Turn off"));
+
+    look_title  = title;
+    look_detail = details.join(QString("   ·   "));
+    emit LookChanged();
+}
+
+QColor TrapShackLightingPage::CurrentColor() const
+{
+    return(QColor(RGBGetRValue(state.color), RGBGetGValue(state.color), RGBGetBValue(state.color)));
+}
+
+bool TrapShackLightingPage::IsOn() const
+{
+    return(state.effect != EFFECT_OFF);
+}
+
+void TrapShackLightingPage::SetBrightness(int value)
+{
+    if(brightness_slider != nullptr && brightness_slider->value() != value)
+    {
+        brightness_slider->setValue(value);
+    }
 }
 
 /*---------------------------------------------------------*\

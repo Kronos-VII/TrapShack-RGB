@@ -7,6 +7,9 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWindow.h"
+#include <QSlider>
+#include "TrapShackGlowPreview.h"
+#include "TrapShackHomePage.h"
 #include <QJsonObject>
 #include "TrapShackSetupDialog.h"
 #include "TrapShackNames.h"
@@ -309,7 +312,7 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
     SetPropW((HWND)winId(), MAIN_WINDOW_PROPERTY, (HANDLE)1);
 #endif
 
-    NavigateTo(PAGE_LIGHTING);
+    NavigateTo(PAGE_HOME);
 }
 
 TrapShackWindow::~TrapShackWindow()
@@ -414,6 +417,7 @@ void TrapShackWindow::BuildInterface()
     fans_page       = new TrapShackFansPage(this);
     profiles_page   = new TrapShackProfilesPage(this);
     settings_page   = new TrapShackSettingsPage(this);
+    home_page       = new TrapShackHomePage(this);
 
     page_stack->addWidget(lighting_page);
     page_stack->addWidget(effects_page);
@@ -421,6 +425,7 @@ void TrapShackWindow::BuildInterface()
     page_stack->addWidget(fans_page);
     page_stack->addWidget(profiles_page);
     page_stack->addWidget(settings_page);
+    page_stack->addWidget(home_page);
 
     /*-----------------------------------------------------*\
     | Health banner above the pages                         |
@@ -433,6 +438,7 @@ void TrapShackWindow::BuildInterface()
     column_layout->setSpacing(0);
     column_layout->addWidget(BuildHealthBanner());
     column_layout->addWidget(page_stack, 1);
+    column_layout->addWidget(BuildNowPlaying());
 
     layout->addWidget(column, 1);
 
@@ -490,20 +496,42 @@ QWidget* TrapShackWindow::BuildSidebar()
     | Navigation                                            |
     \*-----------------------------------------------------*/
 
-    nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Lighting", sidebar);
-    nav_buttons[PAGE_EFFECTS]  = new TrapShackNavButton(TrapShackRGBFont::ledstrip,           "Effects",  sidebar);
-    nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",  sidebar);
+    nav_buttons[PAGE_HOME]     = new TrapShackNavButton(TrapShackRGBFont::pc_case,            "Home",        sidebar);
+    nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Colour",      sidebar);
+    nav_buttons[PAGE_EFFECTS]  = new TrapShackNavButton(TrapShackRGBFont::ledstrip,           "Effects",     sidebar);
+    nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Looks",       sidebar);
+    nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",     sidebar);
     nav_buttons[PAGE_FANS]     = new TrapShackNavButton(TrapShackRGBFont::cooler,             "Fan Control", sidebar);
-    nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Profiles", sidebar);
-    nav_buttons[PAGE_SETTINGS] = new TrapShackNavButton(TrapShackRGBFont::options,            "Settings", sidebar);
+    nav_buttons[PAGE_SETTINGS] = new TrapShackNavButton(TrapShackRGBFont::options,            "Settings",    sidebar);
 
     for(int page = 0; page < PAGE_COUNT; page++)
     {
-        layout->addWidget(nav_buttons[page]);
         connect(nav_buttons[page], &QAbstractButton::clicked, this, [this, page]() { NavigateTo(page); });
     }
 
+    /*-----------------------------------------------------*\
+    | Sections, like a proper RGB suite                     |
+    \*-----------------------------------------------------*/
+    auto section = [sidebar, layout](const QString& title)
+    {
+        QLabel* label = new QLabel(title, sidebar);
+        label->setObjectName("NavSection");
+        layout->addSpacing(14);
+        layout->addWidget(label);
+        layout->addSpacing(2);
+    };
+
+    layout->addWidget(nav_buttons[PAGE_HOME]);
+    section("LIGHTING");
+    layout->addWidget(nav_buttons[PAGE_LIGHTING]);
+    layout->addWidget(nav_buttons[PAGE_EFFECTS]);
+    layout->addWidget(nav_buttons[PAGE_PROFILES]);
+    section("HARDWARE");
+    layout->addWidget(nav_buttons[PAGE_DEVICES]);
+    layout->addWidget(nav_buttons[PAGE_FANS]);
+
     layout->addStretch(1);
+    layout->addWidget(nav_buttons[PAGE_SETTINGS]);
 
     /*-----------------------------------------------------*\
     | Status: is the background service keeping the look?   |
@@ -602,6 +630,94 @@ void TrapShackWindow::UpdateSidebarStatus()
     status_action->setVisible(needs_action);
 
     nav_buttons[PAGE_DEVICES]->SetBadge(device_count > 0 ? QString::number(device_count) : QString());
+}
+
+/*---------------------------------------------------------*\
+| Now playing: the current look on every page, with         |
+| brightness and on/off a click away                        |
+\*---------------------------------------------------------*/
+QWidget* TrapShackWindow::BuildNowPlaying()
+{
+    QFrame*      bar    = new QFrame(this);
+    QHBoxLayout* layout = new QHBoxLayout(bar);
+
+    bar->setObjectName("NowPlaying");
+    layout->setContentsMargins(28, 12, 28, 12);
+    layout->setSpacing(16);
+
+    now_preview = new TrapShackGlowPreview(bar);
+    now_preview->setFixedSize(96, 46);
+    now_preview->SetCornerRadius(11.0);
+
+    QVBoxLayout* texts = new QVBoxLayout();
+    texts->setSpacing(1);
+    now_title  = TrapShackUi::MakeLabel("", "NowTitle", bar);
+    now_detail = TrapShackUi::MakeLabel("", "Hint", bar);
+    texts->addStretch(1);
+    texts->addWidget(now_title);
+    texts->addWidget(now_detail);
+    texts->addStretch(1);
+
+    QLabel* sun = TrapShackUi::MakeLabel("Brightness", "Hint", bar);
+
+    now_brightness = new QSlider(Qt::Horizontal, bar);
+    now_brightness->setRange(0, 100);
+    now_brightness->setFixedWidth(220);
+    now_brightness->setCursor(Qt::PointingHandCursor);
+
+    now_brightness_text = TrapShackUi::MakeLabel("", "Value", bar);
+    now_brightness_text->setMinimumWidth(40);
+
+    now_power = new QPushButton("Turn off", bar);
+    now_power->setCursor(Qt::PointingHandCursor);
+    TrapShackUi::SetVariant(now_power, "ghost");
+
+    QPushButton* change = new QPushButton("Effects", bar);
+    change->setCursor(Qt::PointingHandCursor);
+
+    layout->addWidget(now_preview);
+    layout->addLayout(texts, 1);
+    layout->addWidget(sun);
+    layout->addWidget(now_brightness);
+    layout->addWidget(now_brightness_text);
+    layout->addSpacing(8);
+    layout->addWidget(now_power);
+    layout->addWidget(change);
+
+    connect(now_brightness, &QSlider::valueChanged, this, [this](int value)
+    {
+        now_brightness_text->setText(QString("%1%").arg(value));
+        lighting_page->SetBrightness(value);
+    });
+    connect(now_power, &QPushButton::clicked, this, [this]() { lighting_page->Power(); });
+    connect(change,    &QPushButton::clicked, this, [this]() { NavigateTo(PAGE_EFFECTS); });
+    connect(lighting_page, &TrapShackLightingPage::LookChanged, this, [this]() { RefreshNowPlaying(); });
+
+    RefreshNowPlaying();
+    return(bar);
+}
+
+void TrapShackWindow::RefreshNowPlaying()
+{
+    if(now_preview == nullptr)
+    {
+        return;
+    }
+
+    now_preview->SetState(lighting_page->CurrentEffect(), lighting_page->CurrentColor(),
+                          lighting_page->CurrentBrightness(), lighting_page->CurrentSpeed());
+    now_title->setText(lighting_page->LookTitle());
+
+    std::size_t count = Controllers().size();
+    now_detail->setText(count == 0 ? QString("Looking for devices") : QString("On %1 device%2").arg(count).arg(count == 1 ? "" : "s"));
+
+    now_brightness->blockSignals(true);
+    now_brightness->setValue(lighting_page->CurrentBrightness());
+    now_brightness->blockSignals(false);
+    now_brightness_text->setText(QString("%1%").arg(lighting_page->CurrentBrightness()));
+    now_brightness->setEnabled(lighting_page->IsOn());
+
+    now_power->setText(lighting_page->IsOn() ? QString("Turn off") : QString("Turn on"));
 }
 
 void TrapShackWindow::NavigateTo(int page)

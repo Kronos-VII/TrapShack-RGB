@@ -149,7 +149,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
 
     QVBoxLayout* body = TrapShackUi::MakeScrollPage(this);
 
-    TrapShackUi::MakePageHeader(body, "Profiles",
+    TrapShackUi::MakePageHeader(body, "Looks",
         "Save a look and switch to it in one click. Whatever you apply last is what your PC shows at startup.");
 
     /*-----------------------------------------------------*\

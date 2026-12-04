@@ -414,6 +414,63 @@ QFrame#HealthBanner {
     border-radius: 12px;
 }
 
+QPushButton[variant="link"] {
+    background: transparent;
+    border: none;
+    padding: 2px 0px;
+    color: {ACCENT};
+    font-weight: 600;
+}
+
+QPushButton[variant="link"]:hover {
+    color: {ACCENT_HOVER};
+}
+
+QLabel#HomeTitle {
+    color: #FFFFFF;
+    font-family: "{DISPLAY}";
+    font-size: 34px;
+    font-weight: 800;
+}
+
+QLabel#TileTitle {
+    color: {TEXT2};
+    font-size: 13px;
+    font-weight: 600;
+}
+
+QLabel#TileIcon {
+    color: {ACCENT};
+    background: {ACCENT_SOFT};
+    border-radius: 8px;
+}
+
+QLabel#TileValue {
+    color: {TEXT};
+    font-family: "{DISPLAY}";
+    font-size: 26px;
+    font-weight: 700;
+}
+
+QLabel#NavSection {
+    color: {MUTED};
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    padding-left: 24px;
+}
+
+QFrame#NowPlaying {
+    background: #0D0D10;
+    border-top: 1px solid {BORDER};
+}
+
+QLabel#NowTitle {
+    color: {TEXT};
+    font-size: 14px;
+    font-weight: 700;
+}
+
 QLabel#DialogTitle {
     color: {TEXT};
     font-size: 21px;

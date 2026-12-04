@@ -166,6 +166,19 @@ static QFont IconFont(int pixel_size)
     return(font);
 }
 
+namespace TrapShackUi
+{
+QLabel* MakeIconLabel(int glyph, int pixel_size, QWidget* parent)
+{
+    QLabel* label = new QLabel(TrapShackRGBFont::icon(glyph), parent);
+    label->setFont(IconFont(pixel_size));
+    label->setFixedSize(pixel_size + 8, pixel_size + 8);
+    label->setAlignment(Qt::AlignCenter);
+    return(label);
+}
+
+}
+
 /*---------------------------------------------------------*\
 | TrapShackToggle                                           |
 \*---------------------------------------------------------*/

@@ -122,6 +122,7 @@ void TrapShackSmokeTest::Run()
     \*-----------------------------------------------------*/
     const struct { int page; const char* name; } pages[] =
     {
+        { TrapShackWindow::PAGE_HOME,     "home"     },
         { TrapShackWindow::PAGE_LIGHTING, "lighting" },
         { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
         { TrapShackWindow::PAGE_DEVICES,  "devices"  },

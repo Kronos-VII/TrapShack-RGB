@@ -40,6 +40,9 @@ class TrapShackFanClient;
 class TrapShackDevicesPage;
 class TrapShackEffectsPage;
 class TrapShackFansPage;
+class TrapShackHomePage;
+class TrapShackGlowPreview;
+class QSlider;
 class TrapShackProfilesPage;
 class TrapShackSettingsPage;
 
@@ -133,6 +136,7 @@ public:
 
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
     TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }
+    TrapShackFansPage*              FansPage()     { return(fans_page); }
 
     void                            RescanDevices();
     void                            OpenAdvancedPage(int page);
@@ -148,6 +152,7 @@ public:
         PAGE_FANS,
         PAGE_PROFILES,
         PAGE_SETTINGS,
+        PAGE_HOME,
         PAGE_COUNT
     };
 
@@ -244,6 +249,17 @@ private:
     \*-----------------------------------------------------*/
     QStackedWidget*                 page_stack          = nullptr;
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
+    TrapShackHomePage*              home_page           = nullptr;
+
+    /* Now playing bar */
+    QWidget*                        BuildNowPlaying();
+    void                            RefreshNowPlaying();
+    TrapShackGlowPreview*           now_preview         = nullptr;
+    QLabel*                         now_title           = nullptr;
+    QLabel*                         now_detail          = nullptr;
+    QSlider*                        now_brightness      = nullptr;
+    QLabel*                         now_brightness_text = nullptr;
+    QPushButton*                    now_power           = nullptr;
     TrapShackLightingPage*          lighting_page       = nullptr;
     TrapShackEffectsPage*           effects_page        = nullptr;
     TrapShackFansPage*              fans_page           = nullptr;

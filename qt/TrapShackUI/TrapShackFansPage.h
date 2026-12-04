@@ -44,6 +44,16 @@ public:
     explicit TrapShackFansPage(TrapShackWindow* window);
 
     /*-----------------------------------------------------*\
+    | Last known state, for Home (empty preset = no reply)  |
+    \*-----------------------------------------------------*/
+    QString                     HomePreset() const  { return(home_preset); }
+    bool                        HomeEnabled() const { return(home_enabled); }
+    double                      HomeCpu() const     { return(home_cpu); }
+    double                      HomeGpu() const     { return(home_gpu); }
+    int                         HomeFanCount() const { return(home_fans); }
+    void                        PollOnce()          { onPoll(); }
+
+    /*-----------------------------------------------------*\
     | Preset curves (temperature C, fan %), shared with the |
     | rows so a custom curve starts from the preset         |
     \*-----------------------------------------------------*/
@@ -97,6 +107,11 @@ private:
     QLabel*                     cpu_value           = nullptr;
     QLabel*                     gpu_value           = nullptr;
     QWidget*                    cpu_gauge           = nullptr;
+    QString                     home_preset;
+    bool                        home_enabled        = false;
+    double                      home_cpu            = -1.0;
+    double                      home_gpu            = -1.0;
+    int                         home_fans           = 0;
     QWidget*                    gpu_gauge           = nullptr;
     QLabel*                     cpu_name            = nullptr;
     QLabel*                     gpu_name            = nullptr;
