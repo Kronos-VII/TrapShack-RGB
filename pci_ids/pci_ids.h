@@ -222,12 +222,14 @@
 #define ASUS_ROG_STRIX_RTX2060S_A8G_GAMING_86FD                 0x86FD
 #define ASUS_ROG_STRIX_RTX2070_A8G_GAMING                       0x8671
 #define ASUS_ROG_STRIX_RTX2070_O8G_GAMING                       0x8670
+#define ASUS_ROG_STRIX_RTX2070_8G_GAMING                        0x8796
 #define ASUS_ROG_STRIX_RTX2070S_A8G_GAMING                      0x8728
 #define ASUS_ROG_STRIX_RTX2070S_O8G_GAMING_8729                 0x8729
 #define ASUS_ROG_STRIX_RTX2070S_A8G_GAMING_8706                 0x8706
 #define ASUS_ROG_STRIX_RTX2070S_8G_GAMING_8707                  0x8707
 #define ASUS_ROG_STRIX_RTX2070S_A8G_GAMING_86FF                 0x86FF
 #define ASUS_ROG_STRIX_RTX2070S_O8G_GAMING                      0x8727
+#define ASUS_ROG_STRIX_RTX2080_A8G_GAMING                       0x8660
 #define ASUS_ROG_STRIX_RTX2080_O8G_GAMING                       0x865F
 #define ASUS_ROG_STRIX_RTX2080_O8G_V2_GAMING                    0x8661
 #define ASUS_ROG_STRIX_RTX2080_8G_GAMING                        0x867F
@@ -428,6 +430,7 @@
 #define ASUS_TUF_RX_7900GRE_O16G_GAMING                         0x050C
 #define ASUS_TUF_RX_7900XT_020G_GAMING                          0x05ED
 #define ASUS_TUF_RX_7900XTX_O24G_GAMING                         0x0506
+#define ASUS_TUF_RX_9060XT_016G_GAMING                          0x0620
 #define ASUS_TUF_RX_9070_016G_GAMING                            0x0614
 #define ASUS_TUF_RX_9070XT_016G_GAMING                          0x0613
 
@@ -470,6 +473,7 @@
 #define COLORFUL_IGAME_RTX_5070_ULTRAW_OCV                      0x1500
 #define COLORFUL_IGAME_RTX_5070_ULTRAW_OCV2                     0x1501
 #define COLORFUL_IGAME_RTX_5070TI_ULTRAW_OC                     0x1500
+#define COLORFUL_IGAME_RTX_5070TI_ULTRAW_OC_2                   0x1501
 #define COLORFUL_IGAME_RTX_5080_ULTRAW_OC                       0x1501
 
 /*-----------------------------------------------------*\
@@ -605,6 +609,7 @@
 #define GALAX_RTX_3070_1_CLICK_OC_SUB_DEV  			0x146B
 #define KFA2_RTX_4080_SG_OC_SUB_DEV                             0x1795
 #define GALAX_RTX_5070TI_EX_OC_SUB_DEV                          0x205C
+#define GALAX_RTX_5080_1_CLICK_OC_SUB_DEV                       0x2096
 
 /*-----------------------------------------------------*\
 | Gigabyte (Aorus) Sub-Device IDs                       |
@@ -664,6 +669,7 @@
 #define GIGABYTE_AORUS_RTX2080_SUB_DEV_P                        0x37B3
 #define GIGABYTE_AORUS_RTX2080_XTREME_SUB_DEV_H                 0x37A2
 #define GIGABYTE_AORUS_RTX2080_XTREME_SUB_DEV_P                 0x37B1
+#define GIGABYTE_RTX2080_WINDFORCE_SUB_DEV                      0x37C1
 #define GIGABYTE_RTX2080S_GAMING_OC_SUB_DEV                     0x3FE9
 #define GIGABYTE_AORUS_RTX2080S_SUB_DEV_H                       0x3FF3
 #define GIGABYTE_AORUS_RTX2080S_SUB_DEV_P                       0x3FF4
@@ -776,6 +782,7 @@
 #define GIGABYTE_RX6700XT_EAGLE_12G_SUB_DEV                     0x2331
 #define GIGABYTE_AORUS_RX_6750_XT_ELITE_12G_SUB_DEV             0x2407
 #define GIGABYTE_RX6750XT_GAMING_OC_12G_SUB_DEV                 0x2408
+#define GIGABYTE_RX6800_GAMING_OC_SUB_DEV                       0x2327
 #define GIGABYTE_RX6800XT_GAMING_OC_SUB_DEV                     0x2328
 #define GIGABYTE_RX6900XT_XTREME_WATERFORCE_WB_SUB_DEV          0x2333
 #define GIGABYTE_AORUS_RX6900XT_MASTER_SUB_DEV                  0x2332
@@ -1036,6 +1043,7 @@
 #define SAPPHIRE_NAVI31_GRE_NITRO_PLUS_SUB_DEV                  0xE475
 #define SAPPHIRE_NAVI32_7800XT_NITRO_PLUS_SUB_DEV               0xD475
 #define SAPPHIRE_NAVI32_7700XT_NITRO_PLUS_SUB_DEV               0xF475
+#define SAPPHIRE_NAVI32_7700XT_PURE_FROSTPUNK2_SUB_DEV          0xC475
 
 /*-----------------------------------------------------*\
 | Zotac Sub-Device IDs                                  |
