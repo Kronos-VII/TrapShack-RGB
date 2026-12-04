@@ -90,7 +90,7 @@ Item {
                         Layout.fillHeight: true
                         spacing: 0
 
-                        Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
+                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14; Layout.preferredHeight: 14 }
                         Overline { text: dial.previewing ? "PREVIEW" : "NOW PLAYING"; color: dial.previewing ? theme.accent : theme.muted }
 
                         /* The look: the effect in white, the colour in its own colour */
@@ -133,7 +133,7 @@ Item {
                                 spacing: 2
                                 Repeater {
                                     model: app.quickColors
-                                    ColorDot { swatch: modelData.color; size: 26 }
+                                    ColorDot { swatch: modelData.color; size: lightCard.height > 520 ? 30 : 26 }
                                 }
                                 /* Any other colour */
                                 Rectangle {
@@ -160,7 +160,7 @@ Item {
                             Item { Layout.fillWidth: true }
                         }
 
-                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14 }
+                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14; Layout.preferredHeight: 14 }
                         Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
 
                         /* Your devices, lit in the current colour */
