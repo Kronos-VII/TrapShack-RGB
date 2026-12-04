@@ -350,6 +350,9 @@ QPushButton#SettingsSection {
     border: 1px solid transparent;
     border-radius: 14px;
     text-align: left;
+    padding: 0px;
+    min-height: 62px;
+    max-height: 62px;
 }
 
 QPushButton#SettingsSection:hover {
