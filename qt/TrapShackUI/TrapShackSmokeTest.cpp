@@ -166,6 +166,18 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
+    /* Home again at a small window size: nothing may overlap or clip */
+    {
+        QSize full = window->size();
+        window->NavigateTo(TrapShackWindow::PAGE_HOME);
+        window->resize(1200, 760);
+        Settle(600);
+        Shot(window, "page-home-small");
+        window->resize(full);
+        Settle(400);
+        Shot(window, "page-home-later");
+    }
+
     /*-----------------------------------------------------*\
     | The update window, with sample release notes          |
     \*-----------------------------------------------------*/

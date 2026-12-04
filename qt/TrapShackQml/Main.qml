@@ -15,6 +15,25 @@ Item {
     Timer { interval: 700; running: app.scanning; onTriggered: root.scanLong = true; onRunningChanged: if(!running) root.scanLong = false }
     readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
 
+    /* Fan speed and CPU temperature over the last few minutes, for the
+       small chart on Home. Kept here so it survives page changes */
+    property var rpmHistory: []
+    property var tempHistory: []
+    property real lastSample: 0
+    Connections {
+        target: app
+        function onFansChanged() {
+            var now = Date.now()
+            if(now - root.lastSample < 1900) return
+            root.lastSample = now
+            var n = 0, sum = 0
+            for(var i = 0; i < app.fans.length; i++) { var f = app.fans[i]; if(!f.gpu && f.hasRpm && f.rpm > 0) { n++; sum += f.rpm } }
+            if(n === 0 && root.rpmHistory.length === 0) return
+            var r = root.rpmHistory.slice(); r.push(n > 0 ? sum / n : 0); if(r.length > 90) r.shift(); root.rpmHistory = r
+            var t = root.tempHistory.slice(); t.push(app.cpuTemp); if(t.length > 90) t.shift(); root.tempHistory = t
+        }
+    }
+
     function go(p) {
         page = p
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)

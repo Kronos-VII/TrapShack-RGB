@@ -3,8 +3,10 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* Home: what's playing in big type, every effect in a scrolling row,
-   and your setup at a glance */
+/* Home: one glance, one click. Four cards on one grid, nothing else.
+     Lighting (what's playing, brightness, colour, speed, devices) | Fans
+     Effects (every effect, as orbs)                               | Quick looks
+   The cards fill the window at any size, so there is no empty space */
 Item {
     id: page
 
@@ -19,402 +21,556 @@ Item {
         for(var i = 0; i < caseFans.length; i++) if(caseFans[i].hasRpm && caseFans[i].rpm > 0) { n++; sum += caseFans[i].rpm }
         return n > 0 ? Math.round(sum / n) : 0
     }
+    readonly property int avgDuty: {
+        var n = 0, sum = 0
+        for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { n++; sum += caseFans[i].percent }
+        return n > 0 ? Math.round(sum / n) : -1
+    }
     property string filter: "all"
     property int hovered: -1
     readonly property var shown: app.effects.filter(function(e) {
         return filter === "all" || (filter === "scenes" ? e.scene : !e.scene)
     })
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 56; anchors.rightMargin: 56; anchors.topMargin: 18; anchors.bottomMargin: 8
-        spacing: 32
+    /* The right column is a third of the width, on both rows, so the two
+       rows line up exactly */
+    readonly property real side: Math.max(330, Math.round((width - 112 - 18) / 3))
 
-        /*-----------------------------------------------*\
-        | Left: status, the headline, the effects row      |
-        \*-----------------------------------------------*/
-        ColumnLayout {
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 56; anchors.rightMargin: 56; anchors.topMargin: 14; anchors.bottomMargin: 6
+        spacing: 18
+
+        /*===============================================*\
+        | Row 1: Lighting | Fans                          |
+        \*===============================================*/
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumWidth: 0
-            spacing: 0
+            spacing: 18
 
-            Flow {
+            /*-------------------------------------------*\
+            | Lighting                                    |
+            \*-------------------------------------------*/
+            Card {
+                id: lightCard
                 Layout.fillWidth: true
-                spacing: 8
-                StatusChip { dot: true; text: root.scanShown ? "Scanning for devices…" : app.deviceCount + (app.deviceCount === 1 ? " device" : " devices") + " in sync" }
-                StatusChip { visible: app.cpuTemp > 0; text: "CPU " + Math.round(app.cpuTemp) + "°"; tone: app.cpuTemp >= 65 ? theme.tempColor(app.cpuTemp) : theme.text }
-                StatusChip { visible: app.gpuTemp > 0; text: "GPU " + Math.round(app.gpuTemp) + "°"; tone: app.gpuTemp >= 65 ? theme.tempColor(app.gpuTemp) : theme.text }
-                StatusChip { visible: page.avgRpm > 0; text: page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM"; fanRpm: page.avgRpm; onClicked: root.go("fans") }
-            }
+                Layout.fillHeight: true
+                readonly property real orbSize: Math.max(170, Math.min(300, height - 52, width * 0.36))
 
-            Item { Layout.fillHeight: true; Layout.minimumHeight: 24 }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 28
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 0
-                    Overline { text: "NOW PLAYING" }
-
-                    /* The look, big: the effect in white, the colour in its own colour */
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        textFormat: Text.StyledText
-                        text: page.parts.length > 1
-                              ? page.parts[0] + " <font color='" + app.color + "'>" + page.parts.slice(1).join(" ") + "</font>"
-                              : app.lookTitle
-                        color: theme.text
-                        font.family: theme.display; font.pixelSize: Math.min(92, Math.max(56, page.width / 16)); font.weight: Font.ExtraBold
-                        font.letterSpacing: -2.5
-                        elide: Text.ElideRight
-                        maximumLineCount: 1
-                        opacity: app.isOn ? 1 : 0.45
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 14
-                        Layout.maximumWidth: 520
-                        wrapMode: Text.WordWrap
-                        text: !app.isOn ? "Lights are off. Press the power button to bring them back."
-                              : (page.current ? page.current.description : app.lookDetail)
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 15; lineHeight: 1.3
-                    }
-                    RowLayout {
-                        Layout.topMargin: 22
-                        spacing: 10
-                        Btn { text: "Change colour"; icon: icons.colour; variant: "primary"; onClicked: root.go("colour") }
-                        Btn { text: "Save this look"; icon: icons.save; onClicked: root.go("looks") }
-                    }
-                }
-                /* The look itself, big, inside its brightness dial */
-                ColumnLayout {
-                    visible: page.width > 1100
-                    Layout.alignment: Qt.AlignVCenter
-                    spacing: 10
-                    OrbDial {
-                        id: dial
-                        previewEffect: page.hovered
-                        Layout.alignment: Qt.AlignHCenter
-                        /* The light itself, softly lighting the page behind the orb */
-                        DriftGlow {
-                            z: -1
-                            visible: !app.softwareRendering
-                            size: dial.size * 2.4
-                            tint: app.color
-                            strength: app.isOn ? 0.10 : 0
-                            fromX: (dial.width - size) / 2; toX: fromX
-                            fromY: (dial.height - size) / 2; toY: fromY
-                            duration: 60000
-                            Behavior on strength { NumberAnimation { duration: 300 } }
-                        }
-                        size: Math.min(280, Math.max(220, page.height * 0.36))
-                    }
-                    RowLayout {
-                        Layout.preferredWidth: dial.size
-                        Layout.alignment: Qt.AlignHCenter
-                        opacity: app.usesSpeed ? 1 : 0
-                        enabled: app.usesSpeed
-                        spacing: 10
-                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
-                        AccentSlider { Layout.fillWidth: true; value: app.speed; onMoved2: (v) => app.setSpeed(v) }
-                        Text { text: app.speed + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 34 }
-                    }
-                }
-            }
-
-            Item { Layout.fillHeight: true; Layout.minimumHeight: 24 }
-
-            /* Effects: one clean scrolling row, as many as there are */
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 14
-                Overline { text: "EFFECTS" }
-                Repeater {
-                    model: [{ t: "All", v: "all" }, { t: "Colour", v: "colour" }, { t: "Scenes", v: "scenes" }]
-                    Text {
-                        text: modelData.t
-                        color: page.filter === modelData.v ? theme.text : (fm.containsMouse ? theme.text2 : theme.muted)
-                        font.family: theme.body; font.pixelSize: 13; font.weight: page.filter === modelData.v ? Font.DemiBold : Font.Medium
-                        MouseArea { id: fm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-                Text { text: page.shown.length + " effects"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                RoundIcon { tip: "Back"; icon: "M15 6l-6 6 6 6"; enabled: strip.contentX > 1; onClicked: strip.slide(-1) }
-                RoundIcon { tip: "More effects"; icon: "M9 6l6 6-6 6"; enabled: strip.contentX < strip.contentWidth - strip.width - 1; onClicked: strip.slide(1) }
-            }
-
-            Item {
-                Layout.fillWidth: true
-                Layout.topMargin: 16
-                Layout.preferredHeight: 122
-
-                ListView {
-                    id: strip
+                RowLayout {
                     anchors.fill: parent
-                    orientation: ListView.Horizontal
-                    spacing: 18
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: page.shown
-                    cacheBuffer: 400
+                    anchors.margins: 26
+                    spacing: 34
 
-                    function slide(dir) {
-                        slideAnim.to = Math.max(0, Math.min(contentWidth - width, contentX + dir * width * 0.8))
-                        slideAnim.restart()
-                    }
-                    NumberAnimation { id: slideAnim; target: strip; property: "contentX"; duration: 420; easing.type: Easing.OutCubic }
-
-                    /* The mouse wheel scrolls the row sideways */
-                    WheelHandler {
-                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                        onWheel: (e) => {
-                            var d = (e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x)
-                            strip.contentX = Math.max(0, Math.min(strip.contentWidth - strip.width, strip.contentX - d))
+                    /* The look itself, inside its brightness dial */
+                    Item {
+                        Layout.preferredWidth: lightCard.orbSize
+                        Layout.fillHeight: true
+                        OrbDial {
+                            id: dial
+                            anchors.centerIn: parent
+                            size: lightCard.orbSize
+                            previewEffect: page.hovered
+                            DriftGlow {
+                                z: -1
+                                visible: !app.softwareRendering
+                                size: dial.size * 2.2
+                                tint: app.color
+                                strength: app.isOn ? 0.09 : 0
+                                fromX: (dial.width - size) / 2; toX: fromX
+                                fromY: (dial.height - size) / 2; toY: fromY
+                                Behavior on strength { NumberAnimation { duration: 300 } }
+                            }
                         }
                     }
 
-                    ScrollBar.horizontal: ScrollBar {
-                        policy: strip.contentWidth > strip.width ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                        height: 4
-                        contentItem: Rectangle { implicitHeight: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
-                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
 
-                    delegate: Item {
-                        id: orb
-                        width: 86; height: 122
-                        readonly property bool active: app.effect === modelData.id
-                        readonly property bool hot: om.containsMouse
-                        onHotChanged: if(hot) page.hovered = modelData.id; else if(page.hovered === modelData.id) page.hovered = -1
-                        Component.onDestruction: if(page.hovered === modelData.id) page.hovered = -1
+                        Overline { text: dial.previewing ? "PREVIEW" : "NOW PLAYING"; color: dial.previewing ? theme.accent : theme.muted }
 
-                        /* Ring around the effect that's playing */
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 0
-                            width: 82; height: 82; radius: 41
-                            color: "transparent"
-                            border.color: orb.active ? Qt.rgba(1, 1, 1, 0.85) : (orb.hot ? theme.lineHi : "transparent")
-                            border.width: 1.5
-                            Behavior on border.color { ColorAnimation { duration: 160 } }
-                        }
-                        EffectFrame {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 1
-                            width: 80; height: 80; radius: 40
-                            effect: modelData.id
-                            color: app.usesColor ? app.color : theme.accent
-                            brightness: 100; speed: 50
-                            glow: true
-                            animate: orb.active || orb.hot
-                            scale: orb.hot ? 1.05 : 1
-                            Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                        /* The look: the effect in white, the colour in its own colour */
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 6
+                            textFormat: Text.StyledText
+                            text: page.parts.length > 1
+                                  ? page.parts[0] + " <font color='" + app.color + "'>" + page.parts.slice(1).join(" ") + "</font>"
+                                  : app.lookTitle
+                            color: theme.text
+                            font.family: theme.display
+                            font.pixelSize: Math.round(Math.max(36, Math.min(60, lightCard.height * 0.12)))
+                            font.weight: Font.ExtraBold
+                            font.letterSpacing: -1.5
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            opacity: app.isOn ? 1 : 0.45
+                            Behavior on opacity { NumberAnimation { duration: 200 } }
                         }
                         Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: 92
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: modelData.name
+                            Layout.fillWidth: true
+                            Layout.topMargin: 8
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
                             elide: Text.ElideRight
-                            color: orb.active || orb.hot ? theme.text : theme.text2
-                            font.family: theme.body; font.pixelSize: 12; font.weight: orb.active ? Font.DemiBold : Font.Medium
+                            text: !app.isOn ? "Lights are off. Press the power button below to bring them back."
+                                  : (page.current ? page.current.description : app.lookDetail)
+                            color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.25
                         }
-                        MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
-                    }
-                }
 
-                /* Soft fades at the edges when there's more to scroll to */
-                Rectangle {
-                    visible: strip.contentX > 1
-                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 60
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: "#08080B" }
-                        GradientStop { position: 1; color: Qt.rgba(0.03, 0.03, 0.043, 0) }
+                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14 }
+
+                        /* Colour */
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+                            Overline { text: "COLOUR"; Layout.preferredWidth: 64 }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Repeater {
+                                    model: app.quickColors
+                                    ColorDot { swatch: modelData.color; size: 26 }
+                                }
+                                /* Any other colour */
+                                Rectangle {
+                                    width: 26; height: 26; radius: 13
+                                    color: mc.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                                    border.color: theme.line
+                                    Icon { anchors.centerIn: parent; path: "M12 6v12M6 12h12"; size: 12; stroke: 2.2; color: theme.text }
+                                    MouseArea { id: mc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("colour") }
+                                    ToolTip.visible: mc.containsMouse; ToolTip.text: "Any colour"; ToolTip.delay: 400
+                                }
+                            }
+                        }
+
+                        /* Speed, for moving effects */
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 14
+                            spacing: 10
+                            opacity: app.usesSpeed ? 1 : 0.35
+                            enabled: app.usesSpeed
+                            Overline { text: "SPEED"; Layout.preferredWidth: 64 }
+                            AccentSlider { Layout.fillWidth: true; Layout.maximumWidth: 380; value: app.speed; onMoved2: (v) => app.setSpeed(v) }
+                            Text { text: app.usesSpeed ? app.speed + "%" : "—"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 36 }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        Item { Layout.fillHeight: true; Layout.minimumHeight: 14 }
+                        Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
+
+                        /* Your devices, lit in the current colour */
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 14
+                            spacing: 10
+                            Overline {
+                                Layout.preferredWidth: 64
+                                text: root.scanShown ? "LOOKING" : (app.deviceCount === 1 ? "1 DEVICE" : app.deviceCount + " DEVICES")
+                            }
+                            Flow {
+                                id: devFlow
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 36
+                                clip: true
+                                spacing: 8
+                                Repeater {
+                                    model: app.devices
+                                    Rectangle {
+                                        width: 36; height: 36; radius: 11
+                                        color: dm.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
+                                        border.color: dm.containsMouse ? theme.lineHi : theme.line
+                                        DeviceIcon {
+                                            anchors.centerIn: parent
+                                            kind: modelData.kind; size: 19
+                                            color: app.isOn ? Qt.lighter(app.color, 1.15) : theme.muted
+                                        }
+                                        MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
+                                        ToolTip.visible: dm.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 300
+                                    }
+                                }
+                                Repeater {
+                                    model: root.scanShown && app.deviceCount === 0 ? 5 : 0
+                                    Shimmer { width: 36; height: 36; radius: 11 }
+                                }
+                            }
+                            Text {
+                                text: "Manage"
+                                color: mg.containsMouse ? theme.text : theme.text2
+                                font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                                MouseArea { id: mg; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
+                            }
+                        }
                     }
                 }
-                Rectangle {
-                    visible: strip.contentX < strip.contentWidth - strip.width - 1
-                    anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
-                    width: 60
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.rgba(0.03, 0.03, 0.043, 0) }
-                        GradientStop { position: 1; color: "#08080B" }
+            }
+
+            /*-------------------------------------------*\
+            | Fans                                        |
+            \*-------------------------------------------*/
+            Card {
+                id: fanCard
+                Layout.preferredWidth: page.side
+                Layout.fillHeight: true
+
+                readonly property var presets: [
+                    { text: "Quiet", value: "quiet" }, { text: "Balanced", value: "balanced" },
+                    { text: "Performance", value: "performance" }, { text: "Full speed", value: "full" },
+                    { text: "Custom", value: "custom" }, { text: "BIOS (off)", value: "bios" }
+                ]
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 22
+                    spacing: 12
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Overline { text: "FANS"; Layout.fillWidth: true }
+                        Dropdown {
+                            implicitWidth: 148
+                            model: fanCard.presets
+                            currentIndex: {
+                                if(!app.fansEnabled) return 5
+                                for(var i = 0; i < fanCard.presets.length; i++) if(fanCard.presets[i].value === app.fanPreset) return i
+                                return 1
+                            }
+                            onActivated: (i) => {
+                                var v = fanCard.presets[i].value
+                                if(v === "bios") { app.setFansEnabled(false); return }
+                                if(!app.fansEnabled) app.setFansEnabled(true)
+                                app.setFanPreset(v)
+                            }
+                        }
+                    }
+
+                    /* Speed right now */
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 14
+                        SpinningFan { size: 44; rpm: page.avgRpm; color: app.fansEnabled ? theme.accent : theme.text2 }
+                        ColumnLayout {
+                            spacing: 0
+                            RowLayout {
+                                spacing: 6
+                                Text {
+                                    text: page.avgRpm > 0 ? page.avgRpm.toLocaleString(Qt.locale(), "f", 0) : "—"
+                                    color: theme.text; font.family: theme.display; font.pixelSize: 30; font.weight: Font.Bold; font.features: { "tnum": 1 }
+                                }
+                                Text { Layout.alignment: Qt.AlignBottom; Layout.bottomMargin: 5; text: "RPM"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.letterSpacing: 1.5 }
+                            }
+                            Text {
+                                text: !app.fansEnabled ? "On your motherboard's own curve"
+                                    : (page.avgDuty >= 0 ? "Average of " + page.caseFans.length + " fans · " + page.avgDuty + "% speed" : "Average of your case fans")
+                                color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                            }
+                        }
+                    }
+
+                    /* The last few minutes: fan speed, with CPU temperature behind it */
+                    Item {
+                        id: chartBox
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 60
+
+                        Text {
+                            visible: app.fansProblem !== ""
+                            anchors.fill: parent
+                            wrapMode: Text.WordWrap
+                            verticalAlignment: Text.AlignVCenter
+                            text: app.fansProblem + ". " + app.fansProblemText
+                            color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                        }
+
+                        Canvas {
+                            id: chart
+                            visible: app.fansProblem === ""
+                            anchors.fill: parent
+                            property var rpm: root.rpmHistory
+                            property var temp: root.tempHistory
+                            property color tint: theme.accent
+                            onRpmChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
+                            onPaint: {
+                                var c = getContext("2d"); c.reset()
+                                var w = width, h = height
+                                c.strokeStyle = Qt.rgba(1, 1, 1, 0.05); c.lineWidth = 1
+                                for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Math.round(h * g / 4) + 0.5); c.lineTo(w, Math.round(h * g / 4) + 0.5); c.stroke() }
+                                var n = rpm.length
+                                if(n < 2) return
+                                var max = 0
+                                for(var i = 0; i < n; i++) max = Math.max(max, rpm[i])
+                                max = Math.max(600, max * 1.25)
+                                var step = w / (Math.max(n, 40) - 1)
+                                var x0 = w - (n - 1) * step
+                                /* CPU temperature, faint, on a 20-100 C scale */
+                                c.beginPath()
+                                var started = false
+                                for(i = 0; i < temp.length; i++) {
+                                    if(!(temp[i] > 0)) continue
+                                    var ty = h - (Math.min(100, Math.max(20, temp[i])) - 20) / 80 * h
+                                    if(!started) { c.moveTo(x0 + i * step, ty); started = true } else c.lineTo(x0 + i * step, ty)
+                                }
+                                c.strokeStyle = Qt.rgba(1, 1, 1, 0.22); c.lineWidth = 1.5; c.stroke()
+                                /* Fan speed */
+                                var grad = c.createLinearGradient(0, 0, 0, h)
+                                grad.addColorStop(0, Qt.rgba(tint.r, tint.g, tint.b, 0.28)); grad.addColorStop(1, Qt.rgba(tint.r, tint.g, tint.b, 0))
+                                c.beginPath(); c.moveTo(x0, h)
+                                for(i = 0; i < n; i++) c.lineTo(x0 + i * step, h - rpm[i] / max * h)
+                                c.lineTo(x0 + (n - 1) * step, h); c.closePath(); c.fillStyle = grad; c.fill()
+                                c.beginPath()
+                                for(i = 0; i < n; i++) { var y = h - rpm[i] / max * h; if(i === 0) c.moveTo(x0, y); else c.lineTo(x0 + i * step, y) }
+                                c.strokeStyle = tint; c.lineWidth = 2; c.stroke()
+                                var lx = x0 + (n - 1) * step, ly = h - rpm[n - 1] / max * h
+                                c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.3); c.beginPath(); c.arc(lx - 3, ly, 7, 0, Math.PI * 2); c.fill()
+                                c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(lx - 3, ly, 3, 0, Math.PI * 2); c.fill()
+                            }
+                        }
+                        Text {
+                            visible: app.fansProblem === "" && root.rpmHistory.length < 2
+                            anchors.centerIn: parent
+                            text: "Gathering fan speeds…"
+                            color: theme.muted; font.family: theme.body; font.pixelSize: 12
+                        }
+                    }
+
+                    /* Temperatures */
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Repeater {
+                            model: [
+                                { k: "CPU", t: app.cpuTemp },
+                                { k: "GPU", t: app.gpuTemp }
+                            ]
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 44; radius: 14
+                                color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
+                                RowLayout {
+                                    anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+                                    Rectangle { width: 7; height: 7; radius: 3.5; color: modelData.t > 0 ? theme.tempColor(modelData.t) : theme.muted }
+                                    Text { text: modelData.k; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium; Layout.fillWidth: true }
+                                    Text { text: modelData.t > 0 ? Math.round(modelData.t) + "°C" : "—"; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            implicitHeight: 44; implicitWidth: 44; radius: 14
+                            color: fo.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
+                            border.color: fo.containsMouse ? theme.lineHi : theme.line
+                            Icon { anchors.centerIn: parent; path: "M9 6l6 6-6 6"; size: 15; stroke: 2.2; color: theme.text }
+                            MouseArea { id: fo; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("fans") }
+                            ToolTip.visible: fo.containsMouse; ToolTip.text: "Fan Control"; ToolTip.delay: 300
+                        }
                     }
                 }
             }
         }
 
-        /*-----------------------------------------------*\
-        | Right: your setup                               |
-        \*-----------------------------------------------*/
-        Rectangle {
-            Layout.preferredWidth: Math.min(440, page.width * 0.36)
-            Layout.fillHeight: true
-            radius: 28
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: theme.cardHi }
-                GradientStop { position: 1.0; color: theme.card }
-            }
-            border.color: Qt.rgba(1, 1, 1, 0.08)
-            GlassSheen { strength: 0.8 }
+        /*===============================================*\
+        | Row 2: Effects | Quick looks                    |
+        \*===============================================*/
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 196
+            Layout.maximumHeight: 196
+            spacing: 18
 
-            ColumnLayout {
-                id: setupCol
-                anchors.fill: parent
-                anchors.margins: 12
-                anchors.topMargin: 20
-                spacing: 4
+            /*-------------------------------------------*\
+            | Effects: every effect as an orb, a page at  |
+            | a time; nothing is ever cut off             |
+            \*-------------------------------------------*/
+            Card {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
 
-                RowLayout {
-                    Layout.leftMargin: 12; Layout.rightMargin: 10; Layout.bottomMargin: 8
-                    Text { text: "Your setup"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
-                    Text {
-                        text: "Manage"
-                        color: mm.containsMouse ? theme.text : theme.text2
-                        font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                        MouseArea { id: mm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
-                    }
-                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 16; anchors.bottomMargin: 10
+                    spacing: 10
 
-                ListView {
-                    id: setupList
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.preferredHeight: contentHeight
-                    Layout.maximumHeight: contentHeight
-                    clip: true
-                    spacing: 2
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: app.devices
-                    ScrollBar.vertical: ScrollBar {
-                        policy: setupList.contentHeight > setupList.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
-                    }
-
-                    delegate: Rectangle {
-                        width: setupList.width
-                        height: 62
-                        radius: 16
-                        color: dm.containsMouse ? Qt.rgba(1, 1, 1, 0.045) : "transparent"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 12; anchors.rightMargin: 14
-                            spacing: 14
-                            Rectangle {
-                                width: 40; height: 40; radius: 12
-                                color: Qt.rgba(1, 1, 1, 0.05)
-                                border.color: Qt.rgba(1, 1, 1, 0.05)
-                                DeviceIcon { anchors.centerIn: parent; kind: modelData.kind; size: 21; color: Qt.lighter(theme.soft, 1.3) }
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
-                                Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
-                                Text { Layout.fillWidth: true; text: modelData.type; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
-                            }
-                            /* Its lights, as they are now */
-                            EffectPreview {
-                                Layout.preferredWidth: 72; Layout.preferredHeight: 6
-                                radius: 3
-                                effect: app.effect; color: app.color; brightness: app.isOn ? Math.max(30, app.brightness) : 0; speed: app.speed
-                                animate: false
-                            }
-                            Text {
-                                Layout.preferredWidth: 30
-                                horizontalAlignment: Text.AlignRight
-                                text: modelData.leds > 0 ? modelData.leds : ""
-                                color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.features: { "tnum": 1 }
-                            }
-                        }
-                        MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
-                    }
-                }
-
-                /* Still looking, nothing yet: placeholder rows */
-                Repeater {
-                    model: root.scanShown && app.deviceCount === 0 ? 4 : 0
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.leftMargin: 12; Layout.rightMargin: 14
-                        Layout.preferredHeight: 62
                         spacing: 14
-                        opacity: 1 - index * 0.18
-                        Shimmer { width: 40; height: 40; radius: 12 }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 7
-                            Shimmer { Layout.preferredWidth: 150 - index * 12; height: 11; radius: 5 }
-                            Shimmer { Layout.preferredWidth: 80; height: 9; radius: 4 }
+                        Overline { text: "EFFECTS" }
+                        Repeater {
+                            model: [{ t: "All", v: "all" }, { t: "Colour", v: "colour" }, { t: "Scenes", v: "scenes" }]
+                            Text {
+                                text: modelData.t
+                                color: page.filter === modelData.v ? theme.text : (fm.containsMouse ? theme.text2 : theme.muted)
+                                font.family: theme.body; font.pixelSize: 13; font.weight: page.filter === modelData.v ? Font.DemiBold : Font.Medium
+                                MouseArea { id: fm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
+                            }
                         }
+                        Item { Layout.fillWidth: true }
+                        Text { text: page.shown.length + " effects"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                        RoundIcon { tip: "Back"; icon: "M15 6l-6 6 6 6"; enabled: strip.contentX > 1; opacity: enabled ? 1 : 0.35; onClicked: strip.slide(-1) }
+                        RoundIcon { tip: "More effects"; icon: "M9 6l6 6-6 6"; enabled: strip.contentX < strip.contentWidth - strip.width - 1; opacity: enabled ? 1 : 0.35; onClicked: strip.slide(1) }
                     }
-                }
-                Item { Layout.fillHeight: true; Layout.preferredHeight: 0 }
 
-                /* Quick looks: one tap, every device */
-                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 6; height: 1; color: theme.line }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 14
-                    Overline { text: "QUICK LOOKS"; Layout.fillWidth: true }
-                    Text {
-                        text: "All looks"
-                        color: lk.containsMouse ? theme.text : theme.text2
-                        font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                        MouseArea { id: lk; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 6; Layout.rightMargin: 6; Layout.topMargin: 10; Layout.bottomMargin: 6
-                    spacing: 0
-                    Repeater {
-                        model: Math.min(5, app.quickLooks.length)
-                        Item {
-                            readonly property var look: app.quickLooks[index]
-                            Layout.fillWidth: true
-                            implicitHeight: 84
-                            EffectFrame {
-                                id: qf
+                    ListView {
+                        id: strip
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        orientation: ListView.Horizontal
+                        clip: true
+                        interactive: false
+                        model: page.shown
+                        cacheBuffer: 400
+
+                        /* As many whole orbs as fit, spread evenly; paging moves by a
+                           whole page so an orb is never cut in half */
+                        readonly property int cell: 86
+                        readonly property int perPage: Math.max(1, Math.floor((width + 12) / (cell + 12)))
+                        spacing: (count > perPage && perPage > 1) ? (width - perPage * cell) / (perPage - 1) : 16
+                        readonly property real pageWidth: perPage * (cell + spacing)
+
+                        function slide(dir) {
+                            var last = Math.max(0, contentWidth - width)
+                            var target = Math.round((contentX + dir * pageWidth) / (cell + spacing)) * (cell + spacing)
+                            slideAnim.to = Math.max(0, Math.min(last, target))
+                            slideAnim.restart()
+                        }
+                        NumberAnimation { id: slideAnim; target: strip; property: "contentX"; duration: 420; easing.type: Easing.OutCubic }
+
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: (e) => { var d = (e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x); if(!slideAnim.running) strip.slide(d > 0 ? -1 : 1) }
+                        }
+
+                        delegate: Item {
+                            id: orb
+                            width: strip.cell; height: 122
+                            readonly property bool active: app.effect === modelData.id
+                            readonly property bool hot: om.containsMouse
+                            onHotChanged: if(hot) page.hovered = modelData.id; else if(page.hovered === modelData.id) page.hovered = -1
+                            Component.onDestruction: if(page.hovered === modelData.id) page.hovered = -1
+
+                            Rectangle {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 y: 2
-                                width: 52; height: 52; radius: 26
-                                effect: look.effect; color: look.color; brightness: look.brightness; speed: look.speed
-                                animate: ql.containsMouse
-                                glow: ql.containsMouse
-                                scale: ql.containsMouse ? 1.08 : 1
-                                Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                width: 80; height: 80; radius: 40
+                                color: "transparent"
+                                border.color: orb.active ? Qt.rgba(1, 1, 1, 0.85) : (orb.hot ? theme.lineHi : "transparent")
+                                border.width: 1.5
+                                Behavior on border.color { ColorAnimation { duration: 160 } }
+                            }
+                            EffectFrame {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 5
+                                width: 74; height: 74; radius: 37
+                                effect: modelData.id
+                                color: app.usesColor ? app.color : theme.accent
+                                brightness: 100; speed: 50
+                                glow: true
+                                animate: orb.active || orb.hot
+                                scale: orb.hot ? 1.05 : 1
+                                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                             }
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.top: qf.bottom; anchors.topMargin: 8
-                                width: parent.width - 4
+                                y: 92
+                                width: parent.width
                                 horizontalAlignment: Text.AlignHCenter
+                                text: modelData.name
                                 elide: Text.ElideRight
-                                text: look.name
-                                color: ql.containsMouse ? theme.text : theme.text2
-                                font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                                color: orb.active || orb.hot ? theme.text : theme.text2
+                                font.family: theme.body; font.pixelSize: 12; font.weight: orb.active ? Font.DemiBold : Font.Medium
                             }
-                            MouseArea { id: ql; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyQuickLook(index) }
+                            MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
                         }
                     }
                 }
+            }
 
-                Text {
-                    visible: app.deviceCount === 0 && !root.scanShown
-                    Layout.margins: 12
-                    text: root.scanShown ? "Looking for your RGB hardware…" : "No devices found yet. Close other RGB apps, then press Rescan on Devices."
-                    wrapMode: Text.WordWrap
-                    Layout.fillWidth: true
-                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            /*-------------------------------------------*\
+            | Quick looks                                 |
+            \*-------------------------------------------*/
+            Card {
+                id: lookCard
+                Layout.preferredWidth: page.side
+                Layout.fillHeight: true
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 16; anchors.bottomMargin: 10
+                    spacing: 10
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Overline { text: "QUICK LOOKS"; Layout.fillWidth: true }
+                        Text {
+                            text: "All looks"
+                            color: al.containsMouse ? theme.text : theme.text2
+                            font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                            MouseArea { id: al; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
+                        }
+                    }
+
+                    RowLayout {
+                        id: lookRow
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 0
+                        readonly property int fit: Math.max(2, Math.min(5, Math.floor(width / 72)))
+                        Repeater {
+                            model: Math.min(lookRow.fit - 1, app.quickLooks.length)
+                            Item {
+                                readonly property var look: app.quickLooks[index]
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                EffectFrame {
+                                    id: qf
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    y: 10
+                                    width: 58; height: 58; radius: 29
+                                    effect: look.effect; color: look.color; brightness: look.brightness; speed: look.speed
+                                    animate: ql.containsMouse
+                                    glow: true
+                                    scale: ql.containsMouse ? 1.07 : 1
+                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                }
+                                Text {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.top: qf.bottom; anchors.topMargin: 14
+                                    width: parent.width - 4
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    text: look.name
+                                    color: ql.containsMouse ? theme.text : theme.text2
+                                    font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                                }
+                                MouseArea { id: ql; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyQuickLook(index) }
+                            }
+                        }
+                        /* Save what's playing as a look */
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Rectangle {
+                                id: saveOrb
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: 10
+                                width: 58; height: 58; radius: 29
+                                color: sv.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
+                                border.color: sv.containsMouse ? theme.lineHi : theme.line
+                                Icon { anchors.centerIn: parent; path: icons.save; size: 20; color: theme.text2 }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.top: saveOrb.bottom; anchors.topMargin: 14
+                                text: "Save"
+                                color: sv.containsMouse ? theme.text : theme.text2
+                                font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                            }
+                            MouseArea { id: sv; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
+                        }
+                    }
                 }
             }
         }
