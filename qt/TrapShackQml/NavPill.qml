@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 
 /* One tab in the navigation capsule. The current page is a bright pill */
 Rectangle {
@@ -8,6 +9,8 @@ Rectangle {
     property string icon
     property string page
     property string badge: ""
+    /* In a narrow window only the current page keeps its name */
+    property bool compact: false
     readonly property bool active: root.page === page || root.page.indexOf(page + "-") === 0
 
     implicitHeight: 38
@@ -22,6 +25,7 @@ Rectangle {
         spacing: 8
         Icon { path: pill.icon; size: 16; stroke: pill.active ? 2 : 1.8; color: pill.active ? "#0B0B0F" : (m.containsMouse ? theme.text : theme.text2) }
         Text {
+            visible: !pill.compact || pill.active
             text: pill.label
             color: pill.active ? "#0B0B0F" : (m.containsMouse ? theme.text : theme.text2)
             font.family: theme.body; font.pixelSize: 13; font.weight: pill.active ? Font.DemiBold : Font.Medium
@@ -44,4 +48,7 @@ Rectangle {
     }
 
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(pill.page) }
+    ToolTip.visible: pill.compact && !pill.active && m.containsMouse
+    ToolTip.text: pill.label
+    ToolTip.delay: 300
 }

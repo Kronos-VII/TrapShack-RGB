@@ -1391,6 +1391,12 @@ void TrapShackWindow::SetupCustomFrame()
 
     DwmExtendFrameIntoClientArea(hwnd, &shadow);
     DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+
+    /*-----------------------------------------------------*    | The interface is already loaded and read "no custom   |
+    | frame": tell it, or the title bar would have no       |
+    | minimise, maximise or close buttons at all            |
+    \*-----------------------------------------------------*/
+    emit FrameStateChanged();
 #endif
 }
 

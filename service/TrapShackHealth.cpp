@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cwctype>
 #include <mutex>
 #include <sstream>
 #include <vector>
@@ -302,10 +303,21 @@ int DisableConflicts(const std::string& service_names_csv)
     std::string        name;
     int                failures = 0;
 
+    std::vector<std::wstring> programs;
+
     while(std::getline(stream, name, ','))
     {
         if(name.empty())
         {
+            continue;
+        }
+
+        /* "proc:<file>.exe": a program to close, done after the services */
+        if(name.rfind("proc:", 0) == 0)
+        {
+            std::wstring exe = Widen(name.substr(5));
+            std::transform(exe.begin(), exe.end(), exe.begin(), ::towlower);
+            programs.push_back(exe);
             continue;
         }
 
@@ -365,6 +377,39 @@ int DisableConflicts(const std::string& service_names_csv)
         RegCloseKey(restore);
     }
     CloseServiceHandle(scm);
+
+    /*-----------------------------------------------------*\
+    | Close the programs (tray apps and the like). Never    |
+    | anything of ours                                      |
+    \*-----------------------------------------------------*/
+    if(!programs.empty())
+    {
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if(snapshot != INVALID_HANDLE_VALUE)
+        {
+            PROCESSENTRY32W entry;
+            entry.dwSize = sizeof(entry);
+            for(BOOL ok = Process32FirstW(snapshot, &entry); ok; ok = Process32NextW(snapshot, &entry))
+            {
+                std::wstring exe(entry.szExeFile);
+                std::transform(exe.begin(), exe.end(), exe.begin(), ::towlower);
+                if(exe.find(L"trapshack") != std::wstring::npos) continue;
+                if(std::find(programs.begin(), programs.end(), exe) == programs.end()) continue;
+
+                HANDLE process = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, entry.th32ProcessID);
+                if(process == NULL || !TerminateProcess(process, 0))
+                {
+                    failures++;
+                }
+                if(process != NULL)
+                {
+                    WaitForSingleObject(process, 3000);
+                    CloseHandle(process);
+                }
+            }
+            CloseHandle(snapshot);
+        }
+    }
 
     return(failures == 0 ? 0 : 1);
 }

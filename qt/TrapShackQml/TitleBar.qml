@@ -22,14 +22,21 @@ Item {
     onWidthChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
 
+    /* Narrow windows: the tabs show icons only (the current one keeps its
+       name), then the name next to the logo goes */
+    readonly property bool compact: bar.width < 1200
+    readonly property bool tight: bar.width < 960
+
     RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: 22
-        spacing: 10
+        anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+        anchors.right: windowButtons.visible ? windowButtons.left : parent.right
+        anchors.rightMargin: windowButtons.visible ? 4 : 12
+        anchors.leftMargin: bar.tight ? 14 : 22
+        spacing: bar.tight ? 6 : 10
 
         LogoMark { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
-        Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
-        Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
+        Text { visible: !bar.tight; text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
+        Text { visible: !bar.tight; text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
 
         Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
 
@@ -47,12 +54,12 @@ Item {
                 id: navRow
                 anchors.centerIn: parent
                 spacing: 2
-                NavPill { label: "Home";    icon: icons.home;    page: "home" }
-                NavPill { label: "Effects"; icon: icons.effects; page: "effects" }
-                NavPill { label: "Colour";  icon: icons.colour;  page: "colour" }
-                NavPill { label: "Looks";   icon: icons.looks;   page: "looks" }
-                NavPill { label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { label: "Fans";    icon: icons.fan;     page: "fans" }
+                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home" }
+                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects" }
+                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour" }
+                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks" }
+                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans" }
             }
         }
 
@@ -145,16 +152,16 @@ Item {
             ToolTip.delay: 400
         }
 
-        Item { width: app.customFrame ? 4 : 12 }
+    }
 
-        /* Window buttons */
-        RowLayout {
-            visible: app.customFrame
-            spacing: 0
-            Layout.alignment: Qt.AlignTop
-            WindowButton { id: minBtn; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
-            WindowButton { id: maxBtn; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }
-            WindowButton { id: closeBtn; tip: "Close"; icon: icons.close; danger: true; onClicked: app.closeWindow() }
-        }
+    /* Window buttons: pinned to the corner, so they can never be pushed off */
+    RowLayout {
+        id: windowButtons
+        visible: app.customFrame
+        anchors.right: parent.right; anchors.top: parent.top
+        spacing: 0
+        WindowButton { id: minBtn; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
+        WindowButton { id: maxBtn; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }
+        WindowButton { id: closeBtn; tip: "Close"; icon: icons.close; danger: true; onClicked: app.closeWindow() }
     }
 }

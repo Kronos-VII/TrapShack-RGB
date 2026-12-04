@@ -24,6 +24,7 @@ namespace TrapShackConflicts
         QString     affects;        /* what it can fight over           */
         QString     advice;         /* what to do about it              */
         QStringList services;       /* running Windows services found   */
+        QStringList processes;      /* running programs found (exe)     */
         bool        relevant;       /* its brand's devices are in this PC (or it touches everything) */
         bool        ignored;
     };

@@ -26,7 +26,7 @@ export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_BACKEND=software
 export TRAPSHACK_SMOKE_TEST="$(cd "$OUT" && pwd)"
 
-timeout 300 "$APP" --config "$CFG" --noautoconnect > "$OUT/app-log.txt" 2>&1
+timeout 450 "$APP" --config "$CFG" --noautoconnect > "$OUT/app-log.txt" 2>&1
 code=$?
 rm -rf "$CFG"
 

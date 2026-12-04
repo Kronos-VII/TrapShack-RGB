@@ -164,6 +164,9 @@ namespace
     | in_use is set when the device exists but another app  |
     | (normally L-Connect 3) holds it.                      |
     \*-----------------------------------------------------*/
+    /* Set when a receiver is plugged in but Windows has no USB driver for it */
+    bool no_driver = false;
+
     libusb_device_handle* OpenFirst(libusb_context* ctx, const uint16_t ids[2][2], bool& interrupt, bool& in_use, std::string& path)
     {
         libusb_device**         list   = nullptr;
@@ -195,9 +198,14 @@ namespace
             int ret = libusb_open(list[i], &candidate);
             if(ret != LIBUSB_SUCCESS)
             {
-                if(ret == LIBUSB_ERROR_ACCESS || ret == LIBUSB_ERROR_BUSY || ret == LIBUSB_ERROR_NOT_SUPPORTED)
+                LOG_WARNING("[Lian Li Wireless] Could not open %04X:%04X: %s", desc.idVendor, desc.idProduct, libusb_error_name(ret));
+                if(ret == LIBUSB_ERROR_ACCESS || ret == LIBUSB_ERROR_BUSY)
                 {
                     in_use = true;
+                }
+                else if(ret == LIBUSB_ERROR_NOT_SUPPORTED || ret == LIBUSB_ERROR_NOT_FOUND)
+                {
+                    no_driver = true;
                 }
                 continue;
             }
@@ -207,6 +215,7 @@ namespace
             ret = libusb_claim_interface(candidate, 0);
             if(ret != LIBUSB_SUCCESS)
             {
+                LOG_WARNING("[Lian Li Wireless] Could not claim %04X:%04X: %s", desc.idVendor, desc.idProduct, libusb_error_name(ret));
                 in_use = true;
                 libusb_close(candidate);
                 continue;
@@ -242,6 +251,7 @@ bool Dongle::Open()
     bool        rx_in_use = false;
     std::string rx_path;
 
+    no_driver = false;
     tx = OpenFirst(context, TX_IDS, tx_interrupt, tx_in_use, tx_path);
     rx = OpenFirst(context, RX_IDS, rx_interrupt, rx_in_use, rx_path);
 
@@ -252,6 +262,12 @@ bool Dongle::Open()
             SetStatusMessage("Your Lian Li wireless receiver is being used by L-Connect 3. "
                              "Quit L-Connect 3 (including its tray icon) and your wireless fans and Strimers will appear here by themselves.");
             LOG_WARNING("[Lian Li Wireless] Dongle is in use by another application");
+        }
+        else if(no_driver)
+        {
+            SetStatusMessage("Windows hasn't set up a driver for your Lian Li wireless receiver yet. Install L-Connect 3 once "
+                             "(it sets the driver up), then quit it: TrapShack RGB uses the receiver from then on.");
+            LOG_WARNING("[Lian Li Wireless] Dongle has no usable USB driver");
         }
         else if(tx != nullptr || rx != nullptr)
         {

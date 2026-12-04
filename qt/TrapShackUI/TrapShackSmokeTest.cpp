@@ -6,6 +6,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSmokeTest.h"
+#include <QQuickItem>
+#include <QQuickWidget>
 #include "TrapShackBridge.h"
 #include "TrapShackTheme.h"
 #include "TrapShackUpdateDialog.h"
@@ -72,9 +74,9 @@ void TrapShackSmokeTest::Start(TrapShackWindow* window)
     /*-----------------------------------------------------*\
     | Hard limit: a hang is a failure too                   |
     \*-----------------------------------------------------*/
-    QTimer::singleShot(285000, qApp, [test]()
+    QTimer::singleShot(420000, qApp, [test]()
     {
-        test->report.append("FAIL timed out after 240 s");
+        test->report.append("FAIL timed out after 420 s");
         test->Finish(2);
     });
 
@@ -193,6 +195,53 @@ void TrapShackSmokeTest::Run()
         window->resize(full);
         Settle(400);
         Shot(window, "page-home-later");
+    }
+
+    /*-----------------------------------------------------*\
+    | Small windows (laptops, 125-150% display scaling):    |
+    | every page and the setup guide with apps to flag, so  |
+    | anything cut off shows up                             |
+    \*-----------------------------------------------------*/
+    {
+        QSize full = window->size();
+        qputenv("TRAPSHACK_FAKE_CONFLICTS", "1");
+        window->Bridge()->refreshConflicts();
+
+        const QSize sizes[] = { QSize(900, 620), QSize(1280, 700) };
+        for(const QSize& size : sizes)
+        {
+            window->resize(size);
+            Settle(600);
+            QString tag = QString("small-%1x%2").arg(size.width()).arg(size.height());
+            for(const auto& p : pages)
+            {
+                window->NavigateTo(p.page);
+                Shot(window, QString("%1-%2").arg(tag, p.name));
+            }
+
+            window->ShowSetup();
+            Settle(500);
+            if(window->QuickView() != nullptr && window->QuickView()->rootObject() != nullptr)
+            {
+                QObject* welcome = window->QuickView()->rootObject()->findChild<QObject*>("welcome");
+                if(welcome != nullptr)
+                {
+                    welcome->setProperty("step", 4);
+                    Settle(500);
+                    Shot(window, tag + "-welcome-notes");
+                    welcome->setProperty("step", 1);
+                    Settle(400);
+                    Shot(window, tag + "-welcome-look");
+                }
+            }
+            emit window->Bridge()->welcomeDismissRequested();
+            Settle(400);
+        }
+
+        qunsetenv("TRAPSHACK_FAKE_CONFLICTS");
+        window->Bridge()->refreshConflicts();
+        window->resize(full);
+        Settle(500);
     }
 
     /*-----------------------------------------------------*\

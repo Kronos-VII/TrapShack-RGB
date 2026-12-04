@@ -35,8 +35,8 @@ Item {
     Rectangle {
         id: panel
         anchors.centerIn: parent
-        width: Math.min(parent.width - 80, 760)
-        height: Math.min(parent.height - 60, 560)
+        width: Math.min(parent.width - (parent.width < 900 ? 32 : 80), 760)
+        height: Math.min(parent.height - (parent.height < 700 ? 24 : 60), 560)
         radius: 30
         color: "#111116"
         border.color: theme.lineHi
@@ -58,7 +58,7 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: 36
+            anchors.margins: panel.height < 520 || panel.width < 600 ? 22 : 36
             spacing: 0
 
             /* Progress */
@@ -96,7 +96,7 @@ Item {
                        "How should your fans run?",
                        "Keep your lighting after restarts",
                        "A couple of things to check"][welcome.step]
-                color: theme.text; font.family: theme.display; font.pixelSize: 30; font.weight: Font.Bold
+                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < 520 ? 24 : 30; font.weight: Font.Bold
             }
             Text {
                 Layout.topMargin: 8
@@ -111,11 +111,26 @@ Item {
                 color: theme.text2; font.family: theme.body; font.pixelSize: 14
             }
 
-            /* Step content */
-            Item {
+            /* Step content: scrolls when it doesn't fit (small windows, several
+               apps to flag), so nothing is ever cut off */
+            Flickable {
+                id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: 22
+                Layout.topMargin: panel.height < 520 ? 14 : 22
+                clip: true
+                contentWidth: width - (contentHeight > height ? 14 : 0)
+                contentHeight: {
+                    var h = 0
+                    for(var i = 0; i < contentItem.children.length; i++) {
+                        var c = contentItem.children[i]
+                        if(c.visible) h = Math.max(h, c.y + c.height)
+                    }
+                    return h + 4
+                }
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar { policy: stepArea.contentHeight > stepArea.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                Connections { target: welcome; function onStepChanged() { stepArea.contentY = 0 } }
 
                 /* 0: devices */
                 Flow {
@@ -294,9 +309,13 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 2
                                     Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                                 }
-                                Btn { text: "Ignore"; variant: "ghost"; onClicked: app.ignoreConflict(modelData.id, true) }
+                                ColumnLayout {
+                                    spacing: 6
+                                    Btn { visible: modelData.canStop === true; text: "Close it"; implicitHeight: 34; onClicked: app.turnOffConflict(modelData.id) }
+                                    Btn { text: "Ignore"; variant: "ghost"; implicitHeight: 34; Layout.fillWidth: true; onClicked: app.ignoreConflict(modelData.id, true) }
+                                }
                             }
                         }
                     }

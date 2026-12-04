@@ -118,7 +118,7 @@ jobs:
           Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
           $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
           $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--config", "`"$cfg`"", "--noautoconnect") -PassThru
-          if (-not $p.WaitForExit(300000)) { $p.Kill() }
+          if (-not $p.WaitForExit(450000)) { $p.Kill() }
           if (-not (Test-Path (Join-Path $out "report.txt"))) {
             throw ("The packaged app didn't start (exit code 0x{0:X}). Something it needs isn't being shipped." -f $p.ExitCode)
           }

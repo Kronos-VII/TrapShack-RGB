@@ -73,8 +73,8 @@ namespace
           "Quit Polychrome RGB." },
 
         { "lconnect", "Lian Li L-Connect 3",
-          "l-connect",
-          "",
+          "l-connect|lconnect|lianli",
+          "l-connect|lconnect|lian li",
           "",
           "Lian Li wireless fans, UNI HUBs and Strimers: it locks their receiver.",
           "Quit L-Connect 3 including its tray icon. Your Lian Li devices then show up here within a few seconds." },
@@ -266,6 +266,28 @@ std::vector<App> Running(const QStringList& vendors)
 {
     std::vector<App> found;
 
+    /*-----------------------------------------------------*\
+    | Screenshot runs: a few made-up ones, so the screens   |
+    | that list them can be checked for anything cut off    |
+    \*-----------------------------------------------------*/
+    if(qEnvironmentVariableIsSet("TRAPSHACK_FAKE_CONFLICTS"))
+    {
+        for(const Known& known : KNOWN)
+        {
+            QString id(known.id);
+            if(id == "lconnect" || id == "icue" || id == "armoury" || id == "signalrgb")
+            {
+                App app;
+                app.id = known.id; app.name = known.name; app.affects = known.affects; app.advice = known.advice;
+                app.processes << QString(id + ".exe");
+                app.relevant = true;
+                app.ignored  = false;
+                found.push_back(app);
+            }
+        }
+        return(found);
+    }
+
 #ifdef _WIN32
     QStringList processes     = RunningProcesses();
     QStringList service_names;
@@ -281,13 +303,12 @@ std::vector<App> Running(const QStringList& vendors)
         {
             for(const QString& process : processes)
             {
-                if(process.startsWith(prefix))
+                if(process.startsWith(prefix) && !app.processes.contains(process))
                 {
                     running = true;
-                    break;
+                    app.processes.append(process);
                 }
             }
-            if(running) break;
         }
 
         for(const QString& keyword : Split(known.services))

@@ -7,6 +7,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDevicesPage.h"
+#include "TrapShackBridge.h"
 #include "TrapShackConflicts.h"
 #include "TrapShackNames.h"
 #include <QInputDialog>
@@ -685,7 +686,16 @@ void TrapShackDevicesPage::UpdateNotice()
 
     if(!wireless.value("status", std::string()).empty() && !TrapShackConflicts::IsIgnored("lconnect"))
     {
-        notices.push_back({ QString::fromStdString(wireless.value("status", std::string())), QString(), nullptr });
+        /* The receiver is locked by L-Connect: one click closes it */
+        QString status = QString::fromStdString(wireless.value("status", std::string()));
+        Notice  notice;
+        notice.text = status;
+        if(status.contains("L-Connect") && window->Bridge() != nullptr)
+        {
+            notice.action = "Close L-Connect";
+            notice.run    = [this]() { window->Bridge()->refreshConflicts(); window->Bridge()->turnOffConflict("lconnect"); };
+        }
+        notices.push_back(notice);
     }
 
     pair_button->setVisible(receiver);

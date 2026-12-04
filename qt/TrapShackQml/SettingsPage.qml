@@ -192,7 +192,7 @@ Item {
                                     title: modelData.name + (modelData.ignored ? "  ·  ignored" : (!modelData.relevant ? "  ·  doesn't affect this PC's devices" : ""))
                                     text: modelData.text
                                     divider: index < app.conflicts.length - 1
-                                    Btn { visible: modelData.canStop && page.s.windows === true; text: "Turn off service"; variant: "ghost"; onClicked: { confirmSheet.target = modelData; confirmSheet.open() } }
+                                    Btn { visible: modelData.canStop && page.s.windows === true; text: "Close it"; variant: "ghost"; onClicked: { confirmSheet.target = modelData; confirmSheet.open() } }
                                     Btn { text: modelData.ignored ? "Stop ignoring" : "Ignore"; variant: modelData.ignored ? "ghost" : "secondary"; onClicked: app.ignoreConflict(modelData.id, !modelData.ignored) }
                                 }
                             }
@@ -296,13 +296,13 @@ Item {
     Sheet {
         id: confirmSheet
         property var target: null
-        title: confirmSheet.target ? "Turn off " + confirmSheet.target.name + "?" : ""
-        subtitle: confirmSheet.target ? "This stops its background service (" + confirmSheet.target.services + ") and sets it to start by hand. Anything that needs it stops working too, for example an ASUS cooler's lighting or screen for Armoury Crate. Uninstalling TrapShack RGB puts it back. Windows will ask for permission." : ""
+        title: confirmSheet.target ? "Close " + confirmSheet.target.name + "?" : ""
+        subtitle: confirmSheet.target ? "This closes it" + (confirmSheet.target.services !== "" ? ", stops its background service (" + confirmSheet.target.services + ") and sets that to start by hand" : "") + ". Anything that needs it stops working too, for example an ASUS cooler's screen for Armoury Crate. Uninstalling TrapShack RGB puts the service back. Windows will ask for permission." : ""
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
-            Btn { text: "Turn off"; variant: "danger"; onClicked: { if(confirmSheet.target) app.turnOffConflict(confirmSheet.target.id); confirmSheet.close() } }
+            Btn { text: "Close it"; variant: "danger"; onClicked: { if(confirmSheet.target) app.turnOffConflict(confirmSheet.target.id); confirmSheet.close() } }
         }
     }
 }

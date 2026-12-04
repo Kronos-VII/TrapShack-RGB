@@ -83,6 +83,7 @@ public:
     | haven't moved over yet in this area                   |
     \*-----------------------------------------------------*/
     bool                            ModernUi() const    { return(quick != nullptr); }
+    class QQuickWidget*             QuickView() const   { return(quick); }
     QString                         ModernUiErrors() const { return(modern_errors); }
     QStringList                     InterfaceWarnings() const { return(interface_warnings); }
     class TrapShackBridge*          Bridge() const         { return(bridge); }

@@ -295,5 +295,5 @@ Item {
     Component.onCompleted: updateClassicArea()
 
     /* First start and the setup guide */
-    Welcome { id: welcomeOverlay }
+    Welcome { id: welcomeOverlay; objectName: "welcome" }
 }

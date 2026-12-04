@@ -697,7 +697,8 @@ QVariantList TrapShackBridge::Conflicts() const
         item["ignored"]  = app.ignored;
         item["relevant"] = app.relevant;
         item["services"] = app.services.join(", ");
-        item["canStop"]  = !app.services.isEmpty();
+        item["canStop"]  = !app.services.isEmpty() || !app.processes.isEmpty();
+        item["programs"] = app.processes.join(",");
         list.append(item);
     }
     conflicts_cache = list;
@@ -723,14 +724,21 @@ void TrapShackBridge::turnOffConflict(const QString& id)
         QVariantMap app = value.toMap();
         if(app.value("id").toString() == id)
         {
-            TrapShackDiagnostics::TurnOffServices(app.value("services").toString().split(", ", Qt::SkipEmptyParts), this, [this]()
+            /* Its services (stopped and set to manual) and its programs (closed) */
+            QStringList targets = app.value("services").toString().split(", ", Qt::SkipEmptyParts);
+            for(const QString& program : app.value("programs").toString().split(",", Qt::SkipEmptyParts))
+            {
+                targets.append("proc:" + program);
+            }
+
+            TrapShackDiagnostics::TurnOffServices(targets, this, [this]()
             {
                 conflicts_valid = false;
                 emit conflictsChanged();
                 window->DevicesPage()->RefreshNotices();
                 window->RescanDevices();
             });
-            emit toast("Turning it off. Windows will ask for permission");
+            emit toast("Closing " + app.value("name").toString() + ". Windows will ask for permission");
         }
     }
 }
