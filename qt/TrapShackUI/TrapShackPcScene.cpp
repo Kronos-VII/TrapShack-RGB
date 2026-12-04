@@ -155,9 +155,11 @@ QVector<TrapShackPcSceneItem::Part> TrapShackPcSceneItem::Layout(QRectF* case_ou
         QRectF area(box.right() + gap, box.y(), dw, box.height());
         *desk_out = area;
 
-        qreal kw = qMin(area.width(), area.height() * 1.6);
-        qreal kh = kw * 0.34;
-        QRectF kb(area.x() + (area.width() - kw) / 2.0, area.bottom() - kh - area.height() * 0.06, kw * 0.80, kh);
+        /* Keyboard plus mouse span the desk: kw * (0.80 + 0.07) + mouse */
+        qreal kw = qMin(area.width() / 1.07, area.height() * 1.5);
+        qreal kh = kw * 0.27;
+        qreal span = kw * 0.87 + kh * 0.62;
+        QRectF kb(area.x() + (area.width() - span) / 2.0, area.bottom() - kh - area.height() * 0.06, kw * 0.80, kh);
 
         if(headset)
         {
