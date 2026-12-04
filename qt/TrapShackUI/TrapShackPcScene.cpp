@@ -175,6 +175,22 @@ namespace
             Fill(p, frame, QColor(0x15, 0x15, 0x1C));
             Outline(p, frame, QColor(255, 255, 255, 22), std::max(1.0, S * 0.0012));
 
+            /* The blades themselves, pale plastic, so the fan still reads when the light dips */
+            {
+                QPainterPath blades;
+                QPolygonF o, in;
+                for(int i = 0; i < 40; i++) o  << P(OnPlane(c, u, v, i / 40.0 * TAU, R * 0.93));
+                for(int i = 0; i < 40; i++) in << P(OnPlane(c, u, v, i / 40.0 * TAU, R * 0.30));
+                blades.addPolygon(o);
+                blades.closeSubpath();
+                blades.addPolygon(in);
+                blades.closeSubpath();
+                blades.setFillRule(Qt::OddEvenFill);
+                p->setPen(Qt::NoPen);
+                p->setBrush(QColor(44, 44, 54, 200));
+                p->drawPath(blades);
+            }
+
             /* Blades lit from the ring */
             QColor ring_colors[seg];
             for(int i = 0; i < seg; i++)
@@ -188,10 +204,11 @@ namespace
                 const QColor& col = ring_colors[i];
                 QPolygonF outer = { P(OnPlane(c, u, v, a0, R * 0.93)), P(OnPlane(c, u, v, a1, R * 0.93)), P(OnPlane(c, u, v, a1, R * 0.30)), P(OnPlane(c, u, v, a0, R * 0.30)) };
                 QPolygonF inner = { P(OnPlane(c, u, v, a0, R * 0.62)), P(OnPlane(c, u, v, a1, R * 0.62)), P(OnPlane(c, u, v, a1, R * 0.30)), P(OnPlane(c, u, v, a0, R * 0.30)) };
-                Fill(p, outer, lit ? Lift(col, 0.42, 0.58) : QColor(40, 40, 48, 140));
+                const double vv = std::max({ col.redF(), col.greenF(), col.blueF() });
+                if(lit) Fill(p, outer, Lift(col, 0.42, 0.58 * std::min(1.0, vv * 1.6)));
                 if(lit)
                 {
-                    Fill(p, inner, Lift(col, 0.62, 0.34));
+                    Fill(p, inner, Lift(col, 0.62, 0.34 * std::min(1.0, vv * 1.6)));
                     Fill(e, outer, A(col, 0.42));
                 }
             }
@@ -217,7 +234,8 @@ namespace
                 double a0 = (double)i / seg * TAU, a1 = (i + 1.12) / seg * TAU;
                 const QColor& col = ring_colors[(i + seg / 2) % seg];
                 QPolygonF band = { P(OnPlane(c, u, v, a0, R * 0.36)), P(OnPlane(c, u, v, a1, R * 0.36)), P(OnPlane(c, u, v, a1, R * 0.27)), P(OnPlane(c, u, v, a0, R * 0.27)) };
-                Fill(p, band, lit ? Lift(col, 0.55) : QColor(50, 50, 58));
+                Fill(p, band, QColor(60, 60, 70));
+                if(lit) Fill(p, band, Lift(col, 0.55, std::min(1.0, std::max({ col.redF(), col.greenF(), col.blueF() }) * 1.6)));
                 if(lit) Fill(e, band, Lift(col, 0.3));
             }
 
@@ -232,7 +250,8 @@ namespace
                 const V3& a = frame3[(q * 2 + 1) % 8];
                 const V3& b = frame3[(q * 2 + 2) % 8];
                 QColor col = ring_colors[(q * seg / 4 + seg / 8) % seg];
-                Line(p, a, b, lit ? Lift(col, 0.4, 0.95) : QColor(60, 60, 70), std::max(1.0, S * 0.0035));
+                Line(p, a, b, QColor(60, 60, 70), std::max(1.0, S * 0.0035));
+                if(lit) Line(p, a, b, Lift(col, 0.4, 0.95 * std::min(1.0, std::max({ col.redF(), col.greenF(), col.blueF() }) * 1.6)), std::max(1.0, S * 0.0035));
                 if(lit) Line(e, a, b, col, S * 0.006);
             }
         }
@@ -245,7 +264,8 @@ namespace
                 V3     p0  = a + (b - a) * ((double)i / n);
                 V3     p1  = a + (b - a) * ((double)(i + 1) / n);
                 QColor col = Light((double)i / n, dev, dev * 64 + i);
-                Line(p, p0, p1, lit ? Lift(col, 0.45) : QColor(40, 40, 48), width, Qt::FlatCap);
+                Line(p, p0, p1, QColor(48, 48, 58), width, Qt::FlatCap);
+                if(lit) Line(p, p0, p1, Lift(col, 0.45, std::min(1.0, std::max({ col.redF(), col.greenF(), col.blueF() }) * 1.6)), width, Qt::FlatCap);
                 if(lit && glow_width > 0) Line(e, p0, p1, col, glow_width, Qt::FlatCap);
             }
         }
