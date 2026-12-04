@@ -79,6 +79,16 @@ public:
     | Settings > Other RGB apps                             |
     \*-----------------------------------------------------*/
     void                            ShowConflicts();
+
+    /*-----------------------------------------------------*\
+    | The new (Qt Quick) interface hosts the pages that     |
+    | haven't moved over yet in this area                   |
+    \*-----------------------------------------------------*/
+    bool                            ModernUi() const    { return(quick != nullptr); }
+    void                            ShowClassicPage(const QString& page);   /* "" hides it */
+    void                            SetClassicArea(const QRectF& area);
+    void                            HealthRun(bool second);
+    void                            HealthDismiss();
     void                            InstallUpdate();
     void                            ShowUpdate(bool start_now = false);
 
@@ -251,6 +261,10 @@ private:
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
     TrapShackHomePage*              home_page           = nullptr;
     class TrapShackAmbient*         ambient             = nullptr;
+    class QQuickWidget*             quick               = nullptr;
+    class TrapShackBridge*          bridge              = nullptr;
+    QWidget*                        classic_shell       = nullptr;
+    bool                            BuildModernUi(QWidget* host);
 
     /* Now playing bar */
     QWidget*                        BuildNowPlaying();

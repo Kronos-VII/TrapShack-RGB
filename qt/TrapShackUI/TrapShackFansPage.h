@@ -54,6 +54,23 @@ public:
     void                        PollOnce()          { onPoll(); }
 
     /*-----------------------------------------------------*\
+    | For the new interface: the last status, why fans      |
+    | aren't available (empty when they are), and commands  |
+    \*-----------------------------------------------------*/
+    QJsonObject                 LastStatus() const  { return(last_status); }
+    QString                     UnavailableTitle() const { return(app_unavailable_title); }
+    QString                     UnavailableText() const  { return(app_unavailable_text); }
+    void                        SetPresetFromApp(const QString& key) { SendPreset(key); PollOnce(); }
+    void                        SendFanFromApp(const QString& id, const QJsonObject& changes) { SendFan(id, changes); PollOnce(); }
+    void                        SendCommand(const QJsonObject& command);
+    void                        IdentifyFromApp(const QString& id) { Identify(id); }
+
+signals:
+    void                        StatusChanged();
+
+public:
+
+    /*-----------------------------------------------------*\
     | Preset curves (temperature C, fan %), shared with the |
     | rows so a custom curve starts from the preset         |
     \*-----------------------------------------------------*/
@@ -108,6 +125,9 @@ private:
     QLabel*                     gpu_value           = nullptr;
     QWidget*                    cpu_gauge           = nullptr;
     QString                     home_preset;
+    QJsonObject                 last_status;
+    QString                     app_unavailable_title;
+    QString                     app_unavailable_text;
     bool                        home_enabled        = false;
     double                      home_cpu            = -1.0;
     double                      home_gpu            = -1.0;

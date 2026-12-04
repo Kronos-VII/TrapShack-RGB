@@ -268,6 +268,14 @@ void TrapShackLightingPage::SetBrightness(int value)
     }
 }
 
+void TrapShackLightingPage::SetSpeed(int value)
+{
+    if(speed_slider != nullptr && speed_slider->value() != value)
+    {
+        speed_slider->setValue(value);
+    }
+}
+
 /*---------------------------------------------------------*\
 | Cards                                                     |
 \*---------------------------------------------------------*/

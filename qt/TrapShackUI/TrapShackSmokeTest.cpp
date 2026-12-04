@@ -116,6 +116,7 @@ void TrapShackSmokeTest::Run()
     std::vector<RGBController*> devices = window->Controllers();
     Step("detection finished", !window->IsDetecting());
     Step("devices found", !devices.empty(), QString("%1 devices").arg(devices.size()));
+    Step("new interface loaded", window->ModernUi());
 
     /*-----------------------------------------------------*\
     | Every page                                            |
@@ -166,6 +167,7 @@ void TrapShackSmokeTest::Run()
     | A device's own page                                   |
     \*-----------------------------------------------------*/
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+    window->ShowClassicPage("devices");
     bool opened = window->DevicesPage()->OpenDeviceAt(0);
     Step("open a device page", opened);
     if(opened)
@@ -173,6 +175,7 @@ void TrapShackSmokeTest::Run()
         Shot(window, "page-device-detail");
         window->DevicesPage()->ShowList();
     }
+    window->ShowClassicPage(QString());
 
     /*-----------------------------------------------------*\
     | Every effect, then colours                            |

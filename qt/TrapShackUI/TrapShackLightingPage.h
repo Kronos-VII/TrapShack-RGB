@@ -113,6 +113,7 @@ public:
     bool                        IsOn() const;
     void                        SetBrightness(int value);
     void                        Power()                 { TogglePower(); }
+    void                        SetSpeed(int value);
 
 signals:
     void                        LookChanged();

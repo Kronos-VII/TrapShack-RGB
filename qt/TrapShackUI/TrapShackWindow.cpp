@@ -7,6 +7,13 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWindow.h"
+#include <QQmlError>
+#include <QQmlContext>
+#include <QQuickWidget>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
+#include "TrapShackQuickItems.h"
+#include "TrapShackBridge.h"
 #include <QSlider>
 #include "TrapShackGlowPreview.h"
 #include "TrapShackHomePage.h"
@@ -407,9 +414,18 @@ void TrapShackWindow::BuildInterface()
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    layout->addWidget(BuildSidebar());
+    /*-----------------------------------------------------*\
+    | The classic shell: sidebar, pages, banner, bar        |
+    \*-----------------------------------------------------*/
+    QWidget*     shell        = new QWidget(central);
+    QHBoxLayout* shell_layout = new QHBoxLayout(shell);
+    shell_layout->setContentsMargins(0, 0, 0, 0);
+    shell_layout->setSpacing(0);
+    classic_shell = shell;
 
-    page_stack      = new QStackedWidget(central);
+    shell_layout->addWidget(BuildSidebar());
+
+    page_stack      = new QStackedWidget(shell);
     page_stack->setObjectName("PageStack");
 
     lighting_page   = new TrapShackLightingPage(this);
@@ -428,10 +444,7 @@ void TrapShackWindow::BuildInterface()
     page_stack->addWidget(settings_page);
     page_stack->addWidget(home_page);
 
-    /*-----------------------------------------------------*\
-    | Health banner above the pages                         |
-    \*-----------------------------------------------------*/
-    QWidget*     column        = new QWidget(central);
+    QWidget*     column        = new QWidget(shell);
     QVBoxLayout* column_layout = new QVBoxLayout(column);
 
     column->setObjectName("PageColumn");
@@ -441,9 +454,121 @@ void TrapShackWindow::BuildInterface()
     column_layout->addWidget(page_stack, 1);
     column_layout->addWidget(BuildNowPlaying());
 
-    layout->addWidget(column, 1);
+    shell_layout->addWidget(column, 1);
+    layout->addWidget(shell, 1);
 
     setCentralWidget(central);
+
+    /*-----------------------------------------------------*\
+    | The new interface on top; if it can't load for any    |
+    | reason the classic one simply stays                   |
+    \*-----------------------------------------------------*/
+    bool classic = TrapShackTheme::Settings()->value("ui/classic", false).toBool()
+                || qEnvironmentVariableIsSet("TRAPSHACK_CLASSIC_UI");
+
+    if(!classic && BuildModernUi(central))
+    {
+        shell->hide();
+        layout->addWidget(quick, 1);
+
+        /* Classic pages show inside the new shell's content area */
+        page_stack->setParent(central);
+        page_stack->hide();
+    }
+}
+
+bool TrapShackWindow::BuildModernUi(QWidget* host)
+{
+    /*-----------------------------------------------------*\
+    | "Draw the app with the graphics card" off: Qt Quick's |
+    | CPU renderer. Must be chosen before the first view    |
+    \*-----------------------------------------------------*/
+    if(TrapShackTheme::Settings()->value("ui/software", false).toBool())
+    {
+        QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+    }
+
+    TrapShackQuick::Register();
+
+    bridge = new TrapShackBridge(this);
+
+    QQuickWidget* view = new QQuickWidget(host);
+    view->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    view->setClearColor(QColor(0x05, 0x05, 0x07));
+    view->rootContext()->setContextProperty("app", bridge);
+    view->setSource(QUrl("qrc:/qml/Main.qml"));
+
+    if(view->status() != QQuickWidget::Ready)
+    {
+        for(const QQmlError& error : view->errors())
+        {
+            LOG_ERROR("[TrapShack] New interface failed to load: %s", error.toString().toStdString().c_str());
+        }
+
+        delete view;
+        delete bridge;
+        bridge = nullptr;
+        return(false);
+    }
+
+    quick = view;
+
+    connect(this, &TrapShackWindow::DetectionStateChanged, bridge, [this](bool running, int, QString) { bridge->SetScanning(running); });
+    return(true);
+}
+
+void TrapShackWindow::ShowClassicPage(const QString& page)
+{
+    if(quick == nullptr)
+    {
+        return;
+    }
+
+    static const QMap<QString, int> pages =
+    {
+        { "colour", PAGE_LIGHTING }, { "looks", PAGE_PROFILES }, { "settings", PAGE_SETTINGS },
+        { "devices", PAGE_DEVICES }, { "fans-classic", PAGE_FANS }, { "effects-classic", PAGE_EFFECTS }
+    };
+
+    if(!pages.contains(page))
+    {
+        page_stack->hide();
+        return;
+    }
+
+    page_stack->setCurrentIndex(pages.value(page));
+    nav_buttons[pages.value(page)]->setChecked(true);
+    page_stack->show();
+    page_stack->raise();
+}
+
+void TrapShackWindow::SetClassicArea(const QRectF& area)
+{
+    if(page_stack != nullptr && quick != nullptr)
+    {
+        page_stack->setGeometry(area.toRect().translated(quick->pos()));
+        page_stack->raise();
+    }
+}
+
+void TrapShackWindow::HealthRun(bool second)
+{
+    if(second)
+    {
+        if(health_second_run) health_second_run();
+        UpdateHealth();
+    }
+    else
+    {
+        if(health_run) health_run();
+        QTimer::singleShot(1500, this, [this]() { UpdateHealth(); });
+    }
+}
+
+void TrapShackWindow::HealthDismiss()
+{
+    health_dismissed = health_signature;
+    UpdateHealth();
 }
 
 /*---------------------------------------------------------*\
@@ -761,6 +886,21 @@ void TrapShackWindow::NavigateTo(int page)
 
     page_stack->setCurrentIndex(page);
     nav_buttons[page]->setChecked(true);
+
+    /*-----------------------------------------------------*\
+    | New interface: its own pages, or a classic one in its  |
+    | content area                                          |
+    \*-----------------------------------------------------*/
+    if(quick != nullptr)
+    {
+        static const char* names[PAGE_COUNT] = { "colour", "effects", "devices", "fans", "looks", "settings", "home" };
+        QString name = names[page];
+
+        bool classic_page = (name == "colour" || name == "looks" || name == "settings");
+
+        emit bridge->pageRequested(name);
+        ShowClassicPage(classic_page ? name : QString());
+    }
 
     UpdateHealth();
 }
@@ -1860,7 +2000,13 @@ void TrapShackWindow::UpdateHealth(bool tick)
     if(id.isEmpty() || health_signature == health_dismissed)
     {
         health_banner->hide();
+        if(bridge) bridge->SetHealth(QString(), QString(), QString());
         return;
+    }
+
+    if(bridge)
+    {
+        bridge->SetHealth(text, action, second);
     }
 
     health_text->setText(text);

@@ -107,6 +107,7 @@ jobs:
           $env:TRAPSHACK_SMOKE_TEST = $out
           $env:TRAPSHACK_SMOKE_SIZE = "1680x1000"
           $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QUICK_BACKEND = "software"
           $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR "Fonts"
           $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins\platforms"
           $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1

@@ -403,6 +403,33 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
     layout->addWidget(MakeSettingRow("Match the app to my lighting",
         "The accent colour follows the colour you pick for your devices.", follow_toggle));
 
+    /*-----------------------------------------------------*\
+    | How the app itself is drawn (not the Windows "GPU     |
+    | scheduling" setting, which this never touches)        |
+    \*-----------------------------------------------------*/
+    layout->addSpacing(6);
+    layout->addWidget(TrapShackUi::MakeDivider(card));
+
+    TrapShackToggle* gpu_toggle = new TrapShackToggle();
+    gpu_toggle->setChecked(!TrapShackTheme::Settings()->value("ui/software", false).toBool());
+    connect(gpu_toggle, &QAbstractButton::toggled, this, [](bool checked)
+    {
+        TrapShackTheme::Settings()->setValue("ui/software", !checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Draw the app with the graphics card",
+        "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens.", gpu_toggle));
+
+    TrapShackToggle* modern_toggle = new TrapShackToggle();
+    modern_toggle->setChecked(!TrapShackTheme::Settings()->value("ui/classic", false).toBool());
+    connect(modern_toggle, &QAbstractButton::toggled, this, [](bool checked)
+    {
+        TrapShackTheme::Settings()->setValue("ui/classic", !checked);
+    });
+
+    layout->addWidget(MakeSettingRow("Use the new look",
+        "Turn off to go back to the previous layout. Applies the next time the app opens.", modern_toggle));
+
     return(card);
 }
 

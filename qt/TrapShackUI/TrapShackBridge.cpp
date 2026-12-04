@@ -1,0 +1,322 @@
+/*---------------------------------------------------------*\
+| TrapShackBridge.cpp                                       |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackBridge.h"
+#include "TrapShackWindow.h"
+#include "TrapShackLightingPage.h"
+#include "TrapShackFansPage.h"
+#include "TrapShackDevicesPage.h"
+#include "TrapShackLighting.h"
+#include "TrapShackNames.h"
+#include "TrapShackTheme.h"
+#include "TrapShackUpdater.h"
+#include "RGBController.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+
+TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(parent_window)
+{
+    window = parent_window;
+
+    connect(window->LightingPage(), &TrapShackLightingPage::LookChanged, this, &TrapShackBridge::lookChanged);
+    connect(TrapShackTheme::Get(),  &TrapShackTheme::AccentChanged,      this, [this](const QColor&) { emit lookChanged(); });
+    connect(window,                 &TrapShackWindow::DevicesChanged,    this, &TrapShackBridge::devicesChanged);
+    connect(window,                 &TrapShackWindow::ServiceStateChanged, this, &TrapShackBridge::statusChanged);
+    connect(window,                 &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::statusChanged);
+    connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, &TrapShackBridge::fansChanged);
+}
+
+/*---------------------------------------------------------*\
+| Look                                                      |
+\*---------------------------------------------------------*/
+QColor TrapShackBridge::Accent() const
+{
+    return(TrapShackTheme::Get()->Accent());
+}
+
+QColor TrapShackBridge::Glow() const
+{
+    TrapShackLightingPage*  page   = window->LightingPage();
+    const TrapShackEffect&  effect = TrapShackLighting::Effect(page->CurrentEffect());
+    QColor                  glow;
+
+    if(!page->IsOn())                 glow = QColor(90, 90, 110, 110);
+    else if(effect.uses_color)        glow = page->CurrentColor();
+    else if(effect.has_scene_color)   glow = QColor(RGBGetRValue(effect.scene_color), RGBGetGValue(effect.scene_color), RGBGetBValue(effect.scene_color));
+    else                              glow = Accent();
+
+    if(glow.value() < 40)
+    {
+        glow = QColor(90, 90, 110, 110);
+    }
+
+    return(glow);
+}
+
+int     TrapShackBridge::Effect() const     { return(window->LightingPage()->CurrentEffect()); }
+QColor  TrapShackBridge::Color() const      { return(window->LightingPage()->CurrentColor()); }
+int     TrapShackBridge::Brightness() const { return(window->LightingPage()->CurrentBrightness()); }
+int     TrapShackBridge::Speed() const      { return(window->LightingPage()->CurrentSpeed()); }
+bool    TrapShackBridge::IsOn() const       { return(window->LightingPage()->IsOn()); }
+QString TrapShackBridge::LookTitle() const  { return(window->LightingPage()->LookTitle()); }
+QString TrapShackBridge::LookDetail() const { return(window->LightingPage()->LookDetail()); }
+
+QString TrapShackBridge::EffectName() const
+{
+    return(QString::fromStdString(TrapShackLighting::Effect(Effect()).name));
+}
+
+bool TrapShackBridge::UsesColor() const { return(TrapShackLighting::Effect(Effect()).uses_color); }
+bool TrapShackBridge::UsesSpeed() const { return(TrapShackLighting::Effect(Effect()).uses_speed); }
+
+QVariantList TrapShackBridge::Effects() const
+{
+    QVariantList list;
+
+    for(const TrapShackEffect& effect : TrapShackLighting::Effects())
+    {
+        if(effect.group == EFFECT_GROUP_NONE)
+        {
+            continue;
+        }
+
+        QVariantMap item;
+        item["id"]          = effect.id;
+        item["name"]        = QString::fromStdString(effect.name);
+        item["description"] = QString::fromStdString(effect.description);
+        item["scene"]       = (effect.group == EFFECT_GROUP_SCENE) || !effect.uses_color;
+        list.append(item);
+    }
+
+    return(list);
+}
+
+QVariantList TrapShackBridge::QuickColors() const
+{
+    QVariantList list;
+
+    for(const QPair<QString, QColor>& pick : TrapShackLightingPage::QuickColors())
+    {
+        QVariantMap item;
+        item["name"]  = pick.first;
+        item["color"] = pick.second;
+        list.append(item);
+    }
+
+    return(list);
+}
+
+/*---------------------------------------------------------*\
+| Devices                                                   |
+\*---------------------------------------------------------*/
+static QString DeviceKind(device_type type)
+{
+    switch(type)
+    {
+        case DEVICE_TYPE_MOTHERBOARD:   return("board");
+        case DEVICE_TYPE_DRAM:          return("ram");
+        case DEVICE_TYPE_GPU:           return("gpu");
+        case DEVICE_TYPE_COOLER:        return("cooler");
+        case DEVICE_TYPE_LEDSTRIP:      return("strip");
+        case DEVICE_TYPE_KEYBOARD:
+        case DEVICE_TYPE_KEYPAD:        return("keyboard");
+        case DEVICE_TYPE_MOUSE:         return("mouse");
+        case DEVICE_TYPE_MOUSEMAT:      return("mousemat");
+        case DEVICE_TYPE_HEADSET:
+        case DEVICE_TYPE_HEADSET_STAND: return("headset");
+        case DEVICE_TYPE_GAMEPAD:       return("gamepad");
+        case DEVICE_TYPE_SPEAKER:       return("speaker");
+        case DEVICE_TYPE_MICROPHONE:    return("mic");
+        case DEVICE_TYPE_CASE:          return("case");
+        case DEVICE_TYPE_MONITOR:       return("monitor");
+        case DEVICE_TYPE_LAPTOP:        return("laptop");
+        case DEVICE_TYPE_LIGHT:         return("light");
+        case DEVICE_TYPE_STORAGE:       return("storage");
+        default:                        return("other");
+    }
+}
+
+static QString KindLabel(const QString& kind)
+{
+    static const QMap<QString, QString> labels =
+    {
+        { "board", "Motherboard" }, { "ram", "Memory" }, { "gpu", "Graphics card" }, { "cooler", "Cooler" },
+        { "strip", "Lighting" }, { "keyboard", "Keyboard" }, { "mouse", "Mouse" }, { "mousemat", "Mousepad" },
+        { "headset", "Headset" }, { "gamepad", "Controller" }, { "speaker", "Speaker" }, { "mic", "Microphone" },
+        { "case", "Case" }, { "monitor", "Monitor" }, { "laptop", "Laptop" }, { "light", "Light" }, { "storage", "Storage" }
+    };
+    return(labels.value(kind, "Device"));
+}
+
+QVariantList TrapShackBridge::Devices() const
+{
+    QVariantList list;
+    int          index = 0;
+
+    for(RGBController* controller : window->Controllers())
+    {
+        QString kind = DeviceKind(controller->GetDeviceType());
+
+        QVariantMap item;
+        item["index"]  = index++;
+        item["name"]   = TrapShackNames::Name(controller);
+        item["vendor"] = QString::fromStdString(controller->GetVendor());
+        item["kind"]   = kind;
+        item["type"]   = KindLabel(kind);
+        item["leds"]   = (int)controller->GetLEDCount();
+        list.append(item);
+    }
+
+    return(list);
+}
+
+int TrapShackBridge::DeviceCount() const
+{
+    return((int)window->Controllers().size());
+}
+
+/*---------------------------------------------------------*\
+| Fans                                                      |
+\*---------------------------------------------------------*/
+QVariantList TrapShackBridge::Fans() const
+{
+    QVariantList list;
+    QJsonArray   fans = window->FansPage()->LastStatus().value("fans").toArray();
+
+    for(const QJsonValue& value : fans)
+    {
+        QJsonObject fan = value.toObject();
+
+        /* Headers with nothing plugged in */
+        bool connected = fan.value("gpu").toBool() || !fan.value("has_rpm").toBool() || (fan.value("rpm").toDouble() > 0)
+                      || fan.value("ever_spun").toBool(true);
+        if(!connected)
+        {
+            continue;
+        }
+
+        QVariantMap item;
+        item["id"]       = fan.value("id").toString();
+        item["name"]     = fan.value("name").toString();
+        item["hardware"] = fan.value("hardware").toString();
+        item["rpm"]      = fan.value("rpm").toDouble(-1);
+        item["hasRpm"]   = fan.value("has_rpm").toBool(true);
+        item["percent"]  = fan.value("percent").toDouble(-1);
+        item["gpu"]      = fan.value("gpu").toBool();
+        item["pump"]     = fan.value("pump").toBool();
+        item["cardAuto"] = fan.value("card_auto").toBool();
+        item["driven"]   = fan.value("software").toBool();
+        item["mode"]     = fan.value("mode").toString();
+        item["source"]   = fan.value("source").toString();
+        list.append(item);
+    }
+
+    return(list);
+}
+
+QString TrapShackBridge::FanPreset() const   { return(window->FansPage()->LastStatus().value("preset").toString("balanced")); }
+bool    TrapShackBridge::FansEnabled() const { return(window->FansPage()->LastStatus().value("enabled").toBool(true)); }
+bool    TrapShackBridge::FanSync() const     { return(window->FansPage()->LastStatus().value("sync_rpm").toBool(false)); }
+QString TrapShackBridge::CpuName() const     { return(window->FansPage()->LastStatus().value("cpu_name").toString()); }
+QString TrapShackBridge::GpuName() const     { return(window->FansPage()->LastStatus().value("gpu_name").toString()); }
+QString TrapShackBridge::FansProblem() const     { return(window->FansPage()->UnavailableTitle()); }
+QString TrapShackBridge::FansProblemText() const { return(window->FansPage()->UnavailableText()); }
+
+double TrapShackBridge::CpuTemp() const
+{
+    QJsonValue v = window->FansPage()->LastStatus().value("cpu");
+    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
+}
+
+double TrapShackBridge::GpuTemp() const
+{
+    QJsonValue v = window->FansPage()->LastStatus().value("gpu");
+    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
+}
+
+/*---------------------------------------------------------*\
+| App                                                       |
+\*---------------------------------------------------------*/
+bool    TrapShackBridge::ServiceOn() const     { return(window->IsServiceMode()); }
+QString TrapShackBridge::Version() const       { return(TrapShackUpdater::CurrentVersion()); }
+QString TrapShackBridge::UpdateVersion() const { return(window->GetUpdateState() == TrapShackWindow::UPDATE_AVAILABLE ? window->UpdateVersion() : QString()); }
+
+void TrapShackBridge::SetHealth(const QString& text, const QString& action, const QString& second)
+{
+    if(text == health_text && action == health_action && second == health_second)
+    {
+        return;
+    }
+
+    health_text   = text;
+    health_action = action;
+    health_second = second;
+    emit healthChanged();
+}
+
+/*---------------------------------------------------------*\
+| Actions                                                   |
+\*---------------------------------------------------------*/
+void TrapShackBridge::applyColor(const QColor& color)   { window->LightingPage()->ApplyQuickColor(color); }
+void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()->ApplyEffectId(effect); }
+void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
+void TrapShackBridge::setSpeed(int value)               { window->LightingPage()->SetSpeed(value); }
+void TrapShackBridge::power()                           { window->LightingPage()->Power(); }
+void TrapShackBridge::openPage(const QString& page)     { window->ShowClassicPage(page); }
+void TrapShackBridge::rescan()                          { window->RescanDevices(); }
+void TrapShackBridge::setFanPreset(const QString& key)  { window->FansPage()->SetPresetFromApp(key); }
+void TrapShackBridge::identifyFan(const QString& id)    { window->FansPage()->IdentifyFromApp(id); }
+void TrapShackBridge::healthRun()                       { window->HealthRun(false); }
+void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
+void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
+void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
+void TrapShackBridge::pollFans()                        { window->FansPage()->PollOnce(); }
+
+void TrapShackBridge::openDevice(int index)
+{
+    window->ShowClassicPage("devices");
+    window->DevicesPage()->OpenDeviceAt(index);
+}
+
+void TrapShackBridge::setFansEnabled(bool on)
+{
+    QJsonObject command;
+    command["cmd"]     = QString("set");
+    command["enabled"] = on;
+    window->FansPage()->SendCommand(command);
+}
+
+void TrapShackBridge::setFanSync(bool on)
+{
+    QJsonObject command;
+    command["cmd"]      = QString("set");
+    command["sync_rpm"] = on;
+    window->FansPage()->SendCommand(command);
+}
+
+void TrapShackBridge::setFanSource(const QString& id, const QString& source)
+{
+    QJsonObject changes;
+
+    if(source == "bios")
+    {
+        changes["mode"] = QString("auto");
+    }
+    else
+    {
+        changes["mode"]   = QString("preset");
+        changes["source"] = source;
+    }
+
+    window->FansPage()->SendFanFromApp(id, changes);
+}
+
+void TrapShackBridge::setClassicArea(qreal x, qreal y, qreal width, qreal height)
+{
+    window->SetClassicArea(QRectF(x, y, width, height));
+}

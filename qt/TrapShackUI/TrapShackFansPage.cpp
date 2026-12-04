@@ -904,6 +904,10 @@ void TrapShackFansPage::onUnreachable()
 
 void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& text, const QString& action, int action_kind)
 {
+    app_unavailable_title = title;
+    app_unavailable_text  = text;
+    emit StatusChanged();
+
     unavailable_title->setText(title);
     unavailable_text->setText(text);
     unavailable_action->setText(action);
@@ -914,8 +918,17 @@ void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& tex
     content->setVisible(false);
 }
 
+void TrapShackFansPage::SendCommand(const QJsonObject& command)
+{
+    client->Send(command);
+    PollOnce();
+}
+
 void TrapShackFansPage::ShowContent()
 {
+    app_unavailable_title.clear();
+    app_unavailable_text.clear();
+
     unavailable_card->setVisible(false);
     content->setVisible(true);
 }
@@ -989,6 +1002,7 @@ void TrapShackFansPage::RebuildRows(const QJsonArray& fans)
 
 void TrapShackFansPage::onReply(QJsonObject status)
 {
+    last_status = status;
     if(!status.value("ok").toBool(false) || !status.contains("fans"))
     {
         return;
@@ -1136,4 +1150,6 @@ void TrapShackFansPage::onReply(QJsonObject status)
     QString error = status.value("error").toString();
     fans_empty->setVisible(fans.isEmpty());
     fans_empty->setText(error.isEmpty() ? QString("No controllable fans found yet.") : error);
+
+    emit StatusChanged();
 }

@@ -569,12 +569,14 @@ void TrapShackDevicesPage::ShowAdvancedControls()
 
 bool TrapShackDevicesPage::OpenDeviceAt(int index)
 {
-    if((index < 0) || (index >= card_controllers.size()))
+    std::vector<RGBController*> controllers = window->Controllers();
+
+    if((index < 0) || (index >= (int)controllers.size()))
     {
         return(false);
     }
 
-    OpenDevice(card_controllers[index]);
+    OpenDevice(controllers[index]);
     return(true);
 }
 

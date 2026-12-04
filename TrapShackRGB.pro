@@ -21,6 +21,11 @@ CONFIG +=   c++17                                                               
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 #-----------------------------------------------------------------------------------------------#
+# The new interface is Qt Quick (QML) hosted in the window                                      #
+#-----------------------------------------------------------------------------------------------#
+QT += qml quick quickwidgets
+
+#-----------------------------------------------------------------------------------------------#
 # Application Configuration                                                                     #
 #-----------------------------------------------------------------------------------------------#
 MAJOR       = 1
@@ -272,6 +277,7 @@ PRECOMPILED_HEADER +=                                                           
 
 RESOURCES +=                                                                                    \
     qt/resources.qrc                                                                            \
+    qt/TrapShackQml/qml.qrc                                                                     \
 
 #-----------------------------------------------------------------------------------------------#
 # General configuration to decide if in-tree dependencies are used or not

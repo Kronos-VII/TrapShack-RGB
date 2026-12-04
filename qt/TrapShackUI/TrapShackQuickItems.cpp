@@ -1,0 +1,134 @@
+/*---------------------------------------------------------*\
+| TrapShackQuickItems.cpp                                   |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackQuickItems.h"
+#include "TrapShackGlowPreview.h"
+#include "TrapShackLighting.h"
+
+#include <QFontDatabase>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRadialGradient>
+#include <QtQml>
+
+/*---------------------------------------------------------*\
+| Ambient                                                   |
+\*---------------------------------------------------------*/
+TrapShackAmbientItem::TrapShackAmbientItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    current = from = target = QColor(0xFF, 0x2A, 0x3D);
+    setOpaquePainting(true);
+
+    fade = new QVariantAnimation(this);
+    fade->setDuration(700);
+    fade->setStartValue(0.0);
+    fade->setEndValue(1.0);
+    fade->setEasingCurve(QEasingCurve::InOutCubic);
+
+    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant& value)
+    {
+        double t = value.toDouble();
+        current = QColor::fromRgbF(from.redF()   + (target.redF()   - from.redF())   * t,
+                                   from.greenF() + (target.greenF() - from.greenF()) * t,
+                                   from.blueF()  + (target.blueF()  - from.blueF())  * t,
+                                   from.alphaF() + (target.alphaF() - from.alphaF()) * t);
+        update();
+    });
+}
+
+void TrapShackAmbientItem::SetGlow(const QColor& color)
+{
+    if(color == target)
+    {
+        return;
+    }
+
+    from   = current;
+    target = color;
+    fade->stop();
+    fade->start();
+    emit GlowChanged();
+}
+
+void TrapShackAmbientItem::paint(QPainter* painter)
+{
+    QRectF area(0, 0, width(), height());
+    qreal  span = qMax(area.width(), area.height());
+
+    painter->fillRect(area, QColor(0x05, 0x05, 0x07));
+
+    auto glow = [&](QPointF centre, qreal radius, int alpha)
+    {
+        QColor inner = current; inner.setAlpha(qBound(0, (int)(alpha * current.alphaF()), 255));
+        QColor mid   = current; mid.setAlpha(qBound(0, (int)(alpha * 0.32 * current.alphaF()), 255));
+        QColor outer = current; outer.setAlpha(0);
+
+        QRadialGradient gradient(centre, radius);
+        gradient.setColorAt(0.0, inner);
+        gradient.setColorAt(0.5, mid);
+        gradient.setColorAt(1.0, outer);
+        painter->fillRect(area, gradient);
+    };
+
+    glow(QPointF(area.width() * 0.90, -area.height() * 0.10), span * 0.72, 96);
+    glow(QPointF(area.width() * 0.08,  area.height() * 1.10), span * 0.52, 44);
+}
+
+/*---------------------------------------------------------*\
+| Effect preview                                            |
+\*---------------------------------------------------------*/
+TrapShackEffectItem::TrapShackEffectItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    timer.setInterval(33);
+    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
+    connect(this, &TrapShackEffectItem::Changed,       this, [this]() { UpdateTimer(); update(); });
+    connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
+    UpdateTimer();
+}
+
+void TrapShackEffectItem::UpdateTimer()
+{
+    bool moving = animate && isVisible() && TrapShackGlowPreview::IsAnimated(effect) && effect != EFFECT_OFF;
+
+    if(moving && !timer.isActive())  timer.start();
+    if(!moving &&  timer.isActive()) timer.stop();
+}
+
+void TrapShackEffectItem::paint(QPainter* painter)
+{
+    painter->setRenderHint(QPainter::Antialiasing);
+
+    QRectF area(0, 0, width(), height());
+
+    if(effect == EFFECT_OFF)
+    {
+        QPainterPath shape;
+        shape.addRoundedRect(area, radius, radius);
+        painter->fillPath(shape, QColor(0x16, 0x16, 0x1C));
+        return;
+    }
+
+    double t = (animate && TrapShackGlowPreview::IsAnimated(effect)) ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
+    TrapShackGlowPreview::Paint(*painter, area, radius, effect, color, qMax(brightness, 35), speed, t);
+}
+
+/*---------------------------------------------------------*\
+| Registration                                              |
+\*---------------------------------------------------------*/
+void TrapShackQuick::Register()
+{
+    static bool done = false;
+    if(done) return;
+    done = true;
+
+    qmlRegisterType<TrapShackAmbientItem>("TrapShack", 1, 0, "Ambient");
+    qmlRegisterType<TrapShackEffectItem>("TrapShack",  1, 0, "EffectPreview");
+
+    QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
+    QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");
+}
