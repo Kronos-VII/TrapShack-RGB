@@ -44,7 +44,9 @@ DisableReadyPage=yes
 OutputDir=..\dist
 OutputBaseFilename=TrapShack-RGB-Setup
 SetupIconFile=..\qt\TrapShackRGB.ico
-UninstallDisplayIcon={app}\{#AppExe}
+UninstallDisplayIcon={app}\TrapShackRGB-logo2.ico
+; Tell Windows to refresh its icons, so the new logo replaces the old one
+ChangesAssociations=yes
 UninstallDisplayName={#AppName}
 WizardStyle=modern
 WizardImageFile=wizard.bmp,wizard-200.bmp
@@ -75,19 +77,24 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The logo under a new name: Windows caches icons by file, so a new
+; name makes the Start menu and desktop shortcuts pick up the new logo
+Source: "..\qt\TrapShackRGB.ico"; DestDir: "{app}"; DestName: "TrapShackRGB-logo2.ico"; Flags: ignoreversion
 #ifdef HavePawnIO
 Source: "redist\PawnIO_setup.exe"; DestDir: "{app}\drivers"; Flags: ignoreversion
 #endif
 
 [Icons]
-Name: "{autoprograms}\TrapShack RGB"; Filename: "{app}\{#AppExe}"
-Name: "{autodesktop}\TrapShack RGB";  Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\TrapShack RGB"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo2.ico"
+Name: "{autodesktop}\TrapShack RGB";  Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo2.ico"; Tasks: desktopicon
 
 [Run]
 #ifdef HavePawnIO
 Filename: "{app}\drivers\PawnIO_setup.exe"; Parameters: "-install -silent"; StatusMsg: "Installing the PawnIO driver..."; Tasks: pawnio; Flags: waituntilterminated
 #endif
 Filename: "{app}\{#AppExe}"; Parameters: "--service-install"; StatusMsg: "Setting up the background lighting service..."; Tasks: service; Flags: runhidden waituntilterminated
+; Clear the icon cache so the taskbar, Start menu and pinned shortcuts show the new logo
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoesntexist runasoriginaluser
 Filename: "{app}\{#AppExe}"; Description: "Open TrapShack RGB"; Flags: nowait postinstall skipifsilent runasoriginaluser
 ; After an automatic update (silent), open the new version straight away
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: WizardSilent

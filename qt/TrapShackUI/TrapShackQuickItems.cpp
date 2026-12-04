@@ -103,7 +103,8 @@ void TrapShackAmbientItem::paint(QPainter* painter)
 TrapShackEffectItem::TrapShackEffectItem(QQuickItem* parent) : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
-    timer.setInterval(33);
+    timer.setInterval(16);
+    timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, [this]() { update(); });
     connect(this, &TrapShackEffectItem::Changed,       this, [this]() { UpdateTimer(); update(); });
     connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
@@ -236,7 +237,9 @@ void TrapShackFanItem::paint(QPainter* painter)
 TrapShackEffectSwatchItem::TrapShackEffectSwatchItem(QQuickItem* parent) : QQuickPaintedItem(parent)
 {
     setAntialiasing(true);
-    timer.setInterval(50);
+    /* A frame at the screen's pace while moving: smooth, never stepping */
+    timer.setInterval(16);
+    timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, [this]() { update(); });
     connect(this, &TrapShackEffectSwatchItem::Changed, this, [this]() { UpdateTimer(); update(); });
     connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
@@ -252,36 +255,64 @@ void TrapShackEffectSwatchItem::UpdateTimer()
 
 QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
 {
-    const int count = 48;
-    QImage strip(count, 6, QImage::Format_ARGB32_Premultiplied);
-    strip.fill(Qt::black);
+    /*-----------------------------------------------------*\
+    | Colours round the ring, worked out straight from the  |
+    | effect (no offscreen drawing), so they can be redrawn |
+    | every frame for smooth motion.                        |
+    |                                                       |
+    | A fan ring shows what the LEDs really do: effects     |
+    | that change over time (Color Cycle, Breathing...) are |
+    | one colour at a time, and effects that move along the |
+    | LEDs (Rainbow, Aurora...) wrap round with no seam.    |
+    | An orb shows a moment of the effect spread out.       |
+    \*-----------------------------------------------------*/
+    const int    count  = 48;
+    const int    bright = qMax(1, brightness);
+    const bool   timed  = (effect == EFFECT_BREATHING) || (effect == EFFECT_FLASH) || (effect == EFFECT_SPECTRUM) || (effect == EFFECT_HEARTBEAT);
+    QVector<QColor> raw(count);
 
+    if(timed && ring)
     {
-        QPainter p(&strip);
-        TrapShackGlowPreview::Paint(p, QRectF(0, 0, count, 6), 0.0, effect, color, qMax(1, brightness), speed, t);
+        QColor now = TrapShackGlowPreview::LedColor(effect, color, bright, speed, 0.0, t, 0);
+        raw.fill(now);
+        return(raw);
     }
 
-    QVector<QColor> raw(count);
-    QColor peak(0, 0, 0);
     for(int i = 0; i < count; i++)
     {
-        raw[i] = QColor(strip.pixel(i, 3));
-        if(raw[i].valueF() > peak.valueF()) peak = raw[i];
+        double p = (double)i / count;
+        if(timed)
+        {
+            raw[i] = TrapShackGlowPreview::LedColor(effect, color, bright, speed, 0.0, t + p * 5.0, 0);
+            continue;
+        }
+
+        /* Blend toward one lap back near the end, so the last colour meets the first */
+        QColor a = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p, t, (unsigned int)i);
+        QColor b = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p - 1.0, t, (unsigned int)i);
+        double w = p * p * (3.0 - 2.0 * p);
+        raw[i] = QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * w, a.greenF() + (b.greenF() - a.greenF()) * w, a.blueF() + (b.blueF() - a.blueF()) * w);
     }
 
-    /* Smooth (wrapping) and lift the dark parts toward the brightest colour */
+    /*-----------------------------------------------------*\
+    | Light smoothing (wrapping), and dark parts lifted a   |
+    | little toward the average so it always reads as lit   |
+    \*-----------------------------------------------------*/
+    double ar = 0, ag = 0, ab = 0;
+    for(const QColor& c : raw) { ar += c.redF(); ag += c.greenF(); ab += c.blueF(); }
+    ar /= count; ag /= count; ab /= count;
+
     QVector<QColor> out(count);
     for(int i = 0; i < count; i++)
     {
-        double r = 0, g = 0, b = 0;
-        for(int k = -3; k <= 3; k++)
-        {
-            const QColor& c = raw[(i + k + count) % count];
-            r += c.redF(); g += c.greenF(); b += c.blueF();
-        }
-        r /= 7.0; g /= 7.0; b /= 7.0;
-        const double lift = 0.28;
-        out[i] = QColor::fromRgbF(r * (1 - lift) + peak.redF() * lift, g * (1 - lift) + peak.greenF() * lift, b * (1 - lift) + peak.blueF() * lift);
+        const QColor& l = raw[(i + count - 1) % count];
+        const QColor& m = raw[i];
+        const QColor& r = raw[(i + 1) % count];
+        double rr = (l.redF() + 2 * m.redF() + r.redF()) / 4.0;
+        double gg = (l.greenF() + 2 * m.greenF() + r.greenF()) / 4.0;
+        double bb = (l.blueF() + 2 * m.blueF() + r.blueF()) / 4.0;
+        const double lift = 0.18;
+        out[i] = QColor::fromRgbF(rr * (1 - lift) + ar * lift, gg * (1 - lift) + ag * lift, bb * (1 - lift) + ab * lift);
     }
 
     return(out);
@@ -554,7 +585,7 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
             painter->restore();
         }
 
-        QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 60.0, 360.0) : 0.0));
+        QConicalGradient conic(c, 90.0);
         for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
         conic.setColorAt(1.0, samples[0]);
         painter->fillPath(shape, conic);
@@ -593,7 +624,7 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
 
         if(off || !PaintMotif(painter, c, r, effect, shown, TrapShackGlowPreview::Now(), timer.isActive()))
         {
-            QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 40.0, 360.0) : 0.0));
+            QConicalGradient conic(c, 90.0);
             for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
             conic.setColorAt(1.0, samples[0]);
             painter->setPen(Qt::NoPen);
