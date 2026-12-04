@@ -39,7 +39,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Colour, brightness, effects, quick looks and fans, one click each.</td>
-    <td width="50%"><img src="docs/screenshots/effects.png" alt="Effects"><br><b>Effects.</b> Sixteen effects: eight in your colour and eight scenes with their own colours.</td>
+    <td width="50%"><img src="docs/screenshots/effects.png" alt="Effects"><br><b>Effects.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/colour.png" alt="Colour"><br><b>Colour.</b> Any colour, quick picks, recent colours, and which devices follow.</td>
