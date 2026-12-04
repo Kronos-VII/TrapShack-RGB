@@ -110,7 +110,14 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     /*-----------------------------------------------------*\
     | Now showing, colour (with brightness), devices        |
     \*-----------------------------------------------------*/
-    body->addWidget(BuildHeroCard());
+    /*-----------------------------------------------------*\
+    | The look itself now shows in the Now playing bar at   |
+    | the bottom of every page; the card stays (hidden) to  |
+    | keep its state in one place                           |
+    \*-----------------------------------------------------*/
+    QWidget* hero_card = BuildHeroCard();
+    hero_card->setVisible(false);
+    body->addWidget(hero_card);
     body->addWidget(BuildColorCard());
     body->addWidget(BuildDevicesCard());
     body->addStretch(1);
@@ -324,7 +331,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     | Picker                                                |
     \*-----------------------------------------------------*/
     wheel = new TrapShackColorPicker(card);
-    wheel->setFixedSize(268, 238);
+    wheel->setFixedSize(340, 290);
     color_layout->addWidget(wheel, 0, Qt::AlignTop | Qt::AlignHCenter);
 
     connect(wheel, &TrapShackColorPicker::colorChanged, this, &TrapShackLightingPage::onWheelColorChanged);

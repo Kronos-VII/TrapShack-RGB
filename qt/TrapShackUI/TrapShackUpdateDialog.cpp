@@ -51,8 +51,9 @@ TrapShackUpdateDialog::TrapShackUpdateDialog(const TrapShackUpdater::Release& up
     titles->setSpacing(4);
 
     QLabel* headline = TrapShackUi::MakeLabel("A new version is ready", "DialogTitle", this);
+    QString current  = TrapShackUpdater::CurrentVersion();
     QLabel* versions = TrapShackUi::MakeLabel(QString("TrapShack RGB %1  ·  you have %2")
-                                                  .arg(release.version, TrapShackUpdater::CurrentVersion()), "CardText", this);
+                                                  .arg(release.version, current == "0" ? QString("a development build") : current), "CardText", this);
 
     titles->addStretch(1);
     titles->addWidget(headline);
