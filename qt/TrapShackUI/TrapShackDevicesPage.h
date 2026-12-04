@@ -50,6 +50,7 @@ public:
     RGBController*                  OpenController() const  { return(open_controller); }
     void                            RenameOpenDevice()      { RenameDevice(); }
     void                            InfoOpenDevice()        { ShowDeviceInfo(); }
+    void                            ShowAdvancedFromApp()   { ShowAdvancedControls(); }
 
 signals:
     void                            NoticesChanged();

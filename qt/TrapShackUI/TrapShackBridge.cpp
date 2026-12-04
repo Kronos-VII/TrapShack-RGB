@@ -6,6 +6,8 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackBridge.h"
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QDateTime>
 #include <QUrl>
 #include <QDesktopServices>
@@ -393,6 +395,20 @@ QVariantMap TrapShackBridge::Device() const
     out["name"]          = TrapShackNames::Name(controller);
     out["originalName"]  = TrapShackNames::OriginalName(controller);
     out["vendor"]        = QString::fromStdString(controller->GetVendor());
+
+    QVariantList details;
+    auto detail = [&details](const QString& label, const std::string& value)
+    {
+        if(!value.empty()) details.append(QVariantMap({ { "label", label }, { "value", QString::fromStdString(value) } }));
+    };
+    detail("Name",        controller->GetName());
+    detail("Vendor",      controller->GetVendor());
+    detail("Type",        RGBController::DeviceTypeToString(controller->GetDeviceType()));
+    detail("Description", controller->GetDescription());
+    detail("Version",     controller->GetVersion());
+    detail("Location",    controller->GetLocation());
+    detail("Serial",      controller->GetSerial());
+    out["details"]       = details;
     out["type"]          = QString::fromStdString(RGBController::DeviceTypeToString(controller->GetDeviceType()));
     out["kind"]          = DeviceKind(controller->GetDeviceType());
     out["leds"]          = (int)controller->GetLEDCount();
@@ -623,6 +639,12 @@ bool TrapShackBridge::DynamicLighting() const
 }
 
 void TrapShackBridge::showWelcome()                 { emit welcomeRequested(); }
+
+void TrapShackBridge::copyText(const QString& text)
+{
+    QGuiApplication::clipboard()->setText(text);
+    emit toast("Copied");
+}
 
 void TrapShackBridge::finishWelcome(bool service, const QString& fans)
 {

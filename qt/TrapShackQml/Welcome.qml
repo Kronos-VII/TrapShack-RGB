@@ -43,13 +43,16 @@ Item {
         clip: true
         scale: 0.97 + 0.03 * welcome.opacity
 
-        /* A wash of the accent in the corner */
+        /* A thin line of the accent along the top */
         Rectangle {
-            width: parent.width * 1.1; height: width; radius: width / 2
-            x: parent.width * 0.35; y: -height * 0.72
+            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
+            anchors.topMargin: 1
+            width: parent.width * 0.6; height: 1
             gradient: Gradient {
-                GradientStop { position: 0.55; color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0) }
-                GradientStop { position: 1.0;  color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10) }
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: theme.tint(0.7) }
+                GradientStop { position: 1.0; color: "transparent" }
             }
         }
 

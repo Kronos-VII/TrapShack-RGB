@@ -40,7 +40,7 @@ ScrollPage {
         }
         Item { Layout.fillWidth: true }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
-        Btn { text: "Device info"; variant: "ghost"; onClicked: app.deviceInfo() }
+        Btn { text: "Device info"; variant: "ghost"; onClicked: infoSheet.open() }
         Btn { text: "Advanced"; icon: icons.settings; onClicked: app.deviceAdvanced() }
     }
 
@@ -110,8 +110,10 @@ ScrollPage {
                         SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering
                             NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
                     }
+                    readonly property bool dark: (page.average.r + page.average.g + page.average.b) < 0.08
                     EffectFrame {
                         anchors.centerIn: parent
+                        opacity: parent.dark ? 0.35 : 1
                         width: 168; height: 168; radius: 84
                         effect: 0
                         color: page.average
@@ -119,6 +121,12 @@ ScrollPage {
                         glow: true
                         animate: false
                         Behavior on color { ColorAnimation { duration: 90 } }
+                    }
+                    Text {
+                        visible: parent.dark
+                        anchors.centerIn: parent
+                        text: "Lights off"
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
                     }
                 }
                 Repeater {
@@ -270,6 +278,39 @@ ScrollPage {
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: renameSheet.close() }
             Btn { text: "Save"; variant: "primary"; onClicked: { app.renameDevice(renameField.text.trim()); renameSheet.close() } }
+        }
+    }
+
+    /* Device info, in the app */
+    Sheet {
+        id: infoSheet
+        parent: page.parent ? page.parent : page
+        panelWidth: 560
+        title: "Device info"
+        subtitle: page.d.name || ""
+        Repeater {
+            model: page.d.details || []
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 16
+                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
+                Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            Item { Layout.fillWidth: true }
+            Btn {
+                text: "Copy all"
+                onClicked: {
+                    var lines = []
+                    var list = page.d.details || []
+                    for(var i = 0; i < list.length; i++) lines.push(list[i].label + ": " + list[i].value)
+                    app.copyText(lines.join("\n"))
+                }
+            }
+            Btn { text: "Done"; variant: "primary"; onClicked: infoSheet.close() }
         }
     }
 }

@@ -189,9 +189,9 @@ void TrapShackSmokeTest::Run()
     if(opened)
     {
         Shot(window, "page-device-detail");
-        window->DevicesPage()->InfoOpenDevice();
+        window->DevicesPage()->ShowAdvancedFromApp();
         Settle(400);
-        Shot(window, "panel-device-info");
+        Shot(window, "panel-advanced");
         window->ClosePanel();
         Settle(200);
         window->DevicesPage()->ShowList();

@@ -161,6 +161,7 @@ public:
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);
     Q_INVOKABLE void    turnOffConflict(const QString& id);
     Q_INVOKABLE void    showWelcome();
+    Q_INVOKABLE void    copyText(const QString& text);
     Q_INVOKABLE void    finishWelcome(bool service, const QString& fans);
 
     /* Fans: a mode, curve, fixed speed or temperature source for one fan */
