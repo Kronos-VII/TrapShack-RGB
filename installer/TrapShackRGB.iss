@@ -34,6 +34,9 @@
 AppId={{7B2C6E0A-5D7B-4E62-9F0B-2A61C1A9E3D4}
 AppName={#AppName}
 AppVersion={#AppVersion}
+; The version on the installer file itself, so the release script can check it
+VersionInfoVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
 AppVerName={#AppName}
 AppPublisher=TrapShack
 DefaultDirName={autopf}\TrapShack RGB

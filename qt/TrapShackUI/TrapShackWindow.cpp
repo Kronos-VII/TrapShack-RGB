@@ -2278,6 +2278,18 @@ QWidget* TrapShackWindow::BuildHealthBanner()
         devices_page->RefreshNotices();
         CheckForUpdates(false);
 
+        /*---------------------------------------------*\
+        | An update found while the window was hidden   |
+        | (started in the tray at sign-in) pops up the  |
+        | first time the window is opened               |
+        \*---------------------------------------------*/
+        if(update_state == UPDATE_AVAILABLE && !update_prompted && !update_version.isEmpty()
+        && TrapShackTheme::Settings()->value("updates/skipped").toString() != update_version)
+        {
+            update_prompted = true;
+            ShowUpdate();
+        }
+
 #ifdef _WIN32
         if(IsServiceMode() && TrapShackTheme::Settings()->value("health/fans_enabled", false).toBool())
         {
@@ -2499,9 +2511,9 @@ void TrapShackWindow::UpdateHealth(bool tick)
 /*---------------------------------------------------------*\
 | Updates                                                   |
 |                                                           |
-|   A look at GitHub at most every 12 hours (one tiny       |
-|   request), off the interface thread. Nothing downloads   |
-|   until the user says so.                                 |
+|   A look at GitHub on start-up and every 3 hours (one     |
+|   tiny request), off the interface thread. Nothing        |
+|   downloads until the user says so.                       |
 \*---------------------------------------------------------*/
 void TrapShackWindow::CheckForUpdates(bool manual)
 {
@@ -2521,7 +2533,7 @@ void TrapShackWindow::CheckForUpdates(bool manual)
         }
 
         QDateTime last = settings->value("updates/last_check").toDateTime();
-        if(last.isValid() && last.secsTo(QDateTime::currentDateTimeUtc()) < 12 * 3600)
+        if(last.isValid() && last.secsTo(QDateTime::currentDateTimeUtc()) < 3 * 3600)
         {
             return;
         }

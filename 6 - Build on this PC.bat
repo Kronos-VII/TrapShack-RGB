@@ -146,6 +146,8 @@ echo.
 for /f %%v in ('powershell -NoProfile -Command "(Get-Date).ToString('yyyy.M.d.Hmm')"') do set "TS_VERSION=%%v"
 if not defined TS_VERSION set "TS_VERSION=0.0.0.0"
 > "qt\TrapShackUI\TrapShackVersion.h" echo #define TRAPSHACK_VERSION "!TS_VERSION!"
+:: Until this build finishes, there is nothing ready to release
+if exist "dist\release-ready.txt" del /f /q "dist\release-ready.txt"
 > "build-version.txt" echo !TS_VERSION!
 echo [OK] Version: !TS_VERSION!
 
@@ -236,6 +238,8 @@ if defined ISCC (
         if errorlevel 1 goto :fail
     )
     echo [OK] Installer: dist\TrapShack-RGB-Setup.exe
+    rem This exact installer is the one "7 - Publish an update.bat" sends out
+    > "dist\release-ready.txt" echo !TS_VERSION!
 ) else (
     echo [WARN] Inno Setup could not be installed - skipped the installer. Get it free from jrsoftware.org.
 )
@@ -261,6 +265,8 @@ echo   To share with a friend, send ONE of these (never the .exe on its own -
 echo   it needs the files next to it):
 if defined ISCC echo     dist\TrapShack-RGB-Setup.exe     installer, best choice
 echo     dist\TrapShack-RGB-Portable.zip  unzip it, then run TrapShack RGB.exe
+echo.
+if defined ISCC echo   Happy with it? Run "7 - Publish an update.bat" to send this build to everyone.
 echo.> "build-ok.flag"
 exit /b 0
 
