@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackQuickItems.h"
+#include "TrapShackPcScene.h"
 #include "TrapShackTheme.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
@@ -756,6 +757,7 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
     qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
     qmlRegisterType<TrapShackTintedImageItem>("TrapShack", 1, 0, "TintedImage");
+    qmlRegisterType<TrapShackPcSceneItem>("TrapShack", 1, 0, "PcScene");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
     QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");

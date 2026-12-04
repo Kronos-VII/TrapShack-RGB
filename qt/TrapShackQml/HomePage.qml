@@ -58,7 +58,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 /* The PC is square */
-                readonly property real pcHeight: Math.max(200, Math.min(520, height - 40, width * 0.44))
+                readonly property real pcHeight: Math.max(220, Math.min(580, height - 24, width * 0.47))
 
                 RowLayout {
                     anchors.fill: parent
@@ -69,25 +69,18 @@ Item {
                     Item {
                         Layout.preferredWidth: lightCard.pcHeight
                         Layout.fillHeight: true
-                        DriftGlow {
-                            visible: !app.softwareRendering
-                            anchors.centerIn: pcView
-                            size: lightCard.pcHeight * 1.7
-                            tint: pcView.lightA
-                            strength: app.isOn ? 0.10 : 0
-                            fromX: (parent.width - size) / 2; toX: fromX
-                            fromY: (parent.height - size) / 2; toY: fromY
-                            Behavior on strength { NumberAnimation { duration: 300 } }
-                        }
-                        PcPreview {
+                        PcScene {
                             id: pcView
                             anchors.centerIn: parent
                             height: lightCard.pcHeight
                             width: height
                             effect: page.previewing ? page.hovered : app.effect
+                            color: app.color
                             brightness: page.previewing ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
                             speed: page.previewing ? 50 : app.speed
-                            fanRpm: page.avgRpm
+                            rpm: page.avgRpm
+                            cpuTemp: app.cpuTemp > 0 ? Math.round(app.cpuTemp) : 0
+                            animate: Qt.application.state === Qt.ApplicationActive || app.demo
                         }
                     }
 
