@@ -17,6 +17,7 @@
         <file>Dropdown.qml</file>
         <file>EffectCard.qml</file>
         <file>EffectFrame.qml</file>
+        <file>EffectOrb.qml</file>
         <file>EffectsPage.qml</file>
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>

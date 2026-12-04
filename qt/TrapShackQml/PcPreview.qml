@@ -19,10 +19,24 @@ Item {
     /* What the parts show: the effect while the lights are on, dark when off */
     readonly property bool lit: brightness > 0
 
+    /* Feet */
+    Repeater {
+        model: 2
+        Rectangle {
+            x: index === 0 ? pc.w * 0.10 : pc.w * 0.74
+            y: pc.h * 0.968
+            width: pc.w * 0.16; height: pc.h * 0.032
+            radius: height / 2
+            color: "#0B0B0F"
+            border.color: Qt.rgba(1, 1, 1, 0.08)
+        }
+    }
+
     /* The case */
     Rectangle {
         id: shell
-        anchors.fill: parent
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        height: pc.h * 0.975
         radius: pc.w * 0.06
         border.color: Qt.rgba(1, 1, 1, 0.12)
         gradient: Gradient {
@@ -34,7 +48,7 @@ Item {
         Rectangle {
             id: glass
             x: pc.w * 0.045; y: pc.h * 0.035
-            width: pc.w * 0.91; height: pc.h * 0.93
+            width: pc.w * 0.91; height: shell.height - pc.h * 0.07
             radius: pc.w * 0.04
             color: "#08080C"
             border.color: Qt.rgba(1, 1, 1, 0.07)
@@ -90,6 +104,10 @@ Item {
                 radius: pc.w * 0.012
                 color: "#1A1A21"
                 border.color: Qt.rgba(1, 1, 1, 0.06)
+                Repeater {
+                    model: 9
+                    Rectangle { x: parent.width * (0.18 + index * 0.075); y: parent.height * 0.18; width: 1; height: parent.height * 0.40; color: Qt.rgba(1, 1, 1, 0.06) }
+                }
                 EffectPreview {
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.leftMargin: parent.width * 0.06; anchors.rightMargin: parent.width * 0.06; anchors.bottomMargin: parent.height * 0.18
@@ -100,9 +118,21 @@ Item {
                 }
             }
 
+            /* Cable grommets beside the motherboard */
+            Repeater {
+                model: 3
+                Rectangle {
+                    x: pc.w * 0.618; y: pc.h * (0.10 + index * 0.13)
+                    width: pc.w * 0.024; height: pc.h * 0.075
+                    radius: width / 2
+                    color: "#060609"
+                    border.color: Qt.rgba(1, 1, 1, 0.07)
+                }
+            }
+
             /* PSU shroud with a light strip and the name */
             Rectangle {
-                x: 0; y: pc.h * 0.72
+                x: 0; y: parent.height * 0.765
                 width: parent.width; height: parent.height - y
                 color: "#111116"
                 border.color: Qt.rgba(1, 1, 1, 0.05)
@@ -144,6 +174,19 @@ Item {
                 }
             }
 
+            /* A streak of light across the glass */
+            Rectangle {
+                x: pc.w * 0.18; y: -pc.h * 0.3
+                width: pc.w * 0.22; height: pc.h * 1.6
+                rotation: 28
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.035) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                }
+            }
+
             /* Glass reflection */
             Rectangle {
                 anchors.fill: parent
@@ -158,7 +201,7 @@ Item {
             }
         }
 
-        GlassSheen { strength: 0.7 }
+        GlassSheen { strength: 0.5 }
     }
 
     /* One RGB fan: an effect-lit ring around turning blades */

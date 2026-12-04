@@ -58,7 +58,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 /* The PC is 1.2 times taller than wide */
-                readonly property real pcHeight: Math.max(200, Math.min(480, height - 60, width * 0.36 * 1.2))
+                readonly property real pcHeight: Math.max(200, Math.min(520, height - 52, width * 0.40 * 1.2))
 
                 RowLayout {
                     anchors.fill: parent
@@ -473,46 +473,14 @@ Item {
                             onWheel: (e) => { var d = (e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x); if(!slideAnim.running) strip.slide(d > 0 ? -1 : 1) }
                         }
 
-                        delegate: Item {
-                            id: orb
+                        delegate: EffectOrb {
                             width: strip.cell; height: 122
-                            readonly property bool active: app.effect === modelData.id
-                            readonly property bool hot: om.containsMouse
+                            size: 74
+                            effect: modelData.id
+                            label: modelData.name
                             onHotChanged: if(hot) page.hovered = modelData.id; else if(page.hovered === modelData.id) page.hovered = -1
                             Component.onDestruction: if(page.hovered === modelData.id) page.hovered = -1
-
-                            Rectangle {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 2
-                                width: 80; height: 80; radius: 40
-                                color: "transparent"
-                                border.color: orb.active ? Qt.rgba(1, 1, 1, 0.85) : (orb.hot ? theme.lineHi : "transparent")
-                                border.width: 1.5
-                                Behavior on border.color { ColorAnimation { duration: 160 } }
-                            }
-                            EffectFrame {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 5
-                                width: 74; height: 74; radius: 37
-                                effect: modelData.id
-                                color: app.usesColor ? app.color : theme.accent
-                                brightness: 100; speed: 50
-                                glow: true
-                                animate: orb.active || orb.hot
-                                scale: orb.hot ? 1.05 : 1
-                                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                            }
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 92
-                                width: parent.width
-                                horizontalAlignment: Text.AlignHCenter
-                                text: modelData.name
-                                elide: Text.ElideRight
-                                color: orb.active || orb.hot ? theme.text : theme.text2
-                                font.family: theme.body; font.pixelSize: 12; font.weight: orb.active ? Font.DemiBold : Font.Medium
-                            }
-                            MouseArea { id: om; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
+                            onClicked: app.applyEffect(modelData.id)
                         }
                     }
                 }

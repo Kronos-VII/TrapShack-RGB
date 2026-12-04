@@ -212,30 +212,25 @@ ScrollPage {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 10
+                    spacing: 12
                     Overline { text: "TRY IT WITH" }
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: 0
                         Repeater {
-                            model: app.effects.filter(function(e) { return !e.scene }).slice(0, 5)
-                            ColumnLayout {
+                            model: app.effects.filter(function(e) { return !e.scene }).slice(0, 8)
+                            Item {
                                 Layout.fillWidth: true
-                                Layout.preferredWidth: 1
-                                spacing: 6
-                                readonly property bool active: app.effect === modelData.id
-                                EffectFrame {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 46
-                                    radius: 11
+                                implicitHeight: tryOrb.implicitHeight
+                                EffectOrb {
+                                    id: tryOrb
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    size: 56
                                     effect: modelData.id
-                                    color: app.hsv(page.h, page.s, page.v)
-                                    brightness: 100; speed: 50
-                                    animate: tryMouse.containsMouse || parent.active
-                                    Rectangle { anchors.fill: parent; radius: 11; color: "transparent"; border.color: parent.parent.active ? theme.tint(0.8) : "transparent"; border.width: 1.5 }
-                                    MouseArea { id: tryMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
+                                    tint: app.hsv(page.h, page.s, page.v)
+                                    label: modelData.name
+                                    onClicked: app.applyEffect(modelData.id)
                                 }
-                                Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: modelData.name; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: parent.active ? Font.DemiBold : Font.Normal; elide: Text.ElideRight }
                             }
                         }
                     }
@@ -247,7 +242,7 @@ ScrollPage {
                     Layout.fillWidth: true
                     spacing: 4
                     RowLayout { Layout.fillWidth: true
-                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                        Overline { text: "BRIGHTNESS"; Layout.fillWidth: true }
                         Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
                 }
