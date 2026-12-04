@@ -202,7 +202,25 @@ void TrapShackLightingPage::UpdateHero()
 
     if(color_name.isEmpty())
     {
-        color_name = color.name().toUpper();
+        /* A colour from the wheel gets a plain name, not a hex code */
+        int   hue = color.hsvHue();
+        float sat = color.hsvSaturationF();
+        float val = color.valueF();
+
+        if(val < 0.18f)                     color_name = "Black";
+        else if(sat < 0.18f)                color_name = (val > 0.8f) ? "White" : "Grey";
+        else if(sat < 0.45f && val > 0.85f) color_name = (hue >= 15 && hue < 70) ? "Warm White" : "Pastel";
+        else if(hue < 12 || hue >= 345)     color_name = "Red";
+        else if(hue < 38)                   color_name = "Orange";
+        else if(hue < 62)                   color_name = "Yellow";
+        else if(hue < 95)                   color_name = "Lime";
+        else if(hue < 150)                  color_name = "Green";
+        else if(hue < 175)                  color_name = "Teal";
+        else if(hue < 200)                  color_name = "Cyan";
+        else if(hue < 245)                  color_name = "Blue";
+        else if(hue < 275)                  color_name = "Purple";
+        else if(hue < 315)                  color_name = "Magenta";
+        else                                color_name = "Pink";
     }
 
     QString title;

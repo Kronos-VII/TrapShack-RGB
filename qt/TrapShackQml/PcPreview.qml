@@ -210,11 +210,14 @@ Item {
         property bool pump: false
         width: size; height: size
 
-        EffectFrame {
-            anchors.fill: parent
-            radius: width / 2
-            effect: pc.effect; color: pc.tint; brightness: pc.brightness; speed: pc.speed
+        /* The light ring, with its glow spilling past the frame */
+        EffectSwatch {
+            anchors.centerIn: parent
+            width: fan.size * 1.24; height: width
+            ring: true
+            orb: false
             glow: pc.lit
+            effect: pc.effect; color: pc.tint; brightness: pc.brightness; speed: pc.speed
             animate: pc.live
         }
         /* The dark middle the blades sit in */

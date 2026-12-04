@@ -119,6 +119,7 @@ class TrapShackEffectSwatchItem : public QQuickPaintedItem
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
     Q_PROPERTY(bool   orb        MEMBER orb        NOTIFY Changed)
+    Q_PROPERTY(bool   ring       MEMBER ring       NOTIFY Changed)
     Q_PROPERTY(bool   glow       MEMBER glow       NOTIFY Changed)
     Q_PROPERTY(qreal  corner     MEMBER corner     NOTIFY Changed)
 
@@ -139,6 +140,7 @@ private:
     int                 speed       = 50;
     bool                animate     = false;
     bool                orb         = true;
+    bool                ring        = false;
     bool                glow        = false;
     qreal               corner      = 12.0;
     QTimer              timer;

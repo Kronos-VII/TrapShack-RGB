@@ -296,7 +296,50 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
     for(const QColor& c : samples) { ar += c.redF(); ag += c.greenF(); ab += c.blueF(); }
     QColor average = QColor::fromRgbF(ar / samples.size(), ag / samples.size(), ab / samples.size());
 
-    if(orb)
+    if(ring)
+    {
+        /*-------------------------------------------------*\
+        | Ring: an RGB fan's light ring. Pure colour, turning|
+        | with the effect, with a soft glow either side      |
+        \*-------------------------------------------------*/
+        const qreal  size  = qMin(width(), height());
+        const QPointF c(width() / 2.0, height() / 2.0);
+        const qreal  outer = size / 2.0 - (glow ? size * 0.10 : 0.5);
+        const qreal  inner = outer * 0.76;
+
+        if(glow && !off)
+        {
+            QColor bright = average; bright.setAlphaF(0.55);
+            QColor clear  = average; clear.setAlphaF(0.0);
+            QRadialGradient halo(c, size / 2.0);
+            halo.setColorAt(inner / (size / 2.0) * 0.9, clear);
+            halo.setColorAt(outer / (size / 2.0), bright);
+            halo.setColorAt(1.0, clear);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(halo);
+            painter->drawEllipse(c, size / 2.0, size / 2.0);
+        }
+
+        QPainterPath band;
+        band.setFillRule(Qt::OddEvenFill);
+        band.addEllipse(c, outer, outer);
+        band.addEllipse(c, inner, inner);
+
+        QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 60.0, 360.0) : 0.0));
+        for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
+        conic.setColorAt(1.0, samples[0]);
+        painter->fillPath(band, conic);
+
+        /* A bright line along the middle of the ring, like a diffuser */
+        QPen line(QColor(255, 255, 255, off ? 10 : 60), qMax(1.0, (outer - inner) * 0.18));
+        painter->setPen(line);
+        painter->setBrush(Qt::NoBrush);
+        painter->drawEllipse(c, (outer + inner) / 2.0, (outer + inner) / 2.0);
+
+        painter->setPen(QPen(QColor(255, 255, 255, 28), 1.0));
+        painter->drawEllipse(c, outer - 0.5, outer - 0.5);
+    }
+    else if(orb)
     {
         /*-------------------------------------------------*\
         | Orb: a soft halo, conic colours, glossy shading    |
