@@ -86,6 +86,7 @@ double TrapShackGlowPreview::PosterTime(int id)
         case EFFECT_SCANNER:    return(0.55);
         case EFFECT_STARLIGHT:  return(2.40);
         case EFFECT_GALAXY:     return(3.10);
+        case EFFECT_DARK_MATTER: return(2.60);
         default:                return(1.00);
     }
 }

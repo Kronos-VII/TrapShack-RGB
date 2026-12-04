@@ -190,6 +190,7 @@ bool IsAnimated(int effect)
         case EFFECT_NEON:
         case EFFECT_SUNSET:
         case EFFECT_GALAXY:
+        case EFFECT_DARK_MATTER:
             return(true);
         default:
             return(false);
@@ -281,7 +282,13 @@ bool Drives(RGBController* controller, const Config& config)
         return(false);
     }
 
-    return(config.fill_in || TrapShackLighting::Effect(effect).candidates.empty());
+    /*-----------------------------------------------------*\
+    | A scene only has its own name as a candidate, which   |
+    | just loop-playing devices (Lian Li wireless) offer   |
+    \*-----------------------------------------------------*/
+    const TrapShackEffect& e = TrapShackLighting::Effect(effect);
+    bool scene = e.candidates.empty() || (e.candidates.size() == 1 && e.candidates[0] == "TrapShack " + e.name);
+    return(config.fill_in || scene);
 }
 
 /*---------------------------------------------------------*\
@@ -317,8 +324,18 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
 
         case EFFECT_RAINBOW:
         {
+            /*---------------------------------------------*\
+            | One full, even rainbow round each ring that   |
+            | rolls smoothly, fans a touch apart, like      |
+            | L-Connect's Rainbow. Fully saturated, with    |
+            | the yellow and cyan softened so no band looks |
+            | brighter than the rest                        |
+            \*---------------------------------------------*/
             double period = Lerp(9.0, 1.5, s);
-            return(Scale(Hue(position + device_index * 0.15 - t / period), bright));
+            double h      = Frac(position + device_index * 0.12 - t / period);
+            RGBColor c    = Hue(h);
+            double sec    = std::fabs(Frac(h * 3.0) * 2.0 - 1.0);
+            return(Scale(c, bright * (0.82 + 0.18 * sec)));
         }
 
         case EFFECT_COMET:
@@ -371,13 +388,23 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
 
         case EFFECT_AURORA:
         {
-            static const RGBColor stops[] = { ToRGBColor(0x00, 0xFF, 0x50), ToRGBColor(0x00, 0xE0, 0xB0),
-                                              ToRGBColor(0x10, 0x60, 0xFF), ToRGBColor(0x90, 0x00, 0xFF),
-                                              ToRGBColor(0x00, 0xC0, 0x80) };
-            double rate = Lerp(0.25, 2.2, s);
-            double hue  = Noise(position * 2.2 + t * 0.12 * rate + device_index * 1.7);
-            double lum  = Noise(position * 4.0 - t * 0.35 * rate + device_index * 3.1 + 40.0);
-            return(Scale(Palette(stops, 5, hue * 1.6 + t * 0.02 * rate), bright * (0.30 + 0.70 * lum)));
+            /*---------------------------------------------*\
+            | Curtains of northern light: green into teal,  |
+            | sky blue and violet, drifting slowly with     |
+            | soft brightness rolling through. It never     |
+            | drops to dark, so the fans always glow        |
+            \*---------------------------------------------*/
+            static const RGBColor stops[] = { ToRGBColor(0x00, 0xFF, 0x60), ToRGBColor(0x00, 0xF0, 0xB8),
+                                              ToRGBColor(0x00, 0xA8, 0xFF), ToRGBColor(0x60, 0x30, 0xFF),
+                                              ToRGBColor(0xB0, 0x00, 0xFF), ToRGBColor(0x20, 0x70, 0xFF),
+                                              ToRGBColor(0x00, 0xE8, 0x90) };
+            double rate  = Lerp(0.25, 2.2, s);
+            double drift = position * 0.9 + device_index * 0.23 + t * 0.035 * rate;
+            double fold  = Noise(position * 1.8 + t * 0.10 * rate + device_index * 1.7) - 0.5;
+            double lum   = Noise(position * 3.2 - t * 0.28 * rate + device_index * 3.1 + 40.0);
+            double shim  = 0.5 + 0.5 * std::sin(2.0 * PI * (position * 2.0 - t * 0.15 * rate));
+            RGBColor c   = Palette(stops, 7, drift + fold * 0.45);
+            return(Scale(c, bright * (0.50 + 0.38 * lum + 0.12 * shim)));
         }
 
         case EFFECT_FIRE:
@@ -424,15 +451,43 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
 
         case EFFECT_GALAXY:
         {
-            static const RGBColor stops[] = { ToRGBColor(0x30, 0x00, 0xFF), ToRGBColor(0x90, 0x00, 0xFF),
-                                              ToRGBColor(0xFF, 0x00, 0xA0), ToRGBColor(0x10, 0x30, 0xFF) };
+            /*---------------------------------------------*\
+            | Nebula clouds of indigo, violet and pink      |
+            | drift past, with stars that flare and fade    |
+            \*---------------------------------------------*/
+            static const RGBColor stops[] = { ToRGBColor(0x28, 0x10, 0xFF), ToRGBColor(0x80, 0x00, 0xFF),
+                                              ToRGBColor(0xE0, 0x00, 0xB0), ToRGBColor(0x60, 0x00, 0xE0),
+                                              ToRGBColor(0x10, 0x40, 0xFF) };
             double   rate  = Lerp(0.25, 2.0, s);
-            RGBColor sky   = Palette(stops, 4, position * 0.8 + t * 0.04 * rate + device_index * 0.17);
+            double   cloud = Noise(position * 2.6 + t * 0.09 * rate + device_index * 2.3);
+            RGBColor sky   = Palette(stops, 5, position * 0.8 + t * 0.04 * rate + device_index * 0.17 + cloud * 0.4);
             uint32_t h     = Hash((device_index * 7919u + led_index) * 2654435761u + 91u);
             double   phase = Frac(t * rate * (0.18 + (h & 0xFF) / 1100.0) + ((h >> 8) & 0xFFFF) / 65535.0);
             double   spark = (phase < 0.18) ? std::sin(PI * phase / 0.18) : 0.0;
             spark = spark * spark * spark;
-            return(Scale(Mix(Scale(sky, 0.45), ToRGBColor(0xFF, 0xD0, 0xFF), spark), bright));
+            return(Scale(Mix(Scale(sky, 0.40 + 0.35 * cloud), ToRGBColor(0xFF, 0xE0, 0xFF), spark), bright));
+        }
+
+        case EFFECT_DARK_MATTER:
+        {
+            /*---------------------------------------------*\
+            | A deep violet void that swirls slowly. Arms   |
+            | of magenta and electric blue wind through it  |
+            | and now and then a single spark flares white  |
+            \*---------------------------------------------*/
+            static const RGBColor stops[] = { ToRGBColor(0x18, 0x00, 0x48), ToRGBColor(0x48, 0x00, 0xC8),
+                                              ToRGBColor(0x90, 0x00, 0xFF), ToRGBColor(0xFF, 0x00, 0xC8),
+                                              ToRGBColor(0x30, 0x20, 0xFF), ToRGBColor(0x20, 0x00, 0x70) };
+            double   rate  = Lerp(0.2, 1.8, s);
+            double   swirl = Frac(position * 2.0 - t * 0.07 * rate + device_index * 0.29);
+            double   arm   = std::pow(0.5 + 0.5 * std::cos(2.0 * PI * swirl), 3.0);
+            double   mass  = Noise(position * 2.0 + t * 0.12 * rate + device_index * 4.1 + 7.0);
+            RGBColor c     = Palette(stops, 6, 0.15 + 0.7 * mass + arm * 0.35);
+            uint32_t h     = Hash((device_index * 6151u + led_index) * 2246822519u + 17u);
+            double   phase = Frac(t * rate * (0.07 + (h & 0xFF) / 2600.0) + ((h >> 8) & 0xFFFF) / 65535.0);
+            double   spark = (phase < 0.06) ? std::sin(PI * phase / 0.06) : 0.0;
+            spark = spark * spark;
+            return(Scale(Mix(Scale(c, 0.35 + 0.50 * arm + 0.15 * mass), ToRGBColor(0xF0, 0xD8, 0xFF), spark), bright));
         }
 
         default:

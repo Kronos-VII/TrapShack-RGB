@@ -121,6 +121,9 @@ class TrapShackEffectSwatchItem : public QQuickPaintedItem
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
     Q_PROPERTY(bool   orb        MEMBER orb        NOTIFY Changed)
     Q_PROPERTY(bool   ring       MEMBER ring       NOTIFY Changed)
+    Q_PROPERTY(qreal  gap        MEMBER gap        NOTIFY Changed)
+    Q_PROPERTY(qreal  inner      MEMBER inner      NOTIFY Changed)
+    Q_PROPERTY(qreal  inset      MEMBER inset      NOTIFY Changed)
     Q_PROPERTY(bool   glow       MEMBER glow       NOTIFY Changed)
     Q_PROPERTY(qreal  corner     MEMBER corner     NOTIFY Changed)
 
@@ -142,6 +145,9 @@ private:
     bool                animate     = false;
     bool                orb         = true;
     bool                ring        = false;
+    qreal               gap         = 0.0;      /* ring: degrees left open at the bottom */
+    qreal               inner       = 0.76;     /* ring: inner radius / outer radius     */
+    qreal               inset       = 0.10;     /* ring: room left for the glow          */
     bool                glow        = false;
     qreal               corner      = 12.0;
     QTimer              timer;

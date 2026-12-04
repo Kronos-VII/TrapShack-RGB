@@ -27,7 +27,7 @@ Item {
         anchors.leftMargin: 22
         spacing: 10
 
-        TintedImage { source: "qrc:/images/logo.png"; tint: theme.accent; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
+        LogoMark { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
         Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
         Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
 

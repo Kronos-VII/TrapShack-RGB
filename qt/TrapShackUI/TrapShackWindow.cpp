@@ -8,6 +8,7 @@
 
 #include "TrapShackWindow.h"
 #include <QQmlEngine>
+#include <QFileInfo>
 #include <QFile>
 #include <QWindow>
 #ifdef _WIN32
@@ -2700,7 +2701,7 @@ void TrapShackWindow::CheckServiceBuild()
         return;
     }
 
-    LOG_WARNING("[TrapShack] Background service runs an older build: %ls", TrapShackService::InstalledBinaryPath().c_str());
+    LOG_WARNING("[TrapShack] Background service runs another build: %ls (this app: %ls)", TrapShackService::InstalledBinaryPath().c_str(), TrapShackService::GetExePath().c_str());
 
     UpdateSidebarStatus();
 
@@ -2716,7 +2717,19 @@ void TrapShackWindow::CheckServiceBuild()
         return;
     }
 
-    QTimer::singleShot(600, this, [this]()
+    /*-----------------------------------------------------*\
+    | Ask once per build: if an update was already accepted |
+    | for this build and Windows still points elsewhere, say |
+    | so in the log and don't ask again on every start      |
+    \*-----------------------------------------------------*/
+    QString own_build = QString::fromStdWString(TrapShackService::GetExePath()) + "|" + QFileInfo(QString::fromStdWString(TrapShackService::GetExePath())).lastModified().toString(Qt::ISODate);
+    if(TrapShackTheme::Settings()->value("service/update_asked_for").toString() == own_build)
+    {
+        LOG_WARNING("[TrapShack] Service update was already done for this build but the service still points at %ls", TrapShackService::InstalledBinaryPath().c_str());
+        return;
+    }
+
+    QTimer::singleShot(600, this, [this, own_build]()
     {
         QMessageBox box(this);
         box.setWindowTitle("TrapShack RGB");
@@ -2731,6 +2744,8 @@ void TrapShackWindow::CheckServiceBuild()
 
         if(box.clickedButton() == update)
         {
+            TrapShackTheme::Settings()->setValue("service/update_asked_for", own_build);
+            TrapShackTheme::Settings()->sync();
             UpdateService();
         }
     });

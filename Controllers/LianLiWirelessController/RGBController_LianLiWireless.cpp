@@ -95,6 +95,18 @@ RGBController_LianLiWireless::RGBController_LianLiWireless(std::shared_ptr<Dongl
     modes.push_back(MakeMode("Rainbow Wave",   EFFECT_RAINBOW,   rgb_flags,                                            MODE_COLORS_NONE));
     modes.push_back(MakeMode("Comet",          EFFECT_COMET,     anim_flags,                                           MODE_COLORS_MODE_SPECIFIC));
     modes.push_back(MakeMode("Starlight",      EFFECT_STARLIGHT, anim_flags,                                           MODE_COLORS_MODE_SPECIFIC));
+    /*-----------------------------------------------------*\
+    | The app's scenes (Aurora, Galaxy...), drawn by the    |
+    | app and uploaded as a loop                           |
+    \*-----------------------------------------------------*/
+    if(GetSceneRenderer())
+    {
+        for(const std::string& scene : SceneNames())
+        {
+            modes.push_back(MakeMode(scene, EFFECT_SCENE, rgb_flags, MODE_COLORS_NONE));
+        }
+    }
+
     modes.push_back(MakeMode("Off",            EFFECT_OFF,       MODE_FLAG_AUTOMATIC_SAVE,                             MODE_COLORS_NONE));
 
     active_mode = 0;
@@ -172,6 +184,11 @@ void RGBController_LianLiWireless::Upload()
     if(!m.colors.empty())
     {
         params.color = FromRGBColor(m.colors[0]);
+    }
+
+    if(params.mode == EFFECT_SCENE)
+    {
+        params.scene = m.name;
     }
 
     if(params.mode == EFFECT_DIRECT)

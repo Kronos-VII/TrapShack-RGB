@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <initializer_list>
 
 /*---------------------------------------------------------*\
 | Effect table.  Candidate names are tried in order and     |
@@ -100,6 +101,9 @@ static std::vector<TrapShackEffect> BuildEffects()
     TrapShackEffect galaxy  = { EFFECT_GALAXY, "galaxy", "Galaxy",
                                 "Deep space colours with twinkling stars.",
                                 false, true, EFFECT_STARLIGHT, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x80, 0x00, 0xFF) };
+    TrapShackEffect dark    = { EFFECT_DARK_MATTER, "darkmatter", "Dark Matter",
+                                "Deep violet swirling slowly, with magenta light and rare sparks.",
+                                false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x50, 0x00, 0xFF) };
 
     effects.push_back(aurora);
     effects.push_back(fire);
@@ -107,6 +111,18 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back(neon);
     effects.push_back(sunset);
     effects.push_back(galaxy);
+    effects.push_back(dark);
+
+    /*-----------------------------------------------------*\
+    | Devices that play uploaded loops (Lian Li wireless)   |
+    | offer the scenes as modes of these names, drawn by    |
+    | the app's own renderer                                |
+    \*-----------------------------------------------------*/
+    for(TrapShackEffect* scene : { &effects[EFFECT_AURORA], &effects[EFFECT_FIRE], &effects[EFFECT_OCEAN], &effects[EFFECT_NEON],
+                                   &effects[EFFECT_SUNSET], &effects[EFFECT_GALAXY], &effects[EFFECT_DARK_MATTER] })
+    {
+        scene->candidates.insert(scene->candidates.begin(), "TrapShack " + scene->name);
+    }
 
     return(effects);
 }

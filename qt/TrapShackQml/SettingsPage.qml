@@ -241,9 +241,9 @@ Item {
                                 Layout.topMargin: 10; Layout.bottomMargin: 18
                                 spacing: 18
                                 Rectangle {
-                                    width: 76; height: 76; radius: 22
-                                    color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
-                                    TintedImage { anchors.centerIn: parent; width: 60; height: 60; source: "qrc:/images/logo.png"; tint: theme.accent }
+                                    width: 76; height: 76; radius: 18
+                                    color: "#0A0A0D"; border.color: theme.line
+                                    LogoMark { anchors.centerIn: parent; width: 64; height: 64; tile: false }
                                 }
                                 ColumnLayout {
                                     spacing: 3

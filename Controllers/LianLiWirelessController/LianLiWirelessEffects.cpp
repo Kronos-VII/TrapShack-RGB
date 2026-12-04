@@ -94,6 +94,37 @@ namespace
     }
 }
 
+namespace
+{
+    SceneRenderer& RendererSlot()
+    {
+        static SceneRenderer renderer;
+        return(renderer);
+    }
+
+    std::vector<std::string>& SceneSlot()
+    {
+        static std::vector<std::string> scenes;
+        return(scenes);
+    }
+}
+
+void SetSceneRenderer(SceneRenderer renderer, const std::vector<std::string>& scenes)
+{
+    RendererSlot() = renderer;
+    SceneSlot()    = scenes;
+}
+
+const SceneRenderer& GetSceneRenderer()
+{
+    return(RendererSlot());
+}
+
+const std::vector<std::string>& SceneNames()
+{
+    return(SceneSlot());
+}
+
 unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, std::vector<Frame>& frames, unsigned int frame_budget)
 {
     const unsigned int  leds        = info.total_leds;
@@ -235,6 +266,48 @@ unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, st
         /*-------------------------------------------------*\
         | Starlight: dim base with random LEDs twinkling    |
         \*-------------------------------------------------*/
+        /*-------------------------------------------------*\
+        | Scene: the app's own renderer. Scenes drift and   |
+        | never repeat, so the loop's last quarter fades    |
+        | into its start and the wrap can't be seen         |
+        \*-------------------------------------------------*/
+        case EFFECT_SCENE:
+        {
+            const SceneRenderer& render = RendererSlot();
+            if(!render)
+            {
+                break;
+            }
+
+            unsigned int n, interval;
+            PlanLoop(16000.0f, budget(200), 50, n, interval);
+            const double loop  = (double)n * interval / 1000.0;
+            const double blend = loop * 0.25;
+
+            for(unsigned int f = 0; f < n; f++)
+            {
+                double t = (double)f * interval / 1000.0;
+                double w = (t > loop - blend) ? (t - (loop - blend)) / blend : 0.0;
+                w = w * w * (3.0 - 2.0 * w);
+                Frame frame(leds);
+                for(unsigned int i = 0; i < leds; i++)
+                {
+                    Color a = render(params.scene, params.speed, t, pos[i].group, i, pos[i].phase);
+                    if(w > 0.0)
+                    {
+                        Color b = render(params.scene, params.speed, t - loop, pos[i].group, i, pos[i].phase);
+                        for(int ch = 0; ch < 3; ch++)
+                        {
+                            a[ch] = (uint8_t)std::lround(a[ch] + (b[ch] - a[ch]) * w);
+                        }
+                    }
+                    frame[i] = Scale(a, bright);
+                }
+                frames.push_back(frame);
+            }
+            return(interval);
+        }
+
         case EFFECT_STARLIGHT:
         {
             const unsigned int n        = budget(64);

@@ -539,6 +539,11 @@ std::wstring InstalledBinaryPath()
     return(path);
 }
 
+/*---------------------------------------------------------*\
+| Same build: same size, and the same timestamp or the same |
+| bytes (a copy that didn't keep its timestamp is still the |
+| same build)                                               |
+\*---------------------------------------------------------*/
 static bool SameFileContents(const std::wstring& a, const std::wstring& b)
 {
     WIN32_FILE_ATTRIBUTE_DATA fa;
@@ -549,8 +554,43 @@ static bool SameFileContents(const std::wstring& a, const std::wstring& b)
         return(false);
     }
 
-    return((fa.nFileSizeHigh == fb.nFileSizeHigh) && (fa.nFileSizeLow == fb.nFileSizeLow)
-        && (CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) == 0));
+    if((fa.nFileSizeHigh != fb.nFileSizeHigh) || (fa.nFileSizeLow != fb.nFileSizeLow))
+    {
+        return(false);
+    }
+
+    if(CompareFileTime(&fa.ftLastWriteTime, &fb.ftLastWriteTime) == 0)
+    {
+        return(true);
+    }
+
+    HANDLE ha = CreateFileW(a.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    HANDLE hb = CreateFileW(b.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    bool   same = (ha != INVALID_HANDLE_VALUE) && (hb != INVALID_HANDLE_VALUE);
+
+    std::vector<char> ba(1 << 20), bb(1 << 20);
+
+    while(same)
+    {
+        DWORD ra = 0, rb = 0;
+        if(!ReadFile(ha, ba.data(), (DWORD)ba.size(), &ra, NULL) || !ReadFile(hb, bb.data(), (DWORD)bb.size(), &rb, NULL) || ra != rb)
+        {
+            same = false;
+            break;
+        }
+        if(ra == 0)
+        {
+            break;
+        }
+        if(memcmp(ba.data(), bb.data(), ra) != 0)
+        {
+            same = false;
+        }
+    }
+
+    if(ha != INVALID_HANDLE_VALUE) CloseHandle(ha);
+    if(hb != INVALID_HANDLE_VALUE) CloseHandle(hb);
+    return(same);
 }
 
 bool IsCurrentBuild()

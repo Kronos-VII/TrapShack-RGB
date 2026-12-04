@@ -102,6 +102,8 @@ ScrollPage {
                         property var pts: page.presetPoints
                         property real now: app.cpuTemp
                         property color tint: theme.accent
+                        property real phase: theme.cycling ? theme.phase : 0
+                        onPhaseChanged: requestPaint()
                         onPtsChanged: requestPaint(); onNowChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
                         onPaint: {
                             var c = getContext("2d"); c.reset()
@@ -109,16 +111,20 @@ ScrollPage {
                             var w = width, h = height - 4
                             function X(t) { return (t - 20) / 80 * w }
                             function Y(p) { return 2 + h - p / 100 * h }
-                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.06); c.lineWidth = 1
-                            for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Y(g * 25)); c.lineTo(w, Y(g * 25)); c.stroke() }
-                            var grad = c.createLinearGradient(0, 0, 0, h)
-                            grad.addColorStop(0, Qt.rgba(tint.r, tint.g, tint.b, 0.22)); grad.addColorStop(1, Qt.rgba(tint.r, tint.g, tint.b, 0))
+                            c.save()
                             c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
                             for(var t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
-                            c.lineTo(w, h + 2); c.lineTo(0, h + 2); c.closePath(); c.fillStyle = grad; c.fill()
+                            c.lineTo(w, h + 2); c.lineTo(0, h + 2); c.closePath(); c.clip()
+                            c.fillStyle = theme.wash(c, w, 0.24); c.fillRect(0, 0, w, h + 2)
+                            var fade = c.createLinearGradient(0, 0, 0, h)
+                            fade.addColorStop(0, Qt.rgba(0, 0, 0, 0)); fade.addColorStop(1, Qt.rgba(0, 0, 0, 1))
+                            c.globalCompositeOperation = "destination-out"; c.fillStyle = fade; c.fillRect(0, 0, w, h + 2)
+                            c.restore()
+                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.06); c.lineWidth = 1
+                            for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Y(g * 25)); c.lineTo(w, Y(g * 25)); c.stroke() }
                             c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
                             for(t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
-                            c.strokeStyle = tint; c.lineWidth = 2; c.stroke()
+                            c.strokeStyle = theme.wash(c, w, 1); c.lineWidth = 2; c.stroke()
                             if(now > 0) {
                                 var px = X(Math.max(20, Math.min(100, now))), py = Y(page.curveAt(pts, now))
                                 c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.25); c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2); c.fill()

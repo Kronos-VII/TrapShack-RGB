@@ -34,6 +34,7 @@ enum TrapShackEffectId
     EFFECT_NEON,
     EFFECT_SUNSET,
     EFFECT_GALAXY,
+    EFFECT_DARK_MATTER,
     EFFECT_COUNT
 };
 

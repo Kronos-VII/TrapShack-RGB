@@ -1,3 +1,4 @@
+#define _USE_MATH_DEFINES
 /*---------------------------------------------------------*\
 | TrapShackQuickItems.cpp                                   |
 |                                                           |
@@ -17,6 +18,7 @@
 #include <QLinearGradient>
 #include <QRadialGradient>
 #include <QPainterPath>
+#include <QPainterPathStroker>
 #include <QPixmap>
 #include <QImage>
 #include <QPainterPath>
@@ -286,6 +288,208 @@ QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
     return(out);
 }
 
+/*---------------------------------------------------------*\
+| Each colour effect gets its own picture inside the orb,   |
+| in your colour with a few of its own touches, so the      |
+| effects read apart at a glance on every page              |
+\*---------------------------------------------------------*/
+namespace
+{
+    QColor Shift(const QColor& c, int hue_by, double value_by)
+    {
+        float h = 0, s = 0, v = 0;
+        c.getHsvF(&h, &s, &v);
+        if(h < 0) h = 0;
+        h = std::fmod(h + hue_by / 360.0f + 1.0f, 1.0f);
+        return(QColor::fromHsvF(h, s, qBound(0.0, v * value_by, 1.0)));
+    }
+
+    QColor Alpha(QColor c, double a) { c.setAlphaF(qBound(0.0, a, 1.0)); return(c); }
+
+    bool PaintMotif(QPainter* p, const QPointF& c, qreal r, int effect, const QColor& base, double t, bool live)
+    {
+        QPainterPath disc;
+        disc.addEllipse(c, r, r);
+        QColor col  = base.valueF() < 0.2 ? QColor(90, 90, 100) : base;
+        QColor deep = Shift(col, 0, 0.16);
+
+        p->save();
+        p->setClipPath(disc);
+        p->setPen(Qt::NoPen);
+
+        switch(effect)
+        {
+            case EFFECT_BREATHING:
+            {
+                /* A soft breath: bright in the middle, fading out in rings */
+                double k = live ? 0.75 + 0.25 * std::sin(t * 2.2) : 0.9;
+                QRadialGradient g(c, r);
+                g.setColorAt(0.0, Shift(col, 0, 1.0));
+                g.setColorAt(0.45 * k, Alpha(col, 0.85));
+                g.setColorAt(1.0, deep);
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), g);
+                p->setBrush(Qt::NoBrush);
+                for(int i = 1; i <= 2; i++)
+                {
+                    p->setPen(QPen(Alpha(Shift(col, 8 * i, 1.1), 0.35 / i), qMax(1.0, r * 0.05)));
+                    p->drawEllipse(c, r * (0.48 + 0.22 * i) * k, r * (0.48 + 0.22 * i) * k);
+                }
+                break;
+            }
+
+            case EFFECT_FLASH:
+            {
+                /* A burst: a white-hot core with rays */
+                bool lit = !live || std::fmod(t, 0.9) < 0.6;
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), lit ? Shift(col, 0, 0.55) : deep);
+                QRadialGradient core(c, r * 0.6);
+                core.setColorAt(0.0, lit ? QColor(255, 255, 255) : Shift(col, 0, 0.5));
+                core.setColorAt(0.35, lit ? col : Alpha(col, 0.3));
+                core.setColorAt(1.0, Alpha(col, 0.0));
+                p->setBrush(core);
+                p->drawEllipse(c, r * 0.6, r * 0.6);
+                if(lit)
+                {
+                    p->setPen(QPen(Alpha(Shift(col, -12, 1.2), 0.85), qMax(1.0, r * 0.07), Qt::SolidLine, Qt::RoundCap));
+                    for(int i = 0; i < 8; i++)
+                    {
+                        double a = i * M_PI / 4.0 + M_PI / 8.0;
+                        double l = (i % 2) ? 0.62 : 0.86;
+                        p->drawLine(QPointF(c.x() + std::cos(a) * r * 0.34, c.y() + std::sin(a) * r * 0.34),
+                                    QPointF(c.x() + std::cos(a) * r * l,    c.y() + std::sin(a) * r * l));
+                    }
+                }
+                break;
+            }
+
+            case EFFECT_COMET:
+            {
+                /* A head racing round the rim with a long tail that cools in hue */
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), deep);
+                double start = live ? -std::fmod(t * 160.0, 360.0) : 40.0;
+                QConicalGradient tail(c, start);
+                tail.setColorAt(0.00, QColor(255, 255, 255));
+                tail.setColorAt(0.03, col);
+                tail.setColorAt(0.30, Alpha(Shift(col, 25, 0.8), 0.55));
+                tail.setColorAt(0.55, Alpha(Shift(col, 40, 0.5), 0.0));
+                tail.setColorAt(1.00, Alpha(col, 0.0));
+                QPainterPath band;
+                band.setFillRule(Qt::OddEvenFill);
+                band.addEllipse(c, r * 0.92, r * 0.92);
+                band.addEllipse(c, r * 0.52, r * 0.52);
+                p->fillPath(band, tail);
+                double ha = -start * M_PI / 180.0;
+                QPointF head(c.x() + std::cos(ha) * r * 0.72, c.y() + std::sin(ha) * r * 0.72);
+                QRadialGradient glow(head, r * 0.3);
+                glow.setColorAt(0.0, QColor(255, 255, 255));
+                glow.setColorAt(0.3, col);
+                glow.setColorAt(1.0, Alpha(col, 0.0));
+                p->setBrush(glow);
+                p->drawEllipse(head, r * 0.3, r * 0.3);
+                break;
+            }
+
+            case EFFECT_STARLIGHT:
+            {
+                /* A night sky in your colour, with stars that twinkle */
+                QRadialGradient sky(c, r);
+                sky.setColorAt(0.0, Shift(col, 0, 0.32));
+                sky.setColorAt(1.0, Shift(col, 15, 0.08));
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), sky);
+                static const double stars[9][3] = { {-0.45,-0.30,1.0}, {0.30,-0.50,0.7}, {0.50,0.10,0.9}, {-0.10,0.45,0.8}, {-0.55,0.25,0.5},
+                                                    {0.15,0.05,0.6}, {0.05,-0.15,0.45}, {-0.30,-0.62,0.4}, {0.42,0.52,0.55} };
+                for(int i = 0; i < 9; i++)
+                {
+                    double tw = live ? 0.5 + 0.5 * std::sin(t * (2.0 + i * 0.37) + i) : 0.6 + 0.4 * std::sin(i * 1.7);
+                    QPointF sp(c.x() + stars[i][0] * r, c.y() + stars[i][1] * r);
+                    double  sr = r * 0.11 * stars[i][2] * (0.6 + 0.6 * tw);
+                    QColor  sc = (i % 3 == 0) ? QColor(255, 255, 255) : Shift(col, (i % 2) ? 20 : -20, 1.3);
+                    QRadialGradient g(sp, sr * 2.2);
+                    g.setColorAt(0.0, Alpha(sc, tw));
+                    g.setColorAt(1.0, Alpha(sc, 0.0));
+                    p->setBrush(g);
+                    p->drawEllipse(sp, sr * 2.2, sr * 2.2);
+                    p->setPen(QPen(Alpha(sc, 0.9 * tw), qMax(0.8, r * 0.025)));
+                    p->drawLine(QPointF(sp.x() - sr * 1.8, sp.y()), QPointF(sp.x() + sr * 1.8, sp.y()));
+                    p->drawLine(QPointF(sp.x(), sp.y() - sr * 1.8), QPointF(sp.x(), sp.y() + sr * 1.8));
+                    p->setPen(Qt::NoPen);
+                }
+                break;
+            }
+
+            case EFFECT_HEARTBEAT:
+            {
+                /* A pulse line across a dark glass */
+                QRadialGradient g(c, r);
+                g.setColorAt(0.0, Shift(col, 0, 0.42));
+                g.setColorAt(1.0, deep);
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), g);
+                double shift = live ? std::fmod(t * 0.6, 1.0) : 0.0;
+                QPainterPath ecg;
+                const double pts[][2] = { {0.0,0}, {0.30,0}, {0.36,-0.12}, {0.42,0}, {0.47,0}, {0.52,0.18}, {0.57,-0.62}, {0.63,0.34}, {0.68,0}, {0.78,-0.10}, {0.85,0}, {1.0,0} };
+                for(int i = 0; i < 12; i++)
+                {
+                    double x = c.x() - r + std::fmod(pts[i][0] + shift, 1.0001) * 2 * r;
+                    QPointF q(x, c.y() + pts[i][1] * r);
+                    if(i == 0) ecg.moveTo(QPointF(c.x() - r, c.y())), ecg.lineTo(q); else ecg.lineTo(q);
+                }
+                p->setBrush(Qt::NoBrush);
+                p->setPen(QPen(Alpha(col, 0.35), qMax(2.0, r * 0.18), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p->drawPath(ecg);
+                p->setPen(QPen(Shift(col, -10, 1.3), qMax(1.2, r * 0.07), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                p->drawPath(ecg);
+                break;
+            }
+
+            case EFFECT_WAVE:
+            {
+                /* Rolling bands of your colour and a lighter tint of it */
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), Shift(col, 0, 0.35));
+                double phase = live ? t * 1.6 : 0.6;
+                for(int band = 0; band < 3; band++)
+                {
+                    QPainterPath w;
+                    double y0 = c.y() - r * 0.55 + band * r * 0.55;
+                    w.moveTo(c.x() - r, y0);
+                    for(int i = 0; i <= 24; i++)
+                    {
+                        double x = c.x() - r + i * r / 12.0;
+                        w.lineTo(x, y0 + std::sin(i * 0.52 + phase + band * 1.3) * r * 0.16);
+                    }
+                    w.lineTo(c.x() + r, y0 + r * 0.3);
+                    w.lineTo(c.x() - r, y0 + r * 0.3);
+                    w.closeSubpath();
+                    p->setBrush(Alpha(band % 2 ? Shift(col, 18, 1.15) : col, 0.75));
+                    p->drawPath(w);
+                }
+                break;
+            }
+
+            case EFFECT_SCANNER:
+            {
+                /* A beam sweeping side to side across a dark glass */
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), deep);
+                double x = c.x() + (live ? std::sin(t * 2.4) : 0.25) * r * 0.65;
+                QLinearGradient beam(QPointF(x - r * 0.55, 0), QPointF(x + r * 0.55, 0));
+                beam.setColorAt(0.0, Alpha(col, 0.0));
+                beam.setColorAt(0.42, Alpha(Shift(col, -15, 1.0), 0.6));
+                beam.setColorAt(0.5, QColor(255, 255, 255));
+                beam.setColorAt(0.58, Alpha(Shift(col, 15, 1.0), 0.6));
+                beam.setColorAt(1.0, Alpha(col, 0.0));
+                p->fillRect(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), beam);
+                break;
+            }
+
+            default:
+                p->restore();
+                return(false);
+        }
+
+        p->restore();
+        return(true);
+    }
+}
+
 void TrapShackEffectSwatchItem::paint(QPainter* painter)
 {
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -301,45 +505,65 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
     if(ring)
     {
         /*-------------------------------------------------*\
-        | Ring: an RGB fan's light ring. Pure colour, turning|
-        | with the effect, with a soft glow either side      |
+        | Ring: an RGB fan's light ring (or the logo's bulb, |
+        | open at the bottom). Pure colour turning with the  |
+        | effect, rounded ends, a soft glow either side      |
         \*-------------------------------------------------*/
-        const qreal  size  = qMin(width(), height());
+        const qreal   size   = qMin(width(), height());
         const QPointF c(width() / 2.0, height() / 2.0);
-        const qreal  outer = size / 2.0 - (glow ? size * 0.10 : 0.5);
-        const qreal  inner = outer * 0.76;
+        const qreal   outer  = size / 2.0 - (glow ? size * inset : 0.5);
+        const qreal   in     = outer * inner;
+        const qreal   mid    = (outer + in) / 2.0;
+        const qreal   band   = outer - in;
+        const qreal   open   = qBound(0.0, gap, 300.0);
+
+        /* The centre line, from the right of the gap round to its left (Qt angles: ccw, 270 = bottom) */
+        QPainterPath line;
+        QRectF       mid_rect(c.x() - mid, c.y() - mid, mid * 2.0, mid * 2.0);
+        if(open > 0.0)
+        {
+            line.arcMoveTo(mid_rect, 270.0 + open / 2.0);
+            line.arcTo(mid_rect, 270.0 + open / 2.0, 360.0 - open);
+        }
+        else
+        {
+            line.addEllipse(mid_rect);
+        }
+
+        QPainterPathStroker stroker;
+        stroker.setWidth(band);
+        stroker.setCapStyle(open > 0.0 ? Qt::RoundCap : Qt::FlatCap);
+        QPainterPath shape = stroker.createStroke(line);
 
         if(glow && !off)
         {
             QColor bright = average; bright.setAlphaF(0.55);
             QColor clear  = average; clear.setAlphaF(0.0);
             QRadialGradient halo(c, size / 2.0);
-            halo.setColorAt(inner / (size / 2.0) * 0.9, clear);
-            halo.setColorAt(outer / (size / 2.0), bright);
+            halo.setColorAt(in / (size / 2.0) * 0.9, clear);
+            halo.setColorAt(mid / (size / 2.0), bright);
             halo.setColorAt(1.0, clear);
+
+            QPainterPathStroker wide;
+            wide.setWidth(band + size * inset * 2.0);
+            wide.setCapStyle(Qt::RoundCap);
+            painter->save();
+            painter->setClipPath(wide.createStroke(line));
             painter->setPen(Qt::NoPen);
             painter->setBrush(halo);
             painter->drawEllipse(c, size / 2.0, size / 2.0);
+            painter->restore();
         }
-
-        QPainterPath band;
-        band.setFillRule(Qt::OddEvenFill);
-        band.addEllipse(c, outer, outer);
-        band.addEllipse(c, inner, inner);
 
         QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 60.0, 360.0) : 0.0));
         for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
         conic.setColorAt(1.0, samples[0]);
-        painter->fillPath(band, conic);
+        painter->fillPath(shape, conic);
 
-        /* A bright line along the middle of the ring, like a diffuser */
-        QPen line(QColor(255, 255, 255, off ? 10 : 60), qMax(1.0, (outer - inner) * 0.18));
-        painter->setPen(line);
+        /* A bright line along the middle, like a diffuser */
+        painter->setPen(QPen(QColor(255, 255, 255, off ? 10 : 55), qMax(1.0, band * 0.16), Qt::SolidLine, Qt::RoundCap));
         painter->setBrush(Qt::NoBrush);
-        painter->drawEllipse(c, (outer + inner) / 2.0, (outer + inner) / 2.0);
-
-        painter->setPen(QPen(QColor(255, 255, 255, 28), 1.0));
-        painter->drawEllipse(c, outer - 0.5, outer - 0.5);
+        painter->drawPath(line);
     }
     else if(orb)
     {
@@ -362,21 +586,30 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
             painter->drawEllipse(c, size / 2.0, size / 2.0);
         }
 
-        QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 40.0, 360.0) : 0.0));
-        for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
-        conic.setColorAt(1.0, samples[0]);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(conic);
-        painter->drawEllipse(c, r, r);
+        QColor shown = color;
+        if(brightness < 100)
+        {
+            shown = Shift(color, 0, 0.35 + 0.65 * brightness / 100.0);
+        }
 
-        /* Blend the colours toward the middle so it reads as one light */
-        QColor mid = average; mid.setAlphaF(0.55);
-        QColor clear = average; clear.setAlphaF(0.0);
-        QRadialGradient core(c, r);
-        core.setColorAt(0.0, mid);
-        core.setColorAt(0.75, clear);
-        painter->setBrush(core);
-        painter->drawEllipse(c, r, r);
+        if(off || !PaintMotif(painter, c, r, effect, shown, TrapShackGlowPreview::Now(), timer.isActive()))
+        {
+            QConicalGradient conic(c, 90.0 - (timer.isActive() ? std::fmod(t * 40.0, 360.0) : 0.0));
+            for(int i = 0; i < samples.size(); i++) conic.setColorAt((qreal)i / samples.size(), samples[i]);
+            conic.setColorAt(1.0, samples[0]);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(conic);
+            painter->drawEllipse(c, r, r);
+
+            /* Blend the colours toward the middle so it reads as one light */
+            QColor mid = average; mid.setAlphaF(0.55);
+            QColor clear = average; clear.setAlphaF(0.0);
+            QRadialGradient core(c, r);
+            core.setColorAt(0.0, mid);
+            core.setColorAt(0.75, clear);
+            painter->setBrush(core);
+            painter->drawEllipse(c, r, r);
+        }
 
         /* Gloss and shade */
         QRadialGradient shade(QPointF(c.x() - r * 0.35, c.y() - r * 0.45), r * 1.55);

@@ -121,8 +121,9 @@ Card {
                     x: card.px(80); y: 0; width: chart.width - card.px(80); height: chart.height
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: theme.tint(0) }
-                        GradientStop { position: 1; color: theme.tint(0.08) }
+                        GradientStop { position: 0; color: theme.cycling ? theme.flowAt(0, 0.02) : theme.tint(0) }
+                        GradientStop { position: 0.5; color: theme.cycling ? theme.flowAt(0.2, 0.05) : theme.tint(0.04) }
+                        GradientStop { position: 1; color: theme.cycling ? theme.flowAt(0.4, 0.09) : theme.tint(0.08) }
                     }
                 }
 

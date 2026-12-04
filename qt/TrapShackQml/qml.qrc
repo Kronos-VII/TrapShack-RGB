@@ -25,6 +25,7 @@
         <file>GlassSheen.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
+        <file>LogoMark.qml</file>
         <file>LooksPage.qml</file>
         <file>Main.qml</file>
         <file>NavPill.qml</file>

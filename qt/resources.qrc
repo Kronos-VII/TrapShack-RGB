@@ -2,6 +2,7 @@
     <qresource prefix="/">
         <file>images/logo.png</file>
         <file>images/logo_small.png</file>
+        <file>images/logo_mark.png</file>
         <file>fonts/TrapShackRGB.ttf</file>
     </qresource>
 </RCC>

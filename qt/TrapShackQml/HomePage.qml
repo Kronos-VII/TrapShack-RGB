@@ -324,19 +324,34 @@ Item {
                             property var rpm: root.rpmHistory
                             property var temp: root.tempHistory
                             property color tint: theme.accent
-                            onRpmChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
+                            property real phase: theme.cycling ? theme.phase : 0
+                            onRpmChanged: requestPaint(); onTintChanged: requestPaint(); onPhaseChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
                             onPaint: {
                                 var c = getContext("2d"); c.reset()
                                 var w = width, h = height
-                                c.strokeStyle = Qt.rgba(1, 1, 1, 0.05); c.lineWidth = 1
-                                for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Math.round(h * g / 4) + 0.5); c.lineTo(w, Math.round(h * g / 4) + 0.5); c.stroke() }
                                 var n = rpm.length
-                                if(n < 2) return
+                                if(n < 2) {
+                                    c.strokeStyle = Qt.rgba(1, 1, 1, 0.05); c.lineWidth = 1
+                                    for(var g0 = 1; g0 < 4; g0++) { c.beginPath(); c.moveTo(0, Math.round(h * g0 / 4) + 0.5); c.lineTo(w, Math.round(h * g0 / 4) + 0.5); c.stroke() }
+                                    return
+                                }
                                 var max = 0
                                 for(var i = 0; i < n; i++) max = Math.max(max, rpm[i])
                                 max = Math.max(600, max * 1.25)
                                 var step = (w - 4) / (n - 1)
                                 var x0 = 0
+                                c.save()
+                                c.beginPath(); c.moveTo(x0, h)
+                                for(i = 0; i < n; i++) c.lineTo(x0 + i * step, h - rpm[i] / max * h)
+                                c.lineTo(x0 + (n - 1) * step, h); c.closePath(); c.clip()
+                                /* The fill: the accent (or the scene's colours, flowing) fading downward */
+                                c.fillStyle = theme.wash(c, w, 0.30); c.fillRect(0, 0, w, h)
+                                var fade = c.createLinearGradient(0, 0, 0, h)
+                                fade.addColorStop(0, Qt.rgba(0, 0, 0, 0)); fade.addColorStop(1, Qt.rgba(0, 0, 0, 1))
+                                c.globalCompositeOperation = "destination-out"; c.fillStyle = fade; c.fillRect(0, 0, w, h)
+                                c.restore()
+                                c.strokeStyle = Qt.rgba(1, 1, 1, 0.05); c.lineWidth = 1
+                                for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Math.round(h * g / 4) + 0.5); c.lineTo(w, Math.round(h * g / 4) + 0.5); c.stroke() }
                                 /* CPU temperature, faint, on a 20-100 C scale */
                                 c.beginPath()
                                 var started = false
@@ -347,16 +362,11 @@ Item {
                                 }
                                 c.strokeStyle = Qt.rgba(1, 1, 1, 0.22); c.lineWidth = 1.5; c.stroke()
                                 /* Fan speed */
-                                var grad = c.createLinearGradient(0, 0, 0, h)
-                                grad.addColorStop(0, Qt.rgba(tint.r, tint.g, tint.b, 0.28)); grad.addColorStop(1, Qt.rgba(tint.r, tint.g, tint.b, 0))
-                                c.beginPath(); c.moveTo(x0, h)
-                                for(i = 0; i < n; i++) c.lineTo(x0 + i * step, h - rpm[i] / max * h)
-                                c.lineTo(x0 + (n - 1) * step, h); c.closePath(); c.fillStyle = grad; c.fill()
                                 c.beginPath()
                                 for(i = 0; i < n; i++) { var y = h - rpm[i] / max * h; if(i === 0) c.moveTo(x0, y); else c.lineTo(x0 + i * step, y) }
-                                c.strokeStyle = tint; c.lineWidth = 2; c.stroke()
+                                c.strokeStyle = theme.wash(c, w, 1); c.lineWidth = 2; c.stroke()
                                 var lx = x0 + (n - 1) * step, ly = h - rpm[n - 1] / max * h
-                                c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.3); c.beginPath(); c.arc(lx - 3, ly, 7, 0, Math.PI * 2); c.fill()
+                                c.fillStyle = theme.cycling ? theme.flowAt(0.45, 0.3) : Qt.rgba(tint.r, tint.g, tint.b, 0.3); c.beginPath(); c.arc(lx - 3, ly, 7, 0, Math.PI * 2); c.fill()
                                 c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(lx - 3, ly, 3, 0, Math.PI * 2); c.fill()
                             }
                         }

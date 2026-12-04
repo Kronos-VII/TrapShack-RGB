@@ -69,6 +69,7 @@ namespace
         { "Neon",         EFFECT_NEON,      QColor(0xFF, 0x00, 0x00), 100, 45 },
         { "Sunset",       EFFECT_SUNSET,    QColor(0xFF, 0x00, 0x00), 100, 35 },
         { "Galaxy",       EFFECT_GALAXY,    QColor(0xFF, 0x00, 0x00), 100, 40 },
+        { "Dark Matter",  EFFECT_DARK_MATTER, QColor(0xFF, 0x00, 0x00), 100, 35 },
         { "Warm White",   EFFECT_STATIC,    QColor(0xFF, 0xA0, 0x40),  80, 50 },
     };
 

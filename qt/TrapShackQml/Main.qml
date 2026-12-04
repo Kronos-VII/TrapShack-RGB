@@ -65,7 +65,9 @@ Item {
             onTriggered: theme.phase = (theme.phase + interval / 18000) % 1
         }
         function flow(p) {
-            var list = theme.palette, n = list.length
+            var list = theme.palette, n = list ? list.length : 0
+            /* The palette can change a moment before "cycling" does: never hand back nothing */
+            if(n < 2) return app.accent
             var x = p * n, i = Math.floor(x) % n, f = x - Math.floor(x)
             var a = list[i], b = list[(i + 1) % n]
             return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, 1)
@@ -86,6 +88,19 @@ Item {
         readonly property string display: "Outfit"
         readonly property string body:    "Inter"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
+        /* A colour further along the flowing palette, with alpha */
+        function flowAt(offset, a) { var c = flow((phase + offset + 1) % 1); return Qt.rgba(c.r, c.g, c.b, a) }
+        /* For a Canvas: a left-to-right wash through the scene's colours
+           (a solid accent when nothing is flowing). Spread across part of
+           the palette so it reads as a gentle wave, not a stripe chart */
+        function wash(ctx, w, a) {
+            var g = ctx.createLinearGradient(0, 0, w, 0)
+            for(var k = 0; k <= 6; k++) {
+                var c = cycling ? flow((phase + k / 6 * 0.45) % 1) : accent
+                g.addColorStop(k / 6, Qt.rgba(c.r, c.g, c.b, a))
+            }
+            return g
+        }
         /* Temperatures wear the accent until they're warm or hot */
         function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : accent }
     }
@@ -145,8 +160,19 @@ Item {
     Item {
         anchors.fill: parent
         visible: !app.softwareRendering
-        DriftGlow { size: Math.max(root.width, root.height) * 0.75; tint: theme.accent; strength: 0.07; fromX: root.width * 0.55; toX: root.width * 0.75; fromY: -size * 0.45; toY: -size * 0.25; duration: 26000 }
-        DriftGlow { size: Math.max(root.width, root.height) * 0.6;  tint: theme.soft;   strength: 0.045; fromX: -size * 0.3; toX: root.width * 0.1; fromY: root.height * 0.55; toY: root.height * 0.75; duration: 34000 }
+        DriftGlow { size: Math.max(root.width, root.height) * 0.75; tint: theme.accent; strength: theme.cycling ? 0.08 : 0.07; fromX: root.width * 0.55; toX: root.width * 0.75; fromY: -size * 0.45; toY: -size * 0.25; duration: 26000 }
+        DriftGlow { size: Math.max(root.width, root.height) * 0.6;  tint: theme.cycling ? theme.flow((theme.phase + 0.33) % 1) : theme.soft; strength: theme.cycling ? 0.07 : 0.045; fromX: -size * 0.3; toX: root.width * 0.1; fromY: root.height * 0.55; toY: root.height * 0.75; duration: 34000 }
+        /* With a flowing scene (Rainbow, Aurora, Galaxy…) a third light
+           joins in, so the colours wash across the app like fans lighting
+           up the wall behind a PC */
+        DriftGlow {
+            visible: theme.cycling
+            opacity: theme.cycling ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 900 } }
+            size: Math.max(root.width, root.height) * 0.65
+            tint: theme.flow((theme.phase + 0.66) % 1); strength: 0.065
+            fromX: root.width * 0.15; toX: root.width * 0.45; fromY: -size * 0.35; toY: root.height * 0.05; duration: 30000
+        }
     }
 
     /* Header: brand, the navigation capsule, status and window buttons.

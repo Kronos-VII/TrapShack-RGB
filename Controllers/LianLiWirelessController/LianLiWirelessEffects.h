@@ -14,6 +14,8 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <string>
 #include <vector>
 #include "LianLiWirelessProtocol.h"
 
@@ -33,6 +35,7 @@ namespace LianLiWireless
         EFFECT_COMET        = 6,
         EFFECT_STARLIGHT    = 7,
         EFFECT_OFF          = 8,
+        EFFECT_SCENE        = 9,    /* drawn by the app's renderer  */
     };
 
     struct EffectParams
@@ -42,7 +45,21 @@ namespace LianLiWireless
         unsigned int        speed       = 50;   /* 0 (slow) - 100 (fast)    */
         unsigned int        brightness  = 100;  /* 0 - 100                  */
         std::vector<Color>  per_led;            /* EFFECT_DIRECT only       */
+        std::string         scene;              /* EFFECT_SCENE only        */
     };
+
+    /*-----------------------------------------------------*\
+    | Scenes (Aurora, Galaxy...) are drawn by the app, so   |
+    | the fans show exactly what the app previews. The app |
+    | registers its renderer at start-up; without one the  |
+    | scene modes are simply not offered.                  |
+    | position runs 0-1 around a ring, group is the fan.   |
+    \*-----------------------------------------------------*/
+    typedef std::function<Color(const std::string& scene, unsigned int speed, double seconds, unsigned int group, unsigned int led, float position)> SceneRenderer;
+
+    void                        SetSceneRenderer(SceneRenderer renderer, const std::vector<std::string>& scenes);
+    const SceneRenderer&        GetSceneRenderer();
+    const std::vector<std::string>& SceneNames();
 
     /*-----------------------------------------------------*\
     | A compressed animation ready to be sent               |
