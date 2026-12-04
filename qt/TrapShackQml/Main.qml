@@ -6,7 +6,6 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    property bool compact: app.uiSetting("sidebar_compact", false) === true || app.uiSetting("sidebar_compact", false) === "true"
     readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans"]
 
     function go(p) {
@@ -34,16 +33,17 @@ Item {
         readonly property color text:    "#F2F2F5"
         readonly property color text2:   "#9C9CA8"
         readonly property color muted:   "#666673"
-        readonly property color card:    Qt.rgba(1, 1, 1, 0.032)
-        readonly property color cardHi:  Qt.rgba(1, 1, 1, 0.055)
-        readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
+        readonly property color card:    Qt.rgba(0.065, 0.065, 0.085, 0.66)
+        readonly property color cardHi:  Qt.rgba(0.09, 0.09, 0.115, 0.76)
+        readonly property color line:    Qt.rgba(1, 1, 1, 0.08)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
         readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
-        readonly property color panel:   Qt.rgba(0.055, 0.055, 0.07, 0.86)
+        readonly property color panel:   Qt.rgba(0.065, 0.065, 0.085, 0.78)
         readonly property string display: "Outfit"
         readonly property string body:    "Inter"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
-        function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : "#4ADE80" }
+        /* Temperatures wear the accent until they're warm or hot */
+        function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : accent }
     }
 
     /*---------------------------------------------------*\
@@ -105,56 +105,70 @@ Item {
         DriftGlow { size: Math.max(root.width, root.height) * 0.6;  tint: theme.soft;   strength: 0.045; fromX: -size * 0.3; toX: root.width * 0.1; fromY: root.height * 0.55; toY: root.height * 0.75; duration: 34000 }
     }
 
+    /* Header: brand, the navigation capsule, status and window buttons.
+       Its empty parts drag the window */
     TitleBar {
         id: titleBar
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.topMargin: titleBar.height
-        anchors.leftMargin: 12; anchors.rightMargin: 12; anchors.bottomMargin: 12
-        spacing: 12
+    Item {
+        id: contentArea
+        anchors.left: parent.left; anchors.right: parent.right
+        anchors.top: titleBar.bottom; anchors.bottom: dock.top
+        anchors.bottomMargin: 12
+        clip: true
+        onWidthChanged: root.updateClassicArea()
+        onHeightChanged: root.updateClassicArea()
+        onYChanged: root.updateClassicArea()
 
-        Sidebar {
-            Layout.fillHeight: true
-            Layout.preferredWidth: root.compact ? 68 : 236
-            Behavior on Layout.preferredWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        Loader {
+            id: pageLoader
+            anchors.fill: parent
+            active: root.qmlPages.indexOf(root.page) >= 0
+            source: active ? (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml") : ""
+            transform: Translate { id: pageShift }
+            onLoaded: pageIn.restart()
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 10
+        /* Each page eases in */
+        ParallelAnimation {
+            id: pageIn
+            NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        }
+    }
 
-            Item {
-                id: contentArea
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-                onWidthChanged: root.updateClassicArea()
-                onHeightChanged: root.updateClassicArea()
-                onYChanged: root.updateClassicArea()
+    /* The floating control dock, on every page */
+    Dock {
+        id: dock
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 22
+    }
 
-                Loader {
-                    id: pageLoader
-                    anchors.fill: parent
-                    active: root.qmlPages.indexOf(root.page) >= 0
-                    source: active ? (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml") : ""
-                    transform: Translate { id: pageShift }
-                    onLoaded: pageIn.restart()
-                }
-
-                /* Each page eases in */
-                ParallelAnimation {
-                    id: pageIn
-                    NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
+    /* Underglow: the live effect runs along the window's bottom edge */
+    Item {
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: 26
+        EffectPreview {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: 26; opacity: 0.16
+            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
+            animate: Qt.application.state === Qt.ApplicationActive
+            Rectangle {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: "#08080B" }
+                    GradientStop { position: 1.0; color: Qt.rgba(0.03, 0.03, 0.04, 0) }
                 }
             }
-
-            /* Home has its own now-playing tile */
-            NowPlaying { Layout.fillWidth: true; visible: root.page !== "home" }
+        }
+        EffectPreview {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+            height: 3
+            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
+            animate: Qt.application.state === Qt.ApplicationActive
         }
     }
 

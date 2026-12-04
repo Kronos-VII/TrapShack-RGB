@@ -17,8 +17,8 @@ Flickable {
     ColumnLayout {
         id: column
         parent: flick.contentItem
-        x: 26; y: 20
-        width: flick.width - 52
+        x: 56; y: 18
+        width: flick.width - 112
         spacing: 22
     }
 }

@@ -6,7 +6,7 @@ import QtQuick.Controls.Basic
    Empty parts drag the window (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 48
+    height: 72
 
     function rectOf(item) {
         if(!item || !item.visible) return [0, 0, 0, 0]
@@ -15,7 +15,7 @@ Item {
     }
     function report() {
         app.setTitleBar(bar.height,
-                        [rectOf(panelBtn), rectOf(pill), rectOf(updateChip), rectOf(minBtn), rectOf(closeBtn)],
+                        [rectOf(capsule), rectOf(pill), rectOf(updateChip), rectOf(settingsBtn), rectOf(minBtn), rectOf(closeBtn)],
                         rectOf(maxBtn))
     }
     onWidthChanged: Qt.callLater(report)
@@ -23,26 +23,38 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 14
+        anchors.leftMargin: 22
         spacing: 10
 
-        /* Collapse the sidebar to icons */
+        Image { source: "qrc:/images/logo.png"; Layout.preferredWidth: 28; Layout.preferredHeight: 28; smooth: true; mipmap: true }
+        Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
+        Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
+
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
+
+        /* Navigation capsule */
         Rectangle {
-            id: panelBtn
-            width: 34; height: 34; radius: 10
-            color: pm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-            Icon { anchors.centerIn: parent; path: icons.panel; size: 17; color: pm.containsMouse ? theme.text : theme.text2 }
-            MouseArea {
-                id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                onClicked: { root.compact = !root.compact; app.setUiSetting("sidebar_compact", root.compact) }
+            id: capsule
+            implicitHeight: 48
+            implicitWidth: navRow.implicitWidth + 10
+            radius: 24
+            color: Qt.rgba(0.08, 0.08, 0.10, 0.80)
+            border.color: Qt.rgba(1, 1, 1, 0.08)
+            onWidthChanged: Qt.callLater(bar.report)
+            RowLayout {
+                id: navRow
+                anchors.centerIn: parent
+                spacing: 2
+                NavPill { label: "Home";    icon: icons.home;    page: "home" }
+                NavPill { label: "Effects"; icon: icons.effects; page: "effects" }
+                NavPill { label: "Colour";  icon: icons.colour;  page: "colour" }
+                NavPill { label: "Looks";   icon: icons.looks;   page: "looks" }
+                NavPill { label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+                NavPill { label: "Fans";    icon: icons.fan;     page: "fans" }
             }
         }
 
-        Image { source: "qrc:/images/logo.png"; Layout.preferredWidth: 24; Layout.preferredHeight: 24; smooth: true; mipmap: true }
-        Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold }
-        Text { text: "RGB"; color: theme.muted; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold; Layout.leftMargin: -6 }
-
-        Item { Layout.fillWidth: true }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
 
         /* Status: all good, or how many things need a look */
         Rectangle {
@@ -61,7 +73,7 @@ Item {
                 spacing: 8
                 Rectangle {
                     width: 7; height: 7; radius: 3.5
-                    color: pill.problem ? "#FBBF24" : "#4ADE80"
+                    color: pill.problem ? "#FBBF24" : theme.accent
                     SequentialAnimation on opacity {
                         loops: Animation.Infinite; running: pill.problem
                         NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
@@ -69,7 +81,7 @@ Item {
                     }
                 }
                 Text {
-                    text: pill.problem ? "1 thing needs a look" : (app.scanning ? "Scanning for devices…" : "Everything's working")
+                    text: pill.problem ? "1 issue" : (app.scanning ? "Scanning…" : "All good")
                     color: pill.problem ? theme.text : theme.text2
                     font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
                 }
@@ -107,8 +119,6 @@ Item {
             }
         }
 
-        Item { Layout.fillWidth: true }
-
         Rectangle {
             id: updateChip
             visible: app.updateVersion !== ""
@@ -119,6 +129,18 @@ Item {
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
             MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.showUpdate() }
         }
+
+        Rectangle {
+            id: settingsBtn
+            width: 38; height: 38; radius: 19
+            readonly property bool active: root.page === "settings"
+            color: active ? "#F2F2F5" : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
+            border.color: active ? "transparent" : theme.line
+            Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
+            MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("settings") }
+        }
+
+        Item { width: app.customFrame ? 4 : 12 }
 
         /* Window buttons */
         RowLayout {

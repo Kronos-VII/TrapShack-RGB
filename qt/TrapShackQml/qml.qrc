@@ -9,6 +9,7 @@
         <file>DeviceIcon.qml</file>
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
+        <file>Dock.qml</file>
         <file>DriftGlow.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectFrame.qml</file>
@@ -18,16 +19,15 @@
         <file>Icon.qml</file>
         <file>LooksPage.qml</file>
         <file>Main.qml</file>
-        <file>NavItem.qml</file>
-        <file>NowPlaying.qml</file>
+        <file>NavPill.qml</file>
         <file>PageHeader.qml</file>
         <file>Ring.qml</file>
+        <file>RoundIcon.qml</file>
         <file>ScrollPage.qml</file>
-        <file>SectionLabel.qml</file>
         <file>Segmented.qml</file>
-        <file>Sidebar.qml</file>
         <file>SpinningFan.qml</file>
         <file>StatTile.qml</file>
+        <file>StatusChip.qml</file>
         <file>Tile.qml</file>
         <file>TitleBar.qml</file>
         <file>Toggle.qml</file>

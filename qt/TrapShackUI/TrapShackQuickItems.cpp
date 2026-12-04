@@ -58,35 +58,6 @@ void TrapShackAmbientItem::SetGlow(const QColor& color)
     emit GlowChanged();
 }
 
-/*---------------------------------------------------------*\
-| A fine grain tile: breaks up gradient banding so the      |
-| backdrop looks smooth on every screen                     |
-\*---------------------------------------------------------*/
-static const QImage& GrainTile()
-{
-    static QImage tile;
-
-    if(tile.isNull())
-    {
-        tile = QImage(160, 160, QImage::Format_ARGB32_Premultiplied);
-        quint32 seed = 0x9E3779B9u;
-
-        for(int y = 0; y < tile.height(); y++)
-        {
-            QRgb* line = reinterpret_cast<QRgb*>(tile.scanLine(y));
-            for(int x = 0; x < tile.width(); x++)
-            {
-                seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-                int a = (int)(seed % 7);                 /* 0..6 of 255 */
-                int v = (seed >> 8) & 1 ? 255 : 0;
-                line[x] = qPremultiply(qRgba(v, v, v, a));
-            }
-        }
-    }
-
-    return(tile);
-}
-
 void TrapShackAmbientItem::paint(QPainter* painter)
 {
     QRectF area(0, 0, width(), height());
@@ -118,7 +89,6 @@ void TrapShackAmbientItem::paint(QPainter* painter)
     glow(tint,                       QPointF(area.width() * 0.10,  area.height() * 1.15), span * 0.45, 14);
     glow(QColor(255, 255, 255, 255), QPointF(area.width() * 0.45, -area.height() * 0.35), span * 0.55, 6);
 
-    painter->fillRect(area, QBrush(GrainTile()));   /* QImage brush: safe on the render thread */
 }
 
 /*---------------------------------------------------------*\

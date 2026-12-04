@@ -232,7 +232,6 @@ ScrollPage {
                                     color: app.hsv(page.h, page.s, page.v)
                                     brightness: 100; speed: 50
                                     animate: tryMouse.containsMouse || parent.active
-                                    border.width: 0
                                     Rectangle { anchors.fill: parent; radius: 11; color: "transparent"; border.color: parent.parent.active ? theme.tint(0.8) : "transparent"; border.width: 1.5 }
                                     MouseArea { id: tryMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyEffect(modelData.id) }
                                 }

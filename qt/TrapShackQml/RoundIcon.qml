@@ -1,0 +1,15 @@
+import QtQuick
+
+/* Small round icon button (carousel arrows and similar) */
+Rectangle {
+    id: btn
+    property string icon
+    signal clicked()
+    width: 32; height: 32; radius: 16
+    opacity: enabled ? 1 : 0.35
+    color: m.containsMouse && enabled ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
+    border.color: Qt.rgba(1, 1, 1, 0.08)
+    Behavior on opacity { NumberAnimation { duration: 150 } }
+    Icon { anchors.centerIn: parent; path: btn.icon; size: 14; stroke: 2.2; color: theme.text }
+    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; enabled: btn.enabled; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
+}

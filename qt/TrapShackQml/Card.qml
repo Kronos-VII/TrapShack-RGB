@@ -2,7 +2,7 @@ import QtQuick
 
 /* Glass card with a faint top sheen */
 Rectangle {
-    radius: 20
+    radius: 24
     color: theme.card
     border.color: theme.line
     border.width: 1
