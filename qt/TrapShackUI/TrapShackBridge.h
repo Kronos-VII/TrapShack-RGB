@@ -22,6 +22,8 @@ class TrapShackWindow;
 class TrapShackBridge : public QObject
 {
     bool rescan_toast = false;
+    mutable QVariantList conflicts_cache;
+    mutable bool         conflicts_valid = false;
     Q_OBJECT
 
     /* Look */

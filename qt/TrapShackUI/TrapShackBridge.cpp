@@ -56,6 +56,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     });
     connect(window, &TrapShackWindow::DevicesChanged, this, &TrapShackBridge::deviceChanged);
     connect(window, &TrapShackWindow::ServiceStateChanged, this, &TrapShackBridge::settingsChanged);
+    connect(window, &TrapShackWindow::DevicesChanged, this, [this]() { conflicts_valid = false; emit conflictsChanged(); });
     connect(window, &TrapShackWindow::DetectionStateChanged, this, [this](bool running, int, QString)
     {
         if(!running && rescan_toast)
@@ -619,6 +620,12 @@ void TrapShackBridge::openAdvanced(const QString& which)
 
 QVariantList TrapShackBridge::Conflicts() const
 {
+    /* One process snapshot per refresh, not one per binding that reads it */
+    if(conflicts_valid)
+    {
+        return(conflicts_cache);
+    }
+
     QStringList vendors;
     for(RGBController* controller : window->Controllers())
     {
@@ -638,14 +645,17 @@ QVariantList TrapShackBridge::Conflicts() const
         item["canStop"]  = !app.services.isEmpty();
         list.append(item);
     }
+    conflicts_cache = list;
+    conflicts_valid = true;
     return(list);
 }
 
-void TrapShackBridge::refreshConflicts()            { emit conflictsChanged(); }
+void TrapShackBridge::refreshConflicts()            { conflicts_valid = false; emit conflictsChanged(); }
 
 void TrapShackBridge::ignoreConflict(const QString& id, bool ignored)
 {
     TrapShackConflicts::SetIgnored(id, ignored);
+    conflicts_valid = false;
     window->DevicesPage()->RefreshNotices();
     emit conflictsChanged();
     emit toast(ignored ? "Ignored. It won't be flagged again" : "Watching it again");
@@ -660,6 +670,7 @@ void TrapShackBridge::turnOffConflict(const QString& id)
         {
             TrapShackDiagnostics::TurnOffServices(app.value("services").toString().split(", ", Qt::SkipEmptyParts), this, [this]()
             {
+                conflicts_valid = false;
                 emit conflictsChanged();
                 window->DevicesPage()->RefreshNotices();
                 window->RescanDevices();

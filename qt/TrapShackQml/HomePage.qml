@@ -260,8 +260,12 @@ Item {
             Layout.preferredWidth: Math.min(440, page.width * 0.36)
             Layout.fillHeight: true
             radius: 28
-            color: Qt.rgba(0.065, 0.065, 0.085, 0.70)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: theme.cardHi }
+                GradientStop { position: 1.0; color: theme.card }
+            }
             border.color: Qt.rgba(1, 1, 1, 0.08)
+            GlassSheen { strength: 0.8 }
 
             ColumnLayout {
                 id: setupCol

@@ -24,7 +24,8 @@ ScrollPage {
     }
 
     Timer {
-        interval: 100; repeat: true; running: true; triggeredOnStart: true
+        interval: 100; repeat: true; triggeredOnStart: true
+        running: Qt.application.state === Qt.ApplicationActive
         onTriggered: page.leds = app.deviceLeds()
     }
 

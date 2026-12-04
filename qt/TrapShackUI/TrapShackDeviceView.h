@@ -117,5 +117,6 @@ private:
     QTimer                  final_timer;    /* one write after the last change       */
     QTimer                  paint_timer;    /* saves once painting pauses            */
     bool                    EnsurePerLed();
+    bool                    paint_mode_changed = false;
     QTimer                  params_timer;
 };

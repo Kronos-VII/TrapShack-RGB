@@ -886,6 +886,7 @@ bool TrapShackDeviceView::EnsurePerLed()
 
         controller->SetActiveMode(found);
         active = found;
+        paint_mode_changed = true;
     }
 
     if(controller->GetModeColorMode((unsigned int)active) != MODE_COLORS_PER_LED)
@@ -893,6 +894,7 @@ bool TrapShackDeviceView::EnsurePerLed()
         controller->SetModeColorMode((unsigned int)active, MODE_COLORS_PER_LED);
         controller->UpdateMode();
         RefreshForMode();
+        paint_mode_changed = true;
     }
     return(true);
 }
@@ -924,5 +926,12 @@ void TrapShackDeviceView::AppPaint(const QVariantList& leds, const QColor& new_c
         connect(&paint_timer, &QTimer::timeout, this, &TrapShackDeviceView::LightingChanged, Qt::UniqueConnection);
     }
     paint_timer.start();
-    emit AppStateChanged();
+
+    /* Only a mode switch changes what the page shows; the lights
+       themselves are read live */
+    if(paint_mode_changed)
+    {
+        paint_mode_changed = false;
+        emit AppStateChanged();
+    }
 }
