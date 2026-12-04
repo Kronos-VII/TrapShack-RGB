@@ -91,6 +91,15 @@ public:
     void                            HealthRun(bool second);
     void                            HealthDismiss();
     bool                            OpenDeviceAt(int index);
+
+    /*-----------------------------------------------------*\
+    | Our own title bar (drawn by the new interface), with  |
+    | Windows still handling move, snap, resize and shadow  |
+    \*-----------------------------------------------------*/
+    bool                            CustomFrame() const     { return(custom_frame); }
+    void                            SetTitleBarLayout(qreal height, const QVector<QRectF>& holes, const QRectF& max_button);
+    bool                            MaxButtonHover() const  { return(max_hover); }
+    void                            ToggleMaximized();
     void                            InstallUpdate();
     void                            ShowUpdate(bool start_now = false);
 
@@ -184,6 +193,7 @@ signals:
     void                            BootLightingSaved();
     void                            ServiceStateChanged();
     void                            UpdateStateChanged();
+    void                            FrameStateChanged();
 
 public slots:
     /*-----------------------------------------------------*\
@@ -268,6 +278,16 @@ private:
     class TrapShackBridge*          bridge              = nullptr;
     QWidget*                        classic_shell       = nullptr;
     QString                         modern_errors;
+    bool                            custom_frame        = false;
+    qreal                           title_height        = 0.0;
+    QVector<QRectF>                 title_holes;
+    QRectF                          max_button;
+    bool                            max_hover           = false;
+    bool                            max_pressed         = false;
+    void                            SetupCustomFrame();
+    void                            UpdateFrameMargins();
+    void                            SetMaxHover(bool hover);
+    void                            RunFrameTest();
     bool                            BuildModernUi(QWidget* host);
 
     /* Now playing bar */

@@ -67,6 +67,9 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString healthSecond READ HealthSecond NOTIFY healthChanged)
     Q_PROPERTY(QString version     READ Version     CONSTANT)
     Q_PROPERTY(QString updateVersion READ UpdateVersion NOTIFY statusChanged)
+    Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
+    Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
+    Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
 public:
     explicit TrapShackBridge(TrapShackWindow* window);
@@ -87,6 +90,9 @@ public:
     QVariantList    QuickColors() const;
     QStringList     RecentColors() const;
     QVariantList    Targets() const;
+    bool            CustomFrame() const;
+    bool            Maximized() const;
+    bool            MaxHover() const;
     QVariantList    QuickLooks() const;
     QVariantList    Profiles() const;
 
@@ -126,6 +132,13 @@ public:
     Q_INVOKABLE void    setBrightness(int value);
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    pickColor(const QColor& color);
+    Q_INVOKABLE bool    openDeviceKind(const QString& kind);
+    Q_INVOKABLE void    minimize();
+    Q_INVOKABLE void    toggleMaximize();
+    Q_INVOKABLE void    closeWindow();
+    Q_INVOKABLE void    setTitleBar(qreal height, const QVariantList& holes, const QVariantList& max_rect);
+    Q_INVOKABLE QVariant uiSetting(const QString& key, const QVariant& fallback) const;
+    Q_INVOKABLE void    setUiSetting(const QString& key, const QVariant& value);
     Q_INVOKABLE void    applyQuickLook(int index);
     Q_INVOKABLE void    applyProfile(const QString& name);
     Q_INVOKABLE QString saveProfile(const QString& name);     /* "" when saved, else why not */
@@ -156,6 +169,7 @@ signals:
     void            healthChanged();
     void            pageRequested(QString page);
     void            targetsChanged();
+    void            frameChanged();
     void            profilesChanged();
 
 private:

@@ -7,6 +7,9 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWindow.h"
+#include <QFile>
+#include <QWindow>
+#include <QtGui/qpa/qplatformwindow_p.h>
 #include <QQmlError>
 #include <QQmlContext>
 #include <QQuickWidget>
@@ -79,6 +82,7 @@
 #endif
 #include <windows.h>
 #include <dwmapi.h>
+#include <windowsx.h>
 #include "TrapShackService.h"
 #endif
 
@@ -274,6 +278,14 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
     | comfortable size centred on the screen                |
     \*-----------------------------------------------------*/
     setMinimumSize(860, 600);
+
+    /* Before the size is restored, so the saved size means the same thing */
+    SetupCustomFrame();
+
+    if(qEnvironmentVariableIsSet("TRAPSHACK_FRAME_TEST"))
+    {
+        QTimer::singleShot(4000, this, [this]() { RunFrameTest(); });
+    }
 
     QByteArray geometry = TrapShackTheme::Settings()->value("window/geometry").toByteArray();
 
@@ -1166,12 +1178,281 @@ void TrapShackWindow::TrimMemory()
 #endif
 }
 
+/*---------------------------------------------------------*\
+| Custom title bar                                          |
+\*---------------------------------------------------------*/
+#ifdef _WIN32
+static int FrameThickness(HWND hwnd)
+{
+    UINT dpi = GetDpiForWindow(hwnd);
+    return(GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi));
+}
+
+static int CaptionTop(HWND hwnd)
+{
+    UINT dpi    = GetDpiForWindow(hwnd);
+    RECT bounds = { 0, 0, 0, 0 };
+
+    AdjustWindowRectExForDpi(&bounds, (DWORD)GetWindowLongPtrW(hwnd, GWL_STYLE), FALSE, (DWORD)GetWindowLongPtrW(hwnd, GWL_EXSTYLE), dpi);
+    return(-bounds.top);
+}
+#endif
+
+void TrapShackWindow::SetupCustomFrame()
+{
+#ifdef _WIN32
+    if(quick == nullptr || TrapShackTheme::Settings()->value("ui/system_titlebar", false).toBool())
+    {
+        return;
+    }
+
+    winId();
+
+    QWindow* handle = windowHandle();
+    auto*    native = (handle != nullptr) ? handle->nativeInterface<QNativeInterface::Private::QWindowsWindow>() : nullptr;
+
+    if(native == nullptr)
+    {
+        return;     /* not the Windows platform (e.g. the offscreen test run) */
+    }
+
+    custom_frame = true;
+    UpdateFrameMargins();
+
+    HWND    hwnd   = (HWND)winId();
+    MARGINS shadow = { 0, 0, 1, 0 };
+    int     corner = 2;     /* DWMWCP_ROUND: Windows 11 rounded corners */
+
+    DwmExtendFrameIntoClientArea(hwnd, &shadow);
+    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+#endif
+}
+
+void TrapShackWindow::UpdateFrameMargins()
+{
+#ifdef _WIN32
+    if(!custom_frame || windowHandle() == nullptr)
+    {
+        return;
+    }
+
+    /*-----------------------------------------------------*\
+    | Tell Qt the caption is gone so window sizes it saves  |
+    | and restores stay exact                               |
+    \*-----------------------------------------------------*/
+    auto* native = windowHandle()->nativeInterface<QNativeInterface::Private::QWindowsWindow>();
+
+    if(native != nullptr)
+    {
+        native->setCustomMargins(QMargins(0, -CaptionTop((HWND)winId()), 0, 0));
+    }
+#endif
+}
+
+void TrapShackWindow::SetTitleBarLayout(qreal height, const QVector<QRectF>& holes, const QRectF& max_rect)
+{
+    title_height = height;
+    title_holes  = holes;
+    max_button   = max_rect;
+}
+
+void TrapShackWindow::SetMaxHover(bool hover)
+{
+    if(max_hover != hover)
+    {
+        max_hover = hover;
+        emit FrameStateChanged();
+    }
+}
+
+void TrapShackWindow::ToggleMaximized()
+{
+    if(isMaximized())
+    {
+        showNormal();
+    }
+    else
+    {
+        showMaximized();
+    }
+}
+
+void TrapShackWindow::RunFrameTest()
+{
+    /*-----------------------------------------------------*\
+    | CI: check the custom title bar on a real Windows      |
+    | desktop, then quit                                    |
+    \*-----------------------------------------------------*/
+    QString folder = qEnvironmentVariable("TRAPSHACK_FRAME_TEST");
+    QStringList lines;
+
+    lines << QString("custom frame: %1").arg(custom_frame ? "yes" : "no");
+
+#ifdef _WIN32
+    HWND hwnd = (HWND)winId();
+    RECT window_rect, client_rect;
+    POINT origin = { 0, 0 };
+
+    GetWindowRect(hwnd, &window_rect);
+    GetClientRect(hwnd, &client_rect);
+    ClientToScreen(hwnd, &origin);
+
+    int top_gap = origin.y - window_rect.top;
+    lines << QString("client top gap: %1 px").arg(top_gap);
+    lines << QString("%1 caption removed").arg(top_gap == 0 ? "PASS" : "FAIL");
+#endif
+
+    QRect before = geometry();
+    QByteArray saved = saveGeometry();
+    restoreGeometry(saved);
+    QApplication::processEvents();
+    QRect after = geometry();
+
+    lines << QString("geometry before %1x%2 after %3x%4").arg(before.width()).arg(before.height()).arg(after.width()).arg(after.height());
+    lines << QString("%1 size kept on restore").arg(before.size() == after.size() ? "PASS" : "FAIL");
+
+    QScreen* screen = this->screen();
+    if(screen != nullptr)
+    {
+        QRect area = frameGeometry().adjusted(-24, -24, 24, 24);
+        screen->grabWindow(0, area.x(), area.y(), area.width(), area.height()).save(QDir(folder).filePath("frame.png"));
+    }
+
+    QFile report(QDir(folder).filePath("frame-report.txt"));
+    if(report.open(QIODevice::WriteOnly | QIODevice::Text))
+    {
+        report.write(lines.join("\n").toUtf8());
+    }
+
+    QTimer::singleShot(200, qApp, []() { QCoreApplication::exit(0); });
+}
+
 bool TrapShackWindow::nativeEvent(const QByteArray& event_type, void* message, TrapShackNativeResult* result)
 {
 #ifdef _WIN32
     if(event_type == "windows_generic_MSG")
     {
         MSG* msg = (MSG*)message;
+
+        if(custom_frame)
+        {
+            HWND hwnd = msg->hwnd;
+
+            switch(msg->message)
+            {
+                case WM_NCCALCSIZE:
+                    if(msg->wParam == TRUE)
+                    {
+                        /*---------------------------------*\
+                        | Keep the side and bottom borders  |
+                        | (resize, shadow); drop the caption|
+                        \*---------------------------------*/
+                        NCCALCSIZE_PARAMS* params = (NCCALCSIZE_PARAMS*)msg->lParam;
+                        LONG               top    = params->rgrc[0].top;
+
+                        DefWindowProcW(hwnd, WM_NCCALCSIZE, msg->wParam, msg->lParam);
+                        params->rgrc[0].top = top + (IsZoomed(hwnd) ? FrameThickness(hwnd) : 0);
+
+                        if(result != nullptr) *result = 0;
+                        return(true);
+                    }
+                    break;
+
+                case WM_NCHITTEST:
+                {
+                    LRESULT hit = DefWindowProcW(hwnd, WM_NCHITTEST, msg->wParam, msg->lParam);
+
+                    if(hit == HTCLIENT)
+                    {
+                        POINT point = { GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam) };
+                        RECT  client;
+
+                        ScreenToClient(hwnd, &point);
+                        GetClientRect(hwnd, &client);
+
+                        int     frame = FrameThickness(hwnd);
+                        qreal   ratio = devicePixelRatioF();
+                        QPointF local(point.x / ratio, point.y / ratio);
+
+                        if(!IsZoomed(hwnd) && point.y < frame)
+                        {
+                            hit = (point.x < frame * 2) ? HTTOPLEFT : (point.x > client.right - frame * 2) ? HTTOPRIGHT : HTTOP;
+                        }
+                        else if(max_button.contains(local))
+                        {
+                            hit = HTMAXBUTTON;          /* Windows 11 snap layouts */
+                        }
+                        else if(local.y() < title_height)
+                        {
+                            hit = HTCAPTION;
+
+                            for(const QRectF& hole : title_holes)
+                            {
+                                if(hole.contains(local))
+                                {
+                                    hit = HTCLIENT;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    if(result != nullptr) *result = hit;
+                    return(true);
+                }
+
+                case WM_NCMOUSEMOVE:
+                    if(msg->wParam == HTMAXBUTTON)
+                    {
+                        if(!max_hover)
+                        {
+                            TRACKMOUSEEVENT track = { sizeof(TRACKMOUSEEVENT), TME_LEAVE | TME_NONCLIENT, hwnd, 0 };
+                            TrackMouseEvent(&track);
+                        }
+                        SetMaxHover(true);
+                        if(result != nullptr) *result = 0;
+                        return(true);
+                    }
+                    SetMaxHover(false);
+                    break;
+
+                case WM_NCMOUSELEAVE:
+                case WM_MOUSEMOVE:
+                    SetMaxHover(false);
+                    if(msg->message == WM_NCMOUSELEAVE) max_pressed = false;
+                    break;
+
+                case WM_NCLBUTTONDOWN:
+                case WM_NCLBUTTONDBLCLK:
+                    if(msg->wParam == HTMAXBUTTON)
+                    {
+                        max_pressed = true;
+                        if(result != nullptr) *result = 0;
+                        return(true);
+                    }
+                    break;
+
+                case WM_NCLBUTTONUP:
+                    if(msg->wParam == HTMAXBUTTON)
+                    {
+                        if(max_pressed)
+                        {
+                            max_pressed = false;
+                            QTimer::singleShot(0, this, [this]() { ToggleMaximized(); });
+                        }
+                        if(result != nullptr) *result = 0;
+                        return(true);
+                    }
+                    break;
+
+                case WM_DPICHANGED:
+                    QTimer::singleShot(0, this, [this]() { UpdateFrameMargins(); });
+                    break;
+
+                default:
+                    break;
+            }
+        }
 
         if(msg->message == ActivateMessage())
         {
@@ -1238,6 +1519,11 @@ void TrapShackWindow::closeEvent(QCloseEvent* event)
 void TrapShackWindow::changeEvent(QEvent* event)
 {
     QMainWindow::changeEvent(event);
+
+    if(event->type() == QEvent::WindowStateChange)
+    {
+        emit FrameStateChanged();
+    }
 
     if((event->type() == QEvent::WindowStateChange) && isMinimized())
     {

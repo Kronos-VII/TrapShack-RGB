@@ -24,6 +24,7 @@ greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 # The new interface is Qt Quick (QML) hosted in the window                                      #
 #-----------------------------------------------------------------------------------------------#
 QT += qml quick quickwidgets
+win32: QT += gui-private
 
 #-----------------------------------------------------------------------------------------------#
 # Application Configuration                                                                     #

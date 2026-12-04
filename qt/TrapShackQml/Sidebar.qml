@@ -23,26 +23,8 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 14
-        anchors.topMargin: 20
+        anchors.topMargin: 14
         spacing: 2
-
-        /* Brand */
-        RowLayout {
-            Layout.leftMargin: 6
-            Layout.bottomMargin: 18
-            spacing: 11
-            Rectangle {
-                width: 38; height: 38; radius: 12
-                color: Qt.rgba(1, 1, 1, 0.05)
-                border.color: theme.line
-                Image { anchors.centerIn: parent; width: 30; height: 30; source: "qrc:/images/logo.png"; smooth: true; mipmap: true }
-            }
-            ColumnLayout {
-                spacing: -2
-                Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }
-                Text { text: "RGB CONTROL"; color: theme.muted; font.family: theme.body; font.pixelSize: 9; font.weight: Font.DemiBold; font.letterSpacing: 2.2 }
-            }
-        }
 
         NavItem { label: "Home";        icon: icons.home;     page: "home" }
         SectionLabel { text: "LIGHTING" }
@@ -57,8 +39,17 @@ Rectangle {
 
         NavItem { label: "Settings";    icon: icons.settings; page: "settings" }
 
+        Rectangle {
+            visible: root.compact
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 8; Layout.bottomMargin: 4
+            width: 8; height: 8; radius: 4
+            color: app.serviceOn ? "#4ADE80" : "#FBBF24"
+        }
+
         /* Live system readout */
         Rectangle {
+            visible: !root.compact
             Layout.fillWidth: true
             Layout.topMargin: 10
             implicitHeight: hud.implicitHeight + 28

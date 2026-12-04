@@ -79,7 +79,7 @@ void TrapShackSmokeTest::Step(const QString& name, bool ok, const QString& detai
 
 void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
 {
-    Settle(300);
+    Settle(900);    /* let entrance animations finish */
     QPixmap pixmap = widget->grab();
     bool    saved  = !pixmap.isNull() && pixmap.save(QDir(folder).filePath(name + ".png"));
     Step("screenshot " + name, saved, QString("%1x%2").arg(pixmap.width()).arg(pixmap.height()));

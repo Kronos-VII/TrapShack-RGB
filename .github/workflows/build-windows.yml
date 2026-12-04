@@ -123,6 +123,23 @@ jobs:
           }
           Get-Content (Join-Path $out "report.txt")
 
+      - name: Check the title bar on a real desktop
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $out = Join-Path $PWD "smoke-output"
+          $cfg = Get-ChildItem $env:RUNNER_TEMP -Directory | Where-Object { Test-Path (Join-Path $_.FullName "TrapShackRGB.json") } | Select-Object -First 1
+          $env:TRAPSHACK_FRAME_TEST = $out
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch '\\Qt\\') }) -join ';'
+          Remove-Item Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
+          $args = @("--noautoconnect")
+          if ($cfg) { $args = @("--config", "`"$($cfg.FullName)`"", "--noautoconnect") }
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList $args -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill() }
+          Get-Content (Join-Path $out "frame-report.txt") -ErrorAction SilentlyContinue
+
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
         with:

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 
 Text {
+    visible: !root.compact
     Layout.leftMargin: 12
     Layout.topMargin: 18
     Layout.bottomMargin: 6

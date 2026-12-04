@@ -430,6 +430,18 @@ QWidget* TrapShackSettingsPage::BuildAppearanceCard()
     layout->addWidget(MakeSettingRow("Use the new look",
         "Turn off to go back to the previous layout. Applies the next time the app opens.", modern_toggle));
 
+#ifdef _WIN32
+    TrapShackToggle* titlebar_toggle = new TrapShackToggle();
+    titlebar_toggle->setChecked(!TrapShackTheme::Settings()->value("ui/system_titlebar", false).toBool());
+    connect(titlebar_toggle, &QAbstractButton::toggled, this, [](bool checked)
+    {
+        TrapShackTheme::Settings()->setValue("ui/system_titlebar", !checked);
+    });
+
+    layout->addWidget(MakeSettingRow("TrapShack title bar",
+        "The app draws its own title bar to match. Turn off to use the standard Windows one. Applies the next time the app opens.", titlebar_toggle));
+#endif
+
     return(card);
 }
 

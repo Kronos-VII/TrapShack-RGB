@@ -14,6 +14,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackNames.h"
 #include "TrapShackTheme.h"
+#include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
 
@@ -33,6 +34,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::DevicesChanged,    this, &TrapShackBridge::targetsChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::profilesChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, &TrapShackBridge::lookChanged);
+    connect(window,                 &TrapShackWindow::FrameStateChanged, this, &TrapShackBridge::frameChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, &TrapShackBridge::fansChanged);
 }
 
@@ -320,6 +322,56 @@ QVariantList TrapShackBridge::Profiles() const
     }
 
     return(list);
+}
+
+bool TrapShackBridge::CustomFrame() const   { return(window->CustomFrame() || TrapShackSmokeTest::Enabled()); }
+bool TrapShackBridge::Maximized() const     { return(window->isMaximized()); }
+bool TrapShackBridge::MaxHover() const      { return(window->MaxButtonHover()); }
+bool TrapShackBridge::openDeviceKind(const QString& kind)
+{
+    /* The fans picture stands for whatever lights them */
+    QStringList wanted = (kind == "fans") ? QStringList({ "cooler", "strip", "light", "case" })
+                       : (kind == "mouse") ? QStringList({ "mouse", "mousemat" })
+                       : (kind == "strip") ? QStringList({ "strip", "light" }) : QStringList({ kind });
+    int index = 0;
+
+    for(RGBController* controller : window->Controllers())
+    {
+        if(wanted.contains(DeviceKind(controller->GetDeviceType())))
+        {
+            return(window->OpenDeviceAt(index));
+        }
+        index++;
+    }
+
+    return(false);
+}
+
+void TrapShackBridge::minimize()            { window->showMinimized(); }
+void TrapShackBridge::toggleMaximize()      { window->ToggleMaximized(); }
+void TrapShackBridge::closeWindow()         { window->close(); }
+
+static QRectF RectFrom(const QVariant& value)
+{
+    QVariantList r = value.toList();
+    return((r.size() == 4) ? QRectF(r[0].toReal(), r[1].toReal(), r[2].toReal(), r[3].toReal()) : QRectF());
+}
+
+void TrapShackBridge::setTitleBar(qreal height, const QVariantList& holes, const QVariantList& max_rect)
+{
+    QVector<QRectF> rects;
+    for(const QVariant& hole : holes) rects.append(RectFrom(hole));
+    window->SetTitleBarLayout(height, rects, RectFrom(max_rect));
+}
+
+QVariant TrapShackBridge::uiSetting(const QString& key, const QVariant& fallback) const
+{
+    return(TrapShackTheme::Settings()->value("ui/" + key, fallback));
+}
+
+void TrapShackBridge::setUiSetting(const QString& key, const QVariant& value)
+{
+    TrapShackTheme::Settings()->setValue("ui/" + key, value);
 }
 
 void TrapShackBridge::setSpeed(int value)               { window->LightingPage()->SetSpeed(value); }

@@ -6,6 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
+    property bool compact: app.uiSetting("sidebar_compact", false) === true || app.uiSetting("sidebar_compact", false) === "true"
     readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans"]
 
     function go(p) {
@@ -20,12 +21,14 @@ Item {
     }
 
     /*---------------------------------------------------*\
-    | Design tokens: quiet neutrals, the accent used      |
-    | sparingly for what's active or important            |
+    | Design tokens. An Item so the accent can fade from   |
+    | one colour to the next                               |
     \*---------------------------------------------------*/
-    QtObject {
+    Item {
         id: theme
-        readonly property color accent:  app.accent
+        visible: false
+        property color accent: app.accent
+        Behavior on accent { ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* The accent eased toward grey: for large fills */
         readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
         readonly property color text:    "#F2F2F5"
@@ -71,6 +74,11 @@ Item {
         readonly property string cooler:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 10C13.1 10 14 10.9 14 12C14 13.1 13.1 14 12 14C10.9 14 10 13.1 10 12C10 10.9 10.9 10 12 10ZM12 6L12 10M18 12L14 12M12 18L12 14M6 12L10 12"
         readonly property string headset:  "M4 15L4 12C4 7.58 7.58 4 12 4C16.42 4 20 7.58 20 12L20 15M4 15L7 15L7 20L4 20ZM17 15L20 15L20 20L17 20Z"
         readonly property string other:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
+        readonly property string minimize: "M6 12h12"
+        readonly property string maximize: "M6 6h12v12H6z"
+        readonly property string restore:  "M8 8h10v10H8zM6 16V6h10"
+        readonly property string close:    "M6 6l12 12M18 6L6 18"
+        readonly property string panel:    "M4 5h16v14H4zM9 5v14"
         readonly property string save:     "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
         readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
         readonly property string check:    "M5 12l5 5 9-10"
@@ -88,26 +96,27 @@ Item {
 
     Ambient { anchors.fill: parent; glow: app.glow }
 
+    TitleBar {
+        id: titleBar
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+    }
+
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.topMargin: titleBar.height
+        anchors.leftMargin: 12; anchors.rightMargin: 12; anchors.bottomMargin: 12
         spacing: 12
 
         Sidebar {
             Layout.fillHeight: true
-            Layout.preferredWidth: 244
+            Layout.preferredWidth: root.compact ? 68 : 236
+            Behavior on Layout.preferredWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 10
-
-            HealthBanner {
-                Layout.fillWidth: true
-                Layout.leftMargin: 8; Layout.rightMargin: 8; Layout.topMargin: 6
-                visible: app.healthText !== ""
-            }
 
             Item {
                 id: contentArea
@@ -135,13 +144,22 @@ Item {
                 }
             }
 
-            NowPlaying { Layout.fillWidth: true }
+            /* Home has its own now-playing tile */
+            NowPlaying { Layout.fillWidth: true; visible: root.page !== "home" }
         }
     }
 
     Connections {
         target: app
         function onPageRequested(p) { root.page = p; root.updateClassicArea() }
+    }
+
+    /* Ctrl+1..6 jump between pages */
+    Repeater {
+        model: ["home", "effects", "colour", "looks", "devices", "fans"]
+        Item {
+            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
+        }
     }
 
     /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */

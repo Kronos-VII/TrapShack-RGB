@@ -26,7 +26,7 @@ Rectangle {
                 GradientStop { position: 1; color: theme.tint(0.05) }
             }
             border.color: theme.tint(0.22)
-            Icon { anchors.centerIn: parent; path: icons.device(tile.device.kind); size: tile.compact ? 22 : 28; stroke: 1.7; color: Qt.lighter(theme.soft, 1.25) }
+            DeviceIcon { anchors.centerIn: parent; kind: tile.device.kind; size: tile.compact ? 24 : 30; color: Qt.lighter(theme.soft, 1.25) }
         }
         ColumnLayout {
             Layout.fillWidth: true

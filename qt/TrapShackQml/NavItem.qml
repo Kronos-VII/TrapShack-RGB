@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 
 Item {
     id: item
@@ -36,19 +37,20 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 12
+        anchors.leftMargin: root.compact ? 10 : 12
         anchors.rightMargin: 10
         spacing: 12
         Icon { path: item.icon; size: 19; stroke: 1.7; color: item.active ? theme.accent : (mouse.containsMouse ? theme.text : theme.text2) }
         Text {
             Layout.fillWidth: true
+            visible: !root.compact
             text: item.label
             color: item.active || mouse.containsMouse ? theme.text : theme.text2
             font.family: theme.body; font.pixelSize: 14
             font.weight: item.active ? Font.DemiBold : Font.Medium
         }
         Rectangle {
-            visible: item.badge !== ""
+            visible: item.badge !== "" && !root.compact
             implicitWidth: Math.max(20, badgeText.implicitWidth + 12); implicitHeight: 20; radius: 10
             color: Qt.rgba(1, 1, 1, 0.07)
             Text { id: badgeText; anchors.centerIn: parent; text: item.badge; color: theme.text2; font.family: theme.body; font.pixelSize: 11; font.weight: Font.DemiBold }
@@ -62,4 +64,8 @@ Item {
         cursorShape: Qt.PointingHandCursor
         onClicked: root.go(item.page)
     }
+
+    ToolTip.visible: root.compact && mouse.containsMouse
+    ToolTip.text: item.label
+    ToolTip.delay: 300
 }
