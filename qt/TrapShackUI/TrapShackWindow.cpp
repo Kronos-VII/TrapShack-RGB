@@ -399,8 +399,9 @@ void TrapShackWindow::RegisterSettingsSchemas()
 \*---------------------------------------------------------*/
 void TrapShackWindow::BuildInterface()
 {
-    QWidget*        central = new QWidget(this);
-    QHBoxLayout*    layout  = new QHBoxLayout(central);
+    TrapShackAmbient* central = new TrapShackAmbient(this);
+    QHBoxLayout*      layout  = new QHBoxLayout(central);
+    ambient = central;
 
     central->setObjectName("PageHost");
     layout->setContentsMargins(0, 0, 0, 0);
@@ -702,6 +703,37 @@ void TrapShackWindow::RefreshNowPlaying()
     if(now_preview == nullptr)
     {
         return;
+    }
+
+    /*-----------------------------------------------------*\
+    | The whole app glows in the colour your PC is showing  |
+    \*-----------------------------------------------------*/
+    if(ambient != nullptr)
+    {
+        const TrapShackEffect& effect = TrapShackLighting::Effect(lighting_page->CurrentEffect());
+        QColor glow;
+
+        if(!lighting_page->IsOn())
+        {
+            glow = QColor(90, 90, 110, 120);
+        }
+        else if(effect.uses_color)
+        {
+            glow = lighting_page->CurrentColor();
+        }
+        else if(effect.has_scene_color)
+        {
+            glow = QColor(RGBGetRValue(effect.scene_color), RGBGetGValue(effect.scene_color), RGBGetBValue(effect.scene_color));
+        }
+        else
+        {
+            glow = TrapShackTheme::Get()->Accent();
+        }
+
+        /* Near-black or white colours give a soft neutral glow */
+        if(glow.value() < 40) glow = QColor(90, 90, 110, 120);
+
+        ambient->SetGlow(glow);
     }
 
     now_preview->SetState(lighting_page->CurrentEffect(), lighting_page->CurrentColor(),

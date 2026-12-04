@@ -250,6 +250,7 @@ private:
     QStackedWidget*                 page_stack          = nullptr;
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
     TrapShackHomePage*              home_page           = nullptr;
+    class TrapShackAmbient*         ambient             = nullptr;
 
     /* Now playing bar */
     QWidget*                        BuildNowPlaying();

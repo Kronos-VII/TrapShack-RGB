@@ -9,6 +9,9 @@
 
 #pragma once
 
+#include <QWidget>
+#include <QVariantAnimation>
+
 #include <QtGlobal>
 #include <QAbstractButton>
 #include <QTimer>
@@ -225,3 +228,28 @@ private:
     int                 h_space;
     int                 v_space;
 };
+
+/*---------------------------------------------------------*\
+| The window's backdrop: near-black with large soft glows   |
+| in the current lighting colour, eased between colours.    |
+| Painted only when the colour changes or the window        |
+| resizes, so it costs nothing while idle.                  |
+\*---------------------------------------------------------*/
+class TrapShackAmbient : public QWidget
+{
+    Q_OBJECT
+
+public:
+    explicit TrapShackAmbient(QWidget* parent = nullptr);
+    void            SetGlow(const QColor& color);
+
+protected:
+    void            paintEvent(QPaintEvent* event) override;
+
+private:
+    QColor          from;
+    QColor          to;
+    QColor          current;
+    QVariantAnimation* fade;
+};
+

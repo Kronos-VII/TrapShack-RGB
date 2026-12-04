@@ -8,6 +8,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackWidgets.h"
+#include <QEasingCurve>
 #include "TrapShackGlowPreview.h"
 #include "TrapShackTheme.h"
 #include "TrapShackLighting.h"
@@ -280,22 +281,26 @@ void TrapShackNavButton::paintEvent(QPaintEvent*)
     if(isChecked())
     {
         /*-------------------------------------------------*\
-        | Quiet filled pill: no edge bars or glows          |
+        | A pill lit from the left in the accent: no edge   |
+        | bar, just light fading across                     |
         \*-------------------------------------------------*/
-        QColor tint = theme->Accent();
-        tint.setAlpha(22);
-        painter.setPen(QPen(QColor(255, 255, 255, 12), 1.0));
-        painter.setBrush(QColor(0x1B, 0x1B, 0x21));
-        painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(tint);
-        painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 10.0, 10.0);
+        QColor          a = theme->Accent();
+        QColor          strong = a; strong.setAlpha(58);
+        QColor          soft   = a; soft.setAlpha(10);
+        QColor          edge   = a; edge.setAlpha(70);
+        QLinearGradient fill(body.topLeft(), body.topRight());
+        fill.setColorAt(0.0, strong);
+        fill.setColorAt(1.0, soft);
+
+        painter.setPen(QPen(edge, 1.0));
+        painter.setBrush(fill);
+        painter.drawRoundedRect(body.adjusted(0.5, 0.5, -0.5, -0.5), 11.0, 11.0);
     }
     else if(hovered)
     {
         painter.setPen(Qt::NoPen);
-        painter.setBrush(TrapShackTheme::SurfaceRaised());
-        painter.drawRoundedRect(body, 10.0, 10.0);
+        painter.setBrush(QColor(255, 255, 255, 12));
+        painter.drawRoundedRect(body, 11.0, 11.0);
     }
 
     /*-----------------------------------------------------*\
@@ -662,8 +667,8 @@ void TrapShackDeviceCard::paintEvent(QPaintEvent*)
     shape.addRoundedRect(body, radius, radius);
 
     QLinearGradient fill(body.topLeft(), body.bottomLeft());
-    fill.setColorAt(0.0, hovered ? QColor(0x1F, 0x1F, 0x26) : QColor(0x18, 0x18, 0x1D));
-    fill.setColorAt(1.0, hovered ? QColor(0x17, 0x17, 0x1C) : QColor(0x11, 0x11, 0x14));
+    fill.setColorAt(0.0, hovered ? QColor(0x22, 0x22, 0x2A, 215) : QColor(0x18, 0x18, 0x1F, 200));
+    fill.setColorAt(1.0, hovered ? QColor(0x18, 0x18, 0x1E, 215) : QColor(0x0F, 0x0F, 0x14, 200));
     painter.fillPath(shape, fill);
 
     /*-----------------------------------------------------*\
@@ -877,4 +882,68 @@ int TrapShackFlowLayout::DoLayout(const QRect& rect, bool test_only) const
     }
 
     return(y + line_height - rect.y() + margins.bottom());
+}
+
+
+/*---------------------------------------------------------*\
+| TrapShackAmbient                                          |
+\*---------------------------------------------------------*/
+TrapShackAmbient::TrapShackAmbient(QWidget* parent) : QWidget(parent)
+{
+    current = from = to = TrapShackTheme::Get()->Accent();
+
+    fade = new QVariantAnimation(this);
+    fade->setDuration(650);
+    fade->setStartValue(0.0);
+    fade->setEndValue(1.0);
+    fade->setEasingCurve(QEasingCurve::InOutCubic);
+
+    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant& value)
+    {
+        double t = value.toDouble();
+        current = QColor::fromRgbF(from.redF()   + (to.redF()   - from.redF())   * t,
+                                   from.greenF() + (to.greenF() - from.greenF()) * t,
+                                   from.blueF()  + (to.blueF()  - from.blueF())  * t,
+                                   from.alphaF() + (to.alphaF() - from.alphaF()) * t);
+        update();
+    });
+}
+
+void TrapShackAmbient::SetGlow(const QColor& color)
+{
+    if(color == to)
+    {
+        return;
+    }
+
+    from = current;
+    to   = color;
+    fade->stop();
+    fade->start();
+}
+
+void TrapShackAmbient::paintEvent(QPaintEvent*)
+{
+    QPainter painter(this);
+    QRectF   area   = rect();
+    qreal    span   = qMax(area.width(), area.height());
+
+    painter.fillRect(area, QColor(0x07, 0x07, 0x0A));
+
+    auto glow = [&](QPointF centre, qreal radius, int alpha)
+    {
+        QColor inner = current; inner.setAlpha(qBound(0, (int)(alpha * current.alphaF()), 255));
+        QColor mid   = current; mid.setAlpha(qBound(0, (int)(alpha * 0.35 * current.alphaF()), 255));
+        QColor outer = current; outer.setAlpha(0);
+
+        QRadialGradient gradient(centre, radius);
+        gradient.setColorAt(0.0, inner);
+        gradient.setColorAt(0.45, mid);
+        gradient.setColorAt(1.0, outer);
+        painter.fillRect(area, gradient);
+    };
+
+    /* One big wash from the top right, a smaller one low on the left */
+    glow(QPointF(area.width() * 0.88, -area.height() * 0.12), span * 0.78, 64);
+    glow(QPointF(area.width() * 0.10,  area.height() * 1.08), span * 0.55, 34);
 }

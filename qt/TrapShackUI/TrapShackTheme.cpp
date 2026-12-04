@@ -295,16 +295,14 @@ QToolTip {
 /* ---------- Shell ---------- */
 
 QFrame#Sidebar {
-    background: {SIDEBAR};
+    background: rgba(9, 9, 12, 0.82);
     border: none;
-    border-right: 1px solid {BORDER};
+    border-right: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 /* A soft accent glow at the top of every page: painted once by Qt,
    costs nothing while idle */
 QWidget#PageHost {
-    background: qradialgradient(cx:0.85, cy:-0.35, radius:0.95, fx:0.85, fy:-0.35,
-                                stop:0 {ACCENT_GLOW}, stop:0.6 {WINDOW}, stop:1 {WINDOW});
     border: none;
 }
 
@@ -316,8 +314,8 @@ QScrollArea#PageScroll > QWidget#qt_scrollarea_viewport {
 
 /* Sidebar status: a quiet panel, text only */
 QFrame#SidebarStatus {
-    background: #121216;
-    border: 1px solid #1E1E25;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
 }
 
@@ -399,9 +397,9 @@ QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
 QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
 
 QFrame#Card {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #141418, stop:1 #111115);
-    border: 1px solid #202027;
-    border-radius: 16px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(24, 24, 31, 0.78), stop:1 rgba(15, 15, 20, 0.78));
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 18px;
 }
 
 QWidget#PageColumn {
@@ -409,9 +407,9 @@ QWidget#PageColumn {
 }
 
 QFrame#HealthBanner {
-    background: #17171C;
-    border: 1px solid #34272B;
-    border-radius: 12px;
+    background: rgba(24, 22, 26, 0.85);
+    border: 1px solid rgba(245, 165, 36, 0.22);
+    border-radius: 14px;
 }
 
 QPushButton[variant="link"] {
@@ -461,8 +459,8 @@ QLabel#NavSection {
 }
 
 QFrame#NowPlaying {
-    background: #0D0D10;
-    border-top: 1px solid {BORDER};
+    background: rgba(8, 8, 11, 0.88);
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 QLabel#NowTitle {
@@ -506,8 +504,8 @@ QLabel#HealthMark {
 }
 
 QFrame#HeroCard {
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #17171C, stop:1 #121216);
-    border: 1px solid #22222A;
+    background: rgba(20, 20, 26, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 18px;
 }
 
@@ -545,9 +543,9 @@ QFrame#Banner {
 /* ---------- Buttons ---------- */
 
 QPushButton, QToolButton {
-    background: {RAISED};
+    background: rgba(255, 255, 255, 0.055);
     color: {TEXT};
-    border: 1px solid #2C2C34;
+    border: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 10px;
     padding: 8px 18px;
     min-height: 20px;
@@ -556,8 +554,8 @@ QPushButton, QToolButton {
 }
 
 QPushButton:hover, QToolButton:hover {
-    background: {HOVER};
-    border-color: #34343D;
+    background: rgba(255, 255, 255, 0.10);
+    border-color: rgba(255, 255, 255, 0.18);
 }
 
 QPushButton:pressed, QToolButton:pressed {
