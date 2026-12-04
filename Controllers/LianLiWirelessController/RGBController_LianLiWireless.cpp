@@ -103,7 +103,7 @@ RGBController_LianLiWireless::RGBController_LianLiWireless(std::shared_ptr<Dongl
     {
         for(const std::string& scene : SceneNames())
         {
-            modes.push_back(MakeMode(scene, EFFECT_SCENE, rgb_flags, MODE_COLORS_NONE));
+            modes.push_back(MakeMode(scene.c_str(), EFFECT_SCENE, rgb_flags, MODE_COLORS_NONE));
         }
     }
 

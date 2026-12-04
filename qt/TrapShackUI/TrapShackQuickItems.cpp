@@ -1,4 +1,3 @@
-#define _USE_MATH_DEFINES
 /*---------------------------------------------------------*\
 | TrapShackQuickItems.cpp                                   |
 |                                                           |
@@ -353,7 +352,7 @@ namespace
                     p->setPen(QPen(Alpha(Shift(col, -12, 1.2), 0.85), qMax(1.0, r * 0.07), Qt::SolidLine, Qt::RoundCap));
                     for(int i = 0; i < 8; i++)
                     {
-                        double a = i * M_PI / 4.0 + M_PI / 8.0;
+                        double a = i * 3.14159265358979 / 4.0 + 3.14159265358979 / 8.0;
                         double l = (i % 2) ? 0.62 : 0.86;
                         p->drawLine(QPointF(c.x() + std::cos(a) * r * 0.34, c.y() + std::sin(a) * r * 0.34),
                                     QPointF(c.x() + std::cos(a) * r * l,    c.y() + std::sin(a) * r * l));
@@ -378,7 +377,7 @@ namespace
                 band.addEllipse(c, r * 0.92, r * 0.92);
                 band.addEllipse(c, r * 0.52, r * 0.52);
                 p->fillPath(band, tail);
-                double ha = -start * M_PI / 180.0;
+                double ha = -start * 3.14159265358979 / 180.0;
                 QPointF head(c.x() + std::cos(ha) * r * 0.72, c.y() + std::sin(ha) * r * 0.72);
                 QRadialGradient glow(head, r * 0.3);
                 glow.setColorAt(0.0, QColor(255, 255, 255));
