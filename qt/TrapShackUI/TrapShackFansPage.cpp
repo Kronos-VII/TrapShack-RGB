@@ -8,6 +8,11 @@
 #include "TrapShackFansPage.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackFanClient.h"
+#include "LogManager.h"
+#ifdef _WIN32
+#include "TrapShackService.h"
+#endif
+#include <thread>
 #include "TrapShackFanCurve.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
@@ -893,6 +898,25 @@ void TrapShackFansPage::onPoll()
 void TrapShackFansPage::onUnreachable()
 {
     misses++;
+
+#ifdef _WIN32
+    /*-----------------------------------------------------*\
+    | The background service was stopped (ended in Task     |
+    | Manager or Services): start it again. Signed-in users |
+    | are allowed to, so there's no permission prompt       |
+    \*-----------------------------------------------------*/
+    if((misses % 10) == 2)
+    {
+        TrapShackService::State state = TrapShackService::QueryState();
+        if(state == TrapShackService::STATE_STOPPED)
+        {
+            LOG_INFO("[TrapShack Fans] Background service is stopped, starting it");
+            std::thread([]() { TrapShackService::StartAndWait(15000); }).detach();
+            ShowUnavailable("Starting Fan Control", "The background service had stopped. Starting it again...", QString(), ACTION_NONE);
+            return;
+        }
+    }
+#endif
 
     if(misses >= 8)
     {
