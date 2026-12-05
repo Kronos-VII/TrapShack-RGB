@@ -151,6 +151,14 @@ if exist "dist\release-ready.txt" del /f /q "dist\release-ready.txt"
 > "build-version.txt" echo !TS_VERSION!
 echo [OK] Version: !TS_VERSION!
 
+:: A copy of the app still running from this folder (an earlier build you
+:: tried) locks its files, and the build fails copying over them: close it
+set "RUNNING="
+for /f "delims=" %%p in ('powershell -NoProfile -Command "$here = (Resolve-Path .).Path.TrimEnd('\') + '\'; Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($here, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.ProcessName; try { Stop-Process -Id $_.Id -Force -ErrorAction Stop } catch {} }"') do set "RUNNING=1"
+if defined RUNNING (
+    echo [OK] Closed TrapShack RGB running from this folder, so the build can replace it
+    timeout /t 2 /nobreak >nul
+)
 echo [..] Configuring...
 qmake TrapShackRGB.pro CONFIG-=debug_and_release CONFIG+=release
 if errorlevel 1 goto :fail
