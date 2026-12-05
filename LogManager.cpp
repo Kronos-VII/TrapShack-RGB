@@ -385,9 +385,23 @@ void LogManager::LogEntry_message(PLogMessage message)
     \*-----------------------------------------------------*/
     temp_messages.push_back(message);
 
+    /*-----------------------------------------------------*\
+    | With no log file open the queue would only ever grow  |
+    | (a background service running for weeks): keep the   |
+    | newest few thousand lines for when one is opened      |
+    \*-----------------------------------------------------*/
+    if(!log_stream.is_open() && temp_messages.size() > 4000)
+    {
+        temp_messages.erase(temp_messages.begin(), temp_messages.begin() + 1000);
+    }
+
     if(log_console_enabled)
     {
         all_messages.push_back(message);
+        if(all_messages.size() > 5000)
+        {
+            all_messages.erase(all_messages.begin(), all_messages.begin() + 1000);
+        }
 
         NetworkServer* server = ResourceManager::get()->GetServer();
 

@@ -33,6 +33,7 @@
 #include "TrapShackService.h"
 #include "TrapShackFanHost.h"
 #include "TrapShackFanBridge.h"
+#include <psapi.h>
 #include "TrapShackHealth.h"
 #include "TrapShackWindow.h"
 
@@ -954,9 +955,30 @@ static int common_main(int argc, char* argv[])
                 {
                     ResourceManager::get()->WaitForDetection();
 
-                    if(ServiceSleepInterruptible(8000))
+                    /*-------------------------------------*\
+                    | Once after start-up, then every few   |
+                    | minutes: memory only touched during   |
+                    | detection, an app session or a fan    |
+                    | upload goes back to Windows, so the   |
+                    | service idles small                   |
+                    \*-------------------------------------*/
+                    unsigned int wait   = 8000;
+                    unsigned int rounds = 0;
+                    while(ServiceSleepInterruptible(wait))
                     {
+                        PROCESS_MEMORY_COUNTERS_EX before = {}, after = {};
+                        before.cb = after.cb = sizeof(PROCESS_MEMORY_COUNTERS_EX);
+                        K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&before, sizeof(before));
                         SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+                        K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&after, sizeof(after));
+
+                        /* Now and then, how big the service is, for the log */
+                        if((rounds++ % 6) == 0)
+                        {
+                            LOG_INFO("[TrapShack Service] Memory: %u MB in use, working set %u MB (was %u MB)",
+                                     (unsigned int)(after.PrivateUsage >> 20), (unsigned int)(after.WorkingSetSize >> 20), (unsigned int)(before.WorkingSetSize >> 20));
+                        }
+                        wait = 5 * 60 * 1000;
                     }
                 });
                 trim_thread.detach();

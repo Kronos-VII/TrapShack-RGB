@@ -321,7 +321,7 @@ namespace TrapShackFans
                 if(DateTime.UtcNow >= nextTrim)
                 {
                     Memory.Trim();
-                    nextTrim = DateTime.UtcNow.AddMinutes(10);
+                    nextTrim = DateTime.UtcNow.AddMinutes(5);
                 }
             }
         }
