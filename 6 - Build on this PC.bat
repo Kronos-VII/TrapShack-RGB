@@ -187,9 +187,18 @@ if not defined DOTNET (
     goto :fans_done
 )
 echo [..] Building TrapShack Fan Control...
-if exist "release\fans" rmdir /s /q "release\fans"
-"!DOTNET!" publish "fans\TrapShackFans\TrapShackFans.csproj" -c Release -o "release\fans" --nologo
-if errorlevel 1 (
+:: Built into a fresh folder, then copied over: a running copy of Fan Control
+:: may still hold files in release\fans (moved aside at the start)
+set "FANS_OUT=%TEMP%\TrapShackFans-build"
+if exist "!FANS_OUT!" rmdir /s /q "!FANS_OUT!"
+"!DOTNET!" publish "fans\TrapShackFans\TrapShackFans.csproj" -c Release -o "!FANS_OUT!" --nologo
+set "FANS_FAIL="
+if errorlevel 1 set "FANS_FAIL=1"
+if not defined FANS_FAIL (
+    robocopy "!FANS_OUT!" "release\fans" /E /IS /IT /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+    if errorlevel 8 set "FANS_FAIL=1"
+)
+if defined FANS_FAIL (
     echo [X] Fan Control did not build. Paste this log to Claude.
     goto :fail
 )

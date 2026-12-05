@@ -25,6 +25,8 @@
     <Version>1.0.0</Version>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- No debug symbols in the published app -->
+    <DebugType>none</DebugType>
   </PropertyGroup>
 
   <ItemGroup>

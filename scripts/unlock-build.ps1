@@ -14,7 +14,7 @@ foreach($dir in @('release', 'dist\TrapShack RGB')) {
     # Old copies that are free now
     Get-ChildItem -Path $dir -Recurse -File -Filter '*.old' | ForEach-Object { Remove-Item $_.FullName -Force }
 
-    Get-ChildItem -Path $dir -Recurse -File -Include '*.exe', '*.dll' | ForEach-Object {
+    Get-ChildItem -Path $dir -Recurse -File -Include '*.exe', '*.dll', '*.pdb' | ForEach-Object {
         $file = $_.FullName
         try {
             $stream = [System.IO.File]::Open($file, 'Open', 'ReadWrite', 'None')
