@@ -275,10 +275,15 @@ if defined ISCC echo     dist\TrapShack-RGB-Setup.exe     installer, best choice
 echo     dist\TrapShack-RGB-Portable.zip  unzip it, then run TrapShack RGB.exe
 echo.
 if defined ISCC echo   Happy with it? Run "7 - Publish an update.bat" to send this build to everyone.
+if defined SERVICE_HERE (
+    sc start TrapShackRGB >nul 2>nul
+    echo   The background service from this folder is running again.
+)
 echo.> "build-ok.flag"
 exit /b 0
 
 :fail
+if defined SERVICE_HERE sc start TrapShackRGB >nul 2>nul
 echo.
 echo   Build failed - see above.
 echo.> "build-failed.flag"
