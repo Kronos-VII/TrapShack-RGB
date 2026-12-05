@@ -159,6 +159,9 @@ if defined RUNNING (
     echo [OK] Closed TrapShack RGB running from this folder, so the build can replace it
     timeout /t 2 /nobreak >nul
 )
+:: Files a running TrapShack RGB (the app, or the background service running
+:: from this folder) keeps open are moved aside, so the build can replace them
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\unlock-build.ps1"
 echo [..] Configuring...
 qmake TrapShackRGB.pro CONFIG-=debug_and_release CONFIG+=release
 if errorlevel 1 goto :fail
