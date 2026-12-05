@@ -234,10 +234,11 @@ namespace TrapShackFans
                         }
                     }
 
-                    // Nothing there: close the scan so it isn't kept in memory
+                    // Nothing there: stop updating it. It is NOT closed: closing a
+                    // LibreHardwareMonitor Computer also closes the shared low-level
+                    // driver, and CPU and GPU temperatures stop reading
                     if(none)
                     {
-                        controllers.Close();
                         Memory.Trim();
                     }
                 }
