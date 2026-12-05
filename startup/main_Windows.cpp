@@ -872,6 +872,12 @@ static int common_main(int argc, char* argv[])
         filesystem::create_directories(config_path);
 
         ResourceManager::get()->SetConfigurationDirectory(config_path);
+
+        /*-------------------------------------------------*\
+        | Quicker, lighter start: skip detectors that found |
+        | nothing last time (see DetectionManager)          |
+        \*-------------------------------------------------*/
+        DetectionManager::get()->SetLeanStartup(true);
     }
     else
     {

@@ -219,17 +219,26 @@ namespace TrapShackFans
                     controllers.Open();
                     controllers.Accept(visitor);
 
+                    bool none;
                     lock(sync)
                     {
                         int before = fans.Count;
                         AddFans(controllers);
-                        controllersOpened = true;
+                        none = fans.Count == before;
+                        controllersOpened = !none;
 
-                        if(fans.Count > before)
+                        if(!none)
                         {
                             log.Write($"Found {fans.Count - before} fan(s) on USB controllers");
                             if(error.StartsWith("No controllable fans")) error = "";
                         }
+                    }
+
+                    // Nothing there: close the scan so it isn't kept in memory
+                    if(none)
+                    {
+                        controllers.Close();
+                        Memory.Trim();
                     }
                 }
                 catch(Exception e)
@@ -1666,6 +1675,7 @@ namespace TrapShackFans
         {
             try
             {
+                System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
                 GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
                 GC.WaitForPendingFinalizers();
                 EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);

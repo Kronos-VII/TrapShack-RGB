@@ -245,7 +245,16 @@ public:
     bool                                PrintUdevRules();
 #endif
 
+    /*-----------------------------------------------------*\
+    | Background service: on the first scan after start-up, |
+    | skip the network and laptop detectors that found      |
+    | nothing last time (a full scan every 10th start, and  |
+    | every rescan is full)                                 |
+    \*-----------------------------------------------------*/
+    void                                        SetLeanStartup(bool lean) { lean_startup = lean; }
+
 private:
+    bool                                        lean_startup = false;
     /*-----------------------------------------------------*\
     | Static pointer to shared instance of DetectionManager |
     \*-----------------------------------------------------*/

@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <set>
 #include "DetectionManager.h"
+#include <set>
 #include "TrapShackReliability.h"
 #include "TrapShackAutoZones.h"
 #include "JsonUtils.h"
@@ -1497,9 +1498,50 @@ void DetectionManager::BackgroundDetectOtherDevices(json& detector_settings)
     LOG_INFO("|              Detecting other devices               |");
     LOG_INFO("------------------------------------------------------");
 
+    /*-----------------------------------------------------*\
+    | Lean start (background service): detectors that talk  |
+    | to USB hardware always run; the rest (network lights, |
+    | laptops, add-in cards) only if they found something   |
+    | last time. Every 10th start and every rescan is full. |
+    \*-----------------------------------------------------*/
+    static const char* ALWAYS_RUN[] = { "Lian Li", "Corsair", "Arctic", "Dygma", "Thrustmaster", "HYTE", "Gigabyte RGB", "ASUS ROG Arion" };
+
+    bool                  lean = false;
+    std::set<std::string> found_before;
+    std::set<std::string> found_now;
+    json                  lean_settings = ResourceManager::get()->GetSettingsManager()->GetSettings("TrapShackLean");
+    int                   starts        = JsonUtils::JsonGetInt(lean_settings, "starts_since_full", 99);
+
+    if(lean_startup)
+    {
+        if(lean_settings.contains("found") && lean_settings["found"].is_array() && starts < 9)
+        {
+            lean = true;
+            for(const json& name : lean_settings["found"])
+            {
+                if(name.is_string()) found_before.insert(name.get<std::string>());
+            }
+        }
+        LOG_INFO("[%s] %s start-up scan", DETECTIONMANAGER, lean ? "Quick" : "Full");
+    }
+
     for(std::size_t detector_idx = 0; detector_idx < device_detectors.size(); detector_idx++)
     {
         detection_string = device_detector_strings[detector_idx].c_str();
+
+        if(lean && (found_before.count(detection_string) == 0))
+        {
+            bool always = false;
+            for(const char* prefix : ALWAYS_RUN)
+            {
+                if(detection_string.rfind(prefix, 0) == 0) { always = true; break; }
+            }
+            if(!always)
+            {
+                LOG_DEBUG("[%s] %s skipped (found nothing last time)", DETECTIONMANAGER, detection_string.c_str());
+                continue;
+            }
+        }
 
         /*-------------------------------------------------*\
         | Check if this detector is enabled                 |
@@ -1536,6 +1578,11 @@ void DetectionManager::BackgroundDetectOtherDevices(json& detector_settings)
             {
                 RegisterRGBController(detected_controllers[detected_controller_idx]);
             }
+
+            if(!detected_controllers.empty())
+            {
+                found_now.insert(detection_string);
+            }
         }
 
         LOG_TRACE("[%s] %s detection end", DETECTIONMANAGER, detection_string.c_str());
@@ -1551,6 +1598,28 @@ void DetectionManager::BackgroundDetectOtherDevices(json& detector_settings)
                                                  + (unsigned int)detector_idx;
 
         detection_percent = (unsigned int)(100.0f * (detection_percent_numerator / detection_percent_denominator));
+    }
+
+    /*-----------------------------------------------------*\
+    | Remember what was found, for the next lean start      |
+    \*-----------------------------------------------------*/
+    if(lean_startup)
+    {
+        json updated = lean_settings;
+        if(lean)
+        {
+            for(const std::string& name : found_before) found_now.insert(name);
+            updated["starts_since_full"] = starts + 1;
+        }
+        else
+        {
+            updated["starts_since_full"] = 0;
+        }
+        updated["found"] = json::array();
+        for(const std::string& name : found_now) updated["found"].push_back(name);
+        ResourceManager::get()->GetSettingsManager()->SetSettings("TrapShackLean", updated);
+        ResourceManager::get()->GetSettingsManager()->SaveSettings();
+        lean_startup = false;
     }
 }
 
