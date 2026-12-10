@@ -48,34 +48,39 @@ namespace
         std::vector<aio::Candidate> Scan(const aio::Registry& known) override
         {
             std::vector<aio::Candidate> found;
-            hid_device_info*            list = hid_enumerate(0, 0);
 
-            for(hid_device_info* info = list; info != nullptr; info = info->next)
+            for(uint16_t vendor : known.Vendors())
             {
-                const aio::DeviceModel* model = known.Find({ info->vendor_id, info->product_id });
+                hid_device_info* list = hid_enumerate(vendor, 0);
 
-                if(model == nullptr || (model->hid_interface >= 0 && info->interface_number != model->hid_interface))
+                for(hid_device_info* info = list; info != nullptr; info = info->next)
                 {
-                    continue;
-                }
+                    const aio::DeviceModel* model = known.Find({ info->vendor_id, info->product_id });
 
-                /* Key: vid-pid-serial, lower case letters and digits only */
-                std::string serial;
-                for(const wchar_t* c = info->serial_number; c != nullptr && *c != L'\0' && serial.size() < 32; c++)
-                {
-                    if(*c < 128 && std::isalnum((int)*c))
+                    if(model == nullptr || (model->hid_interface >= 0 && info->interface_number != model->hid_interface))
                     {
-                        serial.push_back((char)std::tolower((int)*c));
+                        continue;
                     }
+
+                    /* Key: vid-pid-serial, lower case letters and digits only */
+                    std::string serial;
+                    for(const wchar_t* c = info->serial_number; c != nullptr && *c != L'\0' && serial.size() < 32; c++)
+                    {
+                        if(*c < 128 && std::isalnum((int)*c))
+                        {
+                            serial.push_back((char)std::tolower((int)*c));
+                        }
+                    }
+
+                    char key[96];
+                    snprintf(key, sizeof(key), "%04x-%04x-%s", info->vendor_id, info->product_id, serial.empty() ? "unit" : serial.c_str());
+
+                    found.push_back({ key, { info->vendor_id, info->product_id }, info->path });
                 }
 
-                char key[96];
-                snprintf(key, sizeof(key), "%04x-%04x-%s", info->vendor_id, info->product_id, serial.empty() ? "unit" : serial.c_str());
-
-                found.push_back({ key, { info->vendor_id, info->product_id }, info->path });
+                hid_free_enumeration(list);
             }
 
-            hid_free_enumeration(list);
             return(found);
         }
 

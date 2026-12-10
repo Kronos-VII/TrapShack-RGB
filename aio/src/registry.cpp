@@ -24,4 +24,17 @@ const DeviceModel* Registry::Find(UsbId id) const
     return found == models_.end() ? nullptr : &*found;
 }
 
+std::vector<uint16_t> Registry::Vendors() const
+{
+    std::vector<uint16_t> vendors;
+    for(const DeviceModel& model : models_)
+    {
+        if(std::find(vendors.begin(), vendors.end(), model.id.vid) == vendors.end())
+        {
+            vendors.push_back(model.id.vid);
+        }
+    }
+    return vendors;
+}
+
 } // namespace aio
