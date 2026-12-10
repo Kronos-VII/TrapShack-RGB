@@ -47,18 +47,19 @@ ScrollPage {
         text: "TrapShack runs the ASUS ROG Ryujin III family today. More coolers and screens are on the way. Plugged one in just now? It shows up within 30 seconds."
     }
 
+    /* By count, so each card stays put while its readings update */
     Repeater {
-        model: screens.coolers
+        model: screens.coolers.length
         CoolerCard {
             Layout.fillWidth: true
-            cooler: modelData
-            pick: page.picks[modelData.key] || null
+            cooler: screens.coolers[index]
+            pick: page.picks[cooler.key] || null
             tick: page.tick
             armouryRunning: page.armouryRunning
-            onAskControl: page.confirming = modelData
-            onChooseFile: (file) => page.pickFile(modelData.key, file)
-            onSendPick: page.sendPick(modelData.key)
-            onDropPick: page.dropPick(modelData.key)
+            onAskControl: page.confirming = cooler
+            onChooseFile: (file) => page.pickFile(cooler.key, file)
+            onSendPick: page.sendPick(cooler.key)
+            onDropPick: page.dropPick(cooler.key)
         }
     }
 

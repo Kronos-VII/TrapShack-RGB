@@ -165,9 +165,13 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         return;
     }
 
-    reachable = !reply.isEmpty();
-    coolers   = reply.value("coolers").toArray().toVariantList();
-    emit changed();
+    QVariantList now = reply.value("coolers").toArray().toVariantList();
+    if(reachable != !reply.isEmpty() || coolers != now)
+    {
+        reachable = !reply.isEmpty();
+        coolers   = now;
+        emit changed();
+    }
 
     /* A live face keeps the app's accent colour */
     for(const QVariant& entry : coolers)
@@ -185,9 +189,12 @@ void TrapShackScreens::refresh()
 {
     if(TrapShackSmokeTest::Enabled())
     {
-        reachable = true;
-        coolers   = SampleCoolers();
-        emit changed();
+        if(!reachable)
+        {
+            reachable = true;
+            coolers   = SampleCoolers();
+            emit changed();
+        }
         return;
     }
 

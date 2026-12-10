@@ -220,7 +220,7 @@ bool Values::operator==(const Values& other) const
 
 QStringList Names()
 {
-    return({ "temps", "cooler", "clock" });
+    return(QStringList { "temps", "cooler", "clock" });
 }
 
 QString Title(const QString& face)
