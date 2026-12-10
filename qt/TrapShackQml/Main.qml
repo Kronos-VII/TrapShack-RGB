@@ -6,7 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "devices-detail", "settings"]
+    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "screens", "devices-detail", "settings"]
 
     /* Scanning shows only when it matters: nothing found yet, or a rescan
        you asked for, and only once it has taken longer than a moment.
@@ -143,6 +143,7 @@ Item {
         readonly property string check:    "M5 12l5 5 9-10"
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
         readonly property string bolt:     "M13 3L5 13h6l-1 8 8-10h-6z"
+        readonly property string screen:   "M3 5h18v12H3zM8 21h8M12 17v4"
         function device(kind) {
             switch(kind) {
             case "board": return board; case "ram": return ram; case "gpu": return gpu
@@ -275,9 +276,9 @@ Item {
         function onPageRequested(p) { root.page = p; root.updateClassicArea() }
     }
 
-    /* Ctrl+1..6 jump between pages */
+    /* Ctrl+1..7 jump between pages */
     Repeater {
-        model: ["home", "effects", "colour", "looks", "devices", "fans"]
+        model: ["home", "effects", "colour", "looks", "devices", "fans", "screens"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
         }

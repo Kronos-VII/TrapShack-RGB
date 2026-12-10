@@ -1,0 +1,126 @@
+/*---------------------------------------------------------*\
+| TrapShackCoolerHub.h                                      |
+|                                                           |
+|   Runs the AIO coolers and screens inside the background  |
+|   service. It is the only thing that talks to them (one   |
+|   owner per device, so no replies get crossed), and it    |
+|   only reaches them through the guarded wrappers.         |
+|                                                           |
+|   The app asks for what it wants over a local pipe        |
+|   (Handle), Fan Control drives pumps and fans through the |
+|   fan registry, and the screen player process sends live  |
+|   faces and GIF frames (PlayerFrame).                     |
+|                                                           |
+|   Free of Windows, so it is tested with fake devices.     |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <chrono>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "aio/guarded.h"
+#include "aio/registry.h"
+#include "aio/transport.h"
+#include "TrapShackFanRegistry.h"
+
+namespace aio
+{
+
+/*---------------------------------------------------------*\
+| A known cooler found on the system, not opened yet        |
+\*---------------------------------------------------------*/
+struct Candidate
+{
+    std::string key;        /* stable for this unit, safe in a file name */
+    UsbId       id;
+    std::string place;      /* what Platform::Open needs */
+};
+
+struct Ports
+{
+    std::unique_ptr<HidChannel>  hid;
+    std::unique_ptr<BulkChannel> bulk;      /* null: the screen's bulk interface could not be opened */
+};
+
+class Platform
+{
+public:
+    virtual                         ~Platform() = default;
+
+    virtual std::vector<Candidate>  Scan(const Registry& known) = 0;
+    virtual std::optional<Ports>    Open(const Candidate& candidate) = 0;   /* nothing: the HID interface would not open */
+    virtual void                    Pause(std::chrono::milliseconds time) = 0;
+    virtual Clock::time_point       Now() = 0;
+};
+
+class CoolerHub : public TrapShackFanProvider
+{
+public:
+    /*-----------------------------------------------------*\
+    | Settings and pictures are kept in folder              |
+    \*-----------------------------------------------------*/
+    CoolerHub(Platform& platform, std::filesystem::path folder);
+    ~CoolerHub() override;
+
+    void                                Rescan();   /* coolers plugged in or out */
+    void                                Tick();     /* readings, steady screen feed, retries: call every 100 ms */
+    void                                Close();    /* hand everything back before the service stops */
+
+    std::string                         Handle(const std::string& request);
+
+    /*-----------------------------------------------------*\
+    | The screen player: what it should draw (one JSON line,|
+    | "screens" empty when nothing needs it) and its frames |
+    \*-----------------------------------------------------*/
+    std::string                         PlayerScript();
+    void                                PlayerFrame(const std::string& key, Frame frame);
+
+    /*-----------------------------------------------------*\
+    | Fan Control                                           |
+    \*-----------------------------------------------------*/
+    std::vector<TrapShackFanChannel>    FanChannels() override;
+    void                                SetFanPercent(const std::string& id, unsigned int percent) override;
+    void                                ReleaseFan(const std::string& id) override;
+
+    /*-----------------------------------------------------*\
+    | The steadiest a screen is fed when nothing changes,   |
+    | so the firmware never falls back to its own clip      |
+    \*-----------------------------------------------------*/
+    static constexpr std::chrono::milliseconds KEEP_ALIVE{500};
+
+private:
+    struct Cooler;
+
+    Cooler*                             Find(const std::string& key);
+    void                                Open(const Candidate& candidate, const DeviceModel& model);
+    void                                Identify(Cooler& cooler, Clock::time_point now);
+    void                                Feed(Cooler& cooler, Clock::time_point now);
+    void                                HandBack(Cooler& cooler, std::optional<float> coolant);
+    void                                SetControl(Cooler& cooler, bool on);
+    void                                Load();
+    void                                Save();
+
+    Platform&                           platform;
+    std::filesystem::path               folder;
+    Registry                            registry;
+    std::recursive_mutex                mutex;
+    std::vector<std::unique_ptr<Cooler>> coolers;
+    std::map<std::string, std::string>  saved;      /* key -> settings JSON, kept for coolers unplugged for now */
+};
+
+/*---------------------------------------------------------*\
+| Pictures travel to the service as base64 text            |
+\*---------------------------------------------------------*/
+std::optional<std::vector<uint8_t>> DecodeBase64(const std::string& text);
+
+}

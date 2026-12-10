@@ -1,0 +1,383 @@
+/*---------------------------------------------------------*\
+| TrapShackScreens.cpp                                      |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackScreens.h"
+#include "TrapShackScreenFaces.h"
+#include "TrapShackSmokeTest.h"
+
+#include <QFile>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QImageReader>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QMetaObject>
+#include <QUrl>
+
+#ifdef _WIN32
+#include "TrapShackCoolers.h"
+#endif
+
+namespace
+{
+    const qint64    LARGEST_GIF     = 8 * 1024 * 1024;     /* as the service accepts */
+    const int       LARGEST_SOURCE  = 2048;                /* bigger pictures are scaled down as they load */
+
+    /* What the screen of a cooler in the list looks like to aio */
+    aio::ScreenSpec Spec(const QJsonObject& cooler)
+    {
+        QJsonObject     screen = cooler.value("screen").toObject();
+        aio::ScreenSpec spec;
+        spec.width  = (uint16_t)screen.value("width").toInt();
+        spec.height = (uint16_t)screen.value("height").toInt();
+        spec.shape  = screen.value("round").toBool() ? aio::ScreenShape::Circle : aio::ScreenShape::Rectangle;
+        return(spec);
+    }
+
+    /* Screenshot runs have no service: two sample coolers */
+    QVariantList SampleCoolers()
+    {
+        QJsonObject screen { { "width", 320 }, { "height", 240 }, { "round", false }, { "available", true } };
+        QJsonObject extreme
+        {
+            { "key", "0b05-1bcb-sample" }, { "name", "ASUS ROG Ryujin III Extreme" }, { "support", "experimental" },
+            { "state", "ready" }, { "firmware", "AURJ3-S5F9-0104" }, { "control", true }, { "mode", "face" },
+            { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "screen", screen },
+            { "pump_floor", 20 }, { "fan_floor", 30 },
+            { "reading", QJsonObject { { "coolant", 31.4 }, { "pump_rpm", 2140 }, { "fan_rpm", 1560 }, { "pump_percent", 60 }, { "fan_percent", 45 } } },
+        };
+        QJsonObject white
+        {
+            { "key", "0b05-1ada-sample" }, { "name", "ASUS ROG Ryujin III White Edition" }, { "support", "experimental" },
+            { "state", "no_answer" }, { "firmware", "" }, { "control", false }, { "mode", "builtin" },
+            { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "screen", screen },
+            { "pump_floor", 20 }, { "fan_floor", 30 },
+        };
+        return(QVariantList { extreme.toVariantMap(), white.toVariantMap() });
+    }
+}
+
+TrapShackScreens::TrapShackScreens(QObject* parent) : QObject(parent)
+{
+    worker = std::thread(&TrapShackScreens::Run, this);
+}
+
+TrapShackScreens::~TrapShackScreens()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        quitting = true;
+    }
+    cv.notify_all();
+    worker.join();
+}
+
+QVariantList TrapShackScreens::Faces() const
+{
+    QVariantList list;
+    for(const QString& face : TrapShackScreenFaces::Names())
+    {
+        list.append(QVariantMap { { "id", face }, { "title", TrapShackScreenFaces::Title(face) } });
+    }
+    return(list);
+}
+
+QJsonObject TrapShackScreens::Cooler(const QString& key) const
+{
+    for(const QVariant& entry : coolers)
+    {
+        QJsonObject cooler = QJsonObject::fromVariantMap(entry.toMap());
+        if(cooler.value("key").toString() == key)
+        {
+            return(cooler);
+        }
+    }
+    return(QJsonObject());
+}
+
+/*---------------------------------------------------------*\
+| Talking to the service                                    |
+\*---------------------------------------------------------*/
+void TrapShackScreens::Queue(const QJsonObject& command)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+
+        bool list = command.value("cmd").toString() == "list";
+        if(list && list_queued)
+        {
+            return;     /* never pile up polls behind a slow reply */
+        }
+        list_queued = list_queued || list;
+        queue.push_back(command);
+    }
+    cv.notify_all();
+}
+
+void TrapShackScreens::Run()
+{
+    while(true)
+    {
+        QJsonObject request;
+
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            cv.wait(lock, [this]() { return(quitting || !queue.empty()); });
+
+            if(quitting)
+            {
+                return;
+            }
+
+            request = queue.front();
+            queue.pop_front();
+            if(request.value("cmd").toString() == "list")
+            {
+                list_queued = false;
+            }
+        }
+
+        std::string answer;
+#ifdef _WIN32
+        answer = TrapShackCoolers::Transact(QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString(), 1500);
+#endif
+        QJsonObject reply = QJsonDocument::fromJson(QByteArray::fromStdString(answer)).object();
+
+        QMetaObject::invokeMethod(this, [this, request, reply]() { Replied(request, reply); }, Qt::QueuedConnection);
+    }
+}
+
+void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& reply)
+{
+    QString cmd = request.value("cmd").toString();
+
+    if(cmd != "list")
+    {
+        if(!reply.isEmpty() && !reply.value("ok").toBool())
+        {
+            emit toast(reply.value("error").toString());
+        }
+        refresh();
+        return;
+    }
+
+    reachable = !reply.isEmpty();
+    coolers   = reply.value("coolers").toArray().toVariantList();
+    emit changed();
+
+    /* A live face keeps the app's accent colour */
+    for(const QVariant& entry : coolers)
+    {
+        QVariantMap cooler = entry.toMap();
+        if(accent.isValid() && cooler.value("control").toBool() && cooler.value("mode").toString() == "face"
+        && QColor(cooler.value("accent").toString()) != accent)
+        {
+            showFace(cooler.value("key").toString(), cooler.value("face").toString(), accent);
+        }
+    }
+}
+
+void TrapShackScreens::refresh()
+{
+    if(TrapShackSmokeTest::Enabled())
+    {
+        reachable = true;
+        coolers   = SampleCoolers();
+        emit changed();
+        return;
+    }
+
+    Queue(QJsonObject { { "cmd", "list" } });
+}
+
+void TrapShackScreens::setControl(const QString& key, bool on)
+{
+    Queue(QJsonObject { { "cmd", "control" }, { "key", key }, { "on", on } });
+}
+
+void TrapShackScreens::showBuiltIn(const QString& key)
+{
+    Queue(QJsonObject { { "cmd", "builtin" }, { "key", key } });
+}
+
+void TrapShackScreens::showFace(const QString& key, const QString& face, const QColor& colour)
+{
+    Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
+}
+
+void TrapShackScreens::followAccent(const QColor& colour)
+{
+    accent = colour;
+}
+
+/*---------------------------------------------------------*\
+| Pictures and GIFs                                         |
+\*---------------------------------------------------------*/
+QString TrapShackScreens::browse()
+{
+    return(QFileDialog::getOpenFileName(nullptr, "Choose a picture or GIF", QString(),
+                                        "Pictures and GIFs (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"));
+}
+
+QVariantMap TrapShackScreens::choose(const QString& key, const QString& file)
+{
+    QString      path = file.startsWith("file:") ? QUrl(file).toLocalFile() : file;
+    QImageReader reader(path);
+
+    reader.setAutoTransform(true);
+
+    QSize size = reader.size();
+    if(size.width() > LARGEST_SOURCE || size.height() > LARGEST_SOURCE)
+    {
+        reader.setScaledSize(size.scaled(LARGEST_SOURCE, LARGEST_SOURCE, Qt::KeepAspectRatio));
+    }
+
+    Chosen pick;
+    pick.file   = path;
+    pick.gif    = reader.format() == "gif" && reader.imageCount() > 1;
+    pick.frames = qMax(1, reader.imageCount());
+    pick.bytes  = QFileInfo(path).size();
+    pick.first  = reader.read();
+
+    if(pick.first.isNull())
+    {
+        return(QVariantMap { { "ok", false }, { "error", "That file isn't a picture TrapShack can open." } });
+    }
+    if(pick.gif && pick.bytes > LARGEST_GIF)
+    {
+        return(QVariantMap { { "ok", false }, { "error", "GIFs can be up to 8 MB. Trim it or make it smaller first." } });
+    }
+
+    chosen[key] = pick;
+    revision++;
+    emit previewChanged();
+
+    return(QVariantMap { { "ok", true }, { "gif", pick.gif }, { "frames", pick.frames }, { "bytes", pick.bytes }, { "limit", LARGEST_GIF },
+                         { "name", QFileInfo(path).fileName() } });
+}
+
+void TrapShackScreens::setFit(const QString& key, const QString& fit)
+{
+    if(chosen.contains(key) && (fit == "cover" || fit == "contain"))
+    {
+        chosen[key].fit = fit;
+        revision++;
+        emit previewChanged();
+    }
+}
+
+void TrapShackScreens::forget(const QString& key)
+{
+    chosen.remove(key);
+    revision++;
+    emit previewChanged();
+}
+
+void TrapShackScreens::send(const QString& key)
+{
+    if(!chosen.contains(key))
+    {
+        return;
+    }
+
+    const Chosen& pick = chosen[key];
+
+    if(pick.gif)
+    {
+        QFile file(pick.file);
+        if(!file.open(QIODevice::ReadOnly) || file.size() > LARGEST_GIF)
+        {
+            emit toast("Couldn't read that GIF.");
+            return;
+        }
+        Queue(QJsonObject { { "cmd", "gif" }, { "key", key }, { "fit", pick.fit }, { "data", QString::fromLatin1(file.readAll().toBase64()) } });
+    }
+    else
+    {
+        aio::ScreenSpec           spec   = Spec(Cooler(key));
+        std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(pick.first), spec, pick.fit == "contain" ? aio::Fit::Contain : aio::Fit::Cover);
+        if(!fitted)
+        {
+            return;
+        }
+
+        QByteArray rgba((const char*)fitted->rgba.data(), (int)fitted->rgba.size());
+        Queue(QJsonObject { { "cmd", "picture" }, { "key", key }, { "width", spec.width }, { "height", spec.height },
+                            { "rgba", QString::fromLatin1(rgba.toBase64()) } });
+    }
+
+    chosen.remove(key);
+    revision++;
+    emit previewChanged();
+}
+
+/*---------------------------------------------------------*\
+| Previews, exactly as the panel shows them                 |
+\*---------------------------------------------------------*/
+QImage TrapShackScreens::Preview(const QString& id)
+{
+    QStringList parts = id.split('/');
+
+    if(parts.size() >= 2 && parts[0] == "chosen")
+    {
+        QJsonObject cooler = Cooler(parts[1]);
+        if(!chosen.contains(parts[1]) || cooler.isEmpty())
+        {
+            return(QImage());
+        }
+
+        const Chosen&             pick   = chosen[parts[1]];
+        std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(pick.first), Spec(cooler),
+                                                            pick.fit == "contain" ? aio::Fit::Contain : aio::Fit::Cover);
+        return(fitted ? TrapShackScreenFaces::Shown(*fitted) : QImage());
+    }
+
+    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/... */
+    if(parts.size() >= 6 && parts[0] == "face")
+    {
+        QJsonObject cooler = Cooler(parts[2]);
+        QJsonObject reading = cooler.value("reading").toObject();
+        if(cooler.isEmpty())
+        {
+            return(QImage());
+        }
+
+        aio::ScreenSpec              spec = Spec(cooler);
+        TrapShackScreenFaces::Values values;
+        values.cpu      = parts[4].toDouble();
+        values.gpu      = parts[5].toDouble();
+        values.coolant  = reading.value("coolant").isDouble() ? reading.value("coolant").toDouble() : -1.0;
+        values.pump_rpm = reading.value("pump_rpm").isDouble() ? reading.value("pump_rpm").toInt() : -1;
+        values.fan_rpm  = reading.value("fan_rpm").isDouble() ? reading.value("fan_rpm").toInt() : -1;
+        values.now      = QDateTime::currentDateTime();
+
+        QImage face = TrapShackScreenFaces::Render(parts[1], QSize(spec.width, spec.height), spec.shape == aio::ScreenShape::Circle,
+                                                   QColor("#" + parts[3]), values);
+        return(TrapShackScreenFaces::Shown(TrapShackScreenFaces::ToFrame(face)));
+    }
+
+    return(QImage());
+}
+
+TrapShackScreenImages::TrapShackScreenImages(TrapShackScreens* owner) : QQuickImageProvider(QQuickImageProvider::Image), screens(owner)
+{
+}
+
+QImage TrapShackScreenImages::requestImage(const QString& id, QSize* size, const QSize& requested)
+{
+    QImage image = screens->Preview(id);
+
+    if(size != nullptr)
+    {
+        *size = image.size();
+    }
+    if(requested.isValid() && !image.isNull())
+    {
+        image = image.scaled(requested, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+    return(image);
+}

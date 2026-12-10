@@ -1,0 +1,66 @@
+// What a device driver implements. Drivers only speak the device's protocol;
+// every safety decision lives in the guarded wrappers (guarded.h).
+// SPDX-License-Identifier: GPL-2.0-or-later
+#pragma once
+
+#include <chrono>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "aio/frame.h"
+#include "aio/types.h"
+
+namespace aio
+{
+
+// Every device can say which firmware it runs. Reading it writes nothing
+// that changes the device.
+class FirmwareReader
+{
+public:
+    virtual ~FirmwareReader() = default;
+
+    virtual std::optional<std::string> ReadFirmware() = 0;
+};
+
+// Receives images already fitted to the panel's exact size.
+class ScreenDriver
+{
+public:
+    virtual ~ScreenDriver() = default;
+
+    virtual Status PushFrame(const Frame& fitted) = 0;
+    virtual Status ShowBuiltIn() = 0;   // return the panel to its own built-in display
+};
+
+// Only for devices whose flash storage is supported. A driver that cannot do
+// this simply does not implement it.
+class FlashWriter
+{
+public:
+    virtual ~FlashWriter() = default;
+
+    virtual Status StoreToFlash(const std::vector<Frame>& fitted, std::chrono::milliseconds frame_time) = 0;
+};
+
+struct CoolingReading
+{
+    std::optional<int>      pump_rpm;
+    std::optional<int>      fan_rpm;
+    std::optional<float>    coolant_celsius;
+    std::optional<unsigned> pump_percent;
+    std::optional<unsigned> fan_percent;
+};
+
+class CoolingDriver
+{
+public:
+    virtual ~CoolingDriver() = default;
+
+    virtual Status                        SetPump(unsigned percent) = 0;
+    virtual Status                        SetFan(unsigned channel, unsigned percent) = 0;
+    virtual std::optional<CoolingReading> Read() = 0;
+};
+
+} // namespace aio

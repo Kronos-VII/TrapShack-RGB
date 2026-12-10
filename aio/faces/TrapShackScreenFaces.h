@@ -1,0 +1,52 @@
+/*---------------------------------------------------------*\
+| TrapShackScreenFaces.h                                    |
+|                                                           |
+|   Live faces for cooler and case screens, drawn natively  |
+|   with QPainter. The screen player draws them for the     |
+|   hardware; the app draws the same ones as previews.      |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <QColor>
+#include <QDateTime>
+#include <QImage>
+#include <QSize>
+#include <QString>
+#include <QStringList>
+
+#include "aio/frame.h"
+
+namespace TrapShackScreenFaces
+{
+    /*-----------------------------------------------------*\
+    | What a face can show; negative means "no reading"     |
+    \*-----------------------------------------------------*/
+    struct Values
+    {
+        double      cpu      = -1.0;
+        double      gpu      = -1.0;
+        double      coolant  = -1.0;
+        int         pump_rpm = -1;
+        int         fan_rpm  = -1;
+        QDateTime   now;
+
+        bool        operator==(const Values& other) const;    /* as shown: whole degrees, minutes */
+    };
+
+    QStringList     Names();                                    /* "temps", "cooler", "clock" */
+    QString         Title(const QString& face);                 /* what the app calls it */
+
+    QImage          Render(const QString& face, QSize size, bool round, QColor accent, const Values& values);
+
+    /*-----------------------------------------------------*\
+    | Between Qt images and the frames screens take, and    |
+    | exactly what a panel shows for a frame (the same      |
+    | bytes it is sent, back as a picture)                  |
+    \*-----------------------------------------------------*/
+    aio::Frame      ToFrame(const QImage& image);
+    QImage          Shown(const aio::Frame& frame);
+}

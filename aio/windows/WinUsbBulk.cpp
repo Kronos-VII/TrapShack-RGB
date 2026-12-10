@@ -1,0 +1,217 @@
+/*---------------------------------------------------------*\
+| WinUsbBulk.cpp                                            |
+|                                                           |
+|   Adapted from killryujin's winusb_bulk.py                |
+|   (MIT, copyright 2026 killryujin contributors).          |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "WinUsbBulk.h"
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <devpropdef.h>
+#include <setupapi.h>
+#include <winusb.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cwchar>
+#include <vector>
+
+namespace aio
+{
+
+namespace
+{
+    const UCHAR     BULK_OUT        = 0x01;
+    const size_t    CHUNK           = 4096;     /* one large write fails on this stack (error 433); 4 KiB pieces work */
+    const DWORD     CANCEL_WAIT_MS  = 2000;
+
+    /* DEVPKEY_Device_PDOName, spelled out so no INITGUID is needed */
+    const DEVPROPKEY PDO_NAME =
+    {
+        { 0xA45C254E, 0xDF1C, 0x4EFD, { 0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0 } }, 16
+    };
+
+    /*-----------------------------------------------------*\
+    | Physical device names of every USB\VID_x&PID_y&MI_00  |
+    \*-----------------------------------------------------*/
+    std::vector<std::wstring> FindInterfaceZero(uint16_t vid, uint16_t pid)
+    {
+        std::vector<std::wstring> names;
+        wchar_t                   wanted[64];
+
+        swprintf(wanted, 64, L"USB\\VID_%04X&PID_%04X&MI_00", vid, pid);
+
+        HDEVINFO list = SetupDiGetClassDevsW(NULL, L"USB", NULL, DIGCF_PRESENT | DIGCF_ALLCLASSES);
+        if(list == INVALID_HANDLE_VALUE)
+        {
+            return(names);
+        }
+
+        SP_DEVINFO_DATA info;
+        info.cbSize = sizeof(info);
+
+        for(DWORD index = 0; SetupDiEnumDeviceInfo(list, index, &info); index++)
+        {
+            wchar_t instance[512];
+
+            if(!SetupDiGetDeviceInstanceIdW(list, &info, instance, 512, NULL) || _wcsnicmp(instance, wanted, wcslen(wanted)) != 0)
+            {
+                continue;
+            }
+
+            DEVPROPTYPE type   = 0;
+            DWORD       needed = 0;
+            SetupDiGetDevicePropertyW(list, &info, &PDO_NAME, &type, NULL, 0, &needed, 0);
+
+            if(needed < sizeof(wchar_t))
+            {
+                continue;
+            }
+
+            std::vector<wchar_t> name(needed / sizeof(wchar_t) + 1, L'\0');
+            if(SetupDiGetDevicePropertyW(list, &info, &PDO_NAME, &type, (PBYTE)name.data(), needed, NULL, 0))
+            {
+                names.push_back(std::wstring(name.data()));
+            }
+        }
+
+        SetupDiDestroyDeviceInfoList(list);
+        return(names);
+    }
+}
+
+struct WinUsbBulk::Handles
+{
+    HANDLE                      file      = INVALID_HANDLE_VALUE;
+    WINUSB_INTERFACE_HANDLE     usb       = NULL;
+    HANDLE                      event     = NULL;
+
+    /* Kept here, not on the stack: a write the driver is slow to cancel still has them */
+    OVERLAPPED                  overlapped;
+    std::vector<UCHAR>          buffer    = std::vector<UCHAR>(CHUNK);
+
+    ~Handles()
+    {
+        if(usb != NULL)
+        {
+            WinUsb_Free(usb);
+        }
+        if(event != NULL)
+        {
+            CloseHandle(event);
+        }
+        if(file != INVALID_HANDLE_VALUE)
+        {
+            CloseHandle(file);
+        }
+    }
+};
+
+std::unique_ptr<WinUsbBulk> WinUsbBulk::Open(uint16_t vid, uint16_t pid, std::string& reason)
+{
+    std::vector<std::wstring> found = FindInterfaceZero(vid, pid);
+
+    if(found.size() != 1)
+    {
+        reason = found.empty() ? "its screen interface (WinUSB, interface 0) was not found"
+                               : "more than one of this model is plugged in, and their screens cannot be told apart yet";
+        return(nullptr);
+    }
+
+    std::unique_ptr<Handles> handles = std::make_unique<Handles>();
+    std::wstring             path    = L"\\\\?\\GLOBALROOT" + found[0];
+
+    handles->file = CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+    if(handles->file == INVALID_HANDLE_VALUE)
+    {
+        reason = "its screen interface would not open (error " + std::to_string(GetLastError()) + ")";
+        return(nullptr);
+    }
+
+    if(!WinUsb_Initialize(handles->file, &handles->usb))
+    {
+        handles->usb = NULL;
+        reason = "WinUSB would not take its screen interface (error " + std::to_string(GetLastError()) + ")";
+        return(nullptr);
+    }
+
+    handles->event = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if(handles->event == NULL)
+    {
+        reason = "out of system resources";
+        return(nullptr);
+    }
+
+    UCHAR no_zero_length_packets = 0;
+    WinUsb_SetPipePolicy(handles->usb, BULK_OUT, SHORT_PACKET_TERMINATE, sizeof(no_zero_length_packets), &no_zero_length_packets);
+
+    return(std::unique_ptr<WinUsbBulk>(new WinUsbBulk(std::move(handles))));
+}
+
+WinUsbBulk::WinUsbBulk(std::unique_ptr<Handles> new_handles) : handles(std::move(new_handles))
+{
+}
+
+WinUsbBulk::~WinUsbBulk() = default;
+
+bool WinUsbBulk::Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout)
+{
+    ULONG timeout_ms = (ULONG)std::max<long long>(100, timeout.count());
+    WinUsb_SetPipePolicy(handles->usb, BULK_OUT, PIPE_TRANSFER_TIMEOUT, sizeof(timeout_ms), &timeout_ms);
+
+    for(size_t offset = 0; offset < data.size(); offset += CHUNK)
+    {
+        if(!WriteChunk(data.data() + offset, std::min(CHUNK, data.size() - offset), timeout))
+        {
+            /* Clear the pipe so the next frame starts clean */
+            WinUsb_AbortPipe(handles->usb, BULK_OUT);
+            WinUsb_ResetPipe(handles->usb, BULK_OUT);
+            return(false);
+        }
+    }
+
+    return(true);
+}
+
+bool WinUsbBulk::WriteChunk(const uint8_t* data, size_t size, std::chrono::milliseconds timeout)
+{
+    std::copy(data, data + size, handles->buffer.begin());
+
+    ZeroMemory(&handles->overlapped, sizeof(handles->overlapped));
+    handles->overlapped.hEvent = handles->event;
+    ResetEvent(handles->event);
+
+    if(WinUsb_WritePipe(handles->usb, BULK_OUT, handles->buffer.data(), (ULONG)size, NULL, &handles->overlapped))
+    {
+        return(true);
+    }
+
+    if(GetLastError() != ERROR_IO_PENDING)
+    {
+        return(false);
+    }
+
+    if(WaitForSingleObject(handles->event, (DWORD)std::max<long long>(100, timeout.count())) != WAIT_OBJECT_0)
+    {
+        CancelIoEx(handles->file, &handles->overlapped);
+        WaitForSingleObject(handles->event, CANCEL_WAIT_MS);
+        return(false);
+    }
+
+    /*-----------------------------------------------------*\
+    | On a GLOBALROOT handle GetOverlappedResult reports    |
+    | error 433 even for a write that completed; the        |
+    | NTSTATUS the driver left in the OVERLAPPED is the     |
+    | real answer (negative = failed)                       |
+    \*-----------------------------------------------------*/
+    return((((DWORD)handles->overlapped.Internal) & 0x80000000u) == 0);
+}
+
+}

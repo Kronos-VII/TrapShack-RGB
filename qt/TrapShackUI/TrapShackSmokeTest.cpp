@@ -170,6 +170,13 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
+    /* Coolers and screens (sample coolers: no service in a screenshot run) */
+    {
+        emit window->Bridge()->pageRequested("screens");
+        Settle(1500);
+        Shot(window, "page-screens");
+    }
+
     /* Another accent colour: everything that was red follows it */
     {
         QColor original = TrapShackTheme::Get()->Accent();

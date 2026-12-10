@@ -18,10 +18,12 @@ TrapShack RGB is a modified version of **OpenRGB** (https://gitlab.com/CalcProgr
 - Fixed a race where a lighting change made right after a device was detected could be lost.
 - Removed the plugin page, SDK client/server tabs, translations and non-Windows packaging files.
 - Added a Windows build script, GitHub Actions workflow and Inno Setup installer.
+- Added AIO cooler and temperature screen support (`aio/`): pump and fan control through TrapShack Fan Control, live faces, pictures and GIFs on cooler screens, and the Screens page.
 
 ## Bundled third-party components
 
 The `dependencies` folder keeps each library's own licence. The installer can also download and run the official PawnIO driver installer (https://pawnio.eu), which is distributed under its own licence.
 
 - **lian-li-linux** (MIT, copyright sgtaziz, https://github.com/sgtaziz/lian-li-linux): the Lian Li wireless dongle protocol, device record layout and RGB upload format were adapted from this project. Licence: `Controllers/LianLiWirelessController/LICENSE-lian-li-linux.txt`.
+- **killryujin** (MIT, copyright 2026 killryujin contributors, https://github.com/kuroame-dev/killryujin): the ASUS ROG Ryujin III screen protocol and the WinUSB bulk transfer in `aio/windows/WinUsbBulk.cpp` were adapted from this project. Licence: `aio/windows/LICENSE-killryujin.txt`. The Ryujin III status and duty layout follows the documentation of liquidctl (GPL-3.0); no liquidctl code is used.
 - **tinyuz** (MIT, copyright housisong, https://github.com/sisong/tinyuz) and the parts of **HDiffPatch** it needs (MIT, https://github.com/sisong/HDiffPatch), in `dependencies/tinyuz`, used to compress animations for Lian Li wireless devices.

@@ -24,7 +24,7 @@ Item {
 
     /* Narrow windows: the tabs show icons only (the current one keeps its
        name), then the name next to the logo goes */
-    readonly property bool compact: bar.width < 1200
+    readonly property bool compact: bar.width < 1300
     readonly property bool tight: bar.width < 960
 
     RowLayout {
@@ -60,6 +60,7 @@ Item {
                 NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks" }
                 NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
                 NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans" }
+                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens" }
             }
         }
 

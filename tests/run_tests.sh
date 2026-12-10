@@ -91,6 +91,11 @@ build lianli_pairing $LL_INC $ROOT/tests/lianli/test_pairing.cpp $ROOT/tests/lia
 build lianli_fans $LL_INC -I$ROOT/RGBController $ROOT/tests/lianli/test_fans.cpp $ROOT/service/TrapShackFanBridge.cpp -I$ROOT/service -I$ROOT/dependencies/json $ROOT/tests/lianli/mock_dongles.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" -w && run lianli_fans 120
 build fanbridge $LL_INC -I$ROOT/RGBController -I$ROOT/service -I$ROOT/dependencies/json -I$ROOT/dependencies/hidapi-hotplug-win/include $ROOT/tests/fans/test_fanbridge.cpp $ROOT/service/TrapShackFanBridge.cpp $ROOT/service/TrapShackUniHubFans.cpp $ROOT/service/TrapShackLianLiCommandFans.cpp $LL_SRC $TUZ_SRC "$OUT/tuz_dec.o" $ROOT/tests/lianli/mock_dongles.cpp -w && run fanbridge 60
 
+#--- AIO coolers and screens (warnings are errors here) ---------------------#
+AIO=$ROOT/aio
+build aio -Wall -Wextra -Wpedantic -Wshadow -Werror -I$AIO/include -I$AIO/service -I$ROOT/RGBController -I$ROOT/dependencies/json \
+    $AIO/src/*.cpp $AIO/service/TrapShackCoolerHub.cpp $AIO/tests/*.cpp && run aio 60
+
 #--- WLED (needs ports 80, 4048 and 5353: uses sudo if not root) ------------#
 SUDO=""
 if [ "$(id -u)" != "0" ]; then SUDO="sudo -n"; fi

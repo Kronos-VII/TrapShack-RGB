@@ -285,6 +285,7 @@ private:
     class TrapShackAmbient*         ambient             = nullptr;
     class QQuickWidget*             quick               = nullptr;
     class TrapShackBridge*          bridge              = nullptr;
+    class TrapShackScreens*         screens             = nullptr;
     QWidget*                        classic_shell       = nullptr;
     QString                         modern_errors;
     QStringList                     interface_warnings;

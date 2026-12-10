@@ -33,6 +33,8 @@
 #include "TrapShackService.h"
 #include "TrapShackFanHost.h"
 #include "TrapShackFanBridge.h"
+#include "TrapShackCoolers.h"
+#include "TrapShackScreenPlayer.h"
 #include <psapi.h>
 #include "TrapShackHealth.h"
 #include "TrapShackWindow.h"
@@ -582,6 +584,14 @@ static void WINAPI ServiceMain(DWORD dwArgc, LPTSTR *lpszArgv)
 \*---------------------------------------------------------*/
 int main(int argc, char* argv[])
 {
+    /*-----------------------------------------------------*    | The screen player the service starts for live faces   |
+    | and GIFs: nothing else of the app runs in it          |
+    \*-----------------------------------------------------*/
+    if((argc == 2) && (std::string(argv[1]) == "--screen-player"))
+    {
+        return(TrapShackScreenPlayer::Run(argc, argv));
+    }
+
     started_as_service = false;
 
     /*-----------------------------------------------------*\
@@ -995,6 +1005,7 @@ static int common_main(int argc, char* argv[])
                 \*-----------------------------------------*/
                 TrapShackFanBridge::Start();
                 TrapShackFanHost::Start(ResourceManager::get()->GetConfigurationDirectory().wstring());
+                TrapShackCoolers::Start(ResourceManager::get()->GetConfigurationDirectory().wstring());
             }
             WaitWhileServerOnline(server);
 
@@ -1003,6 +1014,7 @@ static int common_main(int argc, char* argv[])
             \*---------------------------------------------*/
             TrapShackFanHost::Stop();
             TrapShackFanBridge::Stop();
+            TrapShackCoolers::Stop();
         }
     }
 

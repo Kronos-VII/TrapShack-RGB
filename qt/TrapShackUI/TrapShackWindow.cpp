@@ -34,6 +34,7 @@
 #include "TrapShackLightingPage.h"
 #include "TrapShackEffectsPage.h"
 #include "TrapShackFansPage.h"
+#include "TrapShackScreens.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
 #include "TrapShackProfilesPage.h"
@@ -511,6 +512,12 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     view->setResizeMode(QQuickWidget::SizeRootObjectToView);
     view->setClearColor(QColor(0x08, 0x08, 0x0B));
     view->rootContext()->setContextProperty("app", bridge);
+
+    /* Coolers and screens: their page, and previews of what each screen will show */
+    screens = new TrapShackScreens(this);
+    view->rootContext()->setContextProperty("screens", screens);
+    view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
+    connect(screens, &TrapShackScreens::toast, bridge, &TrapShackBridge::toast);
 
     /* Interface warnings (bad bindings and the like) go to the log, and the
        CI run lists them so they get fixed */

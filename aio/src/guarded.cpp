@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "aio/guarded.h"
+
+#include <algorithm>
+#include <utility>
+
+namespace aio
+{
+
+GuardedScreen::GuardedScreen(const DeviceModel& model, ScreenDriver& driver, const WritePolicy& policy, FlashWriter* flash)
+    : spec_(model.screen), driver_(driver), flash_(flash), policy_(policy)
+{
+}
+
+bool GuardedScreen::MayShow(Clock::time_point now) const
+{
+    if(!spec_ || !policy_.MayControl())
+    {
+        return false;
+    }
+
+    return !last_pushed_ || now - *last_pushed_ >= spec_->min_frame_interval;
+}
+
+Status GuardedScreen::Push(Clock::time_point now)
+{
+    last_pushed_ = now;
+    return driver_.PushFrame(*current_);
+}
+
+Status GuardedScreen::Show(const Frame& image, Fit fit, Clock::time_point now)
+{
+    if(!MayShow(now))
+    {
+        return Status::Refused;
+    }
+
+    std::optional<Frame> fitted = FitToScreen(image, *spec_, fit);
+    if(!fitted)
+    {
+        return Status::Refused;
+    }
+
+    current_ = std::move(fitted);
+    return Push(now);
+}
+
+Status GuardedScreen::Repeat(Clock::time_point now)
+{
+    if(!current_ || !MayShow(now))
+    {
+        return Status::Refused;
+    }
+
+    return Push(now);
+}
+
+Status GuardedScreen::Store(const std::vector<Frame>& images, Fit fit, std::chrono::milliseconds frame_time, Clock::time_point now)
+{
+    if(!spec_ || flash_ == nullptr || images.empty() || !policy_.MayControl())
+    {
+        return Status::Refused;
+    }
+
+    // Every image is checked before the confirmation is used up
+    std::vector<Frame> fitted;
+    fitted.reserve(images.size());
+    for(const Frame& image : images)
+    {
+        std::optional<Frame> one = FitToScreen(image, *spec_, fit);
+        if(!one)
+        {
+            return Status::Refused;
+        }
+        fitted.push_back(std::move(*one));
+    }
+
+    if(!gate_.TryBegin(now))
+    {
+        return Status::Refused;
+    }
+
+    const Status status = flash_->StoreToFlash(fitted, frame_time);
+    if(status != Status::Ok)
+    {
+        gate_.RecordFailure();
+    }
+    return status;
+}
+
+Status GuardedScreen::ShowBuiltIn()
+{
+    if(!spec_ || !policy_.MayControl())
+    {
+        return Status::Refused;
+    }
+
+    current_.reset();
+    return driver_.ShowBuiltIn();
+}
+
+GuardedCooling::GuardedCooling(const DeviceModel& model, CoolingDriver& driver, const WritePolicy& policy)
+    : spec_(model.cooling), driver_(driver), policy_(policy)
+{
+    if(spec_)
+    {
+        fans_handed_back_.resize(spec_->fan_channels);
+    }
+}
+
+Status GuardedCooling::SetPump(unsigned percent)
+{
+    if(!spec_ || spec_->pump_channels == 0 || !policy_.MayControl())
+    {
+        return Status::Refused;
+    }
+
+    wrote_ = true;   // even a failed write may have reached the device
+    pump_handed_back_.reset();
+    return driver_.SetPump(std::clamp<unsigned>(percent, spec_->pump_floor_percent, 100));
+}
+
+Status GuardedCooling::SetFan(unsigned channel, unsigned percent)
+{
+    if(!spec_ || channel >= spec_->fan_channels || !policy_.MayControl())
+    {
+        return Status::Refused;
+    }
+
+    wrote_ = true;
+    fans_handed_back_[channel].reset();
+    return driver_.SetFan(channel, std::clamp<unsigned>(percent, spec_->fan_floor_percent, 100));
+}
+
+Status GuardedCooling::HandBackPump(std::optional<float> coolant_celsius)
+{
+    if(!spec_ || spec_->pump_channels == 0 || !wrote_)
+    {
+        return Status::Refused;
+    }
+
+    const unsigned level = HandBackLevels(coolant_celsius, *spec_).pump_percent;
+    if(pump_handed_back_ == level)
+    {
+        return Status::Ok;
+    }
+
+    const Status status = driver_.SetPump(level);
+    if(status == Status::Ok)
+    {
+        pump_handed_back_ = level;
+    }
+    return status;
+}
+
+Status GuardedCooling::HandBackFan(unsigned channel, std::optional<float> coolant_celsius)
+{
+    if(!spec_ || channel >= spec_->fan_channels || !wrote_)
+    {
+        return Status::Refused;
+    }
+
+    const unsigned level = HandBackLevels(coolant_celsius, *spec_).fan_percent;
+    if(fans_handed_back_[channel] == level)
+    {
+        return Status::Ok;
+    }
+
+    const Status status = driver_.SetFan(channel, level);
+    if(status == Status::Ok)
+    {
+        fans_handed_back_[channel] = level;
+    }
+    return status;
+}
+
+std::optional<CoolingReading> GuardedCooling::Read()
+{
+    return spec_ && policy_.FirmwareTrusted() ? driver_.Read() : std::nullopt;
+}
+
+} // namespace aio

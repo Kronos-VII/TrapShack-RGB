@@ -1,0 +1,278 @@
+import QtQuick
+import QtQuick.Layouts
+
+/* One cooler or screen on the Screens page */
+Card {
+    id: card
+    property var cooler
+    property var pick: null
+    property int tick: 0
+    property bool armouryRunning: false
+    signal askControl()
+    signal chooseFile(string file)
+    signal sendPick()
+    signal dropPick()
+
+    readonly property var r: cooler.reading || ({})
+    readonly property bool ready: cooler.state === "ready"
+    readonly property bool controlled: cooler.control === true
+    readonly property bool verified: cooler.support === "verified"
+    readonly property bool hasScreen: !!cooler.screen
+    readonly property bool screenUsable: hasScreen && cooler.screen.available && ready && controlled
+    readonly property string mode: cooler.mode === "picture" || cooler.mode === "gif" ? "file" : cooler.mode
+    readonly property string status: cooler.state === "ready" ? "Firmware " + cooler.firmware
+                                   : cooler.state === "no_answer" ? "Not answering"
+                                   : cooler.state === "unknown_firmware" ? "Firmware " + cooler.firmware + " is one TrapShack doesn't know, so it only watches"
+                                   : "Windows wouldn't let TrapShack open it"
+    readonly property real previewScale: 0.75
+
+    implicitHeight: col.implicitHeight + 44
+
+    function megabytes(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + " MB" }
+    function number(v, unit) { return (v === undefined || v === null) ? "—" : Math.round(v).toLocaleString(Qt.locale(), "f", 0) + unit }
+
+    ColumnLayout {
+        id: col
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.margins: 22
+        spacing: 18
+
+        /* Name, tier, the switch */
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 14
+            Rectangle {
+                width: 44; height: 44; radius: 14
+                color: theme.tint(0.12); border.color: theme.tint(0.25)
+                Icon { anchors.centerIn: parent; path: icons.cooler; size: 22; color: Qt.lighter(theme.soft, 1.3) }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                RowLayout {
+                    spacing: 10
+                    Text { text: card.cooler.name; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 420 }
+                    Chip { text: card.verified ? "Verified" : "Experimental"; accent: card.verified }
+                }
+                Text { Layout.fillWidth: true; text: card.status; color: card.ready ? theme.text2 : "#FBBF24"; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+            }
+            Text { text: "Control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+            Toggle {
+                checked: card.controlled
+                opacity: card.ready || card.controlled ? 1 : 0.4
+                enabled: card.ready || card.controlled
+                onToggled: (on) => { if(on && !card.verified) card.askControl(); else screens.setControl(card.cooler.key, on) }
+            }
+        }
+
+        /* Not answering: almost always another app holding it */
+        Rectangle {
+            visible: cooler.state === "no_answer"
+            Layout.fillWidth: true
+            implicitHeight: noteRow.implicitHeight + 28
+            radius: 14
+            color: Qt.rgba(0.98, 0.75, 0.14, 0.07)
+            border.color: Qt.rgba(0.98, 0.75, 0.14, 0.28)
+            RowLayout {
+                id: noteRow
+                anchors.fill: parent; anchors.margins: 14
+                spacing: 12
+                Icon { path: icons.alert; size: 18; color: "#FBBF24"; Layout.alignment: Qt.AlignTop }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: card.armouryRunning ? "Armoury Crate is running and takes the cooler's replies. Close it to let TrapShack read and run this cooler."
+                                              : "The cooler isn't replying. If another cooler app is open, close it; TrapShack tries again every few seconds."
+                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                }
+                Btn { visible: card.armouryRunning; text: "Close Armoury Crate"; implicitHeight: 34; onClicked: app.turnOffConflict("armourycrate") }
+            }
+        }
+
+        /* Readings */
+        RowLayout {
+            visible: card.ready
+            Layout.fillWidth: true
+            spacing: 12
+            Repeater {
+                model: [
+                    { k: "Liquid",    v: card.r.coolant !== undefined && card.r.coolant !== null ? card.r.coolant.toFixed(1) + "°C" : "—", d: "" },
+                    { k: "Pump",      v: card.number(card.r.pump_rpm, " rpm"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
+                    { k: "Block fan", v: card.number(card.r.fan_rpm, " rpm"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
+                ]
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 70; radius: 16
+                    color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
+                    ColumnLayout {
+                        anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 16
+                        spacing: 2
+                        Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                        RowLayout {
+                            spacing: 8
+                            Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                        }
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            visible: card.ready && card.controlled
+            Layout.fillWidth: true
+            spacing: 12
+            Text {
+                Layout.fillWidth: true; wrapMode: Text.WordWrap
+                text: "The pump and block fan are on the Fans page, where your preset or your own curve drives them. The pump never drops below "
+                      + card.cooler.pump_floor + "%, the fan never below " + card.cooler.fan_floor + "%."
+                color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            }
+            Btn { text: "Open Fan Control"; implicitHeight: 34; onClicked: root.go("fans") }
+        }
+
+        /* The screen */
+        RowLayout {
+            visible: card.hasScreen
+            Layout.fillWidth: true
+            spacing: 22
+
+            Rectangle {
+                id: frame
+                Layout.alignment: Qt.AlignTop
+                readonly property int pw: card.hasScreen ? card.cooler.screen.width : 320
+                readonly property int ph: card.hasScreen ? card.cooler.screen.height : 240
+                implicitWidth: Math.round(pw * card.previewScale) + 16
+                implicitHeight: Math.round(ph * card.previewScale) + 16
+                radius: card.hasScreen && card.cooler.screen.round ? width / 2 : 18
+                color: "#050507"
+                border.color: drop.containsDrag ? theme.accent : theme.lineHi
+                border.width: drop.containsDrag ? 2 : 1
+
+                Image {
+                    id: preview
+                    anchors.centerIn: parent
+                    width: Math.round(frame.pw * card.previewScale); height: Math.round(frame.ph * card.previewScale)
+                    cache: false
+                    smooth: true
+                    source: card.pick ? "image://screens/chosen/" + card.cooler.key + "/" + screens.revision
+                          : card.mode === "face" ? "image://screens/face/" + card.cooler.face + "/" + card.cooler.key + "/" + String(app.accent).substring(1)
+                                                   + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + card.tick
+                          : ""
+                }
+                Column {
+                    visible: preview.source == ""
+                    anchors.centerIn: parent
+                    spacing: 6
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; path: card.mode === "file" ? icons.check : icons.drop; size: 22; color: theme.text2 }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: card.mode === "file" ? (card.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture") : "The cooler's own animation"
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                    }
+                }
+                Text {
+                    visible: drop.containsDrag
+                    anchors.bottom: parent.bottom; anchors.bottomMargin: 12; anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Drop to preview"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold
+                }
+                DropArea {
+                    id: drop
+                    anchors.fill: parent
+                    enabled: card.screenUsable
+                    keys: ["text/uri-list"]
+                    onDropped: (d) => { if(d.urls.length > 0) card.chooseFile(d.urls[0].toString()) }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                spacing: 12
+                Overline { text: "SCREEN" }
+                Segmented {
+                    enabled: card.screenUsable
+                    opacity: card.screenUsable ? 1 : 0.5
+                    options: [ { text: "Built-in", value: "builtin" }, { text: "Live face", value: "face" }, { text: "Picture or GIF", value: "file" } ]
+                    current: card.pick ? "file" : card.mode
+                    onPicked: (v) => {
+                        if(v === "builtin") screens.showBuiltIn(card.cooler.key)
+                        else if(v === "face") screens.showFace(card.cooler.key, card.cooler.face || "temps", app.accent)
+                        else card.chooseFile(screens.browse())
+                    }
+                }
+
+                /* Faces */
+                Flow {
+                    visible: card.screenUsable && !card.pick && card.mode === "face"
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: screens.faces
+                        Rectangle {
+                            readonly property bool on: card.cooler.face === modelData.id
+                            implicitHeight: 34; implicitWidth: faceText.implicitWidth + 28; radius: 17
+                            color: on ? theme.tint(0.16) : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
+                            border.color: on ? theme.tint(0.5) : theme.line
+                            Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
+                            MouseArea { id: faceMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
+                        }
+                    }
+                }
+
+                /* A picture or GIF waiting to be sent */
+                ColumnLayout {
+                    visible: card.pick !== null
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Text {
+                        Layout.fillWidth: true; elide: Text.ElideMiddle
+                        text: card.pick ? card.pick.name : ""
+                        color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+                    }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap
+                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed (up to 25 frames a second)."
+                                                             : "Picture. The preview is exactly what the screen will show."
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                    }
+                    /* Size against what the service takes */
+                    ColumnLayout {
+                        visible: card.pick !== null && card.pick.gif === true
+                        Layout.fillWidth: true
+                        spacing: 5
+                        Rectangle {
+                            Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.08)
+                            Rectangle {
+                                height: parent.height; radius: 3
+                                width: card.pick ? parent.width * Math.min(1, Math.max(0.02, card.pick.bytes / card.pick.limit)) : 0
+                                color: card.pick && card.pick.bytes / card.pick.limit > 0.85 ? "#FBBF24" : theme.accent
+                            }
+                        }
+                        Text { text: card.pick ? card.megabytes(card.pick.bytes) + " of " + card.megabytes(card.pick.limit) : ""; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                    }
+                    Segmented {
+                        options: [ { text: "Fill the screen", value: "cover" }, { text: "Show it all", value: "contain" } ]
+                        current: fitChoice
+                        property string fitChoice: "cover"
+                        onPicked: (v) => { fitChoice = v; screens.setFit(card.cooler.key, v) }
+                    }
+                    RowLayout {
+                        spacing: 10
+                        Btn { text: "Show on screen"; variant: "primary"; onClicked: card.sendPick() }
+                        Btn { text: "Choose another"; onClicked: card.chooseFile(screens.browse()) }
+                        Btn { text: "Cancel"; variant: "ghost"; onClicked: card.dropPick() }
+                    }
+                }
+
+                Text {
+                    visible: !card.screenUsable
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
+                        : !card.ready ? "The screen works once the cooler answers."
+                        : "Switch on control to choose what the screen shows. Pictures and GIFs can be dropped on the preview."
+                    color: theme.muted; font.family: theme.body; font.pixelSize: 12
+                }
+            }
+        }
+    }
+}

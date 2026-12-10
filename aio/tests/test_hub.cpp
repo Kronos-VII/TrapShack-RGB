@@ -1,0 +1,473 @@
+// The cooler hub inside the service, driven end to end with fake coolers.
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+
+#include "TrapShackCoolerHub.h"
+#include "check.h"
+#include "fakes.h"
+#include "nlohmann/json.hpp"
+
+using namespace aio;
+using namespace fakes;
+using json = nlohmann::json;
+
+namespace
+{
+
+const char* const kKey = "ryujin3-1bcb-test";
+
+// The hub owns what it opens and lets go of it when it closes; the test keeps
+// the fake cooler alive to look at it afterwards
+class SharedHid : public HidChannel
+{
+public:
+    explicit SharedHid(std::shared_ptr<FakeHid> fake) : real(std::move(fake)) {}
+
+    bool                                Write(const std::vector<uint8_t>& report) override { return real->Write(report); }
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds timeout) override { return real->Read(timeout); }
+    void                                Drain() override { real->Drain(); }
+
+private:
+    std::shared_ptr<FakeHid> real;
+};
+
+class SharedBulk : public BulkChannel
+{
+public:
+    explicit SharedBulk(std::shared_ptr<FakeBulk> fake) : real(std::move(fake)) {}
+
+    bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout) override { return real->Write(data, timeout); }
+
+private:
+    std::shared_ptr<FakeBulk> real;
+};
+
+class FakePlatform : public Platform
+{
+public:
+    std::vector<Candidate> present{{kKey, {kVendorId, 0x1BCB}, "path"}};
+    bool                   with_bulk = true;
+    std::string            firmware  = "AURJ3-S5F9-0104";
+    Clock::time_point      now{};
+    std::shared_ptr<FakeHid>  hid;              // the cooler most recently opened
+    std::shared_ptr<FakeBulk> bulk;
+    int                    opens = 0;
+
+    std::vector<Candidate> Scan(const Registry&) override { return present; }
+
+    std::optional<Ports> Open(const Candidate&) override
+    {
+        opens++;
+        Ports ports;
+        hid = std::make_shared<FakeHid>();
+        AnswerEverything(*hid, firmware);
+        ports.hid = std::make_unique<SharedHid>(hid);
+        if(with_bulk)
+        {
+            bulk       = std::make_shared<FakeBulk>();
+            ports.bulk = std::make_unique<SharedBulk>(bulk);
+        }
+        return ports;
+    }
+
+    void              Pause(std::chrono::milliseconds) override {}
+    Clock::time_point Now() override { return now; }
+
+    void Advance(std::chrono::milliseconds time) { now += time; }
+};
+
+// A fresh folder for each test's settings and pictures
+struct Folder
+{
+    std::filesystem::path path;
+
+    Folder()
+    {
+        static int count = 0;
+        path = std::filesystem::temp_directory_path() / ("trapshack-hub-test-" + std::to_string(count++));
+        std::filesystem::remove_all(path);
+    }
+    ~Folder() { std::filesystem::remove_all(path); }
+};
+
+json Ask(CoolerHub& hub, const json& request)
+{
+    return json::parse(hub.Handle(request.dump()));
+}
+
+json First(CoolerHub& hub)
+{
+    json list = Ask(hub, {{"cmd", "list"}});
+    return list["coolers"].empty() ? json() : list["coolers"][0];
+}
+
+std::string Base64(const std::vector<uint8_t>& data)
+{
+    static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string        out;
+    for(size_t i = 0; i < data.size(); i += 3)
+    {
+        unsigned group = static_cast<unsigned>(data[i]) << 16;
+        const size_t have = data.size() - i;
+        if(have > 1) group |= static_cast<unsigned>(data[i + 1]) << 8;
+        if(have > 2) group |= data[i + 2];
+        out += alphabet[(group >> 18) & 63];
+        out += alphabet[(group >> 12) & 63];
+        out += have > 1 ? alphabet[(group >> 6) & 63] : '=';
+        out += have > 2 ? alphabet[group & 63] : '=';
+    }
+    return out;
+}
+
+json Picture(uint16_t width = kLcdWidth, uint16_t height = kLcdHeight)
+{
+    std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4, 200);
+    for(size_t i = 3; i < rgba.size(); i += 4)
+    {
+        rgba[i] = 255;
+    }
+    return {{"cmd", "picture"}, {"key", kKey}, {"width", width}, {"height", height}, {"rgba", Base64(rgba)}};
+}
+
+// A hub that has found the cooler and read it once
+struct Rig
+{
+    Folder       folder;
+    FakePlatform platform;
+    CoolerHub    hub{platform, folder.path};
+
+    Rig()
+    {
+        hub.Rescan();
+        hub.Tick();
+    }
+
+    void On() { Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}}); }
+
+    void Coolant(uint8_t whole)
+    {
+        platform.hid->replies[kRequestStatus] = Reply(kReplyStatus, {{5, whole}, {7, 0xEC}, {8, 0x04}, {10, 0x66}, {11, 0x03}});
+    }
+
+    void Second()
+    {
+        platform.Advance(std::chrono::seconds(1));
+        hub.Tick();
+    }
+};
+
+} // namespace
+
+TEST(hub_finds_a_cooler_and_only_reads_it)
+{
+    Rig rig;
+
+    const json cooler = First(rig.hub);
+    CHECK(cooler["state"] == "ready");
+    CHECK(cooler["firmware"] == "AURJ3-S5F9-0104");
+    CHECK(cooler["support"] == "experimental");
+    CHECK(cooler["control"] == false);
+    CHECK(cooler["reading"]["pump_rpm"] == 1260);
+    CHECK(cooler["reading"]["fan_percent"] == 40);
+    CHECK(cooler["screen"]["available"] == true);
+
+    CHECK(rig.platform.hid->Count(0x1A) == 0);
+    CHECK(rig.platform.hid->Count(0x51) == 0);
+    CHECK(rig.platform.bulk->writes.empty());
+}
+
+TEST(hub_offers_no_fans_until_control_is_switched_on)
+{
+    Rig rig;
+    CHECK(rig.hub.FanChannels().empty());
+
+    rig.On();
+    const std::vector<TrapShackFanChannel> channels = rig.hub.FanChannels();
+    CHECK(channels.size() == 2);
+    CHECK(channels[0].id == std::string(kKey) + ":pump" && channels[0].pump && channels[0].min_percent == 20);
+    CHECK(channels[0].rpm == 1260 && channels[0].percent == 30);
+    CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
+    CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
+}
+
+TEST(hub_registers_with_fan_control)
+{
+    Rig  rig;
+    rig.On();
+
+    size_t seen = 0;
+    TrapShackFanRegistry::ForEach([&](TrapShackFanProvider* provider) { seen += provider->FanChannels().size(); });
+    CHECK(seen == 2);
+}
+
+TEST(hub_fan_control_drives_then_hands_back_following_the_coolant)
+{
+    Rig rig;
+    rig.On();
+
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 10);
+    CHECK(rig.platform.hid->writes.back() == SetDuties(20, 40));   // the pump floor
+
+    rig.hub.ReleaseFan(std::string(kKey) + ":pump");
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 40));   // 29.3 C: the quiet level
+
+    rig.Coolant(45);
+    rig.Second();
+    CHECK(rig.platform.hid->writes.back() == SetDuties(100, 40));  // the loop got hot: full pump
+
+    const int before = rig.platform.hid->Count(0x1A);
+    rig.Second();
+    CHECK(rig.platform.hid->Count(0x1A) == before);                // same level: nothing sent
+}
+
+TEST(hub_never_hands_back_a_cooler_it_did_not_drive)
+{
+    Rig rig;
+    rig.On();
+
+    rig.hub.ReleaseFan(std::string(kKey) + ":pump");
+    rig.hub.ReleaseFan(std::string(kKey) + ":fan");
+    rig.Second();
+    rig.hub.Close();
+    CHECK(rig.platform.hid->Count(0x1A) == 0);
+}
+
+TEST(hub_ignores_fans_that_are_not_its_own)
+{
+    Rig rig;
+    rig.On();
+
+    rig.hub.SetFanPercent("lianli:0011223344:pump", 50);
+    rig.hub.SetFanPercent(std::string(kKey) + ":fan7", 50);
+    rig.hub.SetFanPercent("nothing", 50);
+    CHECK(rig.platform.hid->Count(0x1A) == 0);
+}
+
+TEST(hub_switching_control_off_hands_back_and_restores_the_screen)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":fan", 80);
+    CHECK(Ask(rig.hub, Picture())["ok"] == true);
+    CHECK(rig.platform.bulk->writes.size() == 1);
+
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    CHECK(rig.platform.hid->Count(0x1A) == 2);                     // driven, then handed back
+    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.hub.FanChannels().empty());
+
+    rig.Second();
+    CHECK(rig.platform.bulk->writes.size() == 1);                  // the screen is left alone
+}
+
+TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
+{
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, Picture())["ok"] == true);
+    CHECK(rig.platform.bulk->writes.size() == 1);
+
+    rig.platform.Advance(std::chrono::milliseconds(100));
+    rig.hub.Tick();
+    CHECK(rig.platform.bulk->writes.size() == 1);
+
+    rig.platform.Advance(CoolerHub::KEEP_ALIVE);
+    rig.hub.Tick();
+    CHECK(rig.platform.bulk->writes.size() == 2);
+
+    // The service starts again: the same picture goes straight back up
+    FakePlatform again;
+    CoolerHub    hub(again, rig.folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["mode"] == "picture" && First(hub)["control"] == true);
+    CHECK(again.bulk->writes.size() == 1);
+    CHECK(again.bulk->writes[0][0] == 200);
+}
+
+TEST(hub_refuses_pictures_that_do_not_fit_the_screen)
+{
+    Rig rig;
+    rig.On();
+
+    CHECK(Ask(rig.hub, Picture(100, 100))["ok"] == false);
+
+    json broken = Picture();
+    broken["rgba"] = "not base64!";
+    CHECK(Ask(rig.hub, broken)["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "picture"}, {"key", "nobody"}})["ok"] == false);
+    CHECK(rig.platform.bulk->writes.empty());
+}
+
+TEST(hub_a_picture_waits_for_control)
+{
+    Rig rig;
+
+    CHECK(Ask(rig.hub, Picture())["ok"] == true);    // remembered
+    rig.Second();
+    CHECK(rig.platform.bulk->writes.empty());        // but not shown: control is off
+
+    rig.On();
+    rig.Second();
+    CHECK(rig.platform.bulk->writes.size() == 1);
+}
+
+TEST(hub_a_cooler_that_stops_answering_gets_no_writes)
+{
+    Rig rig;
+    rig.On();
+
+    rig.platform.hid->replies.clear();
+    for(int i = 0; i < 5; i++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["state"] == "no_answer");
+
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    CHECK(rig.platform.hid->Count(0x1A) == 0);
+    CHECK(rig.hub.FanChannels().empty());
+
+    AnswerEverything(*rig.platform.hid);
+    for(int i = 0; i < 6; i++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["state"] == "ready");
+    CHECK(rig.hub.FanChannels().size() == 2);
+}
+
+TEST(hub_unknown_firmware_is_never_controlled)
+{
+    Folder       folder;
+    FakePlatform platform;
+    platform.firmware = "SOMETHING-ELSE";
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+
+    CHECK(First(hub)["state"] == "unknown_firmware");
+    Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+    Ask(hub, Picture());
+    hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    hub.Tick();
+
+    CHECK(hub.FanChannels().empty());
+    CHECK(platform.hid->Count(0x1A) == 0 && platform.hid->Count(0x51) == 0);
+    CHECK(platform.bulk->writes.empty());
+}
+
+TEST(hub_live_faces_and_gifs_go_to_the_player)
+{
+    Rig rig;
+    rig.On();
+    CHECK(json::parse(rig.hub.PlayerScript())["screens"].empty());
+
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "#c8102e"}})["ok"] == true);
+    const json script = json::parse(rig.hub.PlayerScript());
+    CHECK(script["screens"].size() == 1);
+    CHECK(script["screens"][0]["kind"] == "face" && script["screens"][0]["width"] == 320);
+    CHECK(script["screens"][0]["pump_rpm"] == 1260);
+
+    Frame frame(kLcdWidth, kLcdHeight);
+    rig.hub.PlayerFrame(kKey, frame);
+    CHECK(rig.platform.bulk->writes.size() == 1);
+
+    Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
+    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(json::parse(rig.hub.PlayerScript())["screens"].empty());
+
+    rig.hub.PlayerFrame(kKey, frame);                // a late frame is ignored
+    CHECK(rig.platform.bulk->writes.size() == 1);
+}
+
+TEST(hub_faces_and_gifs_are_checked)
+{
+    Rig rig;
+    rig.On();
+
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "../../evil"}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "red"}})["ok"] == false);
+
+    const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}, {"fit", "contain"}})["ok"] == true);
+    CHECK(std::filesystem::file_size(rig.folder.path / (std::string(kKey) + ".gif")) == gif.size());
+    CHECK(json::parse(rig.hub.PlayerScript())["screens"][0]["fit"] == "contain");
+
+    const std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5};
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(png)}})["ok"] == false);
+}
+
+TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
+    Ask(rig.hub, Picture());
+
+    rig.hub.Close();
+    // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %
+    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 40));
+    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(First(rig.hub).is_null());
+}
+
+TEST(hub_without_the_bulk_interface_still_runs_the_pump)
+{
+    Folder       folder;
+    FakePlatform platform;
+    platform.with_bulk = false;
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+
+    CHECK(First(hub)["screen"]["available"] == false);
+    Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+    CHECK(hub.FanChannels().size() == 2);
+}
+
+TEST(hub_forgets_unplugged_coolers_and_finds_them_again)
+{
+    Rig rig;
+    rig.platform.present.clear();
+    rig.hub.Rescan();
+    CHECK(First(rig.hub).is_null());
+
+    rig.platform.present = {{kKey, {kVendorId, 0x1BCB}, "path"}};
+    rig.hub.Rescan();
+    rig.hub.Tick();
+    CHECK(First(rig.hub)["state"] == "ready");
+    CHECK(rig.platform.opens == 2);
+
+    rig.hub.Rescan();                                // already open: not opened twice
+    CHECK(rig.platform.opens == 2);
+}
+
+TEST(hub_unknown_devices_are_ignored)
+{
+    Folder       folder;
+    FakePlatform platform;
+    platform.present = {{"other", {0x1234, 0x5678}, "path"}};
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+
+    CHECK(First(hub).is_null());
+    CHECK(platform.opens == 0);
+}
+
+TEST(base64_decodes_and_rejects_bad_text)
+{
+    CHECK(DecodeBase64("").value().empty());
+    CHECK(DecodeBase64("TQ==").value() == std::vector<uint8_t>({'M'}));
+    CHECK(DecodeBase64("TWE=").value() == std::vector<uint8_t>({'M', 'a'}));
+    CHECK(DecodeBase64("TWFu").value() == std::vector<uint8_t>({'M', 'a', 'n'}));
+    CHECK(!DecodeBase64("TWF").has_value());
+    CHECK(!DecodeBase64("T=Fu").has_value());
+    CHECK(!DecodeBase64("TW=u").has_value());
+    CHECK(!DecodeBase64("TQ==TWFu").has_value());
+    CHECK(!DecodeBase64("TW!u").has_value());
+}

@@ -37,12 +37,12 @@ namespace
     const Known KNOWN[] =
     {
         { "armourycrate", "ASUS Armoury Crate",
-          "armourycrate|armourysocketserver|asus_framework|aurawallpaper",
-          "lightingservice|armourycrateservice",
+          "armourycrate|armourysocketserver|armouryhtmldebugserver|armouryswagent|asus_framework|aurawallpaper|roglive",
+          "lightingservice|armourycrateservice|rog live",
           "",
-          "RAM and graphics card lighting: its lighting service shares the same connection (SMBus).",
-          "Needed for ASUS coolers like the Ryujin, so most people keep it: choose Ignore. If your RAM or graphics "
-          "card lighting flickers, open Armoury Crate, turn off Aura Sync for those devices, and leave TrapShack to run them." },
+          "RAM and graphics card lighting (it shares their connection), and ASUS Ryujin III coolers: it takes the cooler's replies.",
+          "TrapShack can now run the Ryujin III pump, fan and screen itself (Screens page), so Armoury Crate can be closed. "
+          "If you keep it for other things, turn off Aura Sync for the devices TrapShack runs." },
 
         { "icue", "Corsair iCUE",
           "icue|corsair.service|corsairdeviceplugin",
@@ -275,7 +275,7 @@ std::vector<App> Running(const QStringList& vendors)
         for(const Known& known : KNOWN)
         {
             QString id(known.id);
-            if(id == "lconnect" || id == "icue" || id == "armoury" || id == "signalrgb")
+            if(id == "lconnect" || id == "icue" || id == "armourycrate" || id == "signalrgb")
             {
                 App app;
                 app.id = known.id; app.name = known.name; app.affects = known.affects; app.advice = known.advice;

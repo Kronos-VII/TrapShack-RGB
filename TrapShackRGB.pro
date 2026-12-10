@@ -74,6 +74,60 @@ DEFINES += _IS_USED_MULTITHREAD=0
 
 INCLUDEPATH += dependencies/tinyuz
 
+#-----------------------------------------------------------------------------------------------#
+# AIO coolers and temperature screens (aio/, kept apart from the OpenRGB code)                  #
+#   frame fitting and live faces everywhere (the app previews them); devices, the service hub   #
+#   and the screen player on Windows                                                            #
+#-----------------------------------------------------------------------------------------------#
+INCLUDEPATH +=                                                                                  \
+    aio/include                                                                                 \
+    aio/faces                                                                                   \
+    aio/service                                                                                 \
+    aio/ui                                                                                      \
+
+HEADERS +=                                                                                      \
+    aio/include/aio/frame.h                                                                     \
+    aio/include/aio/types.h                                                                     \
+    aio/faces/TrapShackScreenFaces.h                                                            \
+    aio/ui/TrapShackScreens.h                                                                   \
+
+SOURCES +=                                                                                      \
+    aio/src/frame.cpp                                                                           \
+    aio/faces/TrapShackScreenFaces.cpp                                                          \
+    aio/ui/TrapShackScreens.cpp                                                                 \
+
+win32:INCLUDEPATH += aio/windows
+
+win32:HEADERS +=                                                                                \
+    aio/include/aio/driver.h                                                                    \
+    aio/include/aio/guarded.h                                                                   \
+    aio/include/aio/policy.h                                                                    \
+    aio/include/aio/registry.h                                                                  \
+    aio/include/aio/ryujin3.h                                                                   \
+    aio/include/aio/ryujin3_protocol.h                                                          \
+    aio/include/aio/transport.h                                                                 \
+    aio/service/TrapShackCoolerHub.h                                                            \
+    aio/service/TrapShackCoolers.h                                                              \
+    aio/windows/HidapiChannel.h                                                                 \
+    aio/windows/WinUsbBulk.h                                                                    \
+    aio/faces/TrapShackScreenPlayer.h                                                           \
+
+win32:SOURCES +=                                                                                \
+    aio/src/guarded.cpp                                                                         \
+    aio/src/policy.cpp                                                                          \
+    aio/src/registry.cpp                                                                        \
+    aio/src/ryujin3.cpp                                                                         \
+    aio/src/ryujin3_protocol.cpp                                                                \
+    aio/service/TrapShackCoolerHub.cpp                                                          \
+    aio/service/TrapShackCoolers.cpp                                                            \
+    aio/windows/HidapiChannel.cpp                                                               \
+    aio/windows/WinUsbBulk.cpp                                                                  \
+    aio/faces/TrapShackScreenPlayer.cpp                                                         \
+
+win32:LIBS +=                                                                                   \
+    -lsetupapi                                                                                  \
+    -lwinusb                                                                                    \
+
 SOURCES +=                                                                                      \
     dependencies/tinyuz/tinyuz/compress/tuz_enc.cpp                                             \
     dependencies/tinyuz/tinyuz/compress/tuz_enc_private/tuz_enc_clip.cpp                        \
