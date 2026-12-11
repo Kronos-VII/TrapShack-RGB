@@ -145,7 +145,7 @@ What the current screenshots show (before any polish):
 | # | Item | State |
 |---|---|---|
 | B1 | Service starts at boot, sleep/resume, user switching, devices dropping out | `[ ]` |
-| B2 | App finds the service, one-click restart, no stale "not running" | `[ ]` |
+| B2 | App finds the service, one-click restart, no stale "not running" | `[~]` Read through: at start the app looks for the background service and uses it when it's there. When it is installed but stopped, Settings says "Startup restore is paused" with a button to turn it back on; an older service gets "Update now"; Fan Control not answering twice shows in the health pill. Not yet covered: the service stopping while the app is already open |
 | B3 | 24 h memory/CPU, compact summary log | `[ ]` |
 | B4 | Clean shutdown/update, nothing left running or locked | `[ ]` |
 | B5 | Pipe limits, timeouts, access rules | `[x]` Proven by `tests/windows/test_pipe.cpp` (runs in every Windows build): a too-long request is refused, a request that blows up still gets an answer, a program that connects and says nothing can't hold up the others or stop the service from closing. Access: the coolers pipe lets signed-in users read and write, the fan bridge is SYSTEM and administrators only |
