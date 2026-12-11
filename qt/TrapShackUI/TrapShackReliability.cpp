@@ -132,6 +132,15 @@ namespace
         out << stage;
     }
 
+    void RemoveCrumb()
+    {
+        if(!crumb_path.empty())
+        {
+            std::error_code ec;
+            filesystem::remove(crumb_path, ec);
+        }
+    }
+
     /*-----------------------------------------------------*\
     | The app clears entries ("Try again"): pick that up    |
     | Runs inside a settings callback: read only.           |
@@ -296,6 +305,9 @@ void EndDetector()
             save    = ToJson();
         }
         active_stage.clear();
+
+        /* Devices plugged in later are detected outside a scan: nothing else clears it then */
+        RemoveCrumb();
     }
 
     if(changed)
@@ -308,11 +320,7 @@ void DetectionFinished()
 {
     std::lock_guard<std::mutex> lock(safety_mutex);
     active_stage.clear();
-    if(!crumb_path.empty())
-    {
-        std::error_code ec;
-        filesystem::remove(crumb_path, ec);
-    }
+    RemoveCrumb();
 }
 
 }

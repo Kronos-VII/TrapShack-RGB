@@ -25,6 +25,7 @@ int main(){
   TrapShackSafety::BeginDetector("Bad Detector");
   { std::ifstream in(dir/"detection.crumb"); std::string s; std::getline(in,s); expect(s=="Bad Detector","crumb written while detector runs"); }
   TrapShackSafety::EndDetector();
+  expect(!filesystem::exists(dir/"detection.crumb"),"crumb removed once the detector got through, scan or not");
   expect(sm.GetSettings(TrapShackSafety::SETTINGS_KEY)["strikes"].empty(),"clean run forgives the strike");
   TrapShackSafety::DetectionFinished(); expect(!filesystem::exists(dir/"detection.crumb"),"crumb removed after detection");
   // app clears/sets quarantine through settings
