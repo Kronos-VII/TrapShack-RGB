@@ -51,6 +51,7 @@ build-tests/
 downloads/
 /screenshots/
 last-error-log.txt
+cooler-test.txt
 smoke-output/
 build-tests/
 .ccache/

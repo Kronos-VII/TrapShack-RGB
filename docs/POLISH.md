@@ -164,7 +164,7 @@ What the current screenshots show (before any polish):
 | B18 | Nothing hidden under the Now Playing dock on any page | `[x]` Pages run to the window's bottom and fade out behind the dock; every scrolling page (and Home, Settings) ends far enough up that its last card clears the dock; scroll bars stop above it. Checked in the `-fans-bottom` screenshots |
 | B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
 | B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
-| B21 | "8 - Test my cooler.bat" report | `[ ]` |
+| B21 | "8 - Test my cooler.bat" report | `[x]` Looks only: USB IDs, COM ports, Armoury Crate, the service's live cooler answer and its log; saves cooler-test.txt and copies it. Tried on this PC: it found the Ryujin III and the Turzx. |
 | B22 | Issue pill: every conflict, Close it / Ignore remembered | `[ ]` |
 | B23 | Update check every 3 h, popup once, upgrade keeps settings | `[ ]` |
 | B24 | Installer: shortcuts, clean uninstall, Defender check | `[ ]` |

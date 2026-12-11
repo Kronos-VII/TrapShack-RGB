@@ -92,6 +92,7 @@ Double-click the numbered scripts in the project folder:
 | **4 - Download latest installer.bat** | Downloads the newest finished installer and offers to install it. |
 | **5 - Get new device support.bat** | Optional. GitHub already does this monthly. Pulls new devices from upstream right now. |
 | **6 - Build on this PC.bat** | Optional. Builds everything locally (needs the tools below). |
+| **8 - Test my cooler.bat** | Looks at your cooler and screen and changes nothing. Saves `cooler-test.txt` and copies it, ready to paste into a message. |
 
 The first build takes about 20 to 30 minutes. Every push after that builds a fresh installer.
 
