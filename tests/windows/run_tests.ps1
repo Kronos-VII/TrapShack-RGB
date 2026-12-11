@@ -1,0 +1,57 @@
+#-----------------------------------------------------------------------------#
+# TrapShack RGB - the tests that need Windows                                 #
+#                                                                             #
+#   Needs a Visual Studio developer prompt. The screen player test starts it  #
+#   the way the background service does, so it runs as SYSTEM and needs an    #
+#   administrator; GitHub Actions is one.                                     #
+#-----------------------------------------------------------------------------#
+param([Parameter(Mandatory)][string]$App)
+
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$out  = Join-Path ([IO.Path]::GetTempPath()) "trapshack-windows-tests"
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+function Invoke-Compiler([string]$name, [string[]]$arguments) {
+    & cl /nologo /std:c++17 /EHsc /W4 /WX /O1 /MT "/Fo$out\" "/Fe$out\$name.exe" @arguments advapi32.lib
+    if ($LASTEXITCODE -ne 0) { throw "$name did not compile" }
+}
+
+Invoke-Compiler "test_pipe" @("/I$root\tests\windows", "/I$root\service", "$root\tests\windows\test_pipe.cpp", "$root\service\TrapShackPipe.cpp")
+& "$out\test_pipe.exe"
+if ($LASTEXITCODE -ne 0) { throw "The pipe tests failed" }
+
+Invoke-Compiler "test_player" @("/I$root\aio\service", "/I$root\aio\include", "$root\tests\windows\test_player.cpp",
+                                "$root\aio\service\TrapShackPlayerProcess.cpp", "$root\aio\src\frame.cpp")
+
+# The player runs under an account with few rights: what it reads must be somewhere every account may read
+$shared = Join-Path $env:ProgramData "TrapShackPlayerTest"
+New-Item -ItemType Directory -Force -Path $shared | Out-Null
+Copy-Item "$out\test_player.exe" $shared
+
+Add-Type -AssemblyName System.Drawing
+$bitmap = [System.Drawing.Bitmap]::new(64, 48)
+$bitmap.Save("$shared\test.gif", [System.Drawing.Imaging.ImageFormat]::Gif)
+$bitmap.Dispose()
+
+@"
+"$shared\test_player.exe" "$App" "$shared\test.gif" > "$shared\log.txt" 2>&1
+echo %ERRORLEVEL% > "$shared\result.txt"
+"@ | Set-Content -Encoding ASCII "$shared\run.cmd"
+
+try {
+    & schtasks /create /f /tn TrapShackPlayerTest /ru SYSTEM /sc once /st 00:00 /tr "cmd /c $shared\run.cmd" | Out-Null
+    & schtasks /run /tn TrapShackPlayerTest | Out-Null
+
+    for ($i = 0; $i -lt 90 -and -not (Test-Path "$shared\result.txt"); $i++) { Start-Sleep -Seconds 1 }
+
+    Get-Content "$shared\log.txt"
+    if ((Get-Content "$shared\result.txt" -ErrorAction SilentlyContinue | Select-Object -First 1) -notmatch "^0\s*$") {
+        throw "The screen player test failed"
+    }
+}
+finally {
+    & schtasks /delete /f /tn TrapShackPlayerTest | Out-Null
+    Remove-Item $shared -Recurse -Force -ErrorAction SilentlyContinue
+}

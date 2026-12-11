@@ -86,6 +86,10 @@ jobs:
         shell: pwsh
         run: ./scripts/package-windows.ps1
 
+      - name: Windows tests
+        shell: pwsh
+        run: ./tests/windows/run_tests.ps1 -App (Join-Path $PWD "dist\TrapShack RGB\TrapShack RGB.exe")
+
       - name: Screenshot every page (simulated devices)
         shell: pwsh
         continue-on-error: true
