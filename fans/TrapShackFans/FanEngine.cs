@@ -851,6 +851,16 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"max\"}}"));
             engine.Apply(cmd("{\"preset\":\"custom\"}"));
 
+            // Identify: full speed at once so it can be spotted, then back to normal
+            // (this fan was left with the motherboard above, so "normal" is the BIOS)
+            double beforeIdentify = b.Fan.Applied;
+            engine.Identify("b");
+            run(1, 50, 40);
+            check(b.Fan.Applied >= 99.9, $"Identify spins the fan to full at once (got {b.Fan.Applied:0}%)");
+            lock(engine.sync) { b.Fan.IdentifyUntil = DateTime.MinValue; }
+            run(60, 50, 40);
+            check(b.Fan.Applied == beforeIdentify, $"after Identify the fan goes back to what it was doing ({beforeIdentify:0} -> {b.Fan.Applied:0})");
+
             // Status answers and survives JSON
             string status = engine.Status().ToJsonString();
             check(status.Contains("\"sync_rpm\":true") && status.Contains("Front intake"), "status reply");
