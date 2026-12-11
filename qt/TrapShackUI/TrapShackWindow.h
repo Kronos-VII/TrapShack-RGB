@@ -85,6 +85,7 @@ public:
     bool                            ModernUi() const    { return(quick != nullptr); }
     class QQuickWidget*             QuickView() const   { return(quick); }
     QString                         ModernUiErrors() const { return(modern_errors); }
+    qint64                          BuildMs() const        { return(build_ms); }
     QStringList                     InterfaceWarnings() const { return(interface_warnings); }
     class TrapShackBridge*          Bridge() const         { return(bridge); }
     class TrapShackScreens*         Screens() const        { return(screens); }
@@ -271,6 +272,7 @@ private:
     int                             fan_misses          = 0;
     QStringList                     missing_seen;
     QElapsedTimer                   started;
+    qint64                          build_ms            = 0;
     void                            SetStartupProfile(const std::string& name);
     void                            RestartApplication(bool service_handoff);
     void                            TrimMemory();

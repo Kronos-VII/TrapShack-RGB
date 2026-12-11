@@ -232,6 +232,9 @@ bool TrapShackWindow::IsBootProfile(const std::string& name)
 \*---------------------------------------------------------*/
 TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 {
+    QElapsedTimer building;
+    building.start();
+
     setObjectName("TrapShackWindow");
     setWindowTitle("TrapShack RGB");
 
@@ -489,6 +492,10 @@ void TrapShackWindow::BuildInterface()
         page_stack->setParent(central);
         page_stack->hide();
     }
+
+    /* How long the window took to build: in the log, and checked by the app test */
+    build_ms = building.elapsed();
+    LOG_INFO("[TrapShack] Window ready in %lld ms", (long long)build_ms);
 }
 
 bool TrapShackWindow::BuildModernUi(QWidget* host)

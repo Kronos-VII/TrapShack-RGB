@@ -245,6 +245,7 @@ void TrapShackSmokeTest::Run()
     Step("detection finished", !window->IsDetecting());
     Step("devices found", !devices.empty(), QString("%1 devices").arg(devices.size()));
     Step("new interface loaded", window->ModernUi(), window->ModernUiErrors());
+    Step("window built in under 5 seconds", window->BuildMs() < 5000, QString("%1 ms").arg(window->BuildMs()));
 
     /*-----------------------------------------------------*\
     | Every page at every screen size, then stop. These     |
