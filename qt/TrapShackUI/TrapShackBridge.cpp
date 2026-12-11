@@ -919,23 +919,6 @@ void TrapShackBridge::setFanSync(bool on)
     window->FansPage()->SendCommand(command);
 }
 
-void TrapShackBridge::setFanSource(const QString& id, const QString& source)
-{
-    QJsonObject changes;
-
-    if(source == "bios")
-    {
-        changes["mode"] = QString("auto");
-    }
-    else
-    {
-        changes["mode"]   = QString("preset");
-        changes["source"] = source;
-    }
-
-    window->FansPage()->SendFanFromApp(id, changes);
-}
-
 QVariantList TrapShackBridge::presetCurve(const QString& key) const
 {
     QVariantList list;

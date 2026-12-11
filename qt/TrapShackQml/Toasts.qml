@@ -6,11 +6,14 @@ Item {
     id: toasts
     width: 520; height: 140
     ListModel { id: items }
+    property int made: 0
 
     Connections {
         target: app
         function onToast(text) {
-            items.append({ text: text, born: Date.now() })
+            /* The same message twice in a row shows once */
+            for(var i = 0; i < items.count; i++) if(items.get(i).text === text) return
+            items.append({ text: text, serial: ++made })
             if(items.count > 3) items.remove(0)
         }
     }
@@ -44,7 +47,7 @@ Item {
                     Text { text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                 }
             }
-            Timer { running: true; interval: 2600; onTriggered: { for(var i = 0; i < items.count; i++) if(items.get(i).born === model.born) { items.remove(i); break } } }
+            Timer { running: true; interval: 2600; onTriggered: { for(var i = 0; i < items.count; i++) if(items.get(i).serial === model.serial) { items.remove(i); break } } }
         }
     }
 }

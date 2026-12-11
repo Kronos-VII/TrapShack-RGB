@@ -237,7 +237,7 @@ Card {
             Text {
                 anchors.centerIn: parent
                 visible: card.mode === "auto" || card.driverOwned
-                text: card.driverOwned ? "The NVIDIA driver runs this fan on presets" : "Your motherboard runs this fan"
+                text: card.driverOwned ? "The graphics card runs this fan on presets" : "Your motherboard runs this fan"
                 color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
             }
         }

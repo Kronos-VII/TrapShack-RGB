@@ -216,7 +216,6 @@ public:
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
     Q_INVOKABLE void    setFanSync(bool on);
-    Q_INVOKABLE void    setFanSource(const QString& id, const QString& source);
     Q_INVOKABLE void    identifyFan(const QString& id);
     Q_INVOKABLE void    healthRun();
     Q_INVOKABLE void    healthRunSecond();

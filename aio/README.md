@@ -39,9 +39,9 @@ Protocol sources: [killryujin](https://github.com/kuroame-dev/killryujin) (MIT) 
 
 ## Still to check on real hardware
 
-1. The cooler answers with Armoury Crate closed, and the readings match Armoury Crate's.
+1. The cooler answers while Armoury Crate is paused, the readings match Armoury Crate's, and Armoury Crate comes back when control is switched off.
 2. The pump and the block fan follow Fan Control, and the 20 % and 30 % floors are sensible.
-3. A picture stays on the screen. If it flickers back to the ROG clip between frames, the 500 ms feed is too slow.
+3. A picture stays on the screen. If it flickers back to the ROG clip between frames, the 100 ms keep-alive is too slow.
 4. Live faces update every second, and GIFs play smoothly.
 5. Switching control off puts the screen back to its own display, and leaves the pump at the hand-back level.
 6. Restarting the service brings the chosen picture or face back by itself.

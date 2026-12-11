@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 ScrollPage {
     id: page
+    objectName: "fansPage"
     property string selId: ""
     readonly property var selected: {
         for(var i = 0; i < app.fans.length; i++) if(app.fans[i].id === selId) return app.fans[i]
@@ -19,16 +20,10 @@ ScrollPage {
         for(var i = 1; i < points.length; i++) if(t <= points[i].t) { var a = points[i - 1], b = points[i]; return a.p + (b.p - a.p) * (t - a.t) / Math.max(1, b.t - a.t) }
         return points[points.length - 1].p
     }
-    readonly property var sourceOptions: [
-        { text: "Follow CPU",     value: "cpu" },
-        { text: "Follow GPU",     value: "gpu" },
-        { text: "Hottest of both", value: "max" },
-        { text: "Motherboard (BIOS)", value: "bios" }
-    ]
 
     PageHeader {
         title: "Fan Control"
-        subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the NVIDIA driver on presets."
+        subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the card on presets."
                                   : "Fan control is off: your motherboard is in charge."
         actions: [
             Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 },
