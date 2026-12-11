@@ -95,7 +95,7 @@ Rectangle {
                 border.color: app.isOn ? "transparent" : theme.line
                 Behavior on color { ColorAnimation { duration: 200 } }
                 Icon { anchors.centerIn: parent; path: icons.power; size: 19; stroke: 2.2; color: "#FFFFFF" }
-                MouseArea { id: pw; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.power() }
+                Clickable { name: app.isOn ? "Turn the lights off" : "Turn the lights on"; round: 24; id: pw; anchors.fill: parent; onClicked: app.power() }
                 ToolTip.visible: pw.containsMouse
                 ToolTip.text: app.isOn ? "Turn the lights off" : "Turn the lights on"
                 ToolTip.delay: 400

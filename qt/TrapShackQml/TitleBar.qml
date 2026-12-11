@@ -138,7 +138,7 @@ Item {
             border.color: theme.tint(0.35)
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
-            MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.showUpdate() }
+            Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
         }
 
         Rectangle {
@@ -148,7 +148,7 @@ Item {
             color: active ? "#F2F2F5" : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
             border.color: active ? "transparent" : theme.line
             Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
-            MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("settings") }
+            Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
             ToolTip.visible: sm.containsMouse
             ToolTip.text: "Settings (Ctrl+,)"
             ToolTip.delay: 400

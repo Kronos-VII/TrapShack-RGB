@@ -79,7 +79,7 @@ Item {
                                     Text { Layout.fillWidth: true; text: modelData.hint; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                                 }
                             }
-                            MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.show(modelData.id) }
+                            Clickable { name: modelData.name; round: 12; id: sm; anchors.fill: parent; onClicked: page.show(modelData.id) }
                         }
                     }
                 }
@@ -127,7 +127,7 @@ Item {
                                             scale: am.containsMouse ? 1.1 : 1
                                             Behavior on scale { NumberAnimation { duration: 100 } }
                                         }
-                                        MouseArea { id: am; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.setAccent(modelData.color) }
+                                        Clickable { name: modelData.name; round: 14; id: am; anchors.fill: parent; onClicked: app.setAccent(modelData.color) }
                                         ToolTip.visible: am.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 400
                                     }
                                 }

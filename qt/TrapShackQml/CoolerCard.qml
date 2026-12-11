@@ -237,7 +237,7 @@ Card {
                             color: on ? theme.tint(0.16) : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
                             border.color: on ? theme.tint(0.5) : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-                            MouseArea { id: faceMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
+                            Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
                         }
                     }
                 }

@@ -176,7 +176,7 @@ Item {
                                     color: mc.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
                                     border.color: theme.line
                                     Icon { anchors.centerIn: parent; path: "M12 6v12M6 12h12"; size: 12; stroke: 2.2; color: theme.text }
-                                    MouseArea { id: mc; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("colour") }
+                                    Clickable { name: "Any colour"; round: 14; id: mc; anchors.fill: parent; onClicked: root.go("colour") }
                                     ToolTip.visible: mc.containsMouse; ToolTip.text: "Any colour"; ToolTip.delay: 400
                                 }
                             }
@@ -235,7 +235,7 @@ Item {
                                             kind: modelData.kind; size: 19
                                             color: theme.accent
                                         }
-                                        MouseArea { id: dm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(modelData.index) }
+                                        Clickable { name: modelData.name; round: 10; id: dm; anchors.fill: parent; onClicked: app.openDevice(modelData.index) }
                                         ToolTip.visible: dm.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 300
                                     }
                                 }
@@ -245,7 +245,7 @@ Item {
                                     color: mo.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
                                     border.color: theme.line
                                     Text { anchors.centerIn: parent; text: "+" + (app.deviceCount - devFlow.shownCount); color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
-                                    MouseArea { id: mo; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
+                                    Clickable { name: "All devices"; round: 10; id: mo; anchors.fill: parent; onClicked: root.go("devices") }
                                 }
                                 Repeater {
                                     model: root.scanShown && app.deviceCount === 0 ? 5 : 0
@@ -256,7 +256,7 @@ Item {
                                 text: "Manage"
                                 color: mg.containsMouse ? theme.text : theme.text2
                                 font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                                MouseArea { id: mg; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
+                                Clickable { name: "Manage devices"; round: 8; id: mg; anchors.fill: parent; anchors.margins: -6; onClicked: root.go("devices") }
                             }
                         }
                     }
@@ -430,7 +430,7 @@ Item {
                             color: fo.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
                             border.color: fo.containsMouse ? theme.lineHi : theme.line
                             Icon { anchors.centerIn: parent; path: "M9 6l6 6-6 6"; size: 15; stroke: 2.2; color: theme.text }
-                            MouseArea { id: fo; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("fans") }
+                            Clickable { name: "Fan Control"; round: 12; id: fo; anchors.fill: parent; onClicked: root.go("fans") }
                             ToolTip.visible: fo.containsMouse; ToolTip.text: "Fan Control"; ToolTip.delay: 300
                         }
                     }
@@ -472,7 +472,7 @@ Item {
                                 text: modelData.t
                                 color: page.filter === modelData.v ? theme.text : (fm.containsMouse ? theme.text2 : theme.muted)
                                 font.family: theme.body; font.pixelSize: 13; font.weight: page.filter === modelData.v ? Font.DemiBold : Font.Medium
-                                MouseArea { id: fm; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
+                                Clickable { name: modelData.t + " effects"; round: 8; id: fm; anchors.fill: parent; anchors.margins: -6; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
                             }
                         }
                         Item { Layout.fillWidth: true }
@@ -545,7 +545,7 @@ Item {
                             text: "All looks"
                             color: al.containsMouse ? theme.text : theme.text2
                             font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                            MouseArea { id: al; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
+                            Clickable { name: "All looks"; round: 8; id: al; anchors.fill: parent; anchors.margins: -6; onClicked: root.go("looks") }
                         }
                     }
 
@@ -582,7 +582,7 @@ Item {
                                     color: ql.containsMouse ? theme.text : theme.text2
                                     font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
                                 }
-                                MouseArea { id: ql; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyQuickLook(index) }
+                                Clickable { name: look.name; round: 12; id: ql; anchors.fill: parent; onClicked: app.applyQuickLook(index) }
                             }
                         }
                         /* Save what's playing as a look */
@@ -605,7 +605,7 @@ Item {
                                 color: sv.containsMouse ? theme.text : theme.text2
                                 font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
                             }
-                            MouseArea { id: sv; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("looks") }
+                            Clickable { name: "Save a look"; round: 12; id: sv; anchors.fill: parent; onClicked: root.go("looks") }
                         }
                     }
                 }
