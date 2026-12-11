@@ -166,8 +166,8 @@ What the current screenshots show (before any polish):
 | B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
 | B21 | "8 - Test my cooler.bat" report | `[x]` Looks only: USB IDs, COM ports, Armoury Crate, the service's live cooler answer and its log; saves cooler-test.txt and copies it. Tried on this PC: it found the Ryujin III and the Turzx. |
 | B22 | Issue pill: every conflict, Close it / Ignore remembered | `[x]` Every app found is listed; Ignore is saved and "Watch again" undoes it. The screenshot runs used to skip the Ignore setting, so it was never tested: fixed, and the app test now checks both. Cooler alerts now come first in the pill (C4) |
-| B23 | Update check every 3 h, popup once, upgrade keeps settings | `[ ]` |
-| B24 | Installer: shortcuts, clean uninstall, Defender check | `[ ]` |
+| B23 | Update check every 3 h, popup once, upgrade keeps settings | `[~]` Read through: one small check at start-up then every 3 hours (off in Settings stops it), the "ready" window opens once per version, then it stays in the issue pill. An upgrade installs over the top, so settings and the service's folder stay. Needs one real upgrade to confirm |
+| B24 | Installer: shortcuts, clean uninstall, Defender check | `[~]` Read through: Start menu shortcut, optional desktop one; upgrades stop the service and close the app first; uninstall removes the service, the sign-in shortcut and the service folder. The only other app it touches is L-Connect: a choice (ticked to start with) shown only when L-Connect is installed, and put back on uninstall; ASUS services are never touched. "7 - Publish an update.bat" checks Defender doesn't flag the installer. Needs one real install/uninstall to confirm |
 | B25 | "6 - Build on this PC.bat" every path | `[ ]` |
 | B26 | All .bat scripts: plain messages, pause on errors | `[x]` Checked all eight: every error path waits for a key before closing (helpers return to a section that pauses; the build opens its log in Notepad). Nothing needed changing |
 
