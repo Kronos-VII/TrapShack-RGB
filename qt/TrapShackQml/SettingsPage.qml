@@ -38,8 +38,10 @@ Item {
 
         ColumnLayout {
             id: body
-            x: 56; y: 18
-            width: flick.width - 112
+            /* Narrower margins in small windows, as on every other page */
+            readonly property real margin: flick.width < 1000 ? 28 : 56
+            x: margin; y: 18
+            width: flick.width - margin * 2
             spacing: 22
 
             PageHeader { title: "Settings"; subtitle: "Make TrapShack RGB yours. Everything here is saved straight away." }
@@ -50,7 +52,7 @@ Item {
 
                 /* Section list */
                 ColumnLayout {
-                    Layout.preferredWidth: 260
+                    Layout.preferredWidth: flick.width < 1100 ? 220 : 260
                     Layout.fillWidth: false
                     Layout.alignment: Qt.AlignTop
                     spacing: 4
