@@ -18,6 +18,7 @@
 #include "TrapShackWindow.h"
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
+#include "TrapShackNames.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -491,6 +492,17 @@ void TrapShackSmokeTest::Run()
     if(opened)
     {
         Shot(window, "page-device-detail");
+
+        /* Rename: your name sticks, an empty one brings the device's own back */
+        RGBController* controller = window->DevicesPage()->OpenController();
+        if(controller != nullptr)
+        {
+            window->Bridge()->renameDevice("  Desk strip  ");
+            Step("rename a device", TrapShackNames::Name(controller) == "Desk strip" && TrapShackNames::HasCustomName(controller), TrapShackNames::Name(controller));
+            window->Bridge()->renameDevice("");
+            Step("an empty name brings its own name back", TrapShackNames::Name(controller) == TrapShackNames::OriginalName(controller) && !TrapShackNames::HasCustomName(controller), TrapShackNames::Name(controller));
+        }
+
         window->DevicesPage()->ShowAdvancedFromApp();
         Settle(400);
         Shot(window, "panel-advanced");

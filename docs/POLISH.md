@@ -151,7 +151,7 @@ What the current screenshots show (before any polish):
 | B5 | Pipe limits, timeouts, access rules | `[x]` Proven by `tests/windows/test_pipe.cpp` (runs in every Windows build): a too-long request is refused, a request that blows up still gets an answer, a program that connects and says nothing can't hold up the others or stop the service from closing. Access: the coolers pipe lets signed-in users read and write, the fan bridge is SYSTEM and administrators only |
 | B6 | Lean scan, late devices within ~10 s, no duplicates on rescan | `[~]` Proven by `tests/reliability`: a detector that crashes is skipped next time (and "Try again" clears it); devices that show up late are caught by rescans about 20 s and 60 s after start-up, not 10 s; normal rescans never loop. Not yet tested: that a rescan never lists a device twice |
 | B7 | Keyboards & mice off = never opened | `[x]` Proven by `tests/detection/test_peripherals.cpp`: a first scan opens only the fan hub; a keyboard switched off is let go of and never opened or written to again (safe-mode scans and the catch-all lighting driver included); switching one on lights only that one |
-| B8 | Device page: zones, sizes, rename, colour, Identify saved | `[ ]` |
+| B8 | Device page: zones, sizes, rename, colour, Identify saved | `[~]` New checks in the app test: a device's page opens, renaming it sticks (extra spaces trimmed) and an empty name brings its own name back. Zone sizes and colour on real hardware still to check |
 | B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` |
 | B10 | Smooth effects, sensible speed/brightness ends | `[ ]` |
 | B11 | Rainbow/aurora in step on every device | `[ ]` |
