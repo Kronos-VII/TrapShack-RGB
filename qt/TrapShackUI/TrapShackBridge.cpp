@@ -410,6 +410,12 @@ double TrapShackBridge::GpuTemp() const
     return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
 }
 
+double TrapShackBridge::LiquidTemp() const
+{
+    QJsonValue v = window->FansPage()->LastStatus().value("liquid");
+    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
+}
+
 /*---------------------------------------------------------*\
 | App                                                       |
 \*---------------------------------------------------------*/
@@ -1007,10 +1013,10 @@ void TrapShackBridge::setFanSync(bool on)
     window->FansPage()->SendCommand(command);
 }
 
-QVariantList TrapShackBridge::presetCurve(const QString& key) const
+QVariantList TrapShackBridge::presetCurve(const QString& key, const QString& source) const
 {
     QVariantList list;
-    for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key))
+    for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key, source))
     {
         list.append(QVariantMap({ { "t", point.x() }, { "p", point.y() } }));
     }

@@ -1,5 +1,6 @@
 // The cooler hub inside the service, driven end to end with fake coolers.
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -211,6 +212,12 @@ TEST(hub_offers_no_fans_until_control_is_switched_on)
     CHECK(channels[0].rpm == 1260 && channels[0].percent == 30);
     CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
     CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
+
+    /* Both carry the liquid temperature, so fans can follow it */
+    const json reading = First(rig.hub)["reading"];
+    CHECK(reading["coolant"].is_number() && channels[0].liquid_celsius && channels[1].liquid_celsius);
+    CHECK(std::fabs(*channels[0].liquid_celsius - reading["coolant"].get<float>()) < 0.06f);
+    CHECK(channels[1].liquid_celsius == channels[0].liquid_celsius);
 }
 
 TEST(hub_registers_with_fan_control)

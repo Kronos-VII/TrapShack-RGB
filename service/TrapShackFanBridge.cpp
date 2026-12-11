@@ -12,6 +12,7 @@
 #include "nlohmann/json.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <mutex>
@@ -62,7 +63,7 @@ namespace
         {
             for(const TrapShackFanChannel& channel : provider->FanChannels())
             {
-                fans.push_back({
+                json fan = {
                     { "id",       channel.id },
                     { "name",     channel.name },
                     { "hardware", channel.hardware },
@@ -70,7 +71,12 @@ namespace
                     { "percent",  channel.percent },
                     { "min",      channel.min_percent },
                     { "pump",     channel.pump },
-                });
+                };
+                if(channel.liquid_celsius)
+                {
+                    fan["liquid"] = std::round(*channel.liquid_celsius * 10.0f) / 10.0f;
+                }
+                fans.push_back(fan);
             }
         });
 

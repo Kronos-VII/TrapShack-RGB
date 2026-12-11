@@ -17,7 +17,13 @@ Card {
 
     readonly property string mode: fan ? (fan.mode === "" ? "preset" : fan.mode) : "preset"
     readonly property string source: fan && fan.source !== "" ? fan.source : "cpu"
-    readonly property real temp: source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
+    /* Following the liquid only once a cooler reports it; until then the
+       engine follows the CPU and graphics card, and so does the dot */
+    readonly property bool onLiquid: source === "liquid" && app.liquidTemp > 0
+    readonly property bool waitingForLiquid: source === "liquid" && !onLiquid
+    readonly property real temp: onLiquid ? app.liquidTemp
+                               : source === "gpu" ? app.gpuTemp
+                               : source === "max" || source === "liquid" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
     readonly property real percent: fan ? fan.percent : 0
     readonly property bool driverOwned: fan && fan.gpu && fan.cardAuto && mode === "preset"
 
@@ -26,12 +32,13 @@ Card {
     readonly property var points: {
         if(editPoints) return editPoints
         if(fan && mode === "curve" && fan.curve && fan.curve.length >= 2) return fan.curve
-        return app.presetCurve(app.fanPreset)
+        return app.presetCurve(app.fanPreset, source)
     }
 
-    /* Chart scale */
+    /* Chart scale: liquid sits far below the CPU, so it gets its own */
+    readonly property bool liquidScale: source === "liquid"
     readonly property real tMin: 20
-    readonly property real tMax: 100
+    readonly property real tMax: liquidScale ? 60 : 100
     function px(t) { return (t - tMin) / (tMax - tMin) * chart.width }
     function py(p) { return chart.height - p / 100 * chart.height }
 
@@ -117,9 +124,23 @@ Card {
                 visible: card.mode === "preset" || card.mode === "curve"
                 enabled: app.fansEnabled
                 implicitWidth: 190
-                model: [{ text: "Follows the CPU", value: "cpu" }, { text: "Follows the GPU", value: "gpu" }, { text: "Follows the hotter", value: "max" }]
-                currentIndex: card.source === "gpu" ? 1 : card.source === "max" ? 2 : 0
-                onActivated: (i) => { if(card.fan) app.setFanFollow(card.fan.id, ["cpu", "gpu", "max"][i]) }
+                /* The liquid is offered once a cooler reports it */
+                readonly property var choices: {
+                    var list = [{ text: "Follows the CPU", value: "cpu" }, { text: "Follows the GPU", value: "gpu" }, { text: "Follows the hotter", value: "max" }]
+                    if(app.liquidTemp > 0 || card.source === "liquid") list.push({ text: "Follows the liquid", value: "liquid" })
+                    return list
+                }
+                model: choices
+                currentIndex: Math.max(0, choices.findIndex(function(c) { return c.value === card.source }))
+                onActivated: (i) => {
+                    if(!card.fan) return
+                    var next = choices[i].value
+                    app.setFanFollow(card.fan.id, next)
+                    /* An own curve is drawn on one scale: switching to or
+                       from the liquid starts it again from that scale's preset */
+                    if(card.mode === "curve" && (next === "liquid") !== (card.source === "liquid"))
+                        app.setFanMode(card.fan.id, "curve", app.presetCurve(app.fanPreset, next))
+                }
             }
         }
 
@@ -146,7 +167,7 @@ Card {
                     }
                 }
                 Repeater {
-                    model: [20, 40, 60, 80, 100]
+                    model: card.liquidScale ? [20, 30, 40, 50, 60] : [20, 40, 60, 80, 100]
                     Item {
                         Rectangle { x: card.px(modelData); y: 0; width: 1; height: chart.height; color: Qt.rgba(1, 1, 1, 0.04) }
                         Text { x: card.px(modelData) - 14; y: chart.height + 8; width: 28; horizontalAlignment: Text.AlignHCenter; text: modelData + "°"; color: theme.muted; font.family: theme.body; font.pixelSize: 10 }
@@ -197,9 +218,9 @@ Card {
                 }
 
                 /* Now: a line at the current temperature and a glowing dot */
-                Rectangle { visible: card.temp > 0; x: card.px(Math.max(card.tMin, Math.min(card.tMax, card.temp))); y: 0; width: 1; height: chart.height; color: Qt.rgba(1, 1, 1, 0.18) }
+                Rectangle { visible: card.temp > 0 && !card.waitingForLiquid; x: card.px(Math.max(card.tMin, Math.min(card.tMax, card.temp))); y: 0; width: 1; height: chart.height; color: Qt.rgba(1, 1, 1, 0.18) }
                 Item {
-                    visible: card.temp > 0 && card.percent >= 0
+                    visible: card.temp > 0 && card.percent >= 0 && !card.waitingForLiquid
                     x: card.px(Math.max(card.tMin, Math.min(card.tMax, card.temp)))
                     y: card.py(Math.max(0, Math.min(100, card.percent)))
                     Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
@@ -298,7 +319,9 @@ Card {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: theme.muted; font.family: theme.body; font.pixelSize: 12
-            text: card.mode === "preset" ? "Following the " + app.fanPreset + " preset. Drag a point to give this fan its own curve."
+            text: card.waitingForLiquid && card.mode !== "fixed" && card.mode !== "auto"
+                    ? "No liquid reading from the cooler right now, so this fan follows the CPU and graphics card until there is."
+                : card.mode === "preset" ? "Following the " + app.fanPreset + " preset. Drag a point to give this fan its own curve."
                 : card.mode === "curve" ? "Your own curve. Drag the points; changes apply when you let go."
                 : card.mode === "fixed" ? "Always this speed, whatever the temperature."
                 : "Fan control leaves this fan alone."

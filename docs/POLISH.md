@@ -175,7 +175,7 @@ What the current screenshots show (before any polish):
 
 | # | Item | State |
 |---|---|---|
-| C1 | Fans follow liquid temperature | `[ ]` |
+| C1 | Fans follow liquid temperature | `[x]` Each fan has "Follows the liquid" once a cooler reports its liquid: the cooler sends it with its pump and fan, the fan engine follows it with its own quiet/balanced/performance curves (about 30 to 42 degrees), and the chart switches to a 20 to 60 degree scale. With no reading it follows the CPU and graphics card and says so. Engine tests (3 new) pass here; service tests run in CI. Needs your Ryujin to confirm real readings |
 | C2 | Turzx 8.8" screen | `[ ]` **Plan, waiting for your OK.** The cooler test found it on your PC as USB 1CBE:0088 ("TURZX1.0"), a plain USB device (not a COM port). The only written source is turing-smart-screen-python (GPL-3.0, so facts only, our own code): `library/lcd/lcd_comm_turing_usb.py` lists 0x0088 as 480x1920. Commands are 500-byte packets, DES-encrypted, with PNG or JPEG pictures, a "sync" to start and a brightness command. Plan: a new Experimental screen in the background service, read-only until you switch it on, showing the same faces turned upright, with our own DES code checked against the published test values. Needs your screen to verify. |
 | C3 | Screens in Looks | `[ ]` |
 | C4 | Pump health alerts | `[ ]` |

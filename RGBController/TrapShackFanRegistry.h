@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@ struct TrapShackFanChannel
     int             percent     = -1;
     unsigned int    min_percent = 20;
     bool            pump        = false;
+    std::optional<float> liquid_celsius;   /* an AIO's coolant, so fans can follow it */
 };
 
 class TrapShackFanProvider

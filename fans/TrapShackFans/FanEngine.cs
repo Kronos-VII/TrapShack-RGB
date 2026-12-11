@@ -116,6 +116,15 @@ namespace TrapShackFans
             { "performance", new[] { new[] { 40.0, 40.0 }, new[] { 55.0, 55.0 }, new[] { 65.0, 75.0 }, new[] { 75.0, 100.0 } } },
         };
 
+        // An AIO's liquid moves slowly and sits far below the CPU: 30 degrees is
+        // idle, the low 40s are a long gaming session on most coolers
+        static readonly Dictionary<string, double[][]> LiquidPresets = new Dictionary<string, double[][]>
+        {
+            { "quiet",       new[] { new[] { 30.0, 25.0 }, new[] { 35.0, 35.0 }, new[] { 39.0, 55.0 }, new[] { 43.0, 100.0 } } },
+            { "balanced",    new[] { new[] { 29.0, 30.0 }, new[] { 34.0, 45.0 }, new[] { 38.0, 70.0 }, new[] { 42.0, 100.0 } } },
+            { "performance", new[] { new[] { 28.0, 40.0 }, new[] { 32.0, 60.0 }, new[] { 36.0, 85.0 }, new[] { 40.0, 100.0 } } },
+        };
+
         // Pumps run steady (a pump that keeps changing speed is noisier, not quieter)
         static readonly Dictionary<string, double> PumpLevels = new Dictionary<string, double>
         {
@@ -156,6 +165,7 @@ namespace TrapShackFans
 
         double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
         double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
+        double  liquidTemp = double.NaN;                             // an AIO's liquid, from the service (already slow and steady)
         double  clock;                                               // seconds of control time
         readonly Queue<KeyValuePair<double, double>> cpuWindow = new Queue<KeyValuePair<double, double>>();
         readonly Queue<KeyValuePair<double, double>> gpuWindow = new Queue<KeyValuePair<double, double>>();
@@ -486,6 +496,10 @@ namespace TrapShackFans
                 {
                     RefreshExternal(external);
                 }
+                else
+                {
+                    liquidTemp = double.NaN;    // never steer by an old reading
+                }
 
                 Step();
 
@@ -812,6 +826,31 @@ namespace TrapShackFans
             run(3, 50, 40);
             check(!engine.Status().ToJsonString().Contains("graphics card temperature"), "the note goes once the reading is back");
 
+            // Following the cooler's liquid: the service sends it with the cooler's fans
+            lock(engine.sync)
+            {
+                var listed = new JsonArray();
+                foreach(SimFan sim in sims) listed.Add(new JsonObject { ["id"] = sim.Fan.Id, ["name"] = sim.Fan.AutoName });
+                listed.Add(new JsonObject { ["id"] = "aio:pump", ["name"] = "Pump", ["pump"] = true, ["liquid"] = 34.5 });
+                engine.RefreshExternal(listed);
+                engine.fans.RemoveAll(f => f.Id == "aio:pump");
+            }
+            check(engine.Status().ToJsonString().Contains("\"liquid\":34.5"), "the cooler's liquid temperature comes through from the service");
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"liquid\"}}"));
+            lock(engine.sync) { engine.liquidTemp = 30; }
+            run(60, 50, 40);
+            double coolLiquid = a.Fan.Applied;
+            lock(engine.sync) { engine.liquidTemp = 40; }
+            run(60, 50, 40);
+            check(engine.Status().ToJsonString().Contains("\"source\":\"liquid\"") && a.Fan.Applied > coolLiquid + 15,
+                  $"a fan following the liquid speeds up as it warms ({coolLiquid:0}% at 30\u00b0, {a.Fan.Applied:0}% at 40\u00b0)");
+            lock(engine.sync) { engine.liquidTemp = double.NaN; }
+            run(60, 50, 40);
+            check(a.Fan.Software && a.Fan.Applied > 0, $"with no liquid reading it follows the CPU and graphics card instead (got {a.Fan.Applied:0}%)");
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"max\"}}"));
+            engine.Apply(cmd("{\"preset\":\"custom\"}"));
+
             // Status answers and survives JSON
             string status = engine.Status().ToJsonString();
             check(status.Contains("\"sync_rpm\":true") && status.Contains("Front intake"), "status reply");
@@ -965,9 +1004,16 @@ namespace TrapShackFans
         {
             string source = SourceFor(fan, s);
 
+            // No liquid reading (cooler unplugged or busy): CPU and graphics card instead
+            if(source == "liquid" && double.IsNaN(liquidTemp))
+            {
+                source = "max";
+            }
+
             if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2)
             {
-                double temp = source == "gpu" ? gpuControl
+                double temp = source == "liquid" ? liquidTemp
+                            : source == "gpu" ? gpuControl
                             : source == "cpu" ? cpuControl
                             : double.IsNaN(cpuControl) ? cpuControl : MaxOf(cpuControl, gpuControl);
                 return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
@@ -979,6 +1025,7 @@ namespace TrapShackFans
 
             switch(source)
             {
+                case "liquid": return Evaluate(LiquidPresets[key], liquidTemp);
                 case "gpu": return gpu;
                 case "cpu": return cpu;
                 // Each heat source on its own scale. Never on the graphics card
@@ -1298,6 +1345,7 @@ namespace TrapShackFans
         void RefreshExternal(JsonArray list)
         {
             var present = new HashSet<string>();
+            liquidTemp = double.NaN;
 
             foreach(JsonNode node in list)
             {
@@ -1307,6 +1355,12 @@ namespace TrapShackFans
                 }
 
                 present.Add(id);
+
+                // The warmest liquid when there are two coolers
+                if(o["liquid"] is JsonValue lv && lv.TryGetValue(out double liquid) && liquid > 0 && liquid < 100)
+                {
+                    liquidTemp = double.IsNaN(liquidTemp) ? liquid : Math.Max(liquidTemp, liquid);
+                }
 
                 Fan fan = fans.FirstOrDefault(f => f.External && f.Id == id);
 
@@ -1577,6 +1631,7 @@ namespace TrapShackFans
                     ["sync_rpm"]  = syncRpm,
                     ["cpu"]       = double.IsNaN(cpuTemp) ? (JsonNode)null : Math.Round(cpuTemp, 1),
                     ["gpu"]       = double.IsNaN(gpuTemp) ? (JsonNode)null : Math.Round(gpuTemp, 1),
+                    ["liquid"]    = double.IsNaN(liquidTemp) ? (JsonNode)null : Math.Round(liquidTemp, 1),
                     ["cpu_name"]  = cpuName,
                     ["gpu_name"]  = gpuName,
                     ["critical"]  = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical),
@@ -1648,7 +1703,7 @@ namespace TrapShackFans
                         }
                     }
 
-                    if(f["source"] is JsonValue src && src.TryGetValue(out string source) && (source == "cpu" || source == "gpu" || source == "max"))
+                    if(f["source"] is JsonValue src && src.TryGetValue(out string source) && (source == "cpu" || source == "gpu" || source == "max" || source == "liquid"))
                     {
                         s.Source = source;
                     }

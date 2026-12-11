@@ -15,7 +15,7 @@ ScrollPage {
     readonly property var fansOnly: app.fans.filter(function(f) { return !f.pump })
     readonly property int avgRpm: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].rpm > 0) { t += caseFans[i].rpm; n++ } return n ? Math.round(t / n) : 0 }
     readonly property int avgDuty: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { t += caseFans[i].percent; n++ } return n ? Math.round(t / n) : -1 }
-    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset) : []
+    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset, "cpu") : []
     function curveAt(points, t) {
         if(points.length === 0) return -1
         if(t <= points[0].t) return points[0].p

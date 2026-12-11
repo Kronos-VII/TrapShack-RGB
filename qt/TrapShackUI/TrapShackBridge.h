@@ -64,6 +64,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    fanSync     READ FanSync     NOTIFY fansChanged)
     Q_PROPERTY(double  cpuTemp     READ CpuTemp     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuTemp     READ GpuTemp     NOTIFY fansChanged)
+    Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
@@ -135,6 +136,7 @@ public:
     bool            FanSync() const;
     double          CpuTemp() const;
     double          GpuTemp() const;
+    double          LiquidTemp() const;
     QString         CpuName() const;
     QString         GpuName() const;
     QString         FansProblem() const;
@@ -183,7 +185,7 @@ public:
     Q_INVOKABLE void    finishWelcome(bool service, const QString& fans);
 
     /* Fans: a mode, curve, fixed speed or temperature source for one fan */
-    Q_INVOKABLE QVariantList presetCurve(const QString& key) const;
+    Q_INVOKABLE QVariantList presetCurve(const QString& key, const QString& source) const;
     Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode, const QVariantList& curve);
     Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve);
     Q_INVOKABLE void    setFanFixed(const QString& id, int percent);
