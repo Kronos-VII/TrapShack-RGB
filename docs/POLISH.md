@@ -190,7 +190,7 @@ What the current screenshots show (before any polish):
 
 | # | Item | State |
 |---|---|---|
-| D1 | Same page structure and shared pieces | `[ ]` |
+| D1 | Same page structure and shared pieces | `[x]` Every page uses the shared title and subtitle, the same scrolling frame, margins (28 px in small windows, 56 px otherwise) and the new 1760 px width limit. Two on purpose: Home is a dashboard with no title, and a device's page has a back button instead. Shared pieces now also include the keyboard ring, the click area and one tooltip style |
 | D2 | Settings grouped into eight sections | `[~]` Fans and Coolers & screens sections added (fan control, match speeds, each cooler's Armoury Crate pause, links to the pages), so all eight exist; wording and the fixed side margins still to do |
 | D3 | Devices: use the space, health at a glance, grouped | `[ ]` |
 | D4 | Fans: preset → fans → curve; pumps grouped | `[~]` Pumps now listed on their own above the fans; the rest still to do |
