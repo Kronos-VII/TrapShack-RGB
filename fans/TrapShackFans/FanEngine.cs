@@ -82,6 +82,8 @@ namespace TrapShackFans
         const int StallSecondsAllowed = 30;     // a tick this long means a driver hung
         const string NoCpuTemperature = "The CPU temperature can't be read, so fans that depend on it are on automatic. "
                                       + "Installing the PawnIO driver (Settings in TrapShack RGB) usually fixes this.";
+        const string NoGpuTemperature = "The graphics card temperature can't be read, so fans set to follow it are on automatic. "
+                                      + "Set them to follow the CPU or the hotter of the two, or check the graphics driver.";
         const double HoldBand = 2.0;    // % : smaller drops than this are ignored
 
         // How fast fans speed up and slow down (% per second), per preset.
@@ -800,6 +802,15 @@ namespace TrapShackFans
             check(borrowed.settings["c"].Own == "curve", "a fan's own setting is remembered after a restart");
             engine.Apply(cmd("{\"fan\":{\"id\":\"c\",\"mode\":\"preset\"}}"));
             engine.Apply(cmd("{\"preset\":\"custom\"}"));
+
+            // No graphics card reading: a fan following it is safe with the BIOS, and the page says why
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"gpu\"}}"));
+            run(3, 50, double.NaN);
+            check(a.Fan.Applied < 0 && engine.Status().ToJsonString().Contains("graphics card temperature"),
+                  "a fan following a graphics card with no reading goes to the BIOS, and says so");
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"max\"}}"));
+            run(3, 50, 40);
+            check(!engine.Status().ToJsonString().Contains("graphics card temperature"), "the note goes once the reading is back");
 
             // Status answers and survives JSON
             string status = engine.Status().ToJsonString();
@@ -1550,7 +1561,12 @@ namespace TrapShackFans
                     });
                 }
 
-                bool blind = opened && enabled && fans.Count > 0 && double.IsNaN(cpuTemp);
+                bool blind    = opened && enabled && fans.Count > 0 && double.IsNaN(cpuTemp);
+                bool gpuBlind = opened && enabled && double.IsNaN(gpuTemp) && fans.Any(f =>
+                {
+                    FanSettings fs = SettingsFor(f);
+                    return !f.IsGpu && (fs.Mode == "preset" || fs.Mode == "curve") && SourceFor(f, fs) == "gpu";
+                });
 
                 return new JsonObject
                 {
@@ -1564,7 +1580,7 @@ namespace TrapShackFans
                     ["cpu_name"]  = cpuName,
                     ["gpu_name"]  = gpuName,
                     ["critical"]  = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical),
-                    ["error"]     = error.Length == 0 && blind ? NoCpuTemperature : error,
+                    ["error"]     = error.Length > 0 ? error : blind ? NoCpuTemperature : gpuBlind ? NoGpuTemperature : "",
                     ["fans"]      = list,
                 };
             }

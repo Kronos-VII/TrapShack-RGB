@@ -101,9 +101,10 @@ What the current screenshots show (before any polish):
 
 **Hardware safety**
 
-1. `[ ]` Fan Control: with no temperature reading a fan goes back to its own
-   control (BIOS / hub), which is safe, but the Fans page doesn't say why.
-   (B16)
+1. `[x]` Fan Control: with no temperature reading a fan goes back to its own
+   control (BIOS / hub), which is safe. The Fans page already explained a
+   missing CPU reading; it now also explains a missing graphics card reading
+   for fans set to follow it (B16, 2 new tests).
 2. Checked, no change: Fan Control closes its sensor library (`Computer.Close()`)
    only as the program exits, after every fan has been handed back. It runs in
    its own process, so the long-running temperature reads that broke before
@@ -158,7 +159,7 @@ What the current screenshots show (before any polish):
 | B13 | Match the app to my lighting | `[ ]` |
 | B14 | Power on/off keeps state | `[ ]` |
 | B15 | Presets, curves, fixed, motherboard mode; pump floors | `[ ]` |
-| B16 | Sensor failure: fans safe and the page says so | `[ ]` |
+| B16 | Sensor failure: fans safe and the page says so | `[x]` Missing CPU or graphics card reading: fans go to automatic and the Fans page says which and what to do; a hung sensor driver (30 s) or 3 failed ticks hand every fan back (existing tests) |
 | B17 | Match fan speeds, Identify, rename, order, hide fans | `[ ]` |
 | B18 | Nothing hidden under the Now Playing dock on any page | `[x]` Pages run to the window's bottom and fade out behind the dock; every scrolling page (and Home, Settings) ends far enough up that its last card clears the dock; scroll bars stop above it. Checked in the `-fans-bottom` screenshots |
 | B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
