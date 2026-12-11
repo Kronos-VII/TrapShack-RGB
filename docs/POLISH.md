@@ -144,15 +144,15 @@ What the current screenshots show (before any polish):
 
 | # | Item | State |
 |---|---|---|
-| B1 | Service starts at boot, sleep/resume, user switching, devices dropping out | `[ ]` |
+| B1 | Service starts at boot, sleep/resume, user switching, devices dropping out | `[ ]` Needs a real PC: restarts, sleep and a second Windows user can't be done in CI. On your checklist |
 | B2 | App finds the service, one-click restart, no stale "not running" | `[~]` Read through: at start the app looks for the background service and uses it when it's there. When it is installed but stopped, Settings says "Startup restore is paused" with a button to turn it back on; an older service gets "Update now"; Fan Control not answering twice shows in the health pill. Not yet covered: the service stopping while the app is already open |
-| B3 | 24 h memory/CPU, compact summary log | `[ ]` |
-| B4 | Clean shutdown/update, nothing left running or locked | `[ ]` |
+| B3 | 24 h memory/CPU, compact summary log | `[ ]` Needs a day of running on your PC; the logs already stay small (F4) |
+| B4 | Clean shutdown/update, nothing left running or locked | `[ ]` Needs installing an update over the top on your PC; the installer already stops the service first (B24) |
 | B5 | Pipe limits, timeouts, access rules | `[x]` Proven by `tests/windows/test_pipe.cpp` (runs in every Windows build): a too-long request is refused, a request that blows up still gets an answer, a program that connects and says nothing can't hold up the others or stop the service from closing. Access: the coolers pipe lets signed-in users read and write, the fan bridge is SYSTEM and administrators only |
 | B6 | Lean scan, late devices within ~10 s, no duplicates on rescan | `[~]` Proven by `tests/reliability`: a detector that crashes is skipped next time (and "Try again" clears it); devices that show up late are caught by rescans about 20 s and 60 s after start-up, not 10 s; normal rescans never loop. Not yet tested: that a rescan never lists a device twice |
 | B7 | Keyboards & mice off = never opened | `[x]` Proven by `tests/detection/test_peripherals.cpp`: a first scan opens only the fan hub; a keyboard switched off is let go of and never opened or written to again (safe-mode scans and the catch-all lighting driver included); switching one on lights only that one |
 | B8 | Device page: zones, sizes, rename, colour, Identify saved | `[~]` New checks in the app test: a device's page opens, renaming it sticks (extra spaces trimmed) and an empty name brings its own name back. Zone sizes and colour on real hardware still to check |
-| B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` |
+| B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` Needs that board: header sizes can't be guessed (rule 3) |
 | B10 | Smooth effects, sensible speed/brightness ends | `[~]` Proven by `tests/sync` and `tests/engine`: keyboards are drawn at about 20 frames a second and RAM at about 10 (what its bus can take), every effect moves, Fire never turns blue or green, brightness and speed reach each device's own range. How the ends of the sliders feel needs your eyes |
 | B11 | Rainbow/aurora in step on every device | `[x]` Every drawn effect runs off one clock, so nothing drifts apart. Proven by `tests/sync`: Colour Cycle is the same colour on every device at the same moment and Breathing breathes together. Rainbow, Aurora and the other moving scenes are offset a little per device on purpose, so the colour flows from one device to the next across the PC instead of every device being a copy |
 | B12 | Looks: save, load, rename, delete, missing devices | `[~]` Rename added (pencil next to delete; the Look, its lighting settings and "at startup" move to the new name; also in the background service); checked by the app test, with save, apply and delete. Missing devices, read through: a Look loads onto the devices that are there and skips the rest without an error; a cooler that isn't plugged in, or not switched on in TrapShack, keeps its screen as it is. No test unplugs a device yet, so this stays partly done |
@@ -162,7 +162,7 @@ What the current screenshots show (before any polish):
 | B16 | Sensor failure: fans safe and the page says so | `[x]` Missing CPU or graphics card reading: fans go to automatic and the Fans page says which and what to do; a hung sensor driver (30 s) or 3 failed ticks hand every fan back (existing tests) |
 | B17 | Match fan speeds, Identify, rename, order, hide fans | `[x]` Rename (pencil by the fan's name; empty = its own name) and Move up/down (kept between runs) added on the Fans page; headers with nothing plugged in were already hidden. Order checked by the app test. Match speeds proven by the fan tests (never speeds a fan up, never to full, pumps never matched); Identify now has a test too (full speed at once, then back to what it was doing) |
 | B18 | Nothing hidden under the Now Playing dock on any page | `[x]` Pages run to the window's bottom and fade out behind the dock; every scrolling page (and Home, Settings) ends far enough up that its last card clears the dock; scroll bars stop above it. Checked in the `-fans-bottom` screenshots |
-| B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
+| B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` Needs the Lian Li PC; the pairing window is screenshotted every build |
 | B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
 | B21 | "8 - Test my cooler.bat" report | `[x]` Looks only: USB IDs, COM ports, Armoury Crate, the service's live cooler answer and its log; saves cooler-test.txt and copies it. Tried on this PC: it found the Ryujin III and the Turzx. |
 | B22 | Issue pill: every conflict, Close it / Ignore remembered | `[x]` Every app found is listed; Ignore is saved and "Watch again" undoes it. The screenshot runs used to skip the Ignore setting, so it was never tested: fixed, and the app test now checks both. Cooler alerts now come first in the pill (C4) |
@@ -182,8 +182,8 @@ What the current screenshots show (before any polish):
 | C5 | Dim on a schedule / when the PC sleeps or locks | `[ ]` **Plan, waiting for your OK.** Sleep already switches to the "suspend" Look. Dimming needs the background service to scale every device's brightness, including hardware effects, while the app is closed, so it is a bigger change: a "Dim" section in Settings › Lighting (a time window and a level, plus "when the PC locks"), done in the service so it works with the app closed |
 | C6 | Faces follow the accent; nicer faces | `[~]` Faces already follow the app's accent (the service is told whenever it changes); nicer faces still to do |
 | C7 | Video to GIF trimmer | `[ ]` footprint to be agreed first |
-| C8 | Theme packs | `[ ]` |
-| C9 | Other coolers with screens | `[ ]` |
+| C8 | Theme packs | `[ ]` A new feature: a plan comes first (your rule for big changes) |
+| C9 | Other coolers with screens | `[ ]` Each needs written-down protocol facts and a test on the cooler itself; the Turzx (C2) comes first |
 | C10 | GIFs in the Ryujin's own memory | **Blocked**: only after your hardware tests pass (your rule) |
 
 ## Part D: organisation and layout
