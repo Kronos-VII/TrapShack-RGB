@@ -125,9 +125,12 @@ QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
 
 void TrapShackSmokeTest::ScrollDown(const QString& name)
 {
-    if(QObject* page = InterfaceItem(name))
+    Settle(400);    /* the page loads first */
+
+    QObject* page = InterfaceItem(name);
+    Step("scroll " + name, page != nullptr);
+    if(page != nullptr)
     {
-        Settle(300);
         page->setProperty("contentY", qMax(0.0, page->property("contentHeight").toDouble() - page->property("height").toDouble()));
     }
 }
@@ -214,7 +217,7 @@ void TrapShackSmokeTest::Run()
     {
         card->setProperty("expanded", true);
         card->setProperty("brand", "Razer");
-        Settle(300);
+        ScrollDown("devicesPage");
         Shot(window, "page-devices-keyboards-brands");
     }
 
