@@ -13,6 +13,8 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $out  = Join-Path ([IO.Path]::GetTempPath()) "trapshack-windows-tests"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
+& "$PSScriptRoot\test_package.ps1"
+
 function Invoke-Compiler([string]$name, [string[]]$arguments) {
     & cl /nologo /std:c++17 /EHsc /W4 /WX /O1 /MT "/Fo$out\" "/Fe$out\$name.exe" @arguments advapi32.lib
     if ($LASTEXITCODE -ne 0) { throw "$name did not compile" }

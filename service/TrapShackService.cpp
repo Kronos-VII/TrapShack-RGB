@@ -20,10 +20,10 @@
 
 #include <chrono>
 #include <cstdlib>
-#include <fstream>
 #include <thread>
 #include <nlohmann/json.hpp>
 
+#include "AtomicFile.h"
 #include "filesystem.h"
 
 namespace TrapShackService
@@ -44,6 +44,7 @@ static const char* shared_settings_keys[] =
     "ProfileManager",
     "Detectors",
     "Drivers",
+    "TrapShackPeripherals",
 };
 
 /*---------------------------------------------------------*\
@@ -187,48 +188,6 @@ bool StartAndWait(unsigned int timeout_ms)
 /*---------------------------------------------------------*\
 | Settings / profile copying                                |
 \*---------------------------------------------------------*/
-static bool ReadJsonFile(const filesystem::path& path, nlohmann::json& out)
-{
-    try
-    {
-        if(!filesystem::exists(path))
-        {
-            return(false);
-        }
-
-        std::ifstream file(path, std::ios::in | std::ios::binary);
-
-        if(!file)
-        {
-            return(false);
-        }
-
-        file >> out;
-
-        return(out.is_object());
-    }
-    catch(...)
-    {
-        return(false);
-    }
-}
-
-static void WriteJsonFile(const filesystem::path& path, const nlohmann::json& data)
-{
-    try
-    {
-        std::ofstream file(path, std::ios::out | std::ios::binary | std::ios::trunc);
-
-        if(file)
-        {
-            file << data.dump(4);
-        }
-    }
-    catch(...)
-    {
-    }
-}
-
 static void CopyLightingData(const filesystem::path& from, const filesystem::path& to)
 {
     if(from.empty() || to.empty())
@@ -268,9 +227,9 @@ static void CopyLightingData(const filesystem::path& from, const filesystem::pat
         nlohmann::json from_settings;
         nlohmann::json to_settings = nlohmann::json::object();
 
-        if(ReadJsonFile(from / "TrapShackRGB.json", from_settings))
+        if(AtomicFile::ReadJson(from / "TrapShackRGB.json", from_settings) && from_settings.is_object())
         {
-            ReadJsonFile(to / "TrapShackRGB.json", to_settings);
+            AtomicFile::ReadJson(to / "TrapShackRGB.json", to_settings);
 
             if(!to_settings.is_object())
             {
@@ -285,7 +244,7 @@ static void CopyLightingData(const filesystem::path& from, const filesystem::pat
                 }
             }
 
-            WriteJsonFile(to / "TrapShackRGB.json", to_settings);
+            AtomicFile::WriteJson(to / "TrapShackRGB.json", to_settings);
         }
     }
     catch(...)
@@ -371,8 +330,11 @@ int Install(bool start_now)
     {
         /*-------------------------------------------------*\
         | Already registered: refresh the path in case the  |
-        | app was moved or reinstalled                      |
+        | app was moved or reinstalled. The service has the |
+        | newest settings: bring them to the user folder,   |
+        | they are copied back below                        |
         \*-------------------------------------------------*/
+        CopyServiceDataToUser();
         ChangeServiceConfigW(svc, SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
                              binary.c_str(), NULL, NULL, NULL, NULL, NULL, SERVICE_DISPLAY_NAME_W);
     }
@@ -477,12 +439,6 @@ int Update()
     {
         StopAndWait(svc);
         CloseServiceHandle(svc);
-
-        /*-------------------------------------------------*\
-        | The service has the newest lighting: bring it to  |
-        | the user folder first, Install copies it back     |
-        \*-------------------------------------------------*/
-        CopyServiceDataToUser();
     }
 
     CloseServiceHandle(scm);

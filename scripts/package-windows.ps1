@@ -19,29 +19,32 @@ if (-not (Test-Path $built)) {
 }
 
 #-----------------------------------------------------------------------------#
-# Free the old copy: close the app, and stop the background service if it     #
-# runs from this folder (it is started again on the new build at the end)     #
+# Stop the background service if it runs from this folder. It is started      #
+# again at the end, whatever happens in between                               #
 #-----------------------------------------------------------------------------#
 $serviceName    = "TrapShackRGB"
 $restartService = $false
 $service        = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" -ErrorAction SilentlyContinue
+$serviceIsHere  = $service -and $service.PathName -and $service.PathName.Trim('"').StartsWith("$out\", [StringComparison]::OrdinalIgnoreCase)
 
-Get-Process -Name "TrapShack RGB" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-
-if ($service -and $service.PathName -and ($service.PathName -like "*$out*")) {
-    if ($service.State -eq "Running") {
-        Write-Host "Stopping the background service to update it..."
-        & sc.exe stop $serviceName | Out-Null
-        for ($i = 0; $i -lt 80; $i++) {
-            Start-Sleep -Milliseconds 250
-            if ((Get-Service $serviceName).Status -eq "Stopped") { break }
-        }
-        $restartService = $true
-    }
+if ($serviceIsHere -and $service.State -eq "Running") {
+    Write-Host "Stopping the background service to update it..."
+    & sc.exe stop $serviceName | Out-Null
+    for ($i = 0; $i -lt 80 -and (Get-Service $serviceName).Status -ne "Stopped"; $i++) { Start-Sleep -Milliseconds 250 }
+    $restartService = $true
 }
 
-Start-Sleep -Milliseconds 500
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+try {
+
+# Close the app if it runs from here, and move aside what stays locked
+& (Join-Path $PSScriptRoot "unlock-build.ps1")
+
+# Clear out the old copy, except the background service's own settings
+if (Test-Path $out) {
+    Get-ChildItem $out -Force | Where-Object { $_.Name -ne "service_config" } | ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
 #-----------------------------------------------------------------------------#
@@ -58,7 +61,8 @@ Get-ChildItem $release -File | Where-Object { $_.Extension -in ".dll", ".bin" } 
 #-----------------------------------------------------------------------------#
 $fans = Join-Path $release "fans"
 if (Test-Path (Join-Path $fans "TrapShackFans.exe")) {
-    Copy-Item $fans (Join-Path $out "fans") -Recurse
+    New-Item -ItemType Directory -Force -Path (Join-Path $out "fans") | Out-Null
+    Copy-Item (Join-Path $fans "*") (Join-Path $out "fans") -Recurse -Force -Exclude *.old
 } else {
     Write-Warning "Fan Control was not built (release\fans missing)."
 }
@@ -92,9 +96,12 @@ if ($crt) {
 #-----------------------------------------------------------------------------#
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $out "LICENSE.txt")
 
-if ($restartService) {
-    & sc.exe start $serviceName | Out-Null
-    Write-Host "Background service restarted on the new build."
+}
+finally {
+    if ($restartService) {
+        & sc.exe start $serviceName | Out-Null
+        Write-Host "Background service restarted."
+    }
 }
 
 Write-Host ""
@@ -104,7 +111,7 @@ Write-Host "Packaged: $out" -ForegroundColor Green
 # Tell the user when the service runs a different copy (it gets an update    #
 # prompt in the app)                                                          #
 #-----------------------------------------------------------------------------#
-if ($service -and $service.PathName -and -not ($service.PathName -like "*$out*")) {
+if ($service -and -not $serviceIsHere) {
     Write-Host "Note: the background service runs another copy: $($service.PathName)"
     Write-Host "      The app will offer to update it when it opens."
 }

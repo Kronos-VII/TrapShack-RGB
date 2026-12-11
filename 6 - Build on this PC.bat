@@ -151,16 +151,8 @@ if exist "dist\release-ready.txt" del /f /q "dist\release-ready.txt"
 > "build-version.txt" echo !TS_VERSION!
 echo [OK] Version: !TS_VERSION!
 
-:: A copy of the app still running from this folder (an earlier build you
-:: tried) locks its files, and the build fails copying over them: close it
-set "RUNNING="
-for /f "delims=" %%p in ('powershell -NoProfile -Command "$here = (Resolve-Path .).Path.TrimEnd('\') + '\'; Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($here, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { $_.ProcessName; try { Stop-Process -Id $_.Id -Force -ErrorAction Stop } catch {} }"') do set "RUNNING=1"
-if defined RUNNING (
-    echo [OK] Closed TrapShack RGB running from this folder, so the build can replace it
-    timeout /t 2 /nobreak >nul
-)
-:: Files a running TrapShack RGB (the app, or the background service running
-:: from this folder) keeps open are moved aside, so the build can replace them
+:: A running TrapShack RGB (the app from this folder, its fan engine, or the
+:: background service) locks its files, and the build fails writing over them
 powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\unlock-build.ps1"
 echo [..] Configuring...
 qmake TrapShackRGB.pro CONFIG-=debug_and_release CONFIG+=release
@@ -189,10 +181,10 @@ if not defined DOTNET (
 echo [..] Building TrapShack Fan Control...
 :: Built into a fresh folder, then copied over: a running copy of Fan Control
 :: may still hold files in release\fans (moved aside at the start)
+set "FANS_FAIL="
 set "FANS_OUT=%TEMP%\TrapShackFans-build"
 if exist "!FANS_OUT!" rmdir /s /q "!FANS_OUT!"
 "!DOTNET!" publish "fans\TrapShackFans\TrapShackFans.csproj" -c Release -o "!FANS_OUT!" --nologo
-set "FANS_FAIL="
 if errorlevel 1 set "FANS_FAIL=1"
 if not defined FANS_FAIL (
     robocopy "!FANS_OUT!" "release\fans" /E /IS /IT /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >nul
@@ -224,7 +216,7 @@ if errorlevel 1 goto :fail
 :: ---------------------------------------------------------------------------
 set "STAGE=%TEMP%\TrapShack-RGB-share\TrapShack RGB"
 if exist "%TEMP%\TrapShack-RGB-share" rmdir /s /q "%TEMP%\TrapShack-RGB-share"
-robocopy "dist\TrapShack RGB" "!STAGE!" /E /R:3 /W:1 /XF *.log *.old *.tmp *.bak fans.json /NFL /NDL /NJH /NJS /NP >nul
+robocopy "dist\TrapShack RGB" "!STAGE!" /E /R:3 /W:1 /XD service_config /XF *.log *.old *.tmp *.bak fans.json /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 (
     echo [X] Could not copy the app for sharing.
     goto :fail
@@ -287,15 +279,10 @@ if defined ISCC echo     dist\TrapShack-RGB-Setup.exe     installer, best choice
 echo     dist\TrapShack-RGB-Portable.zip  unzip it, then run TrapShack RGB.exe
 echo.
 if defined ISCC echo   Happy with it? Run "7 - Publish an update.bat" to send this build to everyone.
-if defined SERVICE_HERE (
-    sc start TrapShackRGB >nul 2>nul
-    echo   The background service from this folder is running again.
-)
 echo.> "build-ok.flag"
 exit /b 0
 
 :fail
-if defined SERVICE_HERE sc start TrapShackRGB >nul 2>nul
 echo.
 echo   Build failed - see above.
 echo.> "build-failed.flag"
