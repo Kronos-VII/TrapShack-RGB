@@ -209,7 +209,7 @@ What the current screenshots show (before any polish):
 | E4 | Crisp 1 px lines | `[x]` Looked at the 1.5x and 2x screenshots: card edges, the fan curve's grid lines and the dock's dividers are clean, with no blurred or doubled lines |
 | E5 | Smooth glows, no banding; 3D PC | `[ ]` |
 | E6 | Shared animation timings, nothing animating when hidden | `[~]` Nothing loops while the app is in the background now: the fan curve's live dot, the device page's pulses and the loading shimmer joined the accent flow, the drifting glow and the title-bar dot in pausing (one shared "in front" switch). Shared timings still to do |
-| E7 | Software drawing clean | `[ ]` |
+| E7 | Software drawing clean | `[x]` Every screenshot from the Windows build is drawn by Qt's software renderer (no graphics card), at every size and scaling, so each one checked is a check of this mode: glows, cards and the 3D PC all draw cleanly. With "Draw the app with the graphics card" switched off the app also drops the drifting glow, the loading shimmer and the device pulse to save CPU |
 | E8 | Previews at real resolution | `[ ]` |
 | E9 | Hover/press/focus states | `[x]` Every shared control (buttons, tabs, switches, round icons, colour dots, effect cards and orbs, device tiles, fan rows, the window buttons, choice bars) lightens on hover and shows the same accent ring when reached with the keyboard, never for the mouse. Buttons and tabs also press in slightly when clicked |
 | E10 | Title bar and window edges | `[~]` The Windows build checks the real window on a desktop every time: our own title bar with no white Windows strip above it, and minimise/restore keeps the size. Dragging to the screen edges and the Windows 11 snap menu can't be tested in CI: on your checklist |
