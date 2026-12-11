@@ -222,7 +222,7 @@ What the current screenshots show (before any polish):
 | F1 | Start-up time | `[ ]` |
 | F2 | No waiting on the window's thread; no work on hidden pages | `[ ]` |
 | F3 | Keyboard use and screen-reader names | `[ ]` |
-| F4 | Logs capped; "Copy diagnostics" | `[~]` "Copy" in Settings → Devices & advanced puts a short report on the clipboard (version, service, fans with readings and notes, coolers with state, firmware, liquid and pump, devices); the Windows user folder is replaced by %USERPROFILE%. Checked by the app test. Log size caps still to check |
+| F4 | Logs capped; "Copy diagnostics" | `[x]` "Copy" in Settings → Devices & advanced puts a short report on the clipboard (version, service, fans with readings and notes, coolers with state, firmware, liquid and pump, devices); the Windows user folder is replaced by %USERPROFILE%. Checked by the app test. Logs: only the newest 10 are kept (rotation at each start), and on your PC each is 11 to 19 KB, about one a day, so well under 1 MB in all. No size cap added inside a file: that would mean changing an upstream OpenRGB file for no real gain |
 
 ## Part G: tests
 
