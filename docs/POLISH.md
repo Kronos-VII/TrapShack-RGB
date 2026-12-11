@@ -150,7 +150,7 @@ What the current screenshots show (before any polish):
 | B4 | Clean shutdown/update, nothing left running or locked | `[ ]` |
 | B5 | Pipe limits, timeouts, access rules | `[ ]` |
 | B6 | Lean scan, late devices within ~10 s, no duplicates on rescan | `[ ]` |
-| B7 | Keyboards & mice off = never opened | `[ ]` |
+| B7 | Keyboards & mice off = never opened | `[x]` Proven by `tests/detection/test_peripherals.cpp`: a first scan opens only the fan hub; a keyboard switched off is let go of and never opened or written to again (safe-mode scans and the catch-all lighting driver included); switching one on lights only that one |
 | B8 | Device page: zones, sizes, rename, colour, Identify saved | `[ ]` |
 | B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` |
 | B10 | Smooth effects, sensible speed/brightness ends | `[ ]` |
