@@ -13,6 +13,9 @@ Card {
     signal sendPick()
     signal dropPick()
 
+    /* A newly chosen picture always starts out filling the screen */
+    onPickChanged: fit.fitChoice = "cover"
+
     readonly property var r: cooler.reading || ({})
     readonly property bool ready: cooler.state === "ready"
     readonly property bool controlled: cooler.control === true
@@ -251,6 +254,7 @@ Card {
                         Text { text: card.pick ? card.megabytes(card.pick.bytes) + " of " + card.megabytes(card.pick.limit) : ""; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
                     }
                     Segmented {
+                        id: fit
                         options: [ { text: "Fill the screen", value: "cover" }, { text: "Show it all", value: "contain" } ]
                         current: fitChoice
                         property string fitChoice: "cover"
@@ -267,7 +271,8 @@ Card {
                 Text {
                     visible: !card.screenUsable
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    text: card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
+                    text: card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Close it and TrapShack takes over by itself."
+                        : card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
                         : !card.ready ? "The screen works once the cooler answers."
                         : "Switch on control to choose what the screen shows. Pictures and GIFs can be dropped on the preview."
                     color: theme.muted; font.family: theme.body; font.pixelSize: 12

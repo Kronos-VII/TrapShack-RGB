@@ -68,6 +68,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblemText READ FansProblemText NOTIFY fansChanged)
+    Q_PROPERTY(QString fansNote READ FansNote NOTIFY fansChanged)
 
     /* App */
     Q_PROPERTY(bool    serviceOn   READ ServiceOn   NOTIFY statusChanged)
@@ -137,6 +138,7 @@ public:
     QString         GpuName() const;
     QString         FansProblem() const;
     QString         FansProblemText() const;
+    QString         FansNote() const;
 
     bool            ServiceOn() const;
     QString         HealthText() const      { return(health_text); }

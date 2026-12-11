@@ -286,7 +286,8 @@ Item {
 
     /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */
     Timer {
-        interval: root.page === "fans" ? 1000 : (Qt.application.state === Qt.ApplicationActive ? 3000 : 15000)
+        readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
+        interval: root.page === "fans" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true

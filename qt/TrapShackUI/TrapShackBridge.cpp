@@ -340,6 +340,7 @@ QString TrapShackBridge::CpuName() const     { return(window->FansPage()->LastSt
 QString TrapShackBridge::GpuName() const     { return(window->FansPage()->LastStatus().value("gpu_name").toString()); }
 QString TrapShackBridge::FansProblem() const     { return(window->FansPage()->UnavailableTitle()); }
 QString TrapShackBridge::FansProblemText() const { return(window->FansPage()->UnavailableText()); }
+QString TrapShackBridge::FansNote() const        { return(window->FansPage()->LastStatus().value("error").toString()); }
 
 double TrapShackBridge::CpuTemp() const
 {

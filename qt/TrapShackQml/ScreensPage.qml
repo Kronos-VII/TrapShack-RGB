@@ -15,7 +15,7 @@ ScrollPage {
     /* Faces wear the app's accent colour (the chosen one, not a flowing scene) */
     Component.onCompleted: { screens.followAccent(app.accent); screens.refresh() }
     Connections { target: app; function onLookChanged() { screens.followAccent(app.accent) } }
-    Timer { interval: 1000; repeat: true; running: true; onTriggered: { page.tick++; screens.refresh() } }
+    Timer { interval: Qt.application.state === Qt.ApplicationActive ? 1000 : 5000; repeat: true; running: true; onTriggered: { page.tick++; screens.refresh() } }
 
     function pickFile(key, file) {
         if(!file) return

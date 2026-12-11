@@ -55,6 +55,15 @@ ScrollPage {
         }
     }
 
+    /* Working, but with something worth knowing */
+    RowLayout {
+        visible: app.fansProblem === "" && app.fansNote !== ""
+        Layout.fillWidth: true
+        spacing: 10
+        Icon { path: icons.alert; size: 16; color: "#F59E0B" }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+    }
+
     /* Preset + temperatures */
     GridLayout {
         id: topRow
