@@ -148,7 +148,7 @@ What the current screenshots show (before any polish):
 | B2 | App finds the service, one-click restart, no stale "not running" | `[ ]` |
 | B3 | 24 h memory/CPU, compact summary log | `[ ]` |
 | B4 | Clean shutdown/update, nothing left running or locked | `[ ]` |
-| B5 | Pipe limits, timeouts, access rules | `[ ]` |
+| B5 | Pipe limits, timeouts, access rules | `[x]` Proven by `tests/windows/test_pipe.cpp` (runs in every Windows build): a too-long request is refused, a request that blows up still gets an answer, a program that connects and says nothing can't hold up the others or stop the service from closing. Access: the coolers pipe lets signed-in users read and write, the fan bridge is SYSTEM and administrators only |
 | B6 | Lean scan, late devices within ~10 s, no duplicates on rescan | `[ ]` |
 | B7 | Keyboards & mice off = never opened | `[x]` Proven by `tests/detection/test_peripherals.cpp`: a first scan opens only the fan hub; a keyboard switched off is let go of and never opened or written to again (safe-mode scans and the catch-all lighting driver included); switching one on lights only that one |
 | B8 | Device page: zones, sizes, rename, colour, Identify saved | `[ ]` |
