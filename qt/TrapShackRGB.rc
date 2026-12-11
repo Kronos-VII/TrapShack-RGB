@@ -1,0 +1,38 @@
+//
+// TrapShack RGB: icon and file details (Properties, Task Manager, Windows Security).
+// Part of the TrapShack RGB project. SPDX-License-Identifier: GPL-2.0-or-later
+//
+// TRAPSHACK_RC_NUMBERS and TRAPSHACK_RC_TEXT come from TrapShackRGB.pro
+//
+#include <windows.h>
+
+IDI_ICON1 ICON "TrapShackRGB.ico"
+
+VS_VERSION_INFO VERSIONINFO
+    FILEVERSION     TRAPSHACK_RC_NUMBERS
+    PRODUCTVERSION  TRAPSHACK_RC_NUMBERS
+    FILEFLAGSMASK   0x3fL
+    FILEFLAGS       0x0L
+    FILEOS          VOS_NT_WINDOWS32
+    FILETYPE        VFT_APP
+    FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName",      "TrapShack"
+            VALUE "FileDescription",  "TrapShack RGB"
+            VALUE "FileVersion",      TRAPSHACK_RC_TEXT
+            VALUE "InternalName",     "TrapShack RGB"
+            VALUE "LegalCopyright",   "GPL-2.0-or-later"
+            VALUE "OriginalFilename", "TrapShack RGB.exe"
+            VALUE "ProductName",      "TrapShack RGB"
+            VALUE "ProductVersion",   TRAPSHACK_RC_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

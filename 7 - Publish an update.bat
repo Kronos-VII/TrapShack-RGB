@@ -54,6 +54,17 @@ if /i not "!SETUPVER!"=="!VERSION!" (
 )
 echo [OK] Ready to publish version !VERSION!
 
+:: Windows must not remove it from people's PCs the moment they install it
+echo [..] Asking Microsoft Defender about it...
+powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\scan-build.ps1" -Folder dist
+if !errorlevel! equ 1 (
+    echo.
+    echo [X] Not published: Windows would remove this build from people's PCs.
+    echo     Report it to Microsoft as a mistake, then run this again:
+    echo     https://www.microsoft.com/wdsi/filesubmission
+    goto :end
+)
+
 :: 2. GitHub CLI and sign-in ---------------------------------------------------
 where gh >nul 2>nul || if exist "%ProgramFiles%\GitHub CLI\gh.exe" set "PATH=%ProgramFiles%\GitHub CLI;%PATH%"
 where gh >nul 2>nul

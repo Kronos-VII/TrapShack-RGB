@@ -467,17 +467,18 @@ win32:DEFINES +=                                                                
 
 win32:HID_HOTPLUG_ENABLED = "true"
 
-win32:RC_ICONS +=                                                                               \
-    qt/TrapShackRGB.ico
+#-----------------------------------------------------------------------------------------------#
+# Windows icon and file details (shown in Task Manager, Properties and Windows Security)        #
+# 6 - Build on this PC.bat sets TS_VERSION; other builds are 1.0.0.0                            #
+#-----------------------------------------------------------------------------------------------#
+win32 {
+    TRAPSHACK_VERSION = $$(TS_VERSION)
+    isEmpty(TRAPSHACK_VERSION): TRAPSHACK_VERSION = 1.0.0.0
 
-#-----------------------------------------------------------------------------------------------#
-# Windows file details (shown in Task Manager, Properties and the installer)                    #
-#-----------------------------------------------------------------------------------------------#
-win32:VERSION                   = 1.0.0.0
-win32:QMAKE_TARGET_PRODUCT      = "TrapShack RGB"
-win32:QMAKE_TARGET_DESCRIPTION  = "TrapShack RGB"
-win32:QMAKE_TARGET_COMPANY      = "TrapShack"
-win32:QMAKE_TARGET_COPYRIGHT    = "GPL-2.0-or-later"
+    RC_FILE     = qt/TrapShackRGB.rc
+    RC_DEFINES += TRAPSHACK_RC_NUMBERS=$$replace(TRAPSHACK_VERSION, \\., ",")                   \
+                  TRAPSHACK_RC_TEXT=\\\"$$TRAPSHACK_VERSION\\\"
+}
 
 #-----------------------------------------------------------------------------------------------#
 # Windows system libraries for the service, dark title bar and memory trimming                 #

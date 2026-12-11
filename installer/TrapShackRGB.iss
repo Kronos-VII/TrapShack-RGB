@@ -451,8 +451,22 @@ begin
   KillProcess('{#AppExe}');
 end;
 
+{ Windows Security sometimes mistakes a small, unsigned app for a virus and
+  removes it. Saying so beats an app that silently disappears }
+procedure WarnIfRemoved;
+begin
+  if not FileExists(ExpandConstant('{app}\{#AppExe}')) then
+    SuppressibleMsgBox('Windows Security removed TrapShack RGB while it was being installed.' + #13#10 + #13#10 +
+                       'It mistook the app for a virus. Please tell whoever sent you TrapShack RGB, ' +
+                       'and install the next version when it comes out.',
+                       mbError, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssDone then
+    WarnIfRemoved;
+
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('lconnect') then
     DisableLConnectStartup;
 end;
