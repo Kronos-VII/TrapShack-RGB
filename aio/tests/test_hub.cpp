@@ -324,6 +324,28 @@ TEST(hub_a_cooler_that_does_not_answer_never_holds_up_its_picture)
     CHECK(rig.platform.hid->waited <= CoolerHub::KEEP_ALIVE);
 }
 
+TEST(hub_pauses_armoury_crate_only_while_it_controls)
+{
+    Rig rig;
+    CHECK(First(rig.hub)["pause_armoury"] == false);
+    rig.hub.Handle(json{ { "cmd", "pause_armoury" }, { "key", kKey }, { "on", true } }.dump());
+    CHECK(First(rig.hub)["pause_armoury"] == true);
+    CHECK(!rig.hub.ArmouryPaused());        // not controlled yet
+
+    rig.On();
+    CHECK(rig.hub.ArmouryPaused());
+
+    // Remembered when the service starts again
+    FakePlatform again;
+    CoolerHub    hub(again, rig.folder.path);
+    CHECK(!hub.ArmouryPaused());
+    hub.Rescan();
+    CHECK(hub.ArmouryPaused());
+
+    rig.hub.Handle(json{ { "cmd", "control" }, { "key", kKey }, { "on", false } }.dump());
+    CHECK(!rig.hub.ArmouryPaused());
+}
+
 TEST(hub_knows_when_a_screen_needs_feeding)
 {
     Rig rig;

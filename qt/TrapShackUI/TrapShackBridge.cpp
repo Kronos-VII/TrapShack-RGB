@@ -788,7 +788,7 @@ void TrapShackBridge::turnOffConflict(const QString& id)
         QVariantMap app = value.toMap();
         if(app.value("id").toString() == id)
         {
-            /* Its services (stopped and set to manual) and its programs (closed) */
+            /* Its services (stopped, and set to manual unless from ASUS) and its programs (closed) */
             QStringList targets = app.value("services").toString().split(", ", Qt::SkipEmptyParts);
             for(const QString& program : app.value("programs").toString().split(",", Qt::SkipEmptyParts))
             {

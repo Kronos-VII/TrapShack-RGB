@@ -57,6 +57,7 @@ ScrollPage {
             tick: page.tick
             armouryRunning: page.armouryRunning
             onAskControl: page.confirming = cooler
+            onPauseArmoury: (on) => screens.pauseArmoury(cooler.key, on)
             onChooseFile: (file) => page.pickFile(cooler.key, file)
             onSendPick: page.sendPick(cooler.key)
             onDropPick: page.dropPick(cooler.key)

@@ -53,6 +53,7 @@ public:
 
     Q_INVOKABLE void    refresh();
     Q_INVOKABLE void    setControl(const QString& key, bool on);
+    Q_INVOKABLE void    pauseArmoury(const QString& key, bool on);
     Q_INVOKABLE void    showBuiltIn(const QString& key);
     Q_INVOKABLE void    showFace(const QString& key, const QString& face, const QColor& accent);
 

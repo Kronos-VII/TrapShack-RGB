@@ -9,6 +9,7 @@ Card {
     property int tick: 0
     property bool armouryRunning: false
     signal askControl()
+    signal pauseArmoury(bool on)
     signal chooseFile(string file)
     signal sendPick()
     signal dropPick()
@@ -83,12 +84,30 @@ Card {
                 Icon { path: icons.alert; size: 18; color: "#FBBF24"; Layout.alignment: Qt.AlignTop }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    text: card.armouryRunning ? "Armoury Crate is running and takes the cooler's replies. Close it to let TrapShack read and run this cooler."
+                    text: card.armouryRunning ? "Armoury Crate is running and is in the way of this cooler. Pause it and let TrapShack run the cooler instead: it comes back when you switch control off."
                                               : "The cooler isn't replying. If another cooler app is open, close it; TrapShack tries again every few seconds."
                     color: theme.text2; font.family: theme.body; font.pixelSize: 13
                 }
-                Btn { visible: card.armouryRunning; text: "Close Armoury Crate"; implicitHeight: 34; onClicked: app.turnOffConflict("armourycrate") }
+                Btn { visible: card.armouryRunning; text: "Pause Armoury Crate"; implicitHeight: 34; onClicked: { card.pauseArmoury(true); if(!card.controlled) card.askControl() } }
             }
+        }
+
+        /* Two programs setting one cooler */
+        RowLayout {
+            visible: card.controlled
+            Layout.fillWidth: true
+            spacing: 14
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Pause Armoury Crate while TrapShack runs this cooler"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: "Otherwise it can take the screen and pump back. Its window stays closed and its lighting and fan settings wait meanwhile. Nothing is disabled: switch this off and its services start again. You may have to open its window yourself."
+                    color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                }
+            }
+            Toggle { checked: card.cooler.pause_armoury === true; onToggled: (on) => card.pauseArmoury(on) }
         }
 
         /* Readings */
@@ -271,7 +290,7 @@ Card {
                 Text {
                     visible: !card.screenUsable
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    text: card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Close it and TrapShack takes over by itself."
+                    text: card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Pause it with the switch above and TrapShack takes over by itself."
                         : card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
                         : !card.ready ? "The screen works once the cooler answers."
                         : "Switch on control to choose what the screen shows. Pictures and GIFs can be dropped on the preview."

@@ -109,6 +109,7 @@ win32:HEADERS +=                                                                
     aio/service/TrapShackCoolerHub.h                                                            \
     aio/service/TrapShackCoolers.h                                                              \
     aio/service/TrapShackPlayerProcess.h                                                        \
+    aio/windows/ArmouryPrograms.h                                                               \
     aio/windows/HidapiChannel.h                                                                 \
     aio/windows/UsbSerial.h                                                                     \
     aio/windows/WinUsbBulk.h                                                                    \
@@ -123,6 +124,7 @@ win32:SOURCES +=                                                                
     aio/service/TrapShackCoolerHub.cpp                                                          \
     aio/service/TrapShackCoolers.cpp                                                            \
     aio/service/TrapShackPlayerProcess.cpp                                                      \
+    aio/windows/ArmouryPrograms.cpp                                                             \
     aio/windows/HidapiChannel.cpp                                                               \
     aio/windows/UsbSerial.cpp                                                                   \
     aio/windows/WinUsbBulk.cpp                                                                  \

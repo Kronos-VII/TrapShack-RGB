@@ -45,7 +45,7 @@ namespace
         QJsonObject extreme
         {
             { "key", "0b05-1bcb-sample" }, { "name", "ASUS ROG Ryujin III Extreme" }, { "support", "experimental" },
-            { "state", "ready" }, { "firmware", "AURJ3-S5F9-0104" }, { "control", true }, { "mode", "face" },
+            { "state", "ready" }, { "firmware", "AURJ3-S5F9-0104" }, { "control", true }, { "pause_armoury", true }, { "mode", "face" },
             { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "screen", screen },
             { "pump_floor", 20 }, { "fan_floor", 30 },
             { "reading", QJsonObject { { "coolant", 31.4 }, { "pump_rpm", 2140 }, { "fan_rpm", 1560 }, { "pump_percent", 60 }, { "fan_percent", 45 } } },
@@ -53,7 +53,7 @@ namespace
         QJsonObject white
         {
             { "key", "0b05-1ada-sample" }, { "name", "ASUS ROG Ryujin III White Edition" }, { "support", "experimental" },
-            { "state", "no_answer" }, { "firmware", "" }, { "control", false }, { "mode", "builtin" },
+            { "state", "no_answer" }, { "firmware", "" }, { "control", false }, { "pause_armoury", false }, { "mode", "builtin" },
             { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "screen", screen },
             { "pump_floor", 20 }, { "fan_floor", 30 },
         };
@@ -204,6 +204,11 @@ void TrapShackScreens::refresh()
 void TrapShackScreens::setControl(const QString& key, bool on)
 {
     Queue(QJsonObject { { "cmd", "control" }, { "key", key }, { "on", on } });
+}
+
+void TrapShackScreens::pauseArmoury(const QString& key, bool on)
+{
+    Queue(QJsonObject { { "cmd", "pause_armoury" }, { "key", key }, { "on", on } });
 }
 
 void TrapShackScreens::showBuiltIn(const QString& key)

@@ -143,6 +143,7 @@ struct CoolerHub::Cooler
 
     /* What the user chose */
     bool                                control         = false;
+    bool                                pause_armoury   = false;
     std::string                         mode            = "builtin";
     std::string                         face            = "temps";
     std::string                         accent          = "#c8102e";
@@ -303,6 +304,10 @@ void CoolerHub::Restore(Cooler& cooler)
     if(settings.contains("control") && settings["control"].is_boolean())
     {
         cooler.control = settings["control"].get<bool>();
+    }
+    if(settings.contains("pause_armoury") && settings["pause_armoury"].is_boolean())
+    {
+        cooler.pause_armoury = settings["pause_armoury"].get<bool>();
     }
     if(read("mode") && IsMode(text))
     {
@@ -553,6 +558,20 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     }
 }
 
+bool CoolerHub::ArmouryPaused()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+
+    for(const std::unique_ptr<Cooler>& cooler : coolers)
+    {
+        if(cooler->control && cooler->pause_armoury)
+        {
+            return(true);
+        }
+    }
+    return(false);
+}
+
 bool CoolerHub::Showing()
 {
     std::lock_guard<std::mutex> lock(mutex);
@@ -662,6 +681,7 @@ void CoolerHub::Save()
     {
         saved[cooler->candidate.key] = json{
             { "control", cooler->control },
+            { "pause_armoury", cooler->pause_armoury },
             { "mode",    cooler->mode },
             { "face",    cooler->face },
             { "accent",  cooler->accent },
@@ -725,6 +745,7 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "state",     state },
                 { "firmware",  cooler.firmware.value_or("") },
                 { "control",   cooler.control },
+                { "pause_armoury", cooler.pause_armoury },
                 { "mode",      cooler.mode },
                 { "face",      cooler.face },
                 { "accent",    cooler.accent },
@@ -775,6 +796,13 @@ std::string CoolerHub::Answer(const std::string& request)
     if(cmd == "control")
     {
         SetControl(*cooler, command.value("on", false));
+        return("{\"ok\":true}");
+    }
+
+    if(cmd == "pause_armoury")
+    {
+        cooler->pause_armoury = command.value("on", false);
+        Save();
         return("{\"ok\":true}");
     }
 

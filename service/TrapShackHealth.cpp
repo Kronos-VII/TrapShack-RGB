@@ -321,7 +321,14 @@ int DisableConflicts(const std::string& service_names_csv)
             continue;
         }
 
+        /*-------------------------------------------------*\
+        | ASUS software does not survive having its         |
+        | services set to manual: those are only stopped,   |
+        | and come back with the next restart               |
+        \*-------------------------------------------------*/
         std::wstring wname   = Widen(name);
+        const bool   asus    = _wcsicmp(wname.c_str(), L"ArmouryCrateService") == 0 || _wcsicmp(wname.c_str(), L"ROG Live Service") == 0
+                            || _wcsicmp(wname.c_str(), L"LightingService") == 0;
         SC_HANDLE    service = OpenServiceW(scm, wname.c_str(), SERVICE_STOP | SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG | SERVICE_CHANGE_CONFIG);
 
         if(service == NULL)
@@ -339,7 +346,7 @@ int DisableConflicts(const std::string& service_names_csv)
         std::vector<BYTE> config_buffer(needed + 64);
         QUERY_SERVICE_CONFIGW* config = (QUERY_SERVICE_CONFIGW*)config_buffer.data();
 
-        if(QueryServiceConfigW(service, config, (DWORD)config_buffer.size(), &needed) && restore != NULL)
+        if(QueryServiceConfigW(service, config, (DWORD)config_buffer.size(), &needed) && restore != NULL && !asus)
         {
             std::wstring value_name = L"Service|" + wname;
             std::wstring value_data = std::to_wstring(config->dwStartType);
@@ -351,7 +358,7 @@ int DisableConflicts(const std::string& service_names_csv)
             }
         }
 
-        if(!ChangeServiceConfigW(service, SERVICE_NO_CHANGE, SERVICE_DEMAND_START, SERVICE_NO_CHANGE,
+        if(!asus && !ChangeServiceConfigW(service, SERVICE_NO_CHANGE, SERVICE_DEMAND_START, SERVICE_NO_CHANGE,
                                  NULL, NULL, NULL, NULL, NULL, NULL, NULL))
         {
             failures++;

@@ -297,7 +297,7 @@ Item {
         id: confirmSheet
         property var target: null
         title: confirmSheet.target ? "Close " + confirmSheet.target.name + "?" : ""
-        subtitle: confirmSheet.target ? "This closes it" + (confirmSheet.target.services !== "" ? ", stops its background service (" + confirmSheet.target.services + ") and sets that to start by hand" : "") + ". Anything that needs it stops working too, for example an ASUS cooler's screen for Armoury Crate. Uninstalling TrapShack RGB puts the service back. Windows will ask for permission." : ""
+        subtitle: confirmSheet.target ? "This closes it" + (confirmSheet.target.services !== "" ? ", stops its background service (" + confirmSheet.target.services + ")" + (confirmSheet.target.id === "armourycrate" ? "" : " and sets that to start by hand") : "") + ". Anything that needs it stops working too, for example an ASUS cooler's screen for Armoury Crate. " + (confirmSheet.target.id === "armourycrate" ? "Restarting your PC brings it back." : "Uninstalling TrapShack RGB puts the service back.") + " Windows will ask for permission." : ""
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

@@ -107,6 +107,11 @@ public:
     void                                ReleaseFan(const std::string& id) override;
 
     /*-----------------------------------------------------*\
+    | Is Armoury Crate to keep away from a cooler of ours?  |
+    \*-----------------------------------------------------*/
+    bool                                ArmouryPaused();
+
+    /*-----------------------------------------------------*\
     | Is any screen showing something of ours?              |
     \*-----------------------------------------------------*/
     bool                                Showing();

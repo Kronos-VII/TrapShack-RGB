@@ -25,6 +25,10 @@ Invoke-Compiler "test_pipe" @("/I$root\tests\windows", "/I$root\service", "$root
 & "$out\test_pipe.exe"
 if ($LASTEXITCODE -ne 0) { throw "The pipe tests failed" }
 
+Invoke-Compiler "test_armoury" @("/I$root\aio\windows", "/I$root\aio\service", "$root\tests\windows\test_armoury.cpp", "$root\aio\windows\ArmouryPrograms.cpp")
+& "$out\test_armoury.exe"
+if ($LASTEXITCODE -ne 0) { throw "The Armoury Crate tests failed" }
+
 Invoke-Compiler "test_player" @("/I$root\aio\service", "/I$root\aio\include", "$root\tests\windows\test_player.cpp",
                                 "$root\aio\service\TrapShackPlayerProcess.cpp", "$root\aio\src\frame.cpp")
 

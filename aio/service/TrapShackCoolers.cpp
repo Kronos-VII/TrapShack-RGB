@@ -10,6 +10,7 @@
 #include "TrapShackFanHost.h"
 #include "TrapShackPipe.h"
 #include "TrapShackPlayerProcess.h"
+#include "ArmouryPrograms.h"
 #include "HidapiChannel.h"
 #include "UsbSerial.h"
 #include "WinUsbBulk.h"
@@ -31,6 +32,7 @@ namespace TrapShackCoolers
 
 namespace
 {
+    const DWORD                 ARMOURY_MS          = 3000;
     const DWORD                 TICK_MS             = 100;
     const DWORD                 SHOWING_TICK_MS     = 30;       /* a screen is fed steadily */
     const ULONGLONG             RESCAN_MS           = 30000;
@@ -144,6 +146,7 @@ namespace
     HANDLE                  frame_event = NULL;     /* the player drew something */
     std::thread*            worker      = nullptr;
     std::thread*            server      = nullptr;
+    std::thread*            armoury     = nullptr;
 
     /*-----------------------------------------------------*\
     | CPU and graphics card temperatures, for the faces     |
@@ -265,6 +268,23 @@ namespace
     }
 
     /*-----------------------------------------------------*\
+    | On its own: stopping another program can take seconds |
+    \*-----------------------------------------------------*/
+    void TendArmoury()
+    {
+        aio::ArmouryPrograms programs(stop_event);
+        aio::ArmouryPause    pause(programs);
+
+        while(WaitForSingleObject(stop_event, ARMOURY_MS) != WAIT_OBJECT_0)
+        {
+            pause.Tend(hub->ArmouryPaused());
+        }
+
+        /* TrapShack stops: Armoury Crate may run the cooler again */
+        pause.Tend(false);
+    }
+
+    /*-----------------------------------------------------*\
     | The app's pipe: signed-in users may read and change   |
     | their coolers, as with Fan Control                    |
     \*-----------------------------------------------------*/
@@ -288,6 +308,7 @@ void Start(const std::wstring& config_dir)
     hub         = new aio::CoolerHub(*platform, std::filesystem::path(config_dir) / L"coolers");
     worker      = new std::thread(Work);
     server      = new std::thread(Serve);
+    armoury     = new std::thread(TendArmoury);
 }
 
 void Stop()
@@ -304,15 +325,18 @@ void Stop()
     hub->Close();
 
     server->join();
+    armoury->join();
 
     delete worker;
     delete server;
+    delete armoury;
     delete hub;
     delete platform;
     CloseHandle(stop_event);
     CloseHandle(frame_event);
     worker      = nullptr;
     server      = nullptr;
+    armoury     = nullptr;
     hub         = nullptr;
     platform    = nullptr;
     stop_event  = NULL;
