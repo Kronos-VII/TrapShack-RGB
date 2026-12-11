@@ -344,6 +344,24 @@ void TrapShackSmokeTest::Run()
         Settle(600);
     }
 
+    /* "Match the app to my lighting": your colour becomes the accent, one too dark to read does not */
+    {
+        TrapShackLightingPage* lighting = window->LightingPage();
+        const bool             followed = TrapShackLightingPage::AccentFollowsLighting();
+        const QColor           original = TrapShackTheme::Get()->Accent();
+        lighting->SetAccentFollowsLighting(true);
+        lighting->ApplyEffectId(EFFECT_STATIC);
+        lighting->ApplyQuickColor(QColor(0, 200, 255));
+        Settle(400);
+        Step("matching the lighting takes its colour", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
+        lighting->ApplyQuickColor(QColor(20, 10, 40));
+        Settle(400);
+        Step("a colour too dark to read keeps the last accent", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
+        lighting->SetAccentFollowsLighting(followed);
+        TrapShackTheme::Get()->SetAccent(original);
+        Settle(400);
+    }
+
     /* Home again at a small window size: nothing may overlap or clip */
     {
         QSize full = window->size();

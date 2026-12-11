@@ -156,7 +156,7 @@ What the current screenshots show (before any polish):
 | B10 | Smooth effects, sensible speed/brightness ends | `[ ]` |
 | B11 | Rainbow/aurora in step on every device | `[ ]` |
 | B12 | Looks: save, load, rename, delete, missing devices | `[~]` Rename added (pencil next to delete; the Look, its lighting settings and "at startup" move to the new name; also in the background service); checked by the app test. Missing devices still to check |
-| B13 | Match the app to my lighting | `[ ]` |
+| B13 | Match the app to my lighting | `[x]` New checks in the app test: with it on, the colour you pick becomes the app's accent, and a colour too dark to read keeps the last one. Scenes like Rainbow flow through their colours (paused in the background, E6); "Lights off" leaves the accent alone |
 | B14 | Power on/off keeps state | `[x]` New check in the app test: the power button turns the lights off, and on again it brings back the same effect, colour and brightness (results in the next CI run) |
 | B15 | Presets, curves, fixed, motherboard mode; pump floors | `[x]` Proven by the fan engine tests (54 pass): each preset, your own curve, fixed speed, handing a fan to the motherboard, steady pumps, the 95 °C safety step, graphics card fans staying with the card. Cooler pump/fan floors (20 % / 30 %) proven by the cooler tests |
 | B16 | Sensor failure: fans safe and the page says so | `[x]` Missing CPU or graphics card reading: fans go to automatic and the Fans page says which and what to do; a hung sensor driver (30 s) or 3 failed ticks hand every fan back (existing tests) |
