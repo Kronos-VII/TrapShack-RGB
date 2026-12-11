@@ -282,7 +282,7 @@ Card {
                             anchors.bottom: parent.top; anchors.bottomMargin: 16; anchors.horizontalCenter: parent.horizontalCenter
                             implicitWidth: dragText.implicitWidth + 16; implicitHeight: 24; radius: 12
                             color: theme.accent
-                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt.t) + "°  →  " + Math.round(handle.pt.p) + "%"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold }
+                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt.t) + "°  →  " + Math.round(handle.pt.p) + "%"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.features: { "tnum": 1 } }
                         }
                     }
                 }
@@ -311,7 +311,7 @@ Card {
                 value: card.fan ? card.fan.fixed : 50
                 onMoved2: (v) => fixedSend.restart()
             }
-            Text { text: Math.round(fixedSlider.value) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.preferredWidth: 40 }
+            Text { text: Math.round(fixedSlider.value) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; Layout.preferredWidth: 40; font.features: { "tnum": 1 } }
             Timer { id: fixedSend; interval: 250; onTriggered: if(card.fan) app.setFanFixed(card.fan.id, Math.round(fixedSlider.value)) }
         }
 

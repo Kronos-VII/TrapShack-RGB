@@ -280,7 +280,7 @@ ScrollPage {
                     spacing: 2
                     RowLayout { Layout.fillWidth: true
                         Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.brightness || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold } }
+                        Text { text: (page.d.brightness || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }; font.features: { "tnum": 1 } }
                     AccentSlider { Layout.fillWidth: true; value: page.d.brightness || 0; onMoved2: (v) => app.setDeviceBrightness(v) }
                 }
                 ColumnLayout {
@@ -289,7 +289,7 @@ ScrollPage {
                     spacing: 2
                     RowLayout { Layout.fillWidth: true
                         Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.speed || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold } }
+                        Text { text: (page.d.speed || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }; font.features: { "tnum": 1 } }
                     AccentSlider { Layout.fillWidth: true; value: page.d.speed || 0; onMoved2: (v) => app.setDeviceSpeed(v) }
                 }
 

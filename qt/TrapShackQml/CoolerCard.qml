@@ -119,8 +119,8 @@ Card {
             Repeater {
                 model: [
                     { k: "Liquid",    v: card.r.coolant !== undefined && card.r.coolant !== null ? card.r.coolant.toFixed(1) + "°C" : "—", d: "" },
-                    { k: "Pump",      v: card.number(card.r.pump_rpm, " rpm"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
-                    { k: "Block fan", v: card.number(card.r.fan_rpm, " rpm"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
+                    { k: "Pump",      v: card.number(card.r.pump_rpm, " RPM"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
+                    { k: "Block fan", v: card.number(card.r.fan_rpm, " RPM"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
                 ]
                 Rectangle {
                     Layout.fillWidth: true
@@ -133,7 +133,7 @@ Card {
                         RowLayout {
                             spacing: 8
                             Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
                         }
                     }
                 }

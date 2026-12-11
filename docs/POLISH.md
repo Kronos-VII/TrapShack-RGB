@@ -205,7 +205,7 @@ What the current screenshots show (before any polish):
 |---|---|---|
 | E1 | Per-monitor DPI, PassThrough rounding | `[~]` PassThrough already set in `startup/startup.cpp`; manifest to check |
 | E2 | Vector icons and logo | `[ ]` |
-| E3 | One type scale, tabular numbers | `[ ]` |
+| E3 | One type scale, tabular numbers | `[~]` Every number that changes while you watch (RPM, %, °C, the curve's drag label, the device sliders, the cooler's readings) now uses fixed-width digits, so nothing jiggles as it updates; "rpm" on the cooler card is now "RPM" like everywhere else. A full type-size audit still to do |
 | E4 | Crisp 1 px lines | `[ ]` |
 | E5 | Smooth glows, no banding; 3D PC | `[ ]` |
 | E6 | Shared animation timings, nothing animating when hidden | `[ ]` |
