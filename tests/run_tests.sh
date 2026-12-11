@@ -78,8 +78,9 @@ build sync -I$ROOT/tests/mocks $CORE_INC $ROOT/tests/sync/test_sync.cpp $ROOT/qt
 
 #--- Keyboards and mice stay off --------------------------------------------#
 python3 "$ROOT/upstream/find_peripherals.py" --check || FAILED+=("peripheral list")
-# A copy, so that its includes find the stand-ins and not the app's own files
-mkdir -p "$OUT/detection" && cp "$ROOT/DetectionManager.cpp" "$OUT/detection/"
+# A copy, so that its includes find the stand-ins and not the app's own files,
+# and so that it does not load the PC's own HID library
+mkdir -p "$OUT/detection" && sed -e 's/libhidapi-libusb/no-&/' -e 's/ | RTLD_DEEPBIND//' "$ROOT/DetectionManager.cpp" > "$OUT/detection/DetectionManager.cpp"
 build peripherals -w -DVERSION_STRING='"test"' -DGIT_COMMIT_ID='"test"' -I$ROOT/tests/detection/inc $CORE_INC -I$ROOT/serial_port -I$ROOT/hidapi_wrapper -I$ROOT/dependencies/hidapi-hotplug-win/include \
     -I$ROOT/i2c_smbus -I$ROOT/SPDAccessor -I$ROOT/pci_ids "$OUT/detection/DetectionManager.cpp" $ROOT/tests/detection/test_peripherals.cpp \
     $ROOT/qt/TrapShackUI/TrapShackPeripherals.cpp $ROOT/qt/TrapShackUI/TrapShackReliability.cpp $ROOT/qt/TrapShackUI/TrapShackAutoZones.cpp \
