@@ -169,14 +169,14 @@ What the current screenshots show (before any polish):
 | B23 | Update check every 3 h, popup once, upgrade keeps settings | `[ ]` |
 | B24 | Installer: shortcuts, clean uninstall, Defender check | `[ ]` |
 | B25 | "6 - Build on this PC.bat" every path | `[ ]` |
-| B26 | All .bat scripts: plain messages, pause on errors | `[ ]` |
+| B26 | All .bat scripts: plain messages, pause on errors | `[x]` Checked all eight: every error path waits for a key before closing (helpers return to a section that pauses; the build opens its log in Notepad). Nothing needed changing |
 
 ## Part C: asked for, not finished
 
 | # | Item | State |
 |---|---|---|
 | C1 | Fans follow liquid temperature | `[ ]` |
-| C2 | Turzx 8.8" screen | `[ ]` needs "8 - Test my cooler.bat" result |
+| C2 | Turzx 8.8" screen | `[ ]` **Plan, waiting for your OK.** The cooler test found it on your PC as USB 1CBE:0088 ("TURZX1.0"), a plain USB device (not a COM port). The only written source is turing-smart-screen-python (GPL-3.0, so facts only, our own code): `library/lcd/lcd_comm_turing_usb.py` lists 0x0088 as 480x1920. Commands are 500-byte packets, DES-encrypted, with PNG or JPEG pictures, a "sync" to start and a brightness command. Plan: a new Experimental screen in the background service, read-only until you switch it on, showing the same faces turned upright, with our own DES code checked against the published test values. Needs your screen to verify. |
 | C3 | Screens in Looks | `[ ]` |
 | C4 | Pump health alerts | `[ ]` |
 | C5 | Dim on a schedule / when the PC sleeps or locks | `[ ]` |
