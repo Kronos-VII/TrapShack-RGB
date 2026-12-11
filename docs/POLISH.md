@@ -1,0 +1,232 @@
+# Polish checklist
+
+The working list for the "make it feel finished" pass. Each item is ticked
+with one line on what changed, or marked **Blocked** with why. Items that can
+only be proven on real hardware say so: a fake device passing a test is not
+the same as your cooler or fans working.
+
+Legend: `[x]` done · `[ ]` to do · `[~]` partly done · **Blocked** = can't be
+finished here, and why.
+
+---
+
+## Part A: what's there today
+
+### A1. Every page, dialog and sheet
+
+The window is one Qt Quick scene (`qt/TrapShackQml/Main.qml`) inside the
+classic window (`qt/TrapShackUI/TrapShackWindow.cpp`). The pages talk to C++
+through one object, `app` (`TrapShackBridge.cpp`). When the graphics card
+can't draw Qt Quick (or "Use the graphics card to draw" is off and Qt Quick
+fails), the older Qt Widgets pages in `TrapShackWindow` are shown instead.
+
+| Where | What it does | QML | C++ behind it | Notes |
+|---|---|---|---|---|
+| Title bar | Logo, page pills, status pill, window buttons | `TitleBar.qml`, `NavPill.qml`, `WindowButton.qml` | `TrapShackWindow` (custom frame, snap) | Pills move sideways when the status pill's text changes width |
+| Now Playing dock | Current look, brightness, power, quick colours | `Dock.qml` | `TrapShackLightingPage` | Pages are cut off in a hard line at its top edge |
+| Home (Ctrl+1) | 3D PC, Now Playing, fans chart, quick Looks | `HomePage.qml` | Bridge, `TrapShackFansPage` (status) | No cooler/liquid summary yet (D6) |
+| Lighting (Ctrl+2) | Colour wheel, recent colours, brightness, speed | `LightingPage.qml`, `ColourPage.qml` | `TrapShackLightingPage` | |
+| Effects (Ctrl+3) | Effect cards, sync, fill-in | `EffectsPage.qml`, `EffectCard.qml`, `Orb.qml` | `TrapShackLightingPage`, `TrapShackSync` | |
+| Devices (Ctrl+4) | Device tiles, filters, Keyboards & mice | `DevicesPage.qml`, `DeviceTile.qml`, `PeripheralsCard.qml` | `TrapShackDevicesPage` | Lots of empty space at large sizes |
+| Device detail | Zones, sizes, rename, colour, Identify | `DevicePage.qml` | `TrapShackDevicesPage` | "Advanced" opens a classic widget panel |
+| Fans (Ctrl+5) | Preset, fans list, curve editor | `FansPage.qml`, `FanRow.qml`, `CurveCard.qml` | `TrapShackFansPage` → Fan Control pipe | Subtitle names "NVIDIA" for every PC; no rename/order/hide in the new pages |
+| Screens | Coolers and screens: control, picture/GIF/face, Armoury pause | `ScreensPage.qml`, `CoolerCard.qml` | `aio/ui/TrapShackScreens` → `TrapShackCoolers` pipe | Not in the top bar: opened from Home/Settings |
+| Looks (Ctrl+6) | Save, apply, delete Looks | `LooksPage.qml` | `TrapShackWindow` (profiles + `looks/<hex>`) | No rename; "Delete" sits inline next to "Apply" |
+| Settings (Ctrl+7) | Appearance, startup, lighting, updates, other RGB apps, about | `SettingsPage.qml`, `SettingRow.qml` | Bridge `Settings()` / `setSetting()` | Own scroll view, not `ScrollPage`; fixed side margins |
+| Welcome | First-run guide (5 steps) | `Welcome.qml` | Bridge | |
+| Toasts | Short messages | `Toasts.qml` | Bridge `toast()` | Two toasts in the same millisecond share an id |
+| Issue pill + sheet | Other RGB apps that fight over devices | `Sheet.qml` in `Main.qml` | `TrapShackConflicts` | |
+| Update window | What's new, install | classic `TrapShackUpdateDialog` | `TrapShackUpdater` | |
+| Wireless pairing | Lian Li pairing | classic `TrapShackPairingDialog` | `LianLiWirelessDongle` | |
+| Smart lights | Nanoleaf/WLED/etc | classic `TrapShackSmartLightsDialog` | upstream network devices | |
+| Advanced (device) | Zone sizes, LED order | classic panel | `TrapShackDevicesPage` | |
+| Tray menu | Open, Looks, quit | classic | `TrapShackWindow::UpdateTrayMenu` | |
+
+### A2. Every saved setting
+
+App settings live in `Interface.ini` in the app's settings folder (the
+service has its own copy under `service_config` next to the program).
+
+| Setting | Default | Shown in the app? |
+|---|---|---|
+| `appearance/accent` | crimson `#C8102E`-ish (`TrapShackTheme::DefaultAccent`) | Settings → Appearance |
+| `appearance/follow_lighting` | off | Settings → Appearance ("Match the app to my lighting") |
+| `ui/software` | off (graphics card draws) | Settings → Appearance |
+| `ui/system_titlebar` | off (own title bar) | Settings → Appearance |
+| `ui/settings_section` | first section | remembered place, not a choice |
+| `ui/peripherals_note_seen` | off | one-time note |
+| `behavior/keep_in_tray` | off | Settings → Startup |
+| `behavior/lean_v1` | off | one-time memory clean-up marker |
+| `updates/auto` | on | Settings → About & updates |
+| `updates/last_check` | none | shown as "checked X ago"; cleared each start so the app looks once on opening |
+| `updates/skipped` | none | "Skip this version" in the update window |
+| `setup/done` | off | Welcome guide |
+| `conflicts/ignored` | none | "Ignore" in the issue sheet; un-ignore in Settings → Other RGB apps |
+| `health/known_devices`, `health/fans_enabled` | none | memory for the "isn't responding" banner |
+| `service/update_asked_for` | none | memory so the service-update question is asked once per build |
+| `window/geometry` | centred | remembered window place |
+| `lighting/*` (effect, colour, brightness, speed, sync, fill_in, excluded, recent, last_effect) | Static red, full brightness | Lighting/Effects pages |
+| `looks/<name in hex>` | none | the Lighting-page state stored with each Look |
+| `names/<device>` | none | device rename |
+| `TrapShackRGB.json` → `Detectors`, `ProfileManager`, `LianLiWireless`, `TrapShackDevices`, `TrapShackHealth`, `TrapShackPeripherals*` | all detectors on except keyboards & mice | Devices page and Keyboards & mice |
+| `fans.json` (Fan Control) | no preset until you pick one | Fans page |
+| `coolers/coolers.json` | control off, built-in screen, Armoury pause on | Screens page |
+
+Nothing stored is unused. Two pieces of code were unused (rule 1): the
+bridge's `setFanSource` and the Fans page's `sourceOptions`. Removed: the curve
+card's own "Follows the CPU / GPU / hotter" picker is the one in use.
+
+### A3. Screen sizes and display scaling
+
+`[x]` The automatic page test now also runs every page, the Fans page scrolled
+to the bottom, the Screens page and a device's page at 900x620, 1280x700,
+1680x1000, 2560x1440 and 3840x2160, each at 100 %, 150 % and 200 % display
+scaling (`TRAPSHACK_SMOKE_SIZES`, "Build TrapShack RGB" workflow). Screenshots
+land in `sizes-at-1x`, `sizes-at-15x`, `sizes-at-2x`.
+
+What the current screenshots show (before any polish):
+
+- Pages are cut off in a straight line at the top of the Now Playing dock;
+  the last card on long pages is half hidden until you scroll right to the end. (Fixed: B18.)
+- The dock and title-bar capsules have dark, square-ish shadow corners.
+- Card backgrounds show faint banding in their gradients.
+- Small grey text (9–11 px, `#666673`) is hard to read on the dark cards.
+- The "all good" status dot uses the accent red, so it reads like a warning.
+- The page pills shift left and right when the status pill's text changes.
+- Settings and Devices leave a lot of empty space at 1680 px and wider;
+  Home's fan chart is large and mostly empty.
+- 900x620 works but is tight on Fans and Settings.
+
+### A4. Real bugs and risks, most serious first
+
+**Hardware safety**
+
+1. `[ ]` Fan Control: with no temperature reading a fan goes back to its own
+   control (BIOS / hub), which is safe, but the Fans page doesn't say why.
+   (B16)
+2. Checked, no change: Fan Control closes its sensor library (`Computer.Close()`)
+   only as the program exits, after every fan has been handed back. It runs in
+   its own process, so the long-running temperature reads that broke before
+   are not affected. Leaving it is also what restores the chip's own fan
+   control. Kept on purpose.
+3. Checked, no change: pump floors (50 % in Fan Control, 20–30 % on coolers in
+   `aio/src/guarded.cpp`), hand-back on exit, Lian Li pump released to full,
+   silent-engine hand-back after 10 s.
+
+**Losing your settings**
+
+4. `[x]` Picking a preset borrows every fan; picking Custom again now gives each
+   fan its own curve or fixed speed back, also after a restart (2 new Fan
+   Control tests).
+5. `[ ]` Looks can't be renamed; renaming means saving again and deleting. (B12)
+
+**Crashes and hangs**
+
+6. Checked: the window never waits on the coolers or fan pipes (worker
+   threads, 0.5–3 s limits). The update check, diagnostics and service start
+   also run off the window's thread.
+
+**Wrong behaviour**
+
+7. `[x]` Old advice to keep Armoury Crate for a Ryujin removed from Settings,
+   README, DETAILS and the cooler checklist; they now point to the pause switch.
+8. `[x]` The Fans page and curve card no longer say "NVIDIA" on every PC.
+9. `[x]` Unused fan-source code removed (see A2).
+10. `[x]` Each toast has its own number, so one never closes another; the
+    same message twice in a row shows once.
+
+**Cosmetic**: see A3.
+
+---
+
+## Part B: everything works
+
+| # | Item | State |
+|---|---|---|
+| B1 | Service starts at boot, sleep/resume, user switching, devices dropping out | `[ ]` |
+| B2 | App finds the service, one-click restart, no stale "not running" | `[ ]` |
+| B3 | 24 h memory/CPU, compact summary log | `[ ]` |
+| B4 | Clean shutdown/update, nothing left running or locked | `[ ]` |
+| B5 | Pipe limits, timeouts, access rules | `[ ]` |
+| B6 | Lean scan, late devices within ~10 s, no duplicates on rescan | `[ ]` |
+| B7 | Keyboards & mice off = never opened | `[ ]` |
+| B8 | Device page: zones, sizes, rename, colour, Identify saved | `[ ]` |
+| B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` |
+| B10 | Smooth effects, sensible speed/brightness ends | `[ ]` |
+| B11 | Rainbow/aurora in step on every device | `[ ]` |
+| B12 | Looks: save, load, rename, delete, missing devices | `[ ]` |
+| B13 | Match the app to my lighting | `[ ]` |
+| B14 | Power on/off keeps state | `[ ]` |
+| B15 | Presets, curves, fixed, motherboard mode; pump floors | `[ ]` |
+| B16 | Sensor failure: fans safe and the page says so | `[ ]` |
+| B17 | Match fan speeds, Identify, rename, order, hide fans | `[ ]` |
+| B18 | Nothing hidden under the Now Playing dock on any page | `[x]` Pages run to the window's bottom and fade out behind the dock; every scrolling page (and Home, Settings) ends far enough up that its last card clears the dock; scroll bars stop above it. Checked in the `-fans-bottom` screenshots |
+| B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
+| B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
+| B21 | "8 - Test my cooler.bat" report | `[ ]` |
+| B22 | Issue pill: every conflict, Close it / Ignore remembered | `[ ]` |
+| B23 | Update check every 3 h, popup once, upgrade keeps settings | `[ ]` |
+| B24 | Installer: shortcuts, clean uninstall, Defender check | `[ ]` |
+| B25 | "6 - Build on this PC.bat" every path | `[ ]` |
+| B26 | All .bat scripts: plain messages, pause on errors | `[ ]` |
+
+## Part C: asked for, not finished
+
+| # | Item | State |
+|---|---|---|
+| C1 | Fans follow liquid temperature | `[ ]` |
+| C2 | Turzx 8.8" screen | `[ ]` needs "8 - Test my cooler.bat" result |
+| C3 | Screens in Looks | `[ ]` |
+| C4 | Pump health alerts | `[ ]` |
+| C5 | Dim on a schedule / when the PC sleeps or locks | `[ ]` |
+| C6 | Faces follow the accent; nicer faces | `[ ]` |
+| C7 | Video to GIF trimmer | `[ ]` footprint to be agreed first |
+| C8 | Theme packs | `[ ]` |
+| C9 | Other coolers with screens | `[ ]` |
+| C10 | GIFs in the Ryujin's own memory | **Blocked**: only after your hardware tests pass (your rule) |
+
+## Part D: organisation and layout
+
+| # | Item | State |
+|---|---|---|
+| D1 | Same page structure and shared pieces | `[ ]` |
+| D2 | Settings grouped into eight sections | `[ ]` |
+| D3 | Devices: use the space, health at a glance, grouped | `[ ]` |
+| D4 | Fans: preset → fans → curve; pumps grouped | `[ ]` |
+| D5 | Screens & coolers consistent | `[ ]` |
+| D6 | Home at a glance | `[ ]` |
+| D7 | Navigation, Ctrl+1..7, narrow windows | `[ ]` |
+| D8 | One voice in the wording | `[ ]` |
+
+## Part E: sharp at any size
+
+| # | Item | State |
+|---|---|---|
+| E1 | Per-monitor DPI, PassThrough rounding | `[~]` PassThrough already set in `startup/startup.cpp`; manifest to check |
+| E2 | Vector icons and logo | `[ ]` |
+| E3 | One type scale, tabular numbers | `[ ]` |
+| E4 | Crisp 1 px lines | `[ ]` |
+| E5 | Smooth glows, no banding; 3D PC | `[ ]` |
+| E6 | Shared animation timings, nothing animating when hidden | `[ ]` |
+| E7 | Software drawing clean | `[ ]` |
+| E8 | Previews at real resolution | `[ ]` |
+| E9 | Hover/press/focus states | `[ ]` |
+| E10 | Title bar and window edges | `[ ]` |
+| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build |
+
+## Part F: speed, accessibility, diagnostics
+
+| # | Item | State |
+|---|---|---|
+| F1 | Start-up time | `[ ]` |
+| F2 | No waiting on the window's thread; no work on hidden pages | `[ ]` |
+| F3 | Keyboard use and screen-reader names | `[ ]` |
+| F4 | Logs capped; "Copy diagnostics" | `[ ]` |
+
+## Part G: tests
+
+| # | Item | State |
+|---|---|---|
+| G1 | A test for every fix and feature | ongoing |
+| G2 | Page test covers every size and scaling | `[x]` see A3 |
+| G3 | All checks green, screenshots looked at | ongoing |

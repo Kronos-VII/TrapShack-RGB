@@ -147,6 +147,72 @@ void TrapShackSmokeTest::ScrollDown(const QString& name)
     }
 }
 
+/*---------------------------------------------------------*\
+| The main pages, in the order of the top bar               |
+\*---------------------------------------------------------*/
+namespace
+{
+    const struct { int page; const char* name; } pages[] =
+    {
+        { TrapShackWindow::PAGE_HOME,     "home"     },
+        { TrapShackWindow::PAGE_LIGHTING, "lighting" },
+        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
+        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
+        { TrapShackWindow::PAGE_FANS,     "fans"     },
+        { TrapShackWindow::PAGE_PROFILES, "profiles" },
+        { TrapShackWindow::PAGE_SETTINGS, "settings" },
+    };
+}
+
+/*---------------------------------------------------------*\
+| TRAPSHACK_SMOKE_SIZES=900x620,3840x2160,...: every page,  |
+| the screens page and a device's page at each size. Sizes  |
+| are real screen pixels, so with display scaling the       |
+| window is smaller in the app's own units, as on a PC.     |
+\*---------------------------------------------------------*/
+void TrapShackSmokeTest::EverySize(const QString& list)
+{
+    const qreal ratio = window->devicePixelRatioF();
+
+    for(const QString& entry : list.split(',', Qt::SkipEmptyParts))
+    {
+        QStringList parts  = entry.trimmed().split('x');
+        int         width  = (parts.size() == 2) ? parts[0].toInt() : 0;
+        int         height = (parts.size() == 2) ? parts[1].toInt() : 0;
+
+        Step("size " + entry, width > 0 && height > 0);
+        if(width <= 0 || height <= 0)
+        {
+            continue;
+        }
+
+        window->resize(qRound(width / ratio), qRound(height / ratio));
+        Settle(600);
+
+        QString tag = QString("%1x%2").arg(width).arg(height);
+        for(const auto& p : pages)
+        {
+            window->NavigateTo(p.page);
+            Shot(window, QString("%1-%2").arg(tag, p.name));
+        }
+
+        window->NavigateTo(TrapShackWindow::PAGE_FANS);
+        ScrollDown("fansPage");
+        Shot(window, tag + "-fans-bottom");
+
+        emit window->Bridge()->pageRequested("screens");
+        Settle(800);
+        Shot(window, tag + "-screens");
+
+        window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+        if(window->OpenDeviceAt(0))
+        {
+            Shot(window, tag + "-device");
+            window->DevicesPage()->ShowList();
+        }
+    }
+}
+
 void TrapShackSmokeTest::Run()
 {
     /*-----------------------------------------------------*\
@@ -195,19 +261,18 @@ void TrapShackSmokeTest::Run()
     }
 
     /*-----------------------------------------------------*\
+    | Every page at every screen size, then stop            |
+    \*-----------------------------------------------------*/
+    if(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_SIZES"))
+    {
+        EverySize(qEnvironmentVariable("TRAPSHACK_SMOKE_SIZES"));
+        Finish(failures == 0 ? 0 : 1);
+        return;
+    }
+
+    /*-----------------------------------------------------*\
     | Every page                                            |
     \*-----------------------------------------------------*/
-    const struct { int page; const char* name; } pages[] =
-    {
-        { TrapShackWindow::PAGE_HOME,     "home"     },
-        { TrapShackWindow::PAGE_LIGHTING, "lighting" },
-        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
-        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
-        { TrapShackWindow::PAGE_FANS,     "fans"     },
-        { TrapShackWindow::PAGE_PROFILES, "profiles" },
-        { TrapShackWindow::PAGE_SETTINGS, "settings" },
-    };
-
     for(const auto& p : pages)
     {
         window->NavigateTo(p.page);

@@ -34,6 +34,7 @@ private:
     explicit TrapShackSmokeTest(TrapShackWindow* window, const QString& folder);
 
     void                    Run();
+    void                    EverySize(const QString& list);
     void                    Step(const QString& name, bool ok, const QString& detail = QString());
     void                    Shot(QWidget* widget, const QString& name);
     void                    Settle(int ms);
