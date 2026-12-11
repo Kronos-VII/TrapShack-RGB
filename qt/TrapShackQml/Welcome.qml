@@ -264,7 +264,7 @@ Item {
                                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 12
                                     text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
                             }
-                            Toggle { enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
+                            Toggle { name: "Restore my lighting at startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
                         }
                     }
                 }

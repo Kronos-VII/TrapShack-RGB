@@ -199,7 +199,7 @@ Item {
                                     text: modelData.control
                                           ? "TrapShack runs its pump, fans and screen." + (modelData.pause_armoury ? " Armoury Crate is paused while it does." : "")
                                           : "Its own software runs it. Turn on control on the Screens page."
-                                    Toggle { visible: modelData.control === true; checked: modelData.pause_armoury === true; onToggled: (on) => screens.pauseArmoury(modelData.key, on) }
+                                    Toggle { name: "Pause Armoury Crate for " + modelData.name; visible: modelData.control === true; checked: modelData.pause_armoury === true; onToggled: (on) => screens.pauseArmoury(modelData.key, on) }
                                 }
                             }
                             SettingRow {

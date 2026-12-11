@@ -3,6 +3,15 @@ import QtQuick.Controls.Basic
 
 Rectangle {
     id: btn
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: btn.clicked()
+    Keys.onReturnPressed: btn.clicked()
+    Keys.onEnterPressed: btn.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: btn.tip
+    Accessible.onPressAction: btn.clicked()
     property string icon
     property bool danger: false
     property bool forcedHover: false
@@ -17,4 +26,5 @@ Rectangle {
     ToolTip.text: tip
     ToolTip.delay: 600
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; onClicked: btn.clicked() }
+    FocusRing { round: 0 }
 }

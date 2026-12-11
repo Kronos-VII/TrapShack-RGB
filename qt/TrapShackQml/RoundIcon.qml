@@ -4,6 +4,15 @@ import QtQuick.Controls.Basic
 /* Small round icon button (carousel arrows and similar) */
 Rectangle {
     id: btn
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: btn.clicked()
+    Keys.onReturnPressed: btn.clicked()
+    Keys.onEnterPressed: btn.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: btn.tip
+    Accessible.onPressAction: btn.clicked()
     property string icon
     property string tip: ""
     signal clicked()
@@ -17,4 +26,5 @@ Rectangle {
     ToolTip.text: tip
     ToolTip.delay: 400
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; enabled: btn.enabled; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
+    FocusRing { round: 16 }
 }

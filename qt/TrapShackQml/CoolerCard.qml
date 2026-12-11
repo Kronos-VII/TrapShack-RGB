@@ -62,6 +62,7 @@ Card {
             }
             Text { text: "Control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
             Toggle {
+                name: "Control " + card.cooler.name
                 checked: card.controlled
                 opacity: card.ready || card.controlled ? 1 : 0.4
                 enabled: card.ready || card.controlled
@@ -107,7 +108,7 @@ Card {
                     color: theme.text2; font.family: theme.body; font.pixelSize: 12
                 }
             }
-            Toggle { checked: card.cooler.pause_armoury === true; onToggled: (on) => card.pauseArmoury(on) }
+            Toggle { name: "Pause Armoury Crate while TrapShack runs this cooler"; checked: card.cooler.pause_armoury === true; onToggled: (on) => card.pauseArmoury(on) }
         }
 
         /* Readings */

@@ -3,6 +3,15 @@ import QtQuick
 /* A colour swatch; ring shows when it's the current colour */
 Item {
     id: dot
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: app.applyColor(dot.swatch)
+    Keys.onReturnPressed: app.applyColor(dot.swatch)
+    Keys.onEnterPressed: app.applyColor(dot.swatch)
+    Accessible.role: Accessible.Button
+    Accessible.name: "Colour " + dot.swatch
+    Accessible.onPressAction: app.applyColor(dot.swatch)
     property color swatch
     property real size: 26
     readonly property bool current: Qt.colorEqual(app.color, dot.swatch) && app.usesColor
@@ -23,4 +32,5 @@ Item {
         Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
     }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyColor(dot.swatch) }
+    FocusRing { round: dot.width / 2 }
 }

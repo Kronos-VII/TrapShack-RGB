@@ -29,7 +29,7 @@ ScrollPage {
                                   : "Fan control is off: your motherboard is in charge."
         actions: [
             Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 },
-            Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
+            Toggle { name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
         ]
     }
 
@@ -163,7 +163,7 @@ ScrollPage {
                 }
                 RowLayout {
                     spacing: 14
-                    Toggle { checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
+                    Toggle { name: "Match fan speeds"; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
                     Text { text: "Match fan speeds"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                     Text { text: "slows faster fans to the slowest"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }

@@ -7,6 +7,18 @@ Rectangle {
     property var options: []
     property var current
     signal picked(var value)
+
+    /* Keyboard: one Tab stop, the arrow keys move between the choices */
+    readonly property int chosen: options.findIndex(function(o) { return o.value === current })
+    function step(by) {
+        var next = Math.max(0, Math.min(options.length - 1, chosen + by))
+        if(next !== chosen && options.length > 0) picked(options[next].value)
+    }
+    activeFocusOnTab: visible && enabled
+    Keys.onLeftPressed: step(-1)
+    Keys.onRightPressed: step(1)
+    Accessible.role: Accessible.PageTabList
+    Accessible.name: chosen >= 0 ? options[chosen].text : ""
     implicitHeight: 40
     implicitWidth: row.implicitWidth + 8
     radius: 13
@@ -32,4 +44,6 @@ Rectangle {
             }
         }
     }
+
+    FocusRing { round: 13 }
 }
