@@ -80,7 +80,7 @@ build sync -I$ROOT/tests/mocks $CORE_INC $ROOT/tests/sync/test_sync.cpp $ROOT/qt
 python3 "$ROOT/upstream/find_peripherals.py" --check || FAILED+=("peripheral list")
 # A copy, so that its includes find the stand-ins and not the app's own files
 mkdir -p "$OUT/detection" && cp "$ROOT/DetectionManager.cpp" "$OUT/detection/"
-build peripherals -w -I$ROOT/tests/detection/inc $CORE_INC -I$ROOT/serial_port -I$ROOT/hidapi_wrapper -I$ROOT/dependencies/hidapi-hotplug-win/include \
+build peripherals -w -DVERSION_STRING='"test"' -DGIT_COMMIT_ID='"test"' -I$ROOT/tests/detection/inc $CORE_INC -I$ROOT/serial_port -I$ROOT/hidapi_wrapper -I$ROOT/dependencies/hidapi-hotplug-win/include \
     -I$ROOT/i2c_smbus -I$ROOT/SPDAccessor -I$ROOT/pci_ids "$OUT/detection/DetectionManager.cpp" $ROOT/tests/detection/test_peripherals.cpp \
     $ROOT/qt/TrapShackUI/TrapShackPeripherals.cpp $ROOT/qt/TrapShackUI/TrapShackReliability.cpp $ROOT/qt/TrapShackUI/TrapShackAutoZones.cpp \
     $ROOT/JsonUtils.cpp $ROOT/i2c_smbus/i2c_smbus.cpp $ROOT/SPDAccessor/*.cpp $CORE_SRC -ldl && run peripherals 60
