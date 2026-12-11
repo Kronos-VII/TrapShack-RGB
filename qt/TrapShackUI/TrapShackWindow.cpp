@@ -519,6 +519,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     view->rootContext()->setContextProperty("screens", screens);
     view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
     connect(screens, &TrapShackScreens::toast, bridge, &TrapShackBridge::toast);
+    connect(screens, &TrapShackScreens::changed, this, [this]() { UpdateHealth(); });
 
     /* Interface warnings (bad bindings and the like) go to the log, and the
        CI run lists them so they get fixed */
@@ -2399,6 +2400,12 @@ QWidget* TrapShackWindow::BuildHealthBanner()
         }
 #endif
 
+        /* Cooler alerts arrive with the next answer */
+        if(screens != nullptr)
+        {
+            screens->refresh();
+        }
+
         UpdateHealth(true);
     });
 
@@ -2480,6 +2487,30 @@ void TrapShackWindow::UpdateHealth(bool tick)
     | 0. An update being downloaded                         |
     \*-----------------------------------------------------*/
     (void)update_progress;
+
+    /*-----------------------------------------------------*\
+    | 0. A cooler's pump stopped or its liquid runs hot:    |
+    |    the one thing here that can hurt the PC            |
+    \*-----------------------------------------------------*/
+    if(screens != nullptr)
+    {
+        for(const QVariant& entry : screens->Coolers())
+        {
+            const QVariantMap cooler = entry.toMap();
+            const QString     alert  = cooler.value("alert").toString();
+            const QString     name   = cooler.value("name").toString();
+
+            if(id.isEmpty() && (alert == "pump_stopped" || alert == "liquid_hot"))
+            {
+                id     = "cooling";
+                text   = (alert == "pump_stopped")
+                       ? QString("%1's pump has stopped, so your CPU is barely cooled. Save your work and check the pump's cable.").arg(name)
+                       : QString("%1's liquid is running hot. Check its radiator fans are spinning and nothing blocks the air.").arg(name);
+                action = "Open Screens & Coolers";
+                run    = [this]() { if(bridge) emit bridge->pageRequested("screens"); };
+            }
+        }
+    }
 
     /*-----------------------------------------------------*\
     | 1. Devices that stopped responding (missing on two    |

@@ -91,4 +91,28 @@ void FlashGate::Unlock()
     locked_ = false;
 }
 
+void CoolingWatch::Feed(const CoolingReading& reading, Clock::time_point now)
+{
+    const bool stopped = reading.pump_rpm && *reading.pump_rpm == 0;
+    const bool hot     = reading.coolant_celsius && PlausibleCoolant(*reading.coolant_celsius)
+                      && *reading.coolant_celsius >= kHotLiquidCelsius;
+
+    if(!stopped) stopped_since_.reset();
+    else if(!stopped_since_) stopped_since_ = now;
+
+    if(!hot) hot_since_.reset();
+    else if(!hot_since_) hot_since_ = now;
+
+    if(stopped_since_ && now - *stopped_since_ >= kPumpStoppedFor)  alert_ = CoolingAlert::PumpStopped;
+    else if(hot_since_ && now - *hot_since_ >= kLiquidHotFor)       alert_ = CoolingAlert::LiquidHot;
+    else                                                            alert_ = CoolingAlert::None;
+}
+
+void CoolingWatch::Clear()
+{
+    stopped_since_.reset();
+    hot_since_.reset();
+    alert_ = CoolingAlert::None;
+}
+
 } // namespace aio

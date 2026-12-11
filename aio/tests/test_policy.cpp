@@ -126,3 +126,68 @@ TEST(flash_gate_locks_after_failure_until_unlocked)
     gate.Confirm(kSoon);
     CHECK(gate.TryBegin(kSoon));
 }
+
+namespace
+{
+CoolingReading Reading(std::optional<int> pump_rpm, std::optional<float> coolant)
+{
+    CoolingReading reading;
+    reading.pump_rpm        = pump_rpm;
+    reading.coolant_celsius = coolant;
+    return reading;
+}
+} // namespace
+
+TEST(policy_a_healthy_cooler_raises_no_alert)
+{
+    CoolingWatch watch;
+    for(int second = 0; second < 120; second += 2)
+    {
+        watch.Feed(Reading(1800, 34.0f), kStart + std::chrono::seconds(second));
+    }
+    CHECK(watch.Alert() == CoolingAlert::None);
+}
+
+TEST(policy_a_stopped_pump_is_an_alert_after_ten_seconds)
+{
+    CoolingWatch watch;
+    watch.Feed(Reading(0, 34.0f), kStart);
+    watch.Feed(Reading(0, 34.0f), kStart + std::chrono::seconds(8));
+    CHECK(watch.Alert() == CoolingAlert::None);     /* a blip at start-up is not an alert */
+    watch.Feed(Reading(0, 34.0f), kStart + std::chrono::seconds(10));
+    CHECK(watch.Alert() == CoolingAlert::PumpStopped);
+    watch.Feed(Reading(1700, 34.0f), kStart + std::chrono::seconds(12));
+    CHECK(watch.Alert() == CoolingAlert::None);     /* and it clears as soon as it spins */
+}
+
+TEST(policy_hot_liquid_is_an_alert_after_thirty_seconds)
+{
+    CoolingWatch watch;
+    watch.Feed(Reading(1800, 56.0f), kStart);
+    watch.Feed(Reading(1800, 56.0f), kStart + std::chrono::seconds(20));
+    CHECK(watch.Alert() == CoolingAlert::None);
+    watch.Feed(Reading(1800, 57.0f), kStart + std::chrono::seconds(30));
+    CHECK(watch.Alert() == CoolingAlert::LiquidHot);
+    watch.Feed(Reading(1800, 50.0f), kStart + std::chrono::seconds(32));
+    CHECK(watch.Alert() == CoolingAlert::None);
+}
+
+TEST(policy_a_stopped_pump_outranks_hot_liquid)
+{
+    CoolingWatch watch;
+    watch.Feed(Reading(0, 58.0f), kStart);
+    watch.Feed(Reading(0, 58.0f), kStart + std::chrono::seconds(40));
+    CHECK(watch.Alert() == CoolingAlert::PumpStopped);
+}
+
+TEST(policy_missing_readings_raise_no_alert)
+{
+    CoolingWatch watch;
+    watch.Feed(Reading(std::nullopt, std::nullopt), kStart);
+    watch.Feed(Reading(std::nullopt, std::nullopt), kStart + std::chrono::seconds(60));
+    CHECK(watch.Alert() == CoolingAlert::None);
+    watch.Feed(Reading(0, 34.0f), kStart + std::chrono::seconds(62));
+    watch.Clear();                                  /* unplugged: nothing carried over */
+    watch.Feed(Reading(0, 34.0f), kStart + std::chrono::seconds(64));
+    CHECK(watch.Alert() == CoolingAlert::None);
+}
