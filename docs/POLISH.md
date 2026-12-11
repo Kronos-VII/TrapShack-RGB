@@ -197,7 +197,7 @@ What the current screenshots show (before any polish):
 | D5 | Screens & coolers consistent | `[ ]` |
 | D6 | Home at a glance | `[ ]` |
 | D7 | Navigation, Ctrl+1..7, narrow windows | `[~]` Ctrl+1..7 follow the tab order (checked); Ctrl+, opens Settings; every tab shows its name and shortcut on hover, can be reached with Tab and opened with Enter, and is named for screen readers. Narrow windows: tabs already switch to icons below 1300 px; to check in the new screenshots |
-| D8 | One voice in the wording | `[ ]` |
+| D8 | One voice in the wording | `[~]` Checked the on-screen words: British spelling throughout ("Color Cycle" was the one label left, now "Colour Cycle"; hardware mode names stay as the devices call them), "look" and "Fan Control" used the same way everywhere, and the effect list in DETAILS.md now matches the app (17, Dark Matter was missing). A read of every message for tone still to do |
 
 ## Part E: sharp at any size
 
