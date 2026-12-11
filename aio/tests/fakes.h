@@ -4,6 +4,7 @@
 #pragma once
 
 #include <deque>
+#include <functional>
 #include <initializer_list>
 #include <map>
 #include <string>
@@ -27,8 +28,16 @@ public:
     std::map<uint8_t, std::vector<uint8_t>> replies;
     std::deque<std::vector<uint8_t>>       pending;
 
+    int                                    failing_writes = 0;    // how many more it will not take
+
     bool Write(const std::vector<uint8_t>& report) override
     {
+        if(failing_writes > 0)
+        {
+            failing_writes--;
+            return false;
+        }
+
         writes.push_back(report);
         const auto reply = replies.find(report[1]);
         if(reply != replies.end())
@@ -66,11 +75,16 @@ class FakeBulk : public BulkChannel
 {
 public:
     bool                              works = true;
+    std::function<void()>             during_write;
     std::vector<std::vector<uint8_t>> writes;
 
     bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds) override
     {
         writes.push_back(data);
+        if(during_write)
+        {
+            during_write();
+        }
         return works;
     }
 };

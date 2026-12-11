@@ -94,6 +94,7 @@ struct WinUsbBulk::Handles
     HANDLE                      event     = NULL;
 
     /* Kept here, not on the stack: a write the driver is slow to cancel still has them */
+    bool                        in_flight = false;
     OVERLAPPED                  overlapped;
     std::vector<UCHAR>          buffer    = std::vector<UCHAR>(CHUNK);
 
@@ -159,7 +160,19 @@ WinUsbBulk::WinUsbBulk(std::unique_ptr<Handles> new_handles) : handles(std::move
 {
 }
 
-WinUsbBulk::~WinUsbBulk() = default;
+WinUsbBulk::~WinUsbBulk()
+{
+    if(handles->in_flight)
+    {
+        /* One more try at cancelling it. If it still will not end, its
+           memory is left behind: the driver would write into freed memory */
+        WinUsb_AbortPipe(handles->usb, BULK_OUT);
+        if(WaitForSingleObject(handles->event, CANCEL_WAIT_MS) != WAIT_OBJECT_0)
+        {
+            handles.release();
+        }
+    }
+}
 
 bool WinUsbBulk::Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout)
 {
@@ -182,6 +195,13 @@ bool WinUsbBulk::Write(const std::vector<uint8_t>& data, std::chrono::millisecon
 
 bool WinUsbBulk::WriteChunk(const uint8_t* data, size_t size, std::chrono::milliseconds timeout)
 {
+    /* The last write was cancelled but has not ended: its buffer is not ours yet */
+    if(handles->in_flight && WaitForSingleObject(handles->event, 0) != WAIT_OBJECT_0)
+    {
+        return(false);
+    }
+    handles->in_flight = false;
+
     std::copy(data, data + size, handles->buffer.begin());
 
     ZeroMemory(&handles->overlapped, sizeof(handles->overlapped));
@@ -201,7 +221,7 @@ bool WinUsbBulk::WriteChunk(const uint8_t* data, size_t size, std::chrono::milli
     if(WaitForSingleObject(handles->event, (DWORD)std::max<long long>(100, timeout.count())) != WAIT_OBJECT_0)
     {
         CancelIoEx(handles->file, &handles->overlapped);
-        WaitForSingleObject(handles->event, CANCEL_WAIT_MS);
+        handles->in_flight = (WaitForSingleObject(handles->event, CANCEL_WAIT_MS) != WAIT_OBJECT_0);
         return(false);
     }
 

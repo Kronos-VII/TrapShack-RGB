@@ -34,15 +34,28 @@ public:
 class FakeCooling : public CoolingDriver
 {
 public:
-    unsigned pump_percent = 0;
-    unsigned fan_channel  = 0;
-    unsigned fan_percent  = 0;
-    int      writes       = 0;
-    int      reads        = 0;
+    unsigned              pump_percent = 0;
+    std::vector<unsigned> fan_percents;
+    int                   writes       = 0;
+    int                   reads        = 0;
+    Status                answer       = Status::Ok;
+    std::optional<float>  coolant;
 
-    Status SetPump(unsigned percent) override { pump_percent = percent; writes++; return Status::Ok; }
-    Status SetFan(unsigned channel, unsigned percent) override { fan_channel = channel; fan_percent = percent; writes++; return Status::Ok; }
-    std::optional<CoolingReading> Read() override { reads++; return CoolingReading{}; }
+    Status SetSpeeds(unsigned pump, const std::vector<unsigned>& fans) override
+    {
+        pump_percent = pump;
+        fan_percents = fans;
+        writes++;
+        return answer;
+    }
+
+    std::optional<CoolingReading> Read() override
+    {
+        reads++;
+        CoolingReading reading;
+        reading.coolant_celsius = coolant;
+        return reading;
+    }
 };
 
 DeviceModel ScreenModel(Support support)
@@ -275,9 +288,9 @@ TEST(fan_channel_and_percent_are_bounded_and_floored)
 
     CHECK(cooling.SetFan(2, 50) == Status::Refused);
     CHECK(cooling.SetFan(1, 250) == Status::Ok);
-    CHECK(driver.fan_channel == 1 && driver.fan_percent == 100);
+    CHECK(driver.fan_percents[1] == 100);
     CHECK(cooling.SetFan(0, 5) == Status::Ok);
-    CHECK(driver.fan_percent == 25);
+    CHECK(driver.fan_percents[0] == 25 && driver.fan_percents[1] == 100);
 }
 
 TEST(cooling_experimental_blocks_writes_until_opt_in)
@@ -334,7 +347,7 @@ TEST(hand_back_follows_the_coolant_and_skips_unchanged_levels)
     CHECK(cooling.HandBackPump(25.0f) == Status::Ok);
     CHECK(driver.pump_percent == 60);
     CHECK(cooling.HandBackFan(1, 25.0f) == Status::Ok);
-    CHECK(driver.fan_channel == 1 && driver.fan_percent == 40);
+    CHECK(driver.fan_percents[1] == 40);
 
     const int before = driver.writes;
     CHECK(cooling.HandBackPump(26.0f) == Status::Ok);   // same level: nothing sent
@@ -345,5 +358,58 @@ TEST(hand_back_follows_the_coolant_and_skips_unchanged_levels)
     CHECK(cooling.HandBackPump(std::nullopt) == Status::Ok);   // no reading: full pump
     CHECK(driver.pump_percent == 100);
     CHECK(cooling.HandBackFan(1, std::nullopt) == Status::Ok);
-    CHECK(driver.fan_percent == 60);
+    CHECK(driver.fan_percents[1] == 60);
+}
+
+TEST(cooling_a_channel_nobody_set_runs_at_its_hand_back_level)
+{
+    const DeviceModel model  = CoolingModel(Support::Verified);
+    const WritePolicy policy = Policy(model);
+    FakeCooling       driver;
+    GuardedCooling    cooling(model, driver, policy);
+
+    CHECK(cooling.SetFan(0, 50) == Status::Ok);
+    CHECK(driver.pump_percent == 100 && driver.fan_percents[1] == 60);     // no reading yet: cooling first
+
+    GuardedCooling warm(model, driver, policy);
+    driver.coolant = 35.0f;
+    warm.Read();
+    CHECK(warm.SetFan(0, 50) == Status::Ok);
+    CHECK(driver.pump_percent == 80 && driver.fan_percents[1] == 70);
+}
+
+TEST(hand_back_is_sent_again_until_the_cooler_takes_it)
+{
+    const DeviceModel model  = CoolingModel(Support::Verified);
+    const WritePolicy policy = Policy(model);
+    FakeCooling       driver;
+    GuardedCooling    cooling(model, driver, policy);
+
+    CHECK(cooling.SetPump(90) == Status::Ok);
+    driver.answer = Status::Failed;
+    CHECK(cooling.HandBackPump(25.0f) == Status::Failed);
+    driver.answer = Status::Ok;
+    CHECK(cooling.HandBackPump(25.0f) == Status::Ok);
+    CHECK(driver.writes == 3 && driver.pump_percent == 60);
+
+    cooling.Forget();       // connected again: it may have forgotten
+    CHECK(cooling.HandBackPump(25.0f) == Status::Ok);
+    CHECK(driver.writes == 4);
+}
+
+TEST(cooling_an_impossible_coolant_temperature_is_no_reading)
+{
+    const DeviceModel model  = CoolingModel(Support::Verified);
+    const WritePolicy policy = Policy(model);
+    FakeCooling       driver;
+    GuardedCooling    cooling(model, driver, policy);
+
+    for(float broken : {0.0f, 255.0f, 100.0f})
+    {
+        driver.coolant = broken;
+        CHECK(!cooling.Read()->coolant_celsius.has_value());
+    }
+
+    driver.coolant = 35.0f;
+    CHECK(cooling.Read()->coolant_celsius == 35.0f);
 }

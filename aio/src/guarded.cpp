@@ -102,10 +102,26 @@ Status GuardedScreen::ShowBuiltIn()
 GuardedCooling::GuardedCooling(const DeviceModel& model, CoolingDriver& driver, const WritePolicy& policy)
     : spec_(model.cooling), driver_(driver), policy_(policy)
 {
+    StartAt(std::nullopt);
+}
+
+void GuardedCooling::StartAt(std::optional<float> coolant_celsius)
+{
     if(spec_)
     {
-        fans_handed_back_.resize(spec_->fan_channels);
+        const CoolingLevels levels = HandBackLevels(coolant_celsius, *spec_);
+        pump_ = levels.pump_percent;
+        fans_.assign(spec_->fan_channels, levels.fan_percent);
     }
+}
+
+Status GuardedCooling::Send()
+{
+    wrote_ = true;   // even a failed write may have reached the device
+
+    const Status status = driver_.SetSpeeds(pump_, fans_);
+    sent_ = (status == Status::Ok);
+    return status;
 }
 
 Status GuardedCooling::SetPump(unsigned percent)
@@ -115,9 +131,8 @@ Status GuardedCooling::SetPump(unsigned percent)
         return Status::Refused;
     }
 
-    wrote_ = true;   // even a failed write may have reached the device
-    pump_handed_back_.reset();
-    return driver_.SetPump(std::clamp<unsigned>(percent, spec_->pump_floor_percent, 100));
+    pump_ = std::clamp<unsigned>(percent, spec_->pump_floor_percent, 100);
+    return Send();
 }
 
 Status GuardedCooling::SetFan(unsigned channel, unsigned percent)
@@ -127,9 +142,8 @@ Status GuardedCooling::SetFan(unsigned channel, unsigned percent)
         return Status::Refused;
     }
 
-    wrote_ = true;
-    fans_handed_back_[channel].reset();
-    return driver_.SetFan(channel, std::clamp<unsigned>(percent, spec_->fan_floor_percent, 100));
+    fans_[channel] = std::clamp<unsigned>(percent, spec_->fan_floor_percent, 100);
+    return Send();
 }
 
 Status GuardedCooling::HandBackPump(std::optional<float> coolant_celsius)
@@ -140,17 +154,13 @@ Status GuardedCooling::HandBackPump(std::optional<float> coolant_celsius)
     }
 
     const unsigned level = HandBackLevels(coolant_celsius, *spec_).pump_percent;
-    if(pump_handed_back_ == level)
+    if(sent_ && pump_ == level)
     {
         return Status::Ok;
     }
 
-    const Status status = driver_.SetPump(level);
-    if(status == Status::Ok)
-    {
-        pump_handed_back_ = level;
-    }
-    return status;
+    pump_ = level;
+    return Send();
 }
 
 Status GuardedCooling::HandBackFan(unsigned channel, std::optional<float> coolant_celsius)
@@ -161,22 +171,33 @@ Status GuardedCooling::HandBackFan(unsigned channel, std::optional<float> coolan
     }
 
     const unsigned level = HandBackLevels(coolant_celsius, *spec_).fan_percent;
-    if(fans_handed_back_[channel] == level)
+    if(sent_ && fans_[channel] == level)
     {
         return Status::Ok;
     }
 
-    const Status status = driver_.SetFan(channel, level);
-    if(status == Status::Ok)
-    {
-        fans_handed_back_[channel] = level;
-    }
-    return status;
+    fans_[channel] = level;
+    return Send();
 }
 
 std::optional<CoolingReading> GuardedCooling::Read()
 {
-    return spec_ && policy_.FirmwareTrusted() ? driver_.Read() : std::nullopt;
+    if(!spec_ || !policy_.FirmwareTrusted())
+    {
+        return std::nullopt;
+    }
+
+    std::optional<CoolingReading> reading = driver_.Read();
+    if(reading && reading->coolant_celsius && !PlausibleCoolant(*reading->coolant_celsius))
+    {
+        reading->coolant_celsius.reset();
+    }
+
+    if(reading && !wrote_)
+    {
+        StartAt(reading->coolant_celsius);
+    }
+    return reading;
 }
 
 } // namespace aio

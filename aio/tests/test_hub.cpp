@@ -3,8 +3,10 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <memory>
 #include <string>
+#include <thread>
 
 #include "TrapShackCoolerHub.h"
 #include "check.h"
@@ -56,12 +58,17 @@ public:
     std::shared_ptr<FakeHid>  hid;              // the cooler most recently opened
     std::shared_ptr<FakeBulk> bulk;
     int                    opens = 0;
+    bool                   openable = true;
 
     std::vector<Candidate> Scan(const Registry&) override { return present; }
 
     std::optional<Ports> Open(const Candidate&) override
     {
         opens++;
+        if(!openable)
+        {
+            return std::nullopt;
+        }
         Ports ports;
         hid = std::make_shared<FakeHid>();
         AnswerEverything(*hid, firmware);
@@ -146,7 +153,19 @@ struct Rig
         hub.Tick();
     }
 
-    void On() { Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}}); }
+    void On()
+    {
+        Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+        hub.Tick();
+    }
+
+    // Put a picture up
+    json Show()
+    {
+        const json answer = Ask(hub, Picture());
+        hub.Tick();
+        return answer;
+    }
 
     void Coolant(uint8_t whole)
     {
@@ -217,7 +236,7 @@ TEST(hub_fan_control_drives_then_hands_back_following_the_coolant)
 
     rig.Coolant(45);
     rig.Second();
-    CHECK(rig.platform.hid->writes.back() == SetDuties(100, 40));  // the loop got hot: full pump
+    CHECK(rig.platform.hid->writes.back() == SetDuties(100, 100)); // the loop got hot: everything to full
 
     const int before = rig.platform.hid->Count(0x1A);
     rig.Second();
@@ -252,10 +271,11 @@ TEST(hub_switching_control_off_hands_back_and_restores_the_screen)
     Rig rig;
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":fan", 80);
-    CHECK(Ask(rig.hub, Picture())["ok"] == true);
+    CHECK(rig.Show()["ok"] == true);
     CHECK(rig.platform.bulk->writes.size() == 1);
 
     Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.hub.Tick();
     CHECK(rig.platform.hid->Count(0x1A) == 2);                     // driven, then handed back
     CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
     CHECK(rig.hub.FanChannels().empty());
@@ -268,7 +288,7 @@ TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
 {
     Rig rig;
     rig.On();
-    CHECK(Ask(rig.hub, Picture())["ok"] == true);
+    CHECK(rig.Show()["ok"] == true);
     CHECK(rig.platform.bulk->writes.size() == 1);
 
     rig.platform.Advance(std::chrono::milliseconds(100));
@@ -312,7 +332,6 @@ TEST(hub_a_picture_waits_for_control)
     CHECK(rig.platform.bulk->writes.empty());        // but not shown: control is off
 
     rig.On();
-    rig.Second();
     CHECK(rig.platform.bulk->writes.size() == 1);
 }
 
@@ -332,7 +351,6 @@ TEST(hub_a_cooler_that_stops_answering_gets_no_writes)
     CHECK(rig.platform.hid->Count(0x1A) == 0);
     CHECK(rig.hub.FanChannels().empty());
 
-    AnswerEverything(*rig.platform.hid);
     for(int i = 0; i < 6; i++)
     {
         rig.Second();
@@ -365,23 +383,29 @@ TEST(hub_live_faces_and_gifs_go_to_the_player)
 {
     Rig rig;
     rig.On();
-    CHECK(json::parse(rig.hub.PlayerScript())["screens"].empty());
+    CHECK(!rig.hub.PlayerWanted());
+    CHECK(json::parse(rig.hub.PlayerScript({}))["screens"].empty());
 
     CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "#c8102e"}})["ok"] == true);
-    const json script = json::parse(rig.hub.PlayerScript());
+    const json script = json::parse(rig.hub.PlayerScript({50.0, std::nullopt}));
+    CHECK(rig.hub.PlayerWanted());
+    CHECK(script["cpu"] == 50.0 && script["gpu"].is_null());
     CHECK(script["screens"].size() == 1);
     CHECK(script["screens"][0]["kind"] == "face" && script["screens"][0]["width"] == 320);
     CHECK(script["screens"][0]["pump_rpm"] == 1260);
 
     Frame frame(kLcdWidth, kLcdHeight);
     rig.hub.PlayerFrame(kKey, frame);
+    rig.hub.Tick();
     CHECK(rig.platform.bulk->writes.size() == 1);
 
     Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
+    rig.hub.Tick();
     CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
-    CHECK(json::parse(rig.hub.PlayerScript())["screens"].empty());
+    CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"].empty());
 
     rig.hub.PlayerFrame(kKey, frame);                // a late frame is ignored
+    rig.hub.Tick();
     CHECK(rig.platform.bulk->writes.size() == 1);
 }
 
@@ -396,7 +420,7 @@ TEST(hub_faces_and_gifs_are_checked)
     const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
     CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}, {"fit", "contain"}})["ok"] == true);
     CHECK(std::filesystem::file_size(rig.folder.path / (std::string(kKey) + ".gif")) == gif.size());
-    CHECK(json::parse(rig.hub.PlayerScript())["screens"][0]["fit"] == "contain");
+    CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["fit"] == "contain");
 
     const std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5};
     CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(png)}})["ok"] == false);
@@ -407,11 +431,11 @@ TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
     Rig rig;
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
-    Ask(rig.hub, Picture());
+    rig.Show();
 
     rig.hub.Close();
-    // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %
-    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 40));
+    // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %, and the fan 40 + 4.3 / 10 * 60 = 66 %
+    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 66));
     CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
     CHECK(First(rig.hub).is_null());
 }
@@ -427,6 +451,7 @@ TEST(hub_without_the_bulk_interface_still_runs_the_pump)
 
     CHECK(First(hub)["screen"]["available"] == false);
     Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+    hub.Tick();
     CHECK(hub.FanChannels().size() == 2);
 }
 
@@ -445,6 +470,194 @@ TEST(hub_forgets_unplugged_coolers_and_finds_them_again)
 
     rig.hub.Rescan();                                // already open: not opened twice
     CHECK(rig.platform.opens == 2);
+}
+
+TEST(hub_a_cooler_that_went_deaf_is_opened_again)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
+    rig.hub.ReleaseFan(std::string(kKey) + ":pump");
+
+    // Sleep or a quick replug: the handle is dead, and at first it will not open either
+    rig.platform.hid->replies.clear();
+    rig.platform.openable = false;
+    for(int i = 0; i < 12; i++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["state"] == "no_answer");
+
+    rig.platform.openable = true;
+    for(int i = 0; i < 6; i++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["state"] == "ready");
+    CHECK(rig.platform.hid->Count(0x1A) == 1);       // the new handle was told the hand-back speeds
+}
+
+TEST(hub_a_picture_goes_back_up_after_a_reconnect)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+
+    rig.platform.hid->replies.clear();
+    for(int i = 0; i < 12; i++)
+    {
+        rig.Second();
+    }
+    CHECK(rig.platform.opens == 2);
+    CHECK(!rig.platform.bulk->writes.empty());
+}
+
+TEST(hub_the_same_cooler_on_another_port_is_opened_again)
+{
+    Rig rig;
+    rig.platform.present[0].place = "another path";
+    rig.hub.Rescan();
+    CHECK(rig.platform.opens == 2);
+}
+
+TEST(hub_a_screen_another_app_held_is_tried_again)
+{
+    Folder       folder;
+    FakePlatform platform;
+    platform.with_bulk = false;
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["screen"]["available"] == false);
+
+    hub.Rescan();                                    // still held: the cooler stays as it was
+    CHECK(First(hub)["state"] == "ready" && First(hub)["screen"]["available"] == false);
+
+    platform.with_bulk = true;
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["state"] == "ready" && First(hub)["screen"]["available"] == true);
+}
+
+TEST(hub_two_identical_coolers_are_both_found)
+{
+    Folder       folder;
+    FakePlatform platform;
+    platform.present = {{kKey, {kVendorId, 0x1BCB}, "b"}, {kKey, {kVendorId, 0x1BCB}, "a"}};
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+
+    const json list = Ask(hub, {{"cmd", "list"}})["coolers"];
+    CHECK(list.size() == 2);
+    CHECK(list[0]["key"] == kKey && list[1]["key"] == std::string(kKey) + "-2");
+
+    hub.Rescan();
+    CHECK(platform.opens == 2);
+}
+
+TEST(hub_setting_only_the_fan_leaves_the_pump_following_the_coolant)
+{
+    Rig rig;
+    rig.On();
+
+    rig.hub.SetFanPercent(std::string(kKey) + ":fan", 50);
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 50));
+
+    rig.Coolant(45);
+    rig.Second();
+    CHECK(rig.platform.hid->writes.back() == SetDuties(100, 50));
+}
+
+TEST(hub_closing_tries_again_when_the_cooler_does_not_take_it)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
+    rig.platform.hid->failing_writes = 2;
+    rig.hub.Close();
+    CHECK(rig.platform.hid->writes.back() == SetDuties(77, 66));
+}
+
+TEST(hub_a_stuck_screen_does_not_hold_up_the_fans)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, Picture());
+
+    std::promise<void> stuck;
+    std::promise<void> let_go;
+    rig.platform.bulk->during_write = [&] { stuck.set_value(); let_go.get_future().wait(); };
+
+    std::thread worker([&] { rig.hub.Tick(); });
+    stuck.get_future().wait();
+
+    std::future<size_t> fans = std::async(std::launch::async, [&]
+    {
+        rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+        return rig.hub.FanChannels().size();
+    });
+    CHECK(fans.wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+
+    let_go.set_value();
+    worker.join();
+    CHECK(fans.get() == 2);
+    CHECK(rig.platform.hid->Count(0x1A) == 1);
+}
+
+TEST(hub_a_screen_that_keeps_failing_is_tried_less_often)
+{
+    Rig rig;
+    rig.On();
+    rig.platform.bulk->works = false;
+    Ask(rig.hub, Picture());
+
+    for(int i = 0; i < 600; i++)
+    {
+        rig.Second();
+    }
+    CHECK(rig.platform.bulk->writes.size() > 5 && rig.platform.bulk->writes.size() < 25);
+}
+
+TEST(hub_survives_badly_formed_messages)
+{
+    Rig rig;
+    rig.On();
+
+    for(const char* bad : {"", "{}", "[]", "nonsense", "{\"cmd\":1}", "{\"cmd\":\"list\",\"key\":[]}", "{\"cmd\":\"control\",\"key\":7}",
+                           "{\"cmd\":\"control\",\"key\":\"ryujin3-1bcb-test\",\"on\":\"yes\"}",
+                           "{\"cmd\":\"face\",\"key\":\"ryujin3-1bcb-test\",\"face\":{}}",
+                           "{\"cmd\":\"gif\",\"key\":\"ryujin3-1bcb-test\",\"data\":1}",
+                           "{\"cmd\":\"picture\",\"key\":\"ryujin3-1bcb-test\",\"rgba\":null}"})
+    {
+        CHECK(json::parse(rig.hub.Handle(bad)).contains("ok"));
+    }
+    CHECK(First(rig.hub)["control"] == true);
+}
+
+TEST(hub_ignores_settings_of_the_wrong_kind)
+{
+    Folder folder;
+    std::filesystem::create_directories(folder.path);
+    std::ofstream(folder.path / "coolers.json") << "{\"" << kKey << "\":{\"control\":\"yes\",\"mode\":5,\"face\":\"../x\",\"fit\":[],\"accent\":null}}";
+
+    FakePlatform platform;
+    CoolerHub    hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["control"] == false && First(hub)["mode"] == "builtin" && First(hub)["face"] == "temps");
+}
+
+TEST(hub_a_new_gif_replaces_the_old_one)
+{
+    Rig rig;
+    rig.On();
+
+    const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    const json first = json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"];
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"] != first);
 }
 
 TEST(hub_unknown_devices_are_ignored)

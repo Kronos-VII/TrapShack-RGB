@@ -45,6 +45,9 @@ struct CoolingLevels
     unsigned fan_percent  = 0;
 };
 
+// A sensor that is not working reads 0 or 255; no loop runs there
+bool PlausibleCoolant(float celsius);
+
 CoolingLevels HandBackLevels(std::optional<float> coolant_celsius, const CoolingSpec& spec);
 
 // Flash writes are the one thing that can leave a device stuck, so they need

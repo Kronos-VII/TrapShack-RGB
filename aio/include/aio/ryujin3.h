@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <functional>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -24,15 +25,19 @@ public:
     // The firmware needs short settling gaps between display commands; pause
     // supplies them (tests pass one that does nothing). bulk is null when the
     // panel's bulk interface could not be opened: frames are then refused.
-    Device(HidChannel& hid, BulkChannel* bulk, Pause pause);
+    // Reading and setting speeds is fine from one thread while another pushes
+    // a frame, which a stuck panel can hold up for seconds.
+    Device(HidChannel* hid, BulkChannel* bulk, Pause pause);
+
+    // The cooler was plugged in or opened again; null while it is not connected
+    void Attach(HidChannel* hid, BulkChannel* bulk);
 
     std::optional<std::string> ReadFirmware() override;
 
     Status PushFrame(const Frame& fitted) override;
     Status ShowBuiltIn() override;
 
-    Status                        SetPump(unsigned percent) override;
-    Status                        SetFan(unsigned channel, unsigned percent) override;
+    Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) override;
     std::optional<CoolingReading> Read() override;
 
 private:
@@ -41,7 +46,8 @@ private:
     std::optional<Duties>               ReadDuties();
     Status                              EnterFramebuffer();
 
-    HidChannel&  hid_;
+    std::mutex   hid_mutex_;    // one command or question at a time
+    HidChannel*  hid_;
     BulkChannel* bulk_;
     Pause        pause_;
     bool         in_framebuffer_    = false;

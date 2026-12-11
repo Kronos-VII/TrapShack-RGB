@@ -63,6 +63,15 @@ public:
     virtual Clock::time_point       Now() = 0;
 };
 
+/*---------------------------------------------------------*\
+| From Fan Control, for the faces; nothing: no reading      |
+\*---------------------------------------------------------*/
+struct Temperatures
+{
+    std::optional<double> cpu;
+    std::optional<double> gpu;
+};
+
 class CoolerHub : public TrapShackFanProvider
 {
 public:
@@ -72,6 +81,10 @@ public:
     CoolerHub(Platform& platform, std::filesystem::path folder);
     ~CoolerHub() override;
 
+    /*-----------------------------------------------------*\
+    | One thread calls these three. Everything else may be  |
+    | called from any thread, and never waits for a screen. |
+    \*-----------------------------------------------------*/
     void                                Rescan();   /* coolers plugged in or out */
     void                                Tick();     /* readings, steady screen feed, retries: call every 100 ms */
     void                                Close();    /* hand everything back before the service stops */
@@ -80,9 +93,10 @@ public:
 
     /*-----------------------------------------------------*\
     | The screen player: what it should draw (one JSON line,|
-    | "screens" empty when nothing needs it) and its frames |
+    | a second while it is wanted) and its frames           |
     \*-----------------------------------------------------*/
-    std::string                         PlayerScript();
+    bool                                PlayerWanted();
+    std::string                         PlayerScript(const Temperatures& temperatures);
     void                                PlayerFrame(const std::string& key, Frame frame);
 
     /*-----------------------------------------------------*\
@@ -102,10 +116,14 @@ private:
     struct Cooler;
 
     Cooler*                             Find(const std::string& key);
-    void                                Open(const Candidate& candidate, const DeviceModel& model);
+    void                                Open(Cooler& cooler);
+    void                                Restore(Cooler& cooler);
+    void                                Lose(Cooler& cooler);
     void                                Identify(Cooler& cooler, Clock::time_point now);
-    void                                Feed(Cooler& cooler, Clock::time_point now);
-    void                                HandBack(Cooler& cooler, std::optional<float> coolant);
+    void                                ReadCooler(Cooler& cooler, Clock::time_point now);
+    void                                Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock);
+    std::string                         Answer(const std::string& request);
+    bool                                HandBack(Cooler& cooler, std::optional<float> coolant);
     void                                SetControl(Cooler& cooler, bool on);
     void                                Load();
     void                                Save();
@@ -113,7 +131,7 @@ private:
     Platform&                           platform;
     std::filesystem::path               folder;
     Registry                            registry;
-    std::recursive_mutex                mutex;
+    std::mutex                          mutex;
     std::vector<std::unique_ptr<Cooler>> coolers;
     std::map<std::string, std::string>  saved;      /* key -> settings JSON, kept for coolers unplugged for now */
 };

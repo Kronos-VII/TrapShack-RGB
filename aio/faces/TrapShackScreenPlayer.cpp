@@ -7,9 +7,10 @@
 
 #include "TrapShackScreenPlayer.h"
 #include "TrapShackScreenFaces.h"
-#include "TrapShackCoolers.h"
-#include "TrapShackFanHost.h"
+#include "TrapShackPlayerProcess.h"
 
+#include <QBuffer>
+#include <QFile>
 #include <QGuiApplication>
 #include <QImageReader>
 #include <QJsonArray>
@@ -39,7 +40,6 @@ namespace
 
     const std::chrono::milliseconds LOOP(20);
     const std::chrono::milliseconds FACE_EVERY(1000);
-    const std::chrono::milliseconds TEMPS_EVERY(2000);
     const std::chrono::milliseconds SHORTEST_GIF_FRAME(40);     /* screens drop anything faster */
     const size_t                    GIF_CACHE_BYTES = 24u * 1024u * 1024u;
 
@@ -79,7 +79,7 @@ namespace
         QByteArray out;
         uint16_t   numbers[3] = { (uint16_t)name.size(), frame.width, frame.height };
 
-        out.append(TrapShackCoolers::PLAYER_MAGIC, 4);
+        out.append(TrapShackPlayerProcess::MAGIC, 4);
         out.append((const char*)&numbers[0], 2);
         out.append(name);
         out.append((const char*)&numbers[1], 4);
@@ -104,6 +104,7 @@ namespace
         Clock::time_point               next_face;
 
         /* GIF: frames fitted once and kept while they fit the budget, else decoded as they play */
+        std::unique_ptr<QBuffer>        file;       /* read whole, so the service can replace the file meanwhile */
         std::unique_ptr<QImageReader>   reader;
         std::vector<std::pair<aio::Frame, int>> cache;
         size_t                          cache_bytes = 0;
@@ -126,7 +127,20 @@ namespace
 
         if(!screen.reader)
         {
-            screen.reader = std::make_unique<QImageReader>(screen.settings.value("gif").toString());
+            if(!screen.file)
+            {
+                QFile gif(screen.settings.value("gif").toString());
+                if(!gif.open(QIODevice::ReadOnly))
+                {
+                    return(false);
+                }
+                screen.file = std::make_unique<QBuffer>();
+                screen.file->setData(gif.readAll());
+            }
+
+            screen.file->close();
+            screen.file->open(QIODevice::ReadOnly);
+            screen.reader = std::make_unique<QImageReader>(screen.file.get());
             screen.frames_this_pass = 0;
         }
 
@@ -144,6 +158,7 @@ namespace
             if(!screen.cache_full)
             {
                 screen.cache_complete = true;       /* the whole GIF fits: play it from memory from now on */
+                screen.file.reset();
             }
             return(NextGifFrame(screen, frame, delay));
         }
@@ -224,7 +239,6 @@ int Run(int argc, char* argv[])
     std::map<QString, Screen>   screens;
     QByteArray                  applied;
     double                      cpu = -1.0, gpu = -1.0;
-    Clock::time_point           next_temps;
 
     while(!input_closed)
     {
@@ -240,9 +254,13 @@ int Run(int argc, char* argv[])
         if(latest != applied)
         {
             applied = latest;
+            const QJsonObject         wanted = QJsonDocument::fromJson(latest).object();
             std::map<QString, Screen> kept;
 
-            for(const QJsonValue& entry : QJsonDocument::fromJson(latest).object().value("screens").toArray())
+            cpu = wanted.value("cpu").toDouble(-1.0);
+            gpu = wanted.value("gpu").toDouble(-1.0);
+
+            for(const QJsonValue& entry : wanted.value("screens").toArray())
             {
                 QJsonObject settings = entry.toObject();
                 QString     key      = settings.value("key").toString();
@@ -251,7 +269,8 @@ int Run(int argc, char* argv[])
                 std::map<QString, Screen>::iterator old = screens.find(key);
                 bool same_look = old != screens.end()
                               && old->second.settings.value("kind") == settings.value("kind") && old->second.settings.value("face") == settings.value("face")
-                              && old->second.settings.value("accent") == settings.value("accent") && old->second.settings.value("fit") == settings.value("fit");
+                              && old->second.settings.value("accent") == settings.value("accent") && old->second.settings.value("fit") == settings.value("fit")
+                              && old->second.settings.value("gif_version") == settings.value("gif_version");
                 if(same_look)
                 {
                     screen = std::move(old->second);
@@ -265,15 +284,6 @@ int Run(int argc, char* argv[])
             }
 
             screens = std::move(kept);
-        }
-
-        /* CPU and GPU from Fan Control */
-        if(now >= next_temps)
-        {
-            next_temps = now + TEMPS_EVERY;
-            QJsonObject status = QJsonDocument::fromJson(QByteArray::fromStdString(TrapShackFanHost::Transact("{\"cmd\":\"status\"}", 500))).object();
-            cpu = status.value("cpu").isDouble() ? status.value("cpu").toDouble() : -1.0;
-            gpu = status.value("gpu").isDouble() ? status.value("gpu").toDouble() : -1.0;
         }
 
         for(std::pair<const QString, Screen>& entry : screens)

@@ -11,6 +11,8 @@ namespace
 
 constexpr float    kCoolCelsius      = 30.0f;  // at or below: the quiet levels
 constexpr float    kHotCelsius       = 40.0f;  // at or above: full speed
+constexpr float    kColdestCelsius   = 1.0f;   // readings outside these are a broken sensor
+constexpr float    kHottestCelsius   = 99.0f;
 constexpr unsigned kQuietPumpPercent = 60;
 constexpr unsigned kQuietFanPercent  = 40;
 constexpr unsigned kBlindPumpPercent = 100;    // no coolant reading
@@ -32,6 +34,11 @@ WritePolicy::WritePolicy(Support tier, std::string firmware_prefix)
 void WritePolicy::SetFirmware(const std::optional<std::string>& firmware)
 {
     firmware_trusted_ = firmware && !firmware_prefix_.empty() && firmware->rfind(firmware_prefix_, 0) == 0;
+}
+
+bool PlausibleCoolant(float celsius)
+{
+    return celsius >= kColdestCelsius && celsius <= kHottestCelsius;
 }
 
 CoolingLevels HandBackLevels(std::optional<float> coolant_celsius, const CoolingSpec& spec)

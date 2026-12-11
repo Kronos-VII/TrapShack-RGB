@@ -9,6 +9,7 @@
 #include "aio/ryujin3.h"
 #include "nlohmann/json.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstring>
@@ -25,10 +26,15 @@ namespace
 {
     const std::chrono::seconds              READ_EVERY(1);
     const std::chrono::seconds              IDENTIFY_EVERY(5);
-    const std::chrono::seconds              SCREEN_RETRY(5);    /* after a frame the panel did not take */
+    const std::chrono::seconds              SCREEN_RETRY(5);    /* after a frame the panel did not take, then longer each time */
+    const std::chrono::seconds              SCREEN_RETRY_LONGEST(60);
+    const int                               CLOSING_TRIES    = 3;
+    const std::chrono::milliseconds         CLOSING_PAUSE(100);
     const unsigned int                      MISSES_BEFORE_DISTRUST = 5;
     const float                             CLOSING_MARGIN_C = 5.0f;   /* the loop warms up once nothing drives it */
     const size_t                            MAX_GIF_BYTES    = 8u * 1024u * 1024u;
+    const size_t                            LONGEST_KEY      = 96;
+    const size_t                            LONGEST_FACE     = 32;
     const char                              PICTURE_MAGIC[4] = { 'T', 'S', 'P', 'F' };
 
     enum class Channel
@@ -72,6 +78,16 @@ namespace
         return(true);
     }
 
+    bool IsMode(const std::string& text)
+    {
+        return(text == "builtin" || text == "picture" || text == "face" || text == "gif");
+    }
+
+    bool IsFit(const std::string& text)
+    {
+        return(text == "cover" || text == "contain");
+    }
+
     std::string Error(const char* why)
     {
         return(json{ { "ok", false }, { "error", why } }.dump());
@@ -108,12 +124,14 @@ struct CoolerHub::Cooler
     Candidate                           candidate;
     DeviceModel                         model;
     WritePolicy                         policy;
-    Ports                               ports;
-    std::unique_ptr<ryujin3::Device>    device;
-    std::unique_ptr<GuardedCooling>     cooling;
-    std::unique_ptr<GuardedScreen>      screen;
+    Ports                               ports;          /* no hid: not connected for now */
+    ryujin3::Device                     device;
+    GuardedCooling                      cooling;
+    GuardedScreen                       screen;         /* the hub's own thread only: a frame is sent without the lock */
 
     bool                                answered        = false;
+    bool                                lost            = false;    /* it did answer, then stopped */
+    Clock::time_point                   next_open;
     std::optional<std::string>          firmware;
     Clock::time_point                   next_identify;
     Clock::time_point                   next_read;
@@ -129,6 +147,7 @@ struct CoolerHub::Cooler
     std::string                         face            = "temps";
     std::string                         accent          = "#c8102e";
     std::string                         fit             = "cover";
+    unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
 
     /* The screen */
     std::optional<Frame>                picture;
@@ -137,9 +156,11 @@ struct CoolerHub::Cooler
     bool                                screen_ours     = false;
     Clock::time_point                   last_feed;
     Clock::time_point                   screen_retry_at;
+    unsigned int                        screen_failures = 0;
 
-    Cooler(const Candidate& new_candidate, const DeviceModel& new_model)
-        : candidate(new_candidate), model(new_model), policy(new_model.support, new_model.firmware_prefix)
+    Cooler(const Candidate& new_candidate, const DeviceModel& new_model, ryujin3::Device::Pause pause)
+        : candidate(new_candidate), model(new_model), policy(new_model.support, new_model.firmware_prefix),
+          device(nullptr, nullptr, std::move(pause)), cooling(model, device, policy), screen(model, device, policy)
     {
         if(model.cooling)
         {
@@ -148,7 +169,14 @@ struct CoolerHub::Cooler
         control = (model.support == Support::Verified);
     }
 
-    bool Ready() const { return(device != nullptr && policy.FirmwareTrusted()); }
+    bool Connected() const { return(ports.hid != nullptr); }
+    bool Ready() const     { return(Connected() && policy.FirmwareTrusted()); }
+
+    /* Everything it has is open: a screen another app held is tried again */
+    bool Complete() const  { return(Connected() && (!model.screen || ports.bulk != nullptr)); }
+
+    bool PlaysLive() const   { return(mode == "face" || mode == "gif"); }
+    bool NeedsPlayer() const { return(ports.bulk != nullptr && control && policy.MayControl() && PlaysLive()); }
 
     std::optional<float> Coolant() const
     {
@@ -191,7 +219,20 @@ void CoolerHub::Rescan()
 {
     std::vector<Candidate> found = platform.Scan(registry);
 
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    /* Two coolers of one model with the same serial (or none): told apart by where they are plugged in */
+    std::sort(found.begin(), found.end(), [](const Candidate& a, const Candidate& b) { return(a.place < b.place); });
+
+    std::map<std::string, unsigned int> times;
+    for(Candidate& candidate : found)
+    {
+        unsigned int time = ++times[candidate.key];
+        if(time > 1)
+        {
+            candidate.key += "-" + std::to_string(time);
+        }
+    }
+
+    std::lock_guard<std::mutex> lock(mutex);
 
     /* Unplugged: nothing left to hand back to */
     for(size_t i = coolers.size(); i-- > 0;)
@@ -211,74 +252,128 @@ void CoolerHub::Rescan()
     for(const Candidate& candidate : found)
     {
         const DeviceModel* model = registry.Find(candidate.id);
-        Cooler*            known = Find(candidate.key);
-
-        if(model == nullptr || (known != nullptr && known->device != nullptr))
+        if(model == nullptr)
         {
             continue;
         }
 
-        Open(candidate, *model);
+        Cooler* cooler = Find(candidate.key);
+
+        if(cooler == nullptr)
+        {
+            coolers.push_back(std::make_unique<Cooler>(candidate, *model, [this](std::chrono::milliseconds time) { platform.Pause(time); }));
+            cooler = coolers.back().get();
+            Restore(*cooler);
+        }
+        else if(cooler->candidate.place != candidate.place)
+        {
+            cooler->candidate = candidate;
+            Lose(*cooler);
+        }
+
+        if(!cooler->Complete())
+        {
+            Open(*cooler);
+        }
     }
 }
 
-void CoolerHub::Open(const Candidate& candidate, const DeviceModel& model)
+/*---------------------------------------------------------*\
+| What the user chose last time. Anything that is not what  |
+| this program writes is left at its default.               |
+\*---------------------------------------------------------*/
+void CoolerHub::Restore(Cooler& cooler)
 {
-    Cooler* cooler = Find(candidate.key);
-
-    if(cooler == nullptr)
-    {
-        coolers.push_back(std::make_unique<Cooler>(candidate, model));
-        cooler = coolers.back().get();
-
-        /* What the user chose last time */
-        std::map<std::string, std::string>::const_iterator entry = saved.find(candidate.key);
-        if(entry != saved.end())
-        {
-            json settings = json::parse(entry->second, nullptr, false);
-            if(settings.is_object())
-            {
-                cooler->control = settings.value("control", cooler->control);
-                cooler->mode    = settings.value("mode", cooler->mode);
-                cooler->face    = settings.value("face", cooler->face);
-                cooler->accent  = settings.value("accent", cooler->accent);
-                cooler->fit     = settings.value("fit", cooler->fit);
-            }
-        }
-
-        if(cooler->mode == "picture")
-        {
-            std::ifstream file(cooler->PicturePath(folder), std::ios::binary);
-            char          head[8] = {};
-
-            if(file.read(head, sizeof(head)) && std::memcmp(head, PICTURE_MAGIC, 4) == 0)
-            {
-                Frame frame((uint16_t)((uint8_t)head[4] | ((uint8_t)head[5] << 8)), (uint16_t)((uint8_t)head[6] | ((uint8_t)head[7] << 8)));
-                if(file.read((char*)frame.rgba.data(), (std::streamsize)frame.rgba.size()) && frame.Valid())
-                {
-                    cooler->picture     = std::move(frame);
-                    cooler->picture_new = true;
-                }
-            }
-        }
-    }
-
-    std::optional<Ports> ports = platform.Open(candidate);
-    if(!ports || !ports->hid)
+    std::map<std::string, std::string>::const_iterator entry = saved.find(cooler.candidate.key);
+    if(entry == saved.end())
     {
         return;
     }
 
-    cooler->ports  = std::move(*ports);
-    cooler->device = std::make_unique<ryujin3::Device>(*cooler->ports.hid, cooler->ports.bulk.get(),
-                                                       [this](std::chrono::milliseconds time) { platform.Pause(time); });
-    cooler->cooling = std::make_unique<GuardedCooling>(cooler->model, *cooler->device, cooler->policy);
-    if(cooler->ports.bulk)
+    json        settings = json::parse(entry->second, nullptr, false);
+    std::string text;
+
+    auto read = [&](const char* name)
     {
-        cooler->screen = std::make_unique<GuardedScreen>(cooler->model, *cooler->device, cooler->policy);
+        bool found = settings.contains(name) && settings[name].is_string();
+        text = found ? settings[name].get<std::string>() : std::string();
+        return(found);
+    };
+
+    if(settings.contains("control") && settings["control"].is_boolean())
+    {
+        cooler.control = settings["control"].get<bool>();
     }
-    cooler->policy.SetExperimentalOptIn(cooler->control);
-    cooler->next_identify = platform.Now();
+    if(read("mode") && IsMode(text))
+    {
+        cooler.mode = text;
+    }
+    if(read("face") && IsName(text, LONGEST_FACE))
+    {
+        cooler.face = text;
+    }
+    if(read("accent") && IsColour(text))
+    {
+        cooler.accent = text;
+    }
+    if(read("fit") && IsFit(text))
+    {
+        cooler.fit = text;
+    }
+
+    if(cooler.mode == "picture")
+    {
+        std::ifstream file(cooler.PicturePath(folder), std::ios::binary);
+        char          head[8] = {};
+
+        if(file.read(head, sizeof(head)) && std::memcmp(head, PICTURE_MAGIC, 4) == 0)
+        {
+            Frame frame((uint16_t)((uint8_t)head[4] | ((uint8_t)head[5] << 8)), (uint16_t)((uint8_t)head[6] | ((uint8_t)head[7] << 8)));
+            if(file.read((char*)frame.rgba.data(), (std::streamsize)frame.rgba.size()) && frame.Valid())
+            {
+                cooler.picture     = std::move(frame);
+                cooler.picture_new = true;
+            }
+        }
+    }
+}
+
+void CoolerHub::Open(Cooler& cooler)
+{
+    Clock::time_point    now   = platform.Now();
+    std::optional<Ports> ports = platform.Open(cooler.candidate);
+
+    cooler.next_open = now + IDENTIFY_EVERY;
+
+    /* Already connected, and the screen that was missing still is: nothing to change */
+    if(!ports || !ports->hid || (cooler.Connected() && !ports->bulk))
+    {
+        return;
+    }
+
+    cooler.device.Attach(ports->hid.get(), ports->bulk.get());
+    cooler.ports           = std::move(*ports);
+    cooler.next_identify   = now;
+    cooler.screen_retry_at = now;
+    cooler.screen_failures = 0;
+    cooler.picture_new     = cooler.picture.has_value();
+    cooler.cooling.Forget();
+    cooler.policy.SetFirmware(std::nullopt);
+}
+
+/*---------------------------------------------------------*\
+| It stopped answering: unplugged, asleep, or another app   |
+| took it. No writes until it is opened and answers again.  |
+\*---------------------------------------------------------*/
+void CoolerHub::Lose(Cooler& cooler)
+{
+    cooler.device.Attach(nullptr, nullptr);
+    cooler.ports    = Ports();
+    cooler.lost     = cooler.lost || cooler.answered;
+    cooler.answered = false;
+    cooler.firmware.reset();
+    cooler.reading.reset();
+    cooler.policy.SetFirmware(std::nullopt);
 }
 
 /*---------------------------------------------------------*\
@@ -291,124 +386,170 @@ void CoolerHub::Identify(Cooler& cooler, Clock::time_point now)
         return;
     }
 
-    cooler.firmware      = cooler.device->ReadFirmware();
-    cooler.answered      = cooler.firmware.has_value();
-    cooler.policy.SetFirmware(cooler.firmware);
+    cooler.firmware      = cooler.device.ReadFirmware();
     cooler.next_identify = now + IDENTIFY_EVERY;
     cooler.next_read     = now;
     cooler.misses        = 0;
+
+    if(!cooler.firmware)
+    {
+        Lose(cooler);
+        return;
+    }
+
+    cooler.answered = true;
+    cooler.policy.SetFirmware(cooler.firmware);
 }
 
 void CoolerHub::Tick()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex);
-    Clock::time_point                     now = platform.Now();
+    std::unique_lock<std::mutex> lock(mutex);
 
     for(std::unique_ptr<Cooler>& entry : coolers)
     {
-        Cooler& cooler = *entry;
+        Cooler&           cooler = *entry;
+        Clock::time_point now    = platform.Now();
 
-        if(cooler.device == nullptr)
+        if(!cooler.Connected() && now >= cooler.next_open)
         {
-            continue;
+            Open(cooler);
         }
 
-        if(!cooler.policy.FirmwareTrusted())
+        if(cooler.Connected() && !cooler.policy.FirmwareTrusted())
         {
             Identify(cooler, now);
         }
 
         if(cooler.Ready() && now >= cooler.next_read)
         {
-            cooler.next_read = now + READ_EVERY;
-
-            std::optional<CoolingReading> reading = cooler.cooling->Read();
-            if(reading)
-            {
-                cooler.reading = reading;
-                cooler.misses  = 0;
-            }
-            else if(++cooler.misses >= MISSES_BEFORE_DISTRUST)
-            {
-                /* Stopped answering (unplugged, or another app took it): no writes until it answers again */
-                cooler.reading.reset();
-                cooler.firmware.reset();
-                cooler.answered = false;
-                cooler.policy.SetFirmware(std::nullopt);
-                cooler.next_identify = now;
-                continue;
-            }
-
-            HandBack(cooler, cooler.Coolant());
+            ReadCooler(cooler, now);
         }
 
-        Feed(cooler, now);
+        Feed(cooler, lock);
     }
 }
 
-void CoolerHub::HandBack(Cooler& cooler, std::optional<float> coolant)
+void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
 {
+    cooler.next_read = now + READ_EVERY;
+
+    std::optional<CoolingReading> reading = cooler.cooling.Read();
+
+    if(reading)
+    {
+        cooler.reading = reading;
+        cooler.misses  = 0;
+        cooler.lost    = false;
+    }
+    else if(++cooler.misses >= MISSES_BEFORE_DISTRUST)
+    {
+        Lose(cooler);
+        return;
+    }
+
+    HandBack(cooler, cooler.Coolant());
+}
+
+bool CoolerHub::HandBack(Cooler& cooler, std::optional<float> coolant)
+{
+    bool done = true;
+
     if(cooler.pump == Channel::HandedBack)
     {
-        cooler.cooling->HandBackPump(coolant);
+        done = (cooler.cooling.HandBackPump(coolant) == Status::Ok);
     }
 
     for(size_t channel = 0; channel < cooler.fans.size(); channel++)
     {
         if(cooler.fans[channel] == Channel::HandedBack)
         {
-            cooler.cooling->HandBackFan((unsigned int)channel, coolant);
+            done = (cooler.cooling.HandBackFan((unsigned int)channel, coolant) == Status::Ok) && done;
         }
     }
+
+    return(done);
 }
 
-void CoolerHub::Feed(Cooler& cooler, Clock::time_point now)
+/*---------------------------------------------------------*\
+| The screen. Sending a frame can take seconds when a panel |
+| is stuck, so the lock is let go of meanwhile: fans, pumps |
+| and the app never wait for a screen.                      |
+\*---------------------------------------------------------*/
+void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
 {
-    if(cooler.screen == nullptr || !cooler.control || !cooler.policy.MayControl() || now < cooler.screen_retry_at)
+    Clock::time_point now     = platform.Now();
+    const bool        builtin = !cooler.control || (cooler.mode == "builtin");
+
+    if(cooler.control)
     {
-        return;
+        cooler.policy.SetExperimentalOptIn(true);
     }
 
-    Status status = Status::Refused;
-
-    if(cooler.mode == "builtin")
+    if(builtin)
     {
-        if(cooler.screen_ours && cooler.screen->ShowBuiltIn() == Status::Ok)
+        if(cooler.screen_ours)
         {
-            cooler.screen_ours = false;
+            cooler.screen_ours = (cooler.screen.ShowBuiltIn() != Status::Ok) && cooler.control;
+        }
+        if(!cooler.control)
+        {
+            cooler.policy.SetExperimentalOptIn(false);
         }
         return;
     }
 
-    if(cooler.mode == "picture" && cooler.picture && cooler.picture_new)
+    if(!cooler.policy.MayControl() || cooler.ports.bulk == nullptr || now < cooler.screen_retry_at)
     {
-        status = cooler.screen->Show(*cooler.picture, Fit::Cover, now);
-        cooler.picture_new = (status == Status::Refused);
+        return;
     }
-    else if((cooler.mode == "face" || cooler.mode == "gif") && cooler.pending)
+
+    std::optional<Frame> next;
+    const bool           picture = (cooler.mode == "picture");
+
+    if(picture && cooler.picture && cooler.picture_new)
     {
-        status = cooler.screen->Show(*cooler.pending, Fit::Cover, now);
-        if(status != Status::Refused)
-        {
-            cooler.pending.reset();
-        }
+        next               = cooler.picture;
+        cooler.picture_new = false;
     }
-    else if(cooler.screen->Showing() && now - cooler.last_feed >= KEEP_ALIVE)
+    else if(!picture && cooler.pending)
     {
-        status = cooler.screen->Repeat(now);
+        next = std::move(cooler.pending);
+        cooler.pending.reset();
     }
+    else if(!cooler.screen.Showing() || now - cooler.last_feed < KEEP_ALIVE)
+    {
+        return;
+    }
+
+    lock.unlock();
+    Status status = next ? cooler.screen.Show(*next, Fit::Cover, now) : cooler.screen.Repeat(now);
+    lock.lock();
 
     if(status == Status::Refused)
     {
+        /* Too soon after the last one: next time, unless something newer came meanwhile */
+        if(next && picture)
+        {
+            cooler.picture_new = true;
+        }
+        else if(next && !cooler.pending)
+        {
+            cooler.pending = std::move(next);
+        }
         return;
     }
 
     cooler.last_feed   = now;
     cooler.screen_ours = true;
 
-    if(status == Status::Failed)
+    if(status == Status::Ok)
     {
-        cooler.screen_retry_at = now + SCREEN_RETRY;
+        cooler.screen_failures = 0;
+    }
+    else
+    {
+        cooler.screen_failures++;
+        cooler.screen_retry_at = platform.Now() + std::min(SCREEN_RETRY * cooler.screen_failures, SCREEN_RETRY_LONGEST);
     }
 }
 
@@ -421,7 +562,7 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
 
     if(!on)
     {
-        /* Hand back while still allowed to: pump and fans to their safe level, the screen to its own display */
+        /* Pump and fans to their safe level; the next Tick gives the screen back */
         if(cooler.pump == Channel::Driven)
         {
             cooler.pump = Channel::HandedBack;
@@ -431,31 +572,23 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
             fan = (fan == Channel::Driven) ? Channel::HandedBack : fan;
         }
 
-        if(cooler.cooling)
-        {
-            HandBack(cooler, cooler.Coolant());
-        }
-        if(cooler.screen && cooler.screen_ours && cooler.screen->ShowBuiltIn() == Status::Ok)
-        {
-            cooler.screen_ours = false;
-        }
+        HandBack(cooler, cooler.Coolant());
     }
 
-    cooler.control = on;
-    cooler.policy.SetExperimentalOptIn(on);
+    cooler.control     = on;
     cooler.picture_new = cooler.picture.has_value();
     Save();
 }
 
 void CoolerHub::Close()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
 
     for(std::unique_ptr<Cooler>& entry : coolers)
     {
         Cooler& cooler = *entry;
 
-        if(cooler.device == nullptr)
+        if(!cooler.Connected())
         {
             continue;
         }
@@ -471,11 +604,16 @@ void CoolerHub::Close()
         {
             fan = (fan == Channel::Untouched) ? Channel::Untouched : Channel::HandedBack;
         }
-        HandBack(cooler, coolant);
 
-        if(cooler.screen && cooler.screen_ours)
+        /* Nothing looks after it from here on, so be sure */
+        for(int attempt = 1; !HandBack(cooler, coolant) && attempt < CLOSING_TRIES; attempt++)
         {
-            cooler.screen->ShowBuiltIn();
+            platform.Pause(CLOSING_PAUSE);
+        }
+
+        if(cooler.screen_ours)
+        {
+            cooler.screen.ShowBuiltIn();
         }
     }
 
@@ -497,7 +635,7 @@ void CoolerHub::Load()
 
     for(json::iterator entry = all.begin(); entry != all.end(); ++entry)
     {
-        if(entry.value().is_object() && IsName(entry.key(), 96))
+        if(entry.value().is_object() && IsName(entry.key(), LONGEST_KEY))
         {
             saved[entry.key()] = entry.value().dump();
         }
@@ -532,6 +670,19 @@ void CoolerHub::Save()
 \*---------------------------------------------------------*/
 std::string CoolerHub::Handle(const std::string& request)
 {
+    /* Any signed-in program can send anything: a value of the wrong type throws */
+    try
+    {
+        return(Answer(request));
+    }
+    catch(const json::exception&)
+    {
+        return(Error("bad request"));
+    }
+}
+
+std::string CoolerHub::Answer(const std::string& request)
+{
     json command = json::parse(request, nullptr, false);
 
     if(!command.is_object())
@@ -539,7 +690,7 @@ std::string CoolerHub::Handle(const std::string& request)
         return(Error("bad request"));
     }
 
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
     std::string                           cmd = command.value("cmd", std::string());
 
     if(cmd == "list")
@@ -549,7 +700,7 @@ std::string CoolerHub::Handle(const std::string& request)
         for(const std::unique_ptr<Cooler>& entry : coolers)
         {
             const Cooler& cooler = *entry;
-            const char*   state  = (cooler.device == nullptr) ? "no_access"
+            const char*   state  = !cooler.Connected() ? (cooler.lost ? "no_answer" : "no_access")
                                  : cooler.policy.FirmwareTrusted() ? "ready"
                                  : cooler.answered ? "unknown_firmware" : "no_answer";
 
@@ -572,7 +723,7 @@ std::string CoolerHub::Handle(const std::string& request)
                     { "width",     cooler.model.screen->width },
                     { "height",    cooler.model.screen->height },
                     { "round",     cooler.model.screen->shape == ScreenShape::Circle },
-                    { "available", cooler.screen != nullptr },
+                    { "available", cooler.ports.bulk != nullptr },
                 };
             }
 
@@ -618,7 +769,6 @@ std::string CoolerHub::Handle(const std::string& request)
         cooler->mode = "builtin";
         cooler->pending.reset();
         Save();
-        Feed(*cooler, platform.Now());
         return("{\"ok\":true}");
     }
 
@@ -656,7 +806,6 @@ std::string CoolerHub::Handle(const std::string& request)
         cooler->picture_new = true;
         cooler->mode        = "picture";
         Save();
-        Feed(*cooler, platform.Now());
         return("{\"ok\":true}");
     }
 
@@ -665,7 +814,7 @@ std::string CoolerHub::Handle(const std::string& request)
         std::string face   = command.value("face", std::string());
         std::string accent = command.value("accent", cooler->accent);
 
-        if(!IsName(face, 32) || !IsColour(accent))
+        if(!IsName(face, LONGEST_FACE) || !IsColour(accent))
         {
             return(Error("unknown face"));
         }
@@ -687,7 +836,7 @@ std::string CoolerHub::Handle(const std::string& request)
         {
             return(Error("not a GIF, or larger than 8 MB"));
         }
-        if(fit != "cover" && fit != "contain")
+        if(!IsFit(fit))
         {
             return(Error("unknown fit"));
         }
@@ -698,6 +847,7 @@ std::string CoolerHub::Handle(const std::string& request)
 
         cooler->mode = "gif";
         cooler->fit  = fit;
+        cooler->gif_version++;
         cooler->pending.reset();
         Save();
         return("{\"ok\":true}");
@@ -709,16 +859,23 @@ std::string CoolerHub::Handle(const std::string& request)
 /*---------------------------------------------------------*\
 | The screen player                                         |
 \*---------------------------------------------------------*/
-std::string CoolerHub::PlayerScript()
+bool CoolerHub::PlayerWanted()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex);
-    json                                  screens = json::array();
+    std::lock_guard<std::mutex> lock(mutex);
+
+    return(std::any_of(coolers.begin(), coolers.end(), [](const std::unique_ptr<Cooler>& cooler) { return(cooler->NeedsPlayer()); }));
+}
+
+std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    json                        screens = json::array();
 
     for(const std::unique_ptr<Cooler>& entry : coolers)
     {
         const Cooler& cooler = *entry;
 
-        if(cooler.screen == nullptr || !cooler.control || !cooler.policy.MayControl() || (cooler.mode != "face" && cooler.mode != "gif"))
+        if(!cooler.NeedsPlayer())
         {
             continue;
         }
@@ -733,6 +890,7 @@ std::string CoolerHub::PlayerScript()
             { "accent", cooler.accent },
             { "fit",    cooler.fit },
             { "gif",    cooler.GifPath(folder).u8string() },
+            { "gif_version", cooler.gif_version },
         };
 
         if(cooler.reading)
@@ -746,21 +904,24 @@ std::string CoolerHub::PlayerScript()
         screens.push_back(screen);
     }
 
-    return(json{ { "screens", screens } }.dump());
+    return(json{
+        { "cpu",     temperatures.cpu ? json(*temperatures.cpu) : json() },
+        { "gpu",     temperatures.gpu ? json(*temperatures.gpu) : json() },
+        { "screens", screens },
+    }.dump());
 }
 
 void CoolerHub::PlayerFrame(const std::string& key, Frame frame)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
     Cooler*                               cooler = Find(key);
 
-    if(cooler == nullptr || !frame.Valid() || (cooler->mode != "face" && cooler->mode != "gif"))
+    if(cooler == nullptr || !frame.Valid() || !cooler->PlaysLive())
     {
         return;
     }
 
     cooler->pending = std::move(frame);
-    Feed(*cooler, platform.Now());
 }
 
 /*---------------------------------------------------------*\
@@ -768,7 +929,7 @@ void CoolerHub::PlayerFrame(const std::string& key, Frame frame)
 \*---------------------------------------------------------*/
 std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
     std::vector<TrapShackFanChannel>      channels;
 
     for(const std::unique_ptr<Cooler>& entry : coolers)
@@ -851,25 +1012,35 @@ void CoolerHub::SetFanPercent(const std::string& id, unsigned int percent)
         return;
     }
 
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
     Cooler*                               cooler = Find(key);
 
-    if(cooler == nullptr || cooler->cooling == nullptr || !cooler->control)
+    if(cooler == nullptr || !cooler->control)
     {
         return;
     }
 
-    if(pump)
+    if(!pump && channel >= cooler->fans.size())
     {
-        if(cooler->cooling->SetPump(percent) != Status::Refused)
-        {
-            cooler->pump = Channel::Driven;
-        }
+        return;
     }
-    else if(channel < cooler->fans.size() && cooler->cooling->SetFan(channel, percent) != Status::Refused)
+
+    if((pump ? cooler->cooling.SetPump(percent) : cooler->cooling.SetFan(channel, percent)) == Status::Refused)
     {
-        cooler->fans[channel] = Channel::Driven;
+        return;
     }
+
+    /*-----------------------------------------------------*\
+    | Setting one takes the whole cooler over, so the ones  |
+    | nobody drives follow the coolant from here on         |
+    \*-----------------------------------------------------*/
+    cooler->pump = (cooler->pump == Channel::Untouched) ? Channel::HandedBack : cooler->pump;
+    for(Channel& fan : cooler->fans)
+    {
+        fan = (fan == Channel::Untouched) ? Channel::HandedBack : fan;
+    }
+
+    (pump ? cooler->pump : cooler->fans[channel]) = Channel::Driven;
 }
 
 void CoolerHub::ReleaseFan(const std::string& id)
@@ -883,10 +1054,10 @@ void CoolerHub::ReleaseFan(const std::string& id)
         return;
     }
 
-    std::lock_guard<std::recursive_mutex> lock(mutex);
+    std::lock_guard<std::mutex> lock(mutex);
     Cooler*                               cooler = Find(key);
 
-    if(cooler == nullptr || cooler->cooling == nullptr)
+    if(cooler == nullptr)
     {
         return;
     }
@@ -894,12 +1065,12 @@ void CoolerHub::ReleaseFan(const std::string& id)
     if(pump && cooler->pump == Channel::Driven)
     {
         cooler->pump = Channel::HandedBack;
-        cooler->cooling->HandBackPump(cooler->Coolant());
+        cooler->cooling.HandBackPump(cooler->Coolant());
     }
     else if(!pump && channel < cooler->fans.size() && cooler->fans[channel] == Channel::Driven)
     {
         cooler->fans[channel] = Channel::HandedBack;
-        cooler->cooling->HandBackFan(channel, cooler->Coolant());
+        cooler->cooling.HandBackFan(channel, cooler->Coolant());
     }
 }
 

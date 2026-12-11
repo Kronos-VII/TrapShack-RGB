@@ -11,7 +11,6 @@
 #include "LogManager.h"
 #include "nlohmann/json.hpp"
 
-#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <map>
@@ -19,11 +18,7 @@
 #include <thread>
 
 #ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <sddl.h>
+#include "TrapShackPipe.h"
 #include "TrapShackUniHubFans.h"
 #include "TrapShackLianLiCommandFans.h"
 #endif
@@ -387,7 +382,8 @@ void Housekeeping()
 namespace
 {
     const wchar_t* const    PIPE_NAME   = L"\\\\.\\pipe\\TrapShackFanBridge";
-    std::atomic<bool>       stopping(false);
+    const size_t            LONGEST_REQUEST = 64 * 1024;
+    HANDLE                  stop_event  = NULL;
     std::thread*            server      = nullptr;
     std::thread*            keeper      = nullptr;
 
@@ -402,18 +398,8 @@ namespace
         TrapShackUniHub::Rescan();
         TrapShackLianLiCommand::Rescan();
 
-        while(!stopping)
+        while(WaitForSingleObject(stop_event, 2000) == WAIT_TIMEOUT)
         {
-            for(int i = 0; i < 20 && !stopping; i++)
-            {
-                Sleep(100);
-            }
-
-            if(stopping)
-            {
-                break;
-            }
-
             Housekeeping();
 
             if(++ticks % 15 == 0)
@@ -426,66 +412,8 @@ namespace
 
     void Serve()
     {
-        /*-------------------------------------------------*\
-        | SYSTEM and administrators only                    |
-        \*-------------------------------------------------*/
-        SECURITY_ATTRIBUTES  attributes;
-        PSECURITY_DESCRIPTOR security = NULL;
-
-        ZeroMemory(&attributes, sizeof(attributes));
-        attributes.nLength = sizeof(attributes);
-
-        if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;SY)(A;;GA;;;BA)", SDDL_REVISION_1, &security, NULL))
-        {
-            LOG_WARNING("[TrapShack Fans] Fan bridge could not set up its security, not starting");
-            return;
-        }
-
-        attributes.lpSecurityDescriptor = security;
-
-        while(!stopping)
-        {
-            HANDLE pipe = CreateNamedPipeW(PIPE_NAME, PIPE_ACCESS_DUPLEX,
-                                           PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                           PIPE_UNLIMITED_INSTANCES, 64 * 1024, 64 * 1024, 0, &attributes);
-
-            if(pipe == INVALID_HANDLE_VALUE)
-            {
-                Sleep(500);
-                continue;
-            }
-
-            BOOL connected = ConnectNamedPipe(pipe, NULL) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED);
-
-            if(connected && !stopping)
-            {
-                std::string request;
-                char        buffer[4096];
-                DWORD       read = 0;
-                BOOL        ok;
-
-                do
-                {
-                    ok = ReadFile(pipe, buffer, sizeof(buffer), &read, NULL);
-                    if(read > 0)
-                    {
-                        request.append(buffer, read);
-                    }
-                }
-                while(!ok && GetLastError() == ERROR_MORE_DATA && request.size() < 64 * 1024);
-
-                std::string reply   = Handle(request);
-                DWORD       written = 0;
-
-                WriteFile(pipe, reply.data(), (DWORD)reply.size(), &written, NULL);
-                FlushFileBuffers(pipe);
-            }
-
-            DisconnectNamedPipe(pipe);
-            CloseHandle(pipe);
-        }
-
-        LocalFree(security);
+        /* SYSTEM and administrators only */
+        TrapShackPipe::Serve({ PIPE_NAME, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)", LONGEST_REQUEST, Handle }, stop_event);
     }
 }
 
@@ -496,9 +424,9 @@ void Start()
         return;
     }
 
-    stopping = false;
-    server   = new std::thread(Serve);
-    keeper   = new std::thread(Keep);
+    stop_event = CreateEventW(NULL, TRUE, FALSE, NULL);
+    server     = new std::thread(Serve);
+    keeper     = new std::thread(Keep);
 }
 
 void Stop()
@@ -508,29 +436,15 @@ void Stop()
         return;
     }
 
-    stopping = true;
-
-    /*-----------------------------------------------------*\
-    | Wake the server out of ConnectNamedPipe               |
-    \*-----------------------------------------------------*/
-    char  reply[64];
-    DWORD read = 0;
-    CallNamedPipeW(PIPE_NAME, (LPVOID)"{}", 2, reply, sizeof(reply), &read, 500);
-
-    if(server->joinable())
-    {
-        server->join();
-    }
-
+    SetEvent(stop_event);
+    server->join();
+    keeper->join();
     delete server;
+    delete keeper;
     server = nullptr;
-
-    if(keeper != nullptr)
-    {
-        keeper->join();
-        delete keeper;
-        keeper = nullptr;
-    }
+    keeper = nullptr;
+    CloseHandle(stop_event);
+    stop_event = NULL;
 
     /*-----------------------------------------------------*\
     | Wired hubs back to motherboard PWM                    |

@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackFanHost.h"
+#include "TrapShackPipe.h"
 #include "LogManager.h"
 
 #ifndef NOMINMAX
@@ -159,42 +160,7 @@ void Stop()
 
 std::string Transact(const std::string& request, unsigned int timeout_ms)
 {
-    /*-----------------------------------------------------*\
-    | Ask only for what a request needs (no READ_CONTROL),  |
-    | so a normal signed-in user can always connect         |
-    \*-----------------------------------------------------*/
-    const DWORD access = FILE_READ_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE;
-
-    HANDLE pipe = CreateFileW(PIPE_NAME, access, 0, NULL, OPEN_EXISTING, 0, NULL);
-
-    if((pipe == INVALID_HANDLE_VALUE) && (GetLastError() == ERROR_PIPE_BUSY))
-    {
-        if(WaitNamedPipeW(PIPE_NAME, timeout_ms))
-        {
-            pipe = CreateFileW(PIPE_NAME, access, 0, NULL, OPEN_EXISTING, 0, NULL);
-        }
-    }
-
-    if(pipe == INVALID_HANDLE_VALUE)
-    {
-        return(std::string());
-    }
-
-    DWORD mode = PIPE_READMODE_MESSAGE;
-    SetNamedPipeHandleState(pipe, &mode, NULL, NULL);
-
-    std::vector<char> reply(256 * 1024);
-    DWORD             read = 0;
-    std::string       answer;
-
-    if(TransactNamedPipe(pipe, (LPVOID)request.data(), (DWORD)request.size(), reply.data(), (DWORD)reply.size(), &read, NULL))
-    {
-        answer.assign(reply.data(), read);
-    }
-
-    CloseHandle(pipe);
-
-    return(answer);
+    return(TrapShackPipe::Transact(PIPE_NAME, request, timeout_ms));
 }
 
 }

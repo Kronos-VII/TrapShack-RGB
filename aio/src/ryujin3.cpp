@@ -20,9 +20,17 @@ constexpr unsigned kFramesBetweenModeAsserts = 12;
 
 } // namespace
 
-Device::Device(HidChannel& hid, BulkChannel* bulk, Pause pause)
+Device::Device(HidChannel* hid, BulkChannel* bulk, Pause pause)
     : hid_(hid), bulk_(bulk), pause_(std::move(pause))
 {
+}
+
+void Device::Attach(HidChannel* hid, BulkChannel* bulk)
+{
+    const std::lock_guard<std::mutex> lock(hid_mutex_);
+    hid_            = hid;
+    bulk_           = bulk;
+    in_framebuffer_ = false;
 }
 
 std::optional<std::string> Device::ReadFirmware()
@@ -33,8 +41,14 @@ std::optional<std::string> Device::ReadFirmware()
 
 std::optional<std::vector<uint8_t>> Device::Ask(uint8_t request, uint8_t reply)
 {
-    hid_.Drain();
-    if(!hid_.Write(Request(request)))
+    const std::lock_guard<std::mutex> lock(hid_mutex_);
+    if(hid_ == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    hid_->Drain();
+    if(!hid_->Write(Request(request)))
     {
         return std::nullopt;
     }
@@ -42,7 +56,7 @@ std::optional<std::vector<uint8_t>> Device::Ask(uint8_t request, uint8_t reply)
     // Other reports can arrive between the request and its reply
     for(int attempt = 0; attempt < kAskAttempts; attempt++)
     {
-        std::optional<std::vector<uint8_t>> report = hid_.Read(kAskTimeout);
+        std::optional<std::vector<uint8_t>> report = hid_->Read(kAskTimeout);
         if(report && report->size() > 1 && (*report)[1] == reply)
         {
             return report;
@@ -54,7 +68,8 @@ std::optional<std::vector<uint8_t>> Device::Ask(uint8_t request, uint8_t reply)
 
 Status Device::Send(const std::vector<uint8_t>& report)
 {
-    return hid_.Write(report) ? Status::Ok : Status::Failed;
+    const std::lock_guard<std::mutex> lock(hid_mutex_);
+    return hid_ != nullptr && hid_->Write(report) ? Status::Ok : Status::Failed;
 }
 
 std::optional<Duties> Device::ReadDuties()
@@ -123,32 +138,14 @@ Status Device::ShowBuiltIn()
     return Send(SwitchMode(kModeBuiltIn));
 }
 
-Status Device::SetPump(unsigned percent)
+Status Device::SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents)
 {
-    // The pump and the fan share one command, so keep the fan where it is
-    const std::optional<Duties> duties = ReadDuties();
-    if(!duties)
-    {
-        return Status::Failed;
-    }
-
-    return Send(SetDuties(static_cast<uint8_t>(percent), duties->fan_percent));
-}
-
-Status Device::SetFan(unsigned channel, unsigned percent)
-{
-    if(channel != 0)
+    if(fan_percents.size() != 1)
     {
         return Status::Refused;
     }
 
-    const std::optional<Duties> duties = ReadDuties();
-    if(!duties)
-    {
-        return Status::Failed;
-    }
-
-    return Send(SetDuties(duties->pump_percent, static_cast<uint8_t>(percent)));
+    return Send(SetDuties(static_cast<uint8_t>(pump_percent), static_cast<uint8_t>(fan_percents[0])));
 }
 
 std::optional<CoolingReading> Device::Read()

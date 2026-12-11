@@ -58,8 +58,9 @@ class CoolingDriver
 public:
     virtual ~CoolingDriver() = default;
 
-    virtual Status                        SetPump(unsigned percent) = 0;
-    virtual Status                        SetFan(unsigned channel, unsigned percent) = 0;
+    // Always every channel at once: coolers take them in one command, so a
+    // driver that only knew about one would have to guess at the others
+    virtual Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) = 0;
     virtual std::optional<CoolingReading> Read() = 0;
 };
 

@@ -49,8 +49,10 @@ class GuardedCooling
 public:
     GuardedCooling(const DeviceModel& model, CoolingDriver& driver, const WritePolicy& policy);
 
-    Status SetPump(unsigned percent);                   // lifted to the pump's floor
-    Status SetFan(unsigned channel, unsigned percent);  // lifted to the fan's floor
+    // Lifted to the channel's floor. A cooler's channels are written together:
+    // one nobody set yet runs at its hand-back level from then on.
+    Status SetPump(unsigned percent);
+    Status SetFan(unsigned channel, unsigned percent);
 
     // Stop driving a channel and leave it at HandBackLevels(). Only after the
     // program has written to this cooler: one it never touched stays as the
@@ -59,17 +61,25 @@ public:
     // level; an unchanged level sends nothing.
     Status HandBackPump(std::optional<float> coolant_celsius);
     Status HandBackFan(unsigned channel, std::optional<float> coolant_celsius);
-    bool   Wrote() const { return wrote_; }
 
-    std::optional<CoolingReading> Read();   // only from a device with trusted firmware
+    // The cooler was connected again: it may have forgotten its speeds
+    void   Forget() { sent_ = false; }
+
+    // Only from a device with trusted firmware; an impossible coolant
+    // temperature counts as no reading
+    std::optional<CoolingReading> Read();
 
 private:
-    std::optional<CoolingSpec>           spec_;
-    CoolingDriver&                       driver_;
-    const WritePolicy&                   policy_;
-    bool                                 wrote_ = false;
-    std::optional<unsigned>              pump_handed_back_;
-    std::vector<std::optional<unsigned>> fans_handed_back_;
+    void   StartAt(std::optional<float> coolant_celsius);
+    Status Send();
+
+    std::optional<CoolingSpec> spec_;
+    CoolingDriver&             driver_;
+    const WritePolicy&         policy_;
+    bool                       wrote_ = false;  // the program took this cooler over
+    bool                       sent_  = false;  // the cooler has the speeds below
+    unsigned                   pump_  = 0;
+    std::vector<unsigned>      fans_;
 };
 
 } // namespace aio

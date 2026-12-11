@@ -7,22 +7,20 @@
 
 #include "TrapShackCoolers.h"
 #include "TrapShackCoolerHub.h"
+#include "TrapShackFanHost.h"
+#include "TrapShackPipe.h"
+#include "TrapShackPlayerProcess.h"
 #include "HidapiChannel.h"
 #include "WinUsbBulk.h"
 #include "LogManager.h"
+#include "nlohmann/json.hpp"
 
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <sddl.h>
 #include <hidapi.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cstdio>
 #include <cctype>
-#include <cstring>
+#include <map>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -33,11 +31,12 @@ namespace TrapShackCoolers
 namespace
 {
     const DWORD                 TICK_MS             = 100;
-    const unsigned int          RESCAN_TICKS        = 300;      /* 30 s */
-    const unsigned int          PLAYER_TICKS        = 10;       /* 1 s */
+    const ULONGLONG             RESCAN_MS           = 30000;
+    const ULONGLONG             PLAYER_MS           = 1000;
+    const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
+    const unsigned int          PLAYER_RETRY_MAX_S  = 60;
+    const unsigned int          TEMPERATURES_MS     = 500;      /* how long Fan Control has to answer */
     const size_t                LONGEST_REQUEST     = 16u * 1024u * 1024u;
-    const uint16_t              LARGEST_SIDE        = 2048;
-    const DWORD                 PLAYER_EXIT_WAIT_MS = 3000;
 
     /*-----------------------------------------------------*\
     | The real hardware                                     |
@@ -90,7 +89,7 @@ namespace
 
             if(device == nullptr)
             {
-                LOG_WARNING("[TrapShack Coolers] %s: could not open its HID interface", candidate.key.c_str());
+                Report(candidate.key, "could not open its HID interface");
                 return(std::nullopt);
             }
 
@@ -100,12 +99,7 @@ namespace
             ports.hid  = std::make_unique<aio::HidapiChannel>((hid_device_*)device);
             ports.bulk = aio::WinUsbBulk::Open(candidate.id.vid, candidate.id.pid, reason);
 
-            if(!ports.bulk)
-            {
-                LOG_WARNING("[TrapShack Coolers] %s: screen not available, %s", candidate.key.c_str(), reason.c_str());
-            }
-
-            LOG_INFO("[TrapShack Coolers] %s: opened", candidate.key.c_str());
+            Report(candidate.key, ports.bulk ? "opened" : "opened, but its screen is not available: " + reason);
             return(ports);
         }
 
@@ -118,260 +112,148 @@ namespace
         {
             return(aio::Clock::now());
         }
+
+    private:
+        /*-------------------------------------------------*\
+        | Opening is tried again and again: say only what   |
+        | changed                                           |
+        \*-------------------------------------------------*/
+        void Report(const std::string& key, const std::string& text)
+        {
+            if(reported[key] != text)
+            {
+                reported[key] = text;
+                LOG_INFO("[TrapShack Coolers] %s: %s", key.c_str(), text.c_str());
+            }
+        }
+
+        std::map<std::string, std::string> reported;
     };
 
     WindowsPlatform*        platform    = nullptr;
     aio::CoolerHub*         hub         = nullptr;
     HANDLE                  stop_event  = NULL;
-    std::atomic<bool>       stopping(false);
+    HANDLE                  frame_event = NULL;     /* the player drew something */
     std::thread*            worker      = nullptr;
     std::thread*            server      = nullptr;
 
     /*-----------------------------------------------------*\
-    | The screen player: TrapShackRGB.exe --screen-player,  |
-    | a child in a job so it never outlives the service     |
+    | CPU and graphics card temperatures, for the faces     |
     \*-----------------------------------------------------*/
-    struct Player
+    aio::Temperatures ReadTemperatures()
     {
-        HANDLE          process     = NULL;
-        HANDLE          job         = NULL;
-        HANDLE          to_player   = NULL;
-        HANDLE          from_player = NULL;
-        std::thread     reader;
-        std::string     last_script;
-    };
+        nlohmann::json    status = nlohmann::json::parse(TrapShackFanHost::Transact("{\"cmd\":\"status\"}", TEMPERATURES_MS), nullptr, false);
+        aio::Temperatures temperatures;
 
-    Player              player;
-    unsigned int        player_failures = 0;
-    unsigned int        player_wait     = 0;
-
-    bool ReadAll(HANDLE pipe, void* data, DWORD size)
-    {
-        char* at = (char*)data;
-
-        while(size > 0)
+        if(status.is_object() && status.contains("cpu") && status["cpu"].is_number())
         {
-            DWORD got = 0;
-            if(!ReadFile(pipe, at, size, &got, NULL) || got == 0)
-            {
-                return(false);
-            }
-            at   += got;
-            size -= got;
+            temperatures.cpu = status["cpu"].get<double>();
         }
-        return(true);
-    }
-
-    void ReadFrames(HANDLE pipe)
-    {
-        for(;;)
+        if(status.is_object() && status.contains("gpu") && status["gpu"].is_number())
         {
-            char     magic[4];
-            uint16_t key_length = 0;
-
-            if(!ReadAll(pipe, magic, 4) || std::memcmp(magic, PLAYER_MAGIC, 4) != 0 || !ReadAll(pipe, &key_length, 2) || key_length == 0 || key_length > 96)
-            {
-                return;
-            }
-
-            std::string key(key_length, '\0');
-            uint16_t    size[2] = { 0, 0 };
-
-            if(!ReadAll(pipe, &key[0], key_length) || !ReadAll(pipe, size, 4) || size[0] == 0 || size[1] == 0 || size[0] > LARGEST_SIDE || size[1] > LARGEST_SIDE)
-            {
-                return;
-            }
-
-            aio::Frame frame(size[0], size[1]);
-            if(!ReadAll(pipe, frame.rgba.data(), (DWORD)frame.rgba.size()))
-            {
-                return;
-            }
-
-            hub->PlayerFrame(key, std::move(frame));
+            temperatures.gpu = status["gpu"].get<double>();
         }
-    }
-
-    void StopPlayer()
-    {
-        if(player.process == NULL)
-        {
-            return;
-        }
-
-        /* No more input: the player finishes on its own */
-        CloseHandle(player.to_player);
-        if(WaitForSingleObject(player.process, PLAYER_EXIT_WAIT_MS) != WAIT_OBJECT_0)
-        {
-            TerminateJobObject(player.job, 1);
-        }
-
-        if(player.reader.joinable())
-        {
-            player.reader.join();
-        }
-
-        CloseHandle(player.from_player);
-        CloseHandle(player.process);
-        CloseHandle(player.job);
-        player = Player();
-    }
-
-    bool StartPlayer()
-    {
-        SECURITY_ATTRIBUTES inherit = { sizeof(SECURITY_ATTRIBUTES), NULL, TRUE };
-        HANDLE              child_in = NULL, child_out = NULL;
-
-        if(!CreatePipe(&child_in, &player.to_player, &inherit, 0))
-        {
-            return(false);
-        }
-        if(!CreatePipe(&player.from_player, &child_out, &inherit, 1024 * 1024))
-        {
-            CloseHandle(child_in);
-            CloseHandle(player.to_player);
-            player.to_player = NULL;
-            return(false);
-        }
-        SetHandleInformation(player.to_player, HANDLE_FLAG_INHERIT, 0);
-        SetHandleInformation(player.from_player, HANDLE_FLAG_INHERIT, 0);
-
-        /*-------------------------------------------------*\
-        | The child gets exactly its two pipe ends, nothing |
-        | else the service holds                            |
-        \*-------------------------------------------------*/
-        HANDLE  handles[2] = { child_in, child_out };
-        SIZE_T  size       = 0;
-        InitializeProcThreadAttributeList(NULL, 1, 0, &size);
-        std::vector<char> attributes(size);
-        LPPROC_THREAD_ATTRIBUTE_LIST list = (LPPROC_THREAD_ATTRIBUTE_LIST)attributes.data();
-
-        bool ok = InitializeProcThreadAttributeList(list, 1, 0, &size)
-               && UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof(handles), NULL, NULL);
-
-        wchar_t exe[MAX_PATH];
-        GetModuleFileNameW(NULL, exe, MAX_PATH);
-        std::wstring command = L"\"" + std::wstring(exe) + L"\" --screen-player";
-
-        STARTUPINFOEXW      startup;
-        PROCESS_INFORMATION process;
-        ZeroMemory(&startup, sizeof(startup));
-        ZeroMemory(&process, sizeof(process));
-        startup.StartupInfo.cb          = sizeof(startup);
-        startup.StartupInfo.dwFlags     = STARTF_USESTDHANDLES;
-        startup.StartupInfo.hStdInput   = child_in;
-        startup.StartupInfo.hStdOutput  = child_out;
-        startup.StartupInfo.hStdError   = NULL;
-        startup.lpAttributeList         = list;
-
-        player.job = CreateJobObjectW(NULL, NULL);
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits;
-        ZeroMemory(&limits, sizeof(limits));
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        ok = ok && player.job != NULL && SetInformationJobObject(player.job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
-
-        ok = ok && CreateProcessW(exe, &command[0], NULL, NULL, TRUE,
-                                  CREATE_NO_WINDOW | CREATE_SUSPENDED | BELOW_NORMAL_PRIORITY_CLASS | EXTENDED_STARTUPINFO_PRESENT,
-                                  NULL, NULL, &startup.StartupInfo, &process);
-
-        DeleteProcThreadAttributeList(list);
-        CloseHandle(child_in);
-        CloseHandle(child_out);
-
-        if(!ok)
-        {
-            LOG_WARNING("[TrapShack Coolers] Could not start the screen player (error %lu)", GetLastError());
-            CloseHandle(player.to_player);
-            CloseHandle(player.from_player);
-            if(player.job != NULL)
-            {
-                CloseHandle(player.job);
-            }
-            player = Player();
-            return(false);
-        }
-
-        AssignProcessToJobObject(player.job, process.hProcess);
-        ResumeThread(process.hThread);
-        CloseHandle(process.hThread);
-
-        player.process = process.hProcess;
-        player.reader  = std::thread(ReadFrames, player.from_player);
-        LOG_INFO("[TrapShack Coolers] Screen player started");
-        return(true);
+        return(temperatures);
     }
 
     /*-----------------------------------------------------*\
     | Once a second: the player runs exactly while a live   |
     | face or GIF is chosen, and hears the latest readings  |
     \*-----------------------------------------------------*/
-    void TendPlayer()
+    class PlayerKeeper
     {
-        std::string script  = hub->PlayerScript();
-        bool        wanted  = script.find("\"screens\":[]") == std::string::npos;
-
-        if(player.process != NULL && WaitForSingleObject(player.process, 0) == WAIT_OBJECT_0)
+    public:
+        void Tend()
         {
-            LOG_WARNING("[TrapShack Coolers] Screen player stopped");
-            StopPlayer();
-            player_failures++;
-            player_wait = (std::min)(60u, 5u * player_failures);
-        }
-
-        if(!wanted)
-        {
-            StopPlayer();
-            player_failures = 0;
-            return;
-        }
-
-        if(player.process == NULL)
-        {
-            if(player_wait > 0)
+            if(player.Ended())
             {
-                player_wait--;
+                Failed("it stopped");
+            }
+
+            if(!hub->PlayerWanted())
+            {
+                player.Stop();
+                failures = 0;
+                wait     = 0;
                 return;
             }
-            if(!StartPlayer())
+
+            if(wait > 0)
             {
-                player_failures++;
-                player_wait = (std::min)(60u, 5u * player_failures);
+                wait--;
                 return;
+            }
+
+            if(!player.Started() && !Start())
+            {
+                return;
+            }
+
+            if(!player.Send(hub->PlayerScript(ReadTemperatures()) + "\n"))
+            {
+                Failed("it stopped listening");
             }
         }
 
-        std::string line  = script + "\n";
-        DWORD       wrote = 0;
-        if(!WriteFile(player.to_player, line.data(), (DWORD)line.size(), &wrote, NULL))
+    private:
+        bool Start()
         {
-            StopPlayer();
+            wchar_t exe[MAX_PATH];
+            GetModuleFileNameW(NULL, exe, MAX_PATH);
+
+            std::string reason;
+            if(!player.Start(exe, reason))
+            {
+                Failed(reason);
+                return(false);
+            }
+
+            LOG_INFO("[TrapShack Coolers] Screen player started");
+            return(true);
         }
-    }
+
+        void Failed(const std::string& why)
+        {
+            player.Stop();
+            failures++;
+            wait = (std::min)(PLAYER_RETRY_MAX_S, PLAYER_RETRY_S * failures);
+            LOG_WARNING("[TrapShack Coolers] Screen player: %s. Trying again in %u s", why.c_str(), wait);
+        }
+
+        TrapShackPlayerProcess  player{[](const std::string& key, aio::Frame frame)
+        {
+            hub->PlayerFrame(key, std::move(frame));
+            SetEvent(frame_event);
+        }};
+        unsigned int            failures = 0;
+        unsigned int            wait     = 0;       /* seconds until the next try */
+    };
 
     void Work()
     {
-        unsigned int ticks = 0;
+        PlayerKeeper player;
+        HANDLE       wakes[2]    = { stop_event, frame_event };
+        ULONGLONG    next_rescan = 0;
+        ULONGLONG    next_player = 0;
 
-        hub->Rescan();
-
-        while(WaitForSingleObject(stop_event, TICK_MS) == WAIT_TIMEOUT)
+        while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
         {
-            ticks++;
+            ULONGLONG now = GetTickCount64();
 
-            if(ticks % RESCAN_TICKS == 0)
+            if(now >= next_rescan)
             {
+                next_rescan = now + RESCAN_MS;
                 hub->Rescan();
             }
 
             hub->Tick();
 
-            if(ticks % PLAYER_TICKS == 0)
+            if(now >= next_player)
             {
-                TendPlayer();
+                next_player = now + PLAYER_MS;
+                player.Tend();
             }
         }
-
-        StopPlayer();
     }
 
     /*-----------------------------------------------------*\
@@ -380,63 +262,8 @@ namespace
     \*-----------------------------------------------------*/
     void Serve()
     {
-        SECURITY_ATTRIBUTES  attributes;
-        PSECURITY_DESCRIPTOR security = NULL;
-
-        ZeroMemory(&attributes, sizeof(attributes));
-        attributes.nLength = sizeof(attributes);
-
-        if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)", SDDL_REVISION_1, &security, NULL))
-        {
-            LOG_WARNING("[TrapShack Coolers] Could not set up the app's pipe security, not serving the app");
-            return;
-        }
-
-        attributes.lpSecurityDescriptor = security;
-
-        while(!stopping)
-        {
-            HANDLE pipe = CreateNamedPipeW(PIPE_NAME, PIPE_ACCESS_DUPLEX,
-                                           PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                                           PIPE_UNLIMITED_INSTANCES, 256 * 1024, 1024 * 1024, 0, &attributes);
-
-            if(pipe == INVALID_HANDLE_VALUE)
-            {
-                Sleep(500);
-                continue;
-            }
-
-            BOOL connected = ConnectNamedPipe(pipe, NULL) ? TRUE : (GetLastError() == ERROR_PIPE_CONNECTED);
-
-            if(connected && !stopping)
-            {
-                std::string request;
-                std::vector<char> buffer(64 * 1024);
-                DWORD       read = 0;
-                BOOL        ok;
-
-                do
-                {
-                    ok = ReadFile(pipe, buffer.data(), (DWORD)buffer.size(), &read, NULL);
-                    if(read > 0)
-                    {
-                        request.append(buffer.data(), read);
-                    }
-                }
-                while(!ok && GetLastError() == ERROR_MORE_DATA && request.size() < LONGEST_REQUEST);
-
-                std::string reply   = (ok && !request.empty()) ? hub->Handle(request) : std::string("{\"ok\":false,\"error\":\"too large\"}");
-                DWORD       written = 0;
-
-                WriteFile(pipe, reply.data(), (DWORD)reply.size(), &written, NULL);
-                FlushFileBuffers(pipe);
-            }
-
-            DisconnectNamedPipe(pipe);
-            CloseHandle(pipe);
-        }
-
-        LocalFree(security);
+        TrapShackPipe::Serve({ PIPE_NAME, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)", LONGEST_REQUEST,
+                               [](const std::string& request) { return(hub->Handle(request)); } }, stop_event);
     }
 }
 
@@ -447,12 +274,12 @@ void Start(const std::wstring& config_dir)
         return;
     }
 
-    stopping   = false;
-    stop_event = CreateEventW(NULL, TRUE, FALSE, NULL);
-    platform   = new WindowsPlatform();
-    hub        = new aio::CoolerHub(*platform, std::filesystem::path(config_dir) / L"coolers");
-    worker     = new std::thread(Work);
-    server     = new std::thread(Serve);
+    stop_event  = CreateEventW(NULL, TRUE, FALSE, NULL);
+    frame_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    platform    = new WindowsPlatform();
+    hub         = new aio::CoolerHub(*platform, std::filesystem::path(config_dir) / L"coolers");
+    worker      = new std::thread(Work);
+    server      = new std::thread(Serve);
 }
 
 void Stop()
@@ -462,72 +289,31 @@ void Stop()
         return;
     }
 
-    stopping = true;
     SetEvent(stop_event);
     worker->join();
 
-    /* Wake the server out of ConnectNamedPipe */
-    char  reply[64];
-    DWORD read = 0;
-    CallNamedPipeW(PIPE_NAME, (LPVOID)"{}", 2, reply, sizeof(reply), &read, 500);
-    server->join();
-
-    /* Pumps and fans to their safe level, screens to their own display */
+    /* Pumps and fans to their safe level, screens to their own display. First: nothing may hold this up */
     hub->Close();
+
+    server->join();
 
     delete worker;
     delete server;
     delete hub;
     delete platform;
     CloseHandle(stop_event);
-    worker     = nullptr;
-    server     = nullptr;
-    hub        = nullptr;
-    platform   = nullptr;
-    stop_event = NULL;
+    CloseHandle(frame_event);
+    worker      = nullptr;
+    server      = nullptr;
+    hub         = nullptr;
+    platform    = nullptr;
+    stop_event  = NULL;
+    frame_event = NULL;
 }
 
 std::string Transact(const std::string& request, unsigned int timeout_ms)
 {
-    const DWORD access = FILE_READ_DATA | FILE_READ_ATTRIBUTES | FILE_WRITE_DATA | FILE_WRITE_ATTRIBUTES | SYNCHRONIZE;
-
-    HANDLE pipe = CreateFileW(PIPE_NAME, access, 0, NULL, OPEN_EXISTING, 0, NULL);
-
-    if((pipe == INVALID_HANDLE_VALUE) && (GetLastError() == ERROR_PIPE_BUSY) && WaitNamedPipeW(PIPE_NAME, timeout_ms))
-    {
-        pipe = CreateFileW(PIPE_NAME, access, 0, NULL, OPEN_EXISTING, 0, NULL);
-    }
-
-    if(pipe == INVALID_HANDLE_VALUE)
-    {
-        return(std::string());
-    }
-
-    DWORD mode = PIPE_READMODE_MESSAGE;
-    SetNamedPipeHandleState(pipe, &mode, NULL, NULL);
-
-    std::string reply;
-    DWORD       written = 0;
-
-    if(WriteFile(pipe, request.data(), (DWORD)request.size(), &written, NULL))
-    {
-        std::vector<char> buffer(64 * 1024);
-        DWORD             read = 0;
-        BOOL              ok;
-
-        do
-        {
-            ok = ReadFile(pipe, buffer.data(), (DWORD)buffer.size(), &read, NULL);
-            if(read > 0)
-            {
-                reply.append(buffer.data(), read);
-            }
-        }
-        while(!ok && GetLastError() == ERROR_MORE_DATA);
-    }
-
-    CloseHandle(pipe);
-    return(reply);
+    return(TrapShackPipe::Transact(PIPE_NAME, request, timeout_ms));
 }
 
 }

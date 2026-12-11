@@ -28,7 +28,8 @@ HidapiChannel::~HidapiChannel()
 
 bool HidapiChannel::Write(const std::vector<uint8_t>& report)
 {
-    return(!report.empty() && hid_write((hid_device*)device, report.data(), report.size()) == (int)report.size());
+    /* Windows pads a report to the device's own length, and counts that */
+    return(!report.empty() && hid_write((hid_device*)device, report.data(), report.size()) >= (int)report.size());
 }
 
 std::optional<std::vector<uint8_t>> HidapiChannel::Read(std::chrono::milliseconds timeout)

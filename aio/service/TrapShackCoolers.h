@@ -18,13 +18,6 @@ namespace TrapShackCoolers
 {
     static const wchar_t* const PIPE_NAME = L"\\\\.\\pipe\\TrapShackCoolers";
 
-    /*-----------------------------------------------------*\
-    | Frames from the player: this, then the key's length   |
-    | (2 bytes), the key, width and height (2 bytes each,   |
-    | little endian) and width * height RGBA bytes          |
-    \*-----------------------------------------------------*/
-    static const char PLAYER_MAGIC[4] = { 'T', 'S', 'F', '1' };
-
     void            Start(const std::wstring& config_dir);
     void            Stop();
 

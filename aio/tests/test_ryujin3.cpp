@@ -25,7 +25,7 @@ struct Rig
 {
     FakeHid     hid;
     FakeBulk    bulk;
-    Device      device{hid, &bulk, [](std::chrono::milliseconds) {}};
+    Device      device{&hid, &bulk, [](std::chrono::milliseconds) {}};
 
     Rig() { AnswerEverything(hid); }
 };
@@ -77,35 +77,33 @@ TEST(ryujin_a_silent_device_reports_no_firmware)
 {
     FakeHid  hid;
     FakeBulk bulk;
-    Device   device(hid, &bulk, [](std::chrono::milliseconds) {});
+    Device   device(&hid, &bulk, [](std::chrono::milliseconds) {});
 
     CHECK(!device.ReadFirmware().has_value());
 }
 
-TEST(ryujin_pump_change_keeps_the_fan_where_it_was)
+TEST(ryujin_speeds_are_one_command)
 {
     Rig rig;
 
-    CHECK(rig.device.SetPump(90) == Status::Ok);
-    CHECK(rig.hid.writes.back() == SetDuties(90, 40));
+    CHECK(rig.device.SetSpeeds(90, {55}) == Status::Ok);
+    CHECK(rig.hid.writes.size() == 1 && rig.hid.writes[0] == SetDuties(90, 55));
+    CHECK(rig.device.SetSpeeds(90, {55, 55}) == Status::Refused);
 }
 
-TEST(ryujin_fan_change_keeps_the_pump_where_it_was)
+TEST(ryujin_a_cooler_that_is_not_connected_takes_nothing)
 {
     Rig rig;
+    rig.device.Attach(nullptr, nullptr);
 
-    CHECK(rig.device.SetFan(0, 55) == Status::Ok);
-    CHECK(rig.hid.writes.back() == SetDuties(30, 55));
-    CHECK(rig.device.SetFan(1, 55) == Status::Refused);
-}
+    CHECK(rig.device.SetSpeeds(90, {55}) == Status::Failed);
+    CHECK(rig.device.PushFrame(Panel()) == Status::Refused);
+    CHECK(!rig.device.ReadFirmware().has_value() && !rig.device.Read().has_value());
+    CHECK(rig.hid.writes.empty());
 
-TEST(ryujin_pump_change_fails_safely_when_the_duty_cannot_be_read)
-{
-    Rig rig;
-    rig.hid.replies.erase(kRequestDuty);
-
-    CHECK(rig.device.SetPump(90) == Status::Failed);
-    CHECK(rig.hid.Count(0x1A) == 0);
+    rig.device.Attach(&rig.hid, &rig.bulk);
+    CHECK(rig.device.SetSpeeds(90, {55}) == Status::Ok);
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
 }
 
 TEST(ryujin_read_reports_pump_fan_and_coolant)
@@ -161,7 +159,7 @@ TEST(ryujin_later_frames_skip_the_mode_switch_until_it_is_due_again)
 TEST(ryujin_without_the_bulk_interface_frames_are_refused)
 {
     FakeHid hid;
-    Device  device(hid, nullptr, [](std::chrono::milliseconds) {});
+    Device  device(&hid, nullptr, [](std::chrono::milliseconds) {});
 
     CHECK(device.PushFrame(Panel()) == Status::Refused);
     CHECK(hid.writes.empty());
@@ -233,9 +231,9 @@ TEST(ryujin_through_the_guard_firmware_floors_and_pacing_apply)
 
     policy.SetFirmware(rig.device.ReadFirmware());
     CHECK(cooling.SetPump(5) == Status::Ok);
-    CHECK(rig.hid.writes.back() == SetDuties(20, 40));  // lifted to the pump floor
+    CHECK(rig.hid.writes.back() == SetDuties(20, 60));  // lifted to the pump floor; the fan at its hand-back level
     CHECK(cooling.SetFan(0, 10) == Status::Ok);
-    CHECK(rig.hid.writes.back() == SetDuties(30, 30));  // the fan's floor; pump as the cooler reports it
+    CHECK(rig.hid.writes.back() == SetDuties(20, 30));  // the fan's floor; the pump as it was set
 
     CHECK(screen.Show(Panel(), Fit::Cover, kNow) == Status::Ok);
     CHECK(screen.Show(Panel(), Fit::Cover, kNow + std::chrono::milliseconds(5)) == Status::Refused);

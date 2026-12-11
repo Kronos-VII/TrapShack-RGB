@@ -108,6 +108,7 @@ win32:HEADERS +=                                                                
     aio/include/aio/transport.h                                                                 \
     aio/service/TrapShackCoolerHub.h                                                            \
     aio/service/TrapShackCoolers.h                                                              \
+    aio/service/TrapShackPlayerProcess.h                                                        \
     aio/windows/HidapiChannel.h                                                                 \
     aio/windows/WinUsbBulk.h                                                                    \
     aio/faces/TrapShackScreenPlayer.h                                                           \
@@ -120,6 +121,7 @@ win32:SOURCES +=                                                                
     aio/src/ryujin3_protocol.cpp                                                                \
     aio/service/TrapShackCoolerHub.cpp                                                          \
     aio/service/TrapShackCoolers.cpp                                                            \
+    aio/service/TrapShackPlayerProcess.cpp                                                      \
     aio/windows/HidapiChannel.cpp                                                               \
     aio/windows/WinUsbBulk.cpp                                                                  \
     aio/faces/TrapShackScreenPlayer.cpp                                                         \
@@ -398,6 +400,7 @@ win32:SOURCES +=                                                                
     service/TrapShackService.cpp                                                                \
     service/TrapShackHealth.cpp                                                                 \
     service/TrapShackFanHost.cpp                                                                \
+    service/TrapShackPipe.cpp                                                                   \
     service/TrapShackFanBridge.cpp                                                              \
     service/TrapShackUniHubFans.cpp                                                             \
     service/TrapShackLianLiCommandFans.cpp                                                      \
@@ -419,6 +422,7 @@ win32:HEADERS +=                                                                
     service/TrapShackService.h                                                                  \
     service/TrapShackHealth.h                                                                   \
     service/TrapShackFanHost.h                                                                  \
+    service/TrapShackPipe.h                                                                     \
     service/TrapShackFanBridge.h                                                                \
     service/TrapShackUniHubFans.h                                                               \
     service/TrapShackLianLiCommandFans.h                                                        \
