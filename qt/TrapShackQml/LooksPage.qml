@@ -7,6 +7,12 @@ ScrollPage {
     id: page
     property string saveError: ""
     property string confirmDelete: ""
+    property string renaming: ""         /* the look whose name is being edited */
+    property string renameError: ""
+    function rename(from, to) {
+        page.renameError = app.renameProfile(from, to)
+        if(page.renameError === "") page.renaming = ""
+    }
 
     PageHeader {
         title: "Looks"
@@ -108,20 +114,48 @@ ScrollPage {
                             border.color: modelData.active ? theme.tint(0.3) : theme.line
                             Icon { anchors.centerIn: parent; path: icons.looks; size: 17; color: modelData.active ? theme.accent : theme.text2 }
                         }
-                        Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                        Chip { visible: modelData.active; text: "On now"; accent: true }
-                        Chip { visible: modelData.startup; text: "At startup" }
+                        readonly property bool editing: page.renaming === modelData.name
+                        readonly property bool busy: editing || page.confirmDelete === modelData.name
+                        Text { visible: !parent.editing; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
+                        TextField {
+                            id: renameField
+                            visible: parent.editing
+                            Layout.fillWidth: true
+                            implicitHeight: 36
+                            text: modelData.name
+                            color: theme.text
+                            font.family: theme.body; font.pixelSize: 14
+                            leftPadding: 12
+                            selectByMouse: true
+                            Accessible.name: "New name for " + modelData.name
+                            background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.045); border.color: renameField.activeFocus ? theme.tint(0.55) : theme.line }
+                            onVisibleChanged: if(visible) { text = modelData.name; forceActiveFocus(); selectAll() }
+                            onAccepted: page.rename(modelData.name, text)
+                            Keys.onEscapePressed: page.renaming = ""
+                        }
+                        Text { visible: parent.editing && page.renameError !== ""; text: page.renameError; color: theme.bad; font.family: theme.body; font.pixelSize: 12; Layout.maximumWidth: 260; elide: Text.ElideRight }
+                        Btn { visible: parent.editing; text: "Cancel"; variant: "ghost"; implicitHeight: 34; onClicked: page.renaming = "" }
+                        Btn { visible: parent.editing; text: "Rename"; variant: "primary"; implicitHeight: 34; onClicked: page.rename(modelData.name, renameField.text) }
+                        Chip { visible: modelData.active && !parent.busy; text: "On now"; accent: true }
+                        Chip { visible: modelData.startup && !parent.busy; text: "At startup" }
                         Btn {
-                            visible: page.confirmDelete !== modelData.name
+                            visible: !parent.busy
                             text: modelData.active ? "Applied" : "Apply"
                             variant: modelData.active ? "ghost" : "secondary"
                             implicitHeight: 34
                             onClicked: app.applyProfile(modelData.name)
                         }
                         Btn {
-                            visible: page.confirmDelete !== modelData.name
+                            visible: !parent.busy
+                            icon: icons.edit; variant: "ghost"; implicitHeight: 34
+                            tip: "Rename"
+                            onClicked: { page.confirmDelete = ""; page.renameError = ""; page.renaming = modelData.name }
+                        }
+                        Btn {
+                            visible: !parent.busy
                             icon: icons.trash; variant: "ghost"; implicitHeight: 34
-                            onClicked: page.confirmDelete = modelData.name
+                            tip: "Delete"
+                            onClicked: { page.renaming = ""; page.confirmDelete = modelData.name }
                         }
                         Text { visible: page.confirmDelete === modelData.name; text: "Delete this look?"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                         Btn { visible: page.confirmDelete === modelData.name; text: "Cancel"; variant: "ghost"; implicitHeight: 34; onClicked: page.confirmDelete = "" }

@@ -497,18 +497,26 @@ void TrapShackSmokeTest::Run()
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
-        window->DeleteProfile("Smoke Test");
-        Settle(300);
 
-        bool gone = true;
-        for(const std::string& name : window->UserProfiles())
+        auto exists = [this](const std::string& wanted)
         {
-            if(name == "Smoke Test")
+            for(const std::string& name : window->UserProfiles())
             {
-                gone = false;
+                if(name == wanted) return(true);
             }
-        }
-        Step("delete profile", gone);
+            return(false);
+        };
+
+        /* Rename: the new name is there and still starts up, the old one is gone */
+        bool renamed = window->RenameProfile("Smoke Test", "Smoke Test Renamed", &error);
+        Settle(500);
+        Step("rename profile", renamed && exists("Smoke Test Renamed") && !exists("Smoke Test"), error);
+        Step("renamed profile stays the startup look", window->StartupProfile() == "Smoke Test Renamed", QString::fromStdString(window->StartupProfile()));
+        Step("rename refuses an empty name", !window->RenameProfile("Smoke Test Renamed", "  ", &error) && !error.isEmpty());
+
+        window->DeleteProfile("Smoke Test Renamed");
+        Settle(300);
+        Step("delete profile", !exists("Smoke Test Renamed"));
     }
 
     /*-----------------------------------------------------*\

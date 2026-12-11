@@ -50,6 +50,7 @@
 #include "LogManager.h"
 #include "ProfileManager.h"
 #include "ResourceManager.h"
+#include "NetworkClient.h"
 #include "SettingsManager.h"
 
 #include <QApplication>
@@ -2104,25 +2105,37 @@ void TrapShackWindow::ApplyProfile(const std::string& name)
     emit BootLightingSaved();
 }
 
-bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+/*---------------------------------------------------------*\
+| Why a look can't have this name ("" when it can)          |
+\*---------------------------------------------------------*/
+static QString LookNameProblem(const QString& name)
 {
-    QString name = QString::fromStdString(raw_name).trimmed();
-
     if(name.isEmpty())
     {
-        if(error) *error = "Give your look a name first.";
-        return(false);
+        return("Give your look a name first.");
     }
 
     if(name.length() > 48)
     {
-        if(error) *error = "Keep the name under 48 characters.";
-        return(false);
+        return("Keep the name under 48 characters.");
     }
 
-    if(IsBootProfile(name.toStdString()))
+    if(TrapShackWindow::IsBootProfile(name.toStdString()))
     {
-        if(error) *error = "That name is reserved, pick another one.";
+        return("That name is reserved, pick another one.");
+    }
+
+    return(QString());
+}
+
+bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+{
+    QString name    = QString::fromStdString(raw_name).trimmed();
+    QString problem = LookNameProblem(name);
+
+    if(!problem.isEmpty())
+    {
+        if(error) *error = problem;
         return(false);
     }
 
@@ -2143,6 +2156,82 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
     TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), lighting_page->ExportLook());
     TrapShackTheme::Settings()->sync();
 
+    return(true);
+}
+
+/*---------------------------------------------------------*\
+| Rename: the look is copied under its new name (in the     |
+| background service when the app is connected to it), its  |
+| lighting-page state and "at startup" follow it, then the  |
+| old name goes                                             |
+\*---------------------------------------------------------*/
+bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::string& raw_name, QString* error)
+{
+    QString         name            = QString::fromStdString(raw_name).trimmed();
+    QString         problem         = LookNameProblem(name);
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(!problem.isEmpty())
+    {
+        if(error) *error = problem;
+        return(false);
+    }
+
+    if(name.toStdString() == old_name)
+    {
+        return(true);
+    }
+
+    for(const std::string& existing : UserProfiles())
+    {
+        if(QString::fromStdString(existing).compare(name, Qt::CaseInsensitive) == 0
+        && existing != old_name)
+        {
+            if(error) *error = QString("You already have a look called %1.").arg(QString::fromStdString(existing));
+            return(false);
+        }
+    }
+
+    nlohmann::json profile = (profile_manager != nullptr) ? profile_manager->ReadProfileJSON(old_name) : nlohmann::json();
+
+    if(!profile.is_object() || !profile.contains("controllers"))
+    {
+        if(error) *error = "That look couldn't be read, so it wasn't renamed.";
+        return(false);
+    }
+
+    profile["profile_name"] = name.toStdString();
+
+    NetworkClient* client = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
+
+    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    {
+        client->ProfileManager_UploadProfile(profile.dump());
+    }
+    else if(!profile_manager->SaveProfileFromJSON(profile))
+    {
+        if(error) *error = "The renamed look couldn't be saved.";
+        return(false);
+    }
+
+    bool     was_startup = (StartupProfile() == old_name);
+    QVariant look        = TrapShackTheme::Settings()->value(LookKey(old_name));
+
+    if(look.isValid())
+    {
+        TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
+    }
+
+    if(was_startup)
+    {
+        SetStartupProfile(name.toStdString());
+    }
+
+    profile_manager->DeleteProfile(old_name);
+    TrapShackTheme::Settings()->remove(LookKey(old_name));
+    TrapShackTheme::Settings()->sync();
+
+    emit ProfilesChanged();
     return(true);
 }
 

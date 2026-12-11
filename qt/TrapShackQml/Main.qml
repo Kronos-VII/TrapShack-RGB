@@ -143,6 +143,7 @@ Item {
         readonly property string close:    "M6 6l12 12M18 6L6 18"
         readonly property string panel:    "M4 5h16v14H4zM9 5v14"
         readonly property string save:     "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
+        readonly property string edit:     "M4 20h4L19 9l-4-4L4 16zM14 6l4 4"
         readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
         readonly property string check:    "M5 12l5 5 9-10"
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"

@@ -408,6 +408,17 @@ void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()
 void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
 
+QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
+{
+    QString error;
+    if(window->RenameProfile(old_name.toStdString(), name.toStdString(), &error))
+    {
+        emit toast(QString("Renamed to %1").arg(name.trimmed()));
+        return(QString());
+    }
+    return(error);
+}
+
 QString TrapShackBridge::saveProfile(const QString& name)
 {
     QString error;

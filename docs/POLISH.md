@@ -30,8 +30,8 @@ fails), the older Qt Widgets pages in `TrapShackWindow` are shown instead.
 | Devices (Ctrl+4) | Device tiles, filters, Keyboards & mice | `DevicesPage.qml`, `DeviceTile.qml`, `PeripheralsCard.qml` | `TrapShackDevicesPage` | Lots of empty space at large sizes |
 | Device detail | Zones, sizes, rename, colour, Identify | `DevicePage.qml` | `TrapShackDevicesPage` | "Advanced" opens a classic widget panel |
 | Fans (Ctrl+5) | Preset, fans list, curve editor | `FansPage.qml`, `FanRow.qml`, `CurveCard.qml` | `TrapShackFansPage` → Fan Control pipe | Subtitle names "NVIDIA" for every PC; no rename/order/hide in the new pages |
-| Screens | Coolers and screens: control, picture/GIF/face, Armoury pause | `ScreensPage.qml`, `CoolerCard.qml` | `aio/ui/TrapShackScreens` → `TrapShackCoolers` pipe | Not in the top bar: opened from Home/Settings |
-| Looks (Ctrl+6) | Save, apply, delete Looks | `LooksPage.qml` | `TrapShackWindow` (profiles + `looks/<hex>`) | No rename; "Delete" sits inline next to "Apply" |
+| Screens | Coolers and screens: control, picture/GIF/face, Armoury pause | `ScreensPage.qml`, `CoolerCard.qml` | `aio/ui/TrapShackScreens` → `TrapShackCoolers` pipe | |
+| Looks | Save, apply, rename, delete Looks | `LooksPage.qml` | `TrapShackWindow` (profiles + `looks/<hex>`) | |
 | Settings (Ctrl+7) | Appearance, startup, lighting, updates, other RGB apps, about | `SettingsPage.qml`, `SettingRow.qml` | Bridge `Settings()` / `setSetting()` | Own scroll view, not `ScrollPage`; fixed side margins |
 | Welcome | First-run guide (5 steps) | `Welcome.qml` | Bridge | |
 | Toasts | Short messages | `Toasts.qml` | Bridge `toast()` | Two toasts in the same millisecond share an id |
@@ -118,7 +118,7 @@ What the current screenshots show (before any polish):
 4. `[x]` Picking a preset borrows every fan; picking Custom again now gives each
    fan its own curve or fixed speed back, also after a restart (2 new Fan
    Control tests).
-5. `[ ]` Looks can't be renamed; renaming means saving again and deleting. (B12)
+5. `[x]` Looks can be renamed (B12).
 
 **Crashes and hangs**
 
@@ -154,7 +154,7 @@ What the current screenshots show (before any polish):
 | B9 | Motherboard ARGB headers sized; Gigabyte X870E | `[ ]` |
 | B10 | Smooth effects, sensible speed/brightness ends | `[ ]` |
 | B11 | Rainbow/aurora in step on every device | `[ ]` |
-| B12 | Looks: save, load, rename, delete, missing devices | `[ ]` |
+| B12 | Looks: save, load, rename, delete, missing devices | `[~]` Rename added (pencil next to delete; the Look, its lighting settings and "at startup" move to the new name; also in the background service); checked by the app test. Missing devices still to check |
 | B13 | Match the app to my lighting | `[ ]` |
 | B14 | Power on/off keeps state | `[ ]` |
 | B15 | Presets, curves, fixed, motherboard mode; pump floors | `[ ]` |

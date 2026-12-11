@@ -130,6 +130,7 @@ public:
 
     void                            ApplyProfile(const std::string& name);
     bool                            SaveCurrentAsProfile(const std::string& name, QString* error);
+    bool                            RenameProfile(const std::string& old_name, const std::string& name, QString* error);
     void                            DeleteProfile(const std::string& name);
     std::vector<std::string>        UserProfiles();
     std::string                     ActiveProfile();

@@ -205,6 +205,7 @@ public:
     Q_INVOKABLE void    applyQuickLook(int index);
     Q_INVOKABLE void    applyProfile(const QString& name);
     Q_INVOKABLE QString saveProfile(const QString& name);     /* "" when saved, else why not */
+    Q_INVOKABLE QString renameProfile(const QString& old_name, const QString& name);   /* "" when renamed, else why not */
     Q_INVOKABLE void    deleteProfile(const QString& name);
     Q_INVOKABLE void    setTarget(const QString& key, bool included);
     Q_INVOKABLE QColor  hsv(qreal h, qreal s, qreal v) const { return(QColor::fromHsvF(qBound(0.0, h, 1.0) >= 1.0 ? 0.0 : qBound(0.0, h, 1.0), qBound(0.0, s, 1.0), qBound(0.0, v, 1.0))); }
