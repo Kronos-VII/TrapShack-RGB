@@ -20,8 +20,8 @@ Flickable {
         parent: flick.contentItem
         /* Narrower margins in small windows */
         readonly property real margin: flick.width < 1000 ? 28 : 56
-        x: margin; y: 18
-        width: flick.width - margin * 2
+        width: Math.min(flick.width - margin * 2, root.pageMax)
+        x: (flick.width - width) / 2; y: 18
         spacing: 22
     }
 }

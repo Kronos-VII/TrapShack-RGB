@@ -89,10 +89,15 @@ Card {
             Btn { text: "Identify"; variant: "ghost"; implicitHeight: 34; onClicked: if(card.fan) app.identifyFan(card.fan.id) }
         }
 
-        RowLayout {
+        /* How it's run, and what it follows: side by side when there
+           is room, the follow choice on its own line when there isn't */
+        GridLayout {
             Layout.fillWidth: true
-            spacing: 12
+            columns: width >= modes.implicitWidth + follows.implicitWidth + 24 ? 3 : 1
+            columnSpacing: 12
+            rowSpacing: 10
             Segmented {
+                id: modes
                 enabled: app.fansEnabled
                 opacity: enabled ? 1 : 0.5
                 options: [
@@ -106,8 +111,9 @@ Card {
                     else app.setFanMode(card.fan.id, v, v === "curve" ? card.points : [])
                 }
             }
-            Item { Layout.fillWidth: true }
+            Item { visible: parent.columns > 1; Layout.fillWidth: true }
             Dropdown {
+                id: follows
                 visible: card.mode === "preset" || card.mode === "curve"
                 enabled: app.fansEnabled
                 implicitWidth: 190

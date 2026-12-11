@@ -41,8 +41,10 @@ Item {
     }
 
     function updateClassicArea() {
+        /* Lines older pages up with the new ones, the same width cap included */
         var pos = contentArea.mapToItem(root, 0, 0)
-        app.setClassicArea(pos.x + 20, pos.y, contentArea.width - 40, contentArea.height - root.dockInset)   /* lines older pages up with the new ones */
+        var w = Math.min(contentArea.width - 40, root.pageMax + 72)
+        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height - root.dockInset)
     }
 
     /*---------------------------------------------------*\
@@ -191,6 +193,10 @@ Item {
     /* Pages run to the bottom of the window and scroll under the dock;
        each ends this far up, so the last card always clears it */
     readonly property real dockInset: dock.height + dock.anchors.bottomMargin + 18
+
+    /* On very wide windows pages stop growing at this width and sit in
+       the middle, so cards keep their shape instead of stretching */
+    readonly property real pageMax: 1760
 
     Item {
         id: contentArea

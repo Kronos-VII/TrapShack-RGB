@@ -40,8 +40,8 @@ Item {
             id: body
             /* Narrower margins in small windows, as on every other page */
             readonly property real margin: flick.width < 1000 ? 28 : 56
-            x: margin; y: 18
-            width: flick.width - margin * 2
+            width: Math.min(flick.width - margin * 2, root.pageMax)
+            x: (flick.width - width) / 2; y: 18
             spacing: 22
 
             PageHeader { title: "Settings"; subtitle: "Make TrapShack RGB yours. Everything here is saved straight away." }

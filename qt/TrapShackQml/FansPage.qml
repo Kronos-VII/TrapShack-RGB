@@ -202,14 +202,15 @@ ScrollPage {
 
     /* Fans: pick one on the left, shape it on the right */
     RowLayout {
+        id: split
         Layout.fillWidth: true
         visible: app.fans.length > 0
         spacing: 16
 
         ColumnLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: 360
-            Layout.maximumWidth: 360
+            Layout.preferredWidth: split.width < 1000 ? 300 : 360
+            Layout.maximumWidth: Layout.preferredWidth
             Layout.alignment: Qt.AlignTop
             spacing: 8
             /* Pumps first, on their own: they keep the liquid moving

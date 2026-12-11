@@ -247,6 +247,23 @@ void TrapShackSmokeTest::Run()
     Step("new interface loaded", window->ModernUi(), window->ModernUiErrors());
 
     /*-----------------------------------------------------*\
+    | Every page at every screen size, then stop. These     |
+    | runs reuse the first run's settings, so the one-time  |
+    | note is already gone or simply closed here            |
+    \*-----------------------------------------------------*/
+    if(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_SIZES"))
+    {
+        if(QObject* note = InterfaceItem("peripheralsNote"))
+        {
+            QMetaObject::invokeMethod(note, "close");
+            Settle(300);
+        }
+        EverySize(qEnvironmentVariable("TRAPSHACK_SMOKE_SIZES"));
+        Finish(failures == 0 ? 0 : 1);
+        return;
+    }
+
+    /*-----------------------------------------------------*\
     | The one-time note about keyboards and mice            |
     \*-----------------------------------------------------*/
     {
@@ -258,16 +275,6 @@ void TrapShackSmokeTest::Run()
             QMetaObject::invokeMethod(note, "close");
         }
         Settle(300);
-    }
-
-    /*-----------------------------------------------------*\
-    | Every page at every screen size, then stop            |
-    \*-----------------------------------------------------*/
-    if(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_SIZES"))
-    {
-        EverySize(qEnvironmentVariable("TRAPSHACK_SMOKE_SIZES"));
-        Finish(failures == 0 ? 0 : 1);
-        return;
     }
 
     /*-----------------------------------------------------*\

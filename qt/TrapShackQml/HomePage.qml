@@ -62,9 +62,9 @@ Item {
         }
 
     ColumnLayout {
-        width: scroller.width - page.margin * 2
+        width: Math.min(scroller.width - page.margin * 2, root.pageMax)
         height: scroller.contentHeight - 14 - 6 - root.dockInset
-        x: page.margin; y: 14
+        x: (scroller.width - width) / 2; y: 14
         spacing: 18
 
         /*===============================================*\

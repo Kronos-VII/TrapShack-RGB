@@ -213,7 +213,7 @@ What the current screenshots show (before any polish):
 | E8 | Previews at real resolution | `[ ]` |
 | E9 | Hover/press/focus states | `[ ]` |
 | E10 | Title bar and window edges | `[ ]` |
-| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build |
+| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build; first look done: fan curve card ran off the right edge at 900 px (fixed: its controls wrap, fan list narrower), pages stretched edge to edge on wide screens (fixed: pages stop at 1760 px and sit in the middle); the extra size runs no longer report a false failure about the one-time note |
 
 ## Part F: speed, accessibility, diagnostics
 
