@@ -53,13 +53,14 @@ Nothing here is reachable from another computer.
 | From | To | How | Who may use it |
 |---|---|---|---|
 | App | Service (lights) | Local network port 6742, this PC only | Any program on this PC |
-| App, service, screen player | Fan engine | Pipe `TrapShackFans` | Anyone signed in to this PC |
+| App, service | Fan engine | Pipe `TrapShackFans` | Anyone signed in to this PC |
 | Fan engine | Fan bridge | Pipe `TrapShackFanBridge` | Windows itself and administrators |
 | App | Coolers hub | Pipe `TrapShackCoolers` | Anyone signed in to this PC |
-| Service | Screen player | Two private pipes, created when it starts | Only those two |
+| Service | Screen player | Two private pipes, created when it starts. The player runs with very few rights, because it opens pictures from anywhere | Only those two |
 
 A *pipe* is a private phone line between two programs on one PC. Each of the three
-named lines serves **one caller at a time**; the next caller waits.
+named lines serves **one caller at a time**; the next caller waits. A caller that goes
+silent is dropped, so it cannot block the others (`service/TrapShackPipe.*`).
 
 ### The coolers messages
 
@@ -104,10 +105,11 @@ graphics card temperatures.
 
 ## Two locks to know about
 
-Programmers only. Both are recursive mutexes inside the service:
+Programmers only. Both are inside the service:
 
 1. the **fan registry** lock, held while any bridged fan is being read or set;
-2. the **coolers hub** lock, held while a cooler is being talked to.
+2. the **coolers hub** lock, held while a cooler is being talked to, but never while a
+   picture is being sent: that can take seconds.
 
 Always take them in that order. The hub must never call the registry while holding its
 own lock, or the two can deadlock.
@@ -121,6 +123,15 @@ own lock, or the two can deadlock.
 
 Installing, updating or removing the service copies device settings and saved looks
 between the two.
+
+## Keyboards and mice stay off
+
+Keyboards, mice, mousepads, headsets, keypads, game controllers and laptop keyboards are
+left alone until they are switched on in Devices. Their detectors do not run, so nothing
+is opened and nothing is sent (`qt/TrapShackUI/TrapShackPeripherals.*`).
+
+Which detectors those are is worked out by `upstream/find_peripherals.py`, never by hand.
+One it cannot place counts as a keyboard, so it stays off, and is named in the sync report.
 
 ## How new device support arrives
 
