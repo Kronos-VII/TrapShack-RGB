@@ -11,6 +11,8 @@ ScrollPage {
     }
     /* Live summary of the preset: average speed, duty and where the curve sits now */
     readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu })
+    readonly property var pumps: app.fans.filter(function(f) { return f.pump })
+    readonly property var fansOnly: app.fans.filter(function(f) { return !f.pump })
     readonly property int avgRpm: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].rpm > 0) { t += caseFans[i].rpm; n++ } return n ? Math.round(t / n) : 0 }
     readonly property int avgDuty: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { t += caseFans[i].percent; n++ } return n ? Math.round(t / n) : -1 }
     readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset) : []
@@ -210,9 +212,21 @@ ScrollPage {
             Layout.maximumWidth: 360
             Layout.alignment: Qt.AlignTop
             spacing: 8
-            Overline { text: "YOUR FANS"; Layout.bottomMargin: 4 }
+            /* Pumps first, on their own: they keep the liquid moving
+               and never drop below a safe speed */
+            Overline { visible: page.pumps.length > 0; text: page.pumps.length === 1 ? "PUMP" : "PUMPS"; Layout.bottomMargin: 4 }
             Repeater {
-                model: app.fans
+                model: page.pumps
+                FanRow {
+                    Layout.fillWidth: true
+                    fan: modelData
+                    selected: page.selected && page.selected.id === modelData.id
+                    onClicked: page.selId = modelData.id
+                }
+            }
+            Overline { text: "YOUR FANS"; Layout.topMargin: page.pumps.length > 0 ? 14 : 0; Layout.bottomMargin: 4 }
+            Repeater {
+                model: page.fansOnly
                 FanRow {
                     Layout.fillWidth: true
                     fan: modelData

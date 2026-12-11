@@ -186,6 +186,8 @@ public:
     Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve);
     Q_INVOKABLE void    setFanFixed(const QString& id, int percent);
     Q_INVOKABLE void    setFanFollow(const QString& id, const QString& source);
+    Q_INVOKABLE void    renameFan(const QString& id, const QString& name);
+    Q_INVOKABLE void    moveFan(const QString& id, int step);       /* -1 up, +1 down */
     Q_INVOKABLE void    setDeviceMode(int mode);
     Q_INVOKABLE void    setDeviceColor(const QColor& color);
     Q_INVOKABLE void    setDeviceBrightness(int value);

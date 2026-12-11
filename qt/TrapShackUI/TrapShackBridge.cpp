@@ -24,6 +24,8 @@
 #include "TrapShackNames.h"
 #include "TrapShackPeripherals.h"
 #include "TrapShackTheme.h"
+
+#include <algorithm>
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
@@ -308,6 +310,7 @@ QVariantList TrapShackBridge::Fans() const
         QVariantMap item;
         item["id"]       = fan.value("id").toString();
         item["name"]     = fan.value("name").toString();
+        item["autoName"] = fan.value("auto_name").toString();
         item["hardware"] = fan.value("hardware").toString();
         item["rpm"]      = fan.value("rpm").toDouble(-1);
         item["hasRpm"]   = fan.value("has_rpm").toBool(true);
@@ -330,7 +333,59 @@ QVariantList TrapShackBridge::Fans() const
         list.append(item);
     }
 
+    /*-----------------------------------------------------*\
+    | In the order you put them in (new fans at the end)    |
+    \*-----------------------------------------------------*/
+    QStringList order = TrapShackTheme::Settings()->value("fans/order").toStringList();
+    auto        place = [&order](const QVariant& fan)
+    {
+        int at = order.indexOf(fan.toMap().value("id").toString());
+        return(at < 0 ? order.size() : at);
+    };
+    std::stable_sort(list.begin(), list.end(), [&place](const QVariant& a, const QVariant& b) { return(place(a) < place(b)); });
+
     return(list);
+}
+
+/*---------------------------------------------------------*\
+| Move a fan one place up (-1) or down (+1) among its own   |
+| kind: pumps with pumps, fans with fans                    |
+\*---------------------------------------------------------*/
+void TrapShackBridge::moveFan(const QString& id, int step)
+{
+    QVariantList fans = Fans();
+    QStringList  order;
+    int          from = -1;
+
+    for(const QVariant& fan : fans)
+    {
+        if(fan.toMap().value("id").toString() == id) from = order.size();
+        order.append(fan.toMap().value("id").toString());
+    }
+
+    if(from < 0 || (step != -1 && step != 1))
+    {
+        return;
+    }
+
+    bool pump = fans[from].toMap().value("pump").toBool();
+    for(int to = from + step; to >= 0 && to < order.size(); to += step)
+    {
+        if(fans[to].toMap().value("pump").toBool() == pump)
+        {
+            order.swapItemsAt(from, to);
+            TrapShackTheme::Settings()->setValue("fans/order", order);
+            emit fansChanged();
+            return;
+        }
+    }
+}
+
+void TrapShackBridge::renameFan(const QString& id, const QString& name)
+{
+    QJsonObject changes;
+    changes["name"] = name.trimmed().left(40);     /* empty: back to its own name */
+    window->FansPage()->SendFanFromApp(id, changes);
 }
 
 QString TrapShackBridge::FanPreset() const   { return(window->FansPage()->LastStatus().value("preset").toString("balanced")); }

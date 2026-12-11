@@ -160,7 +160,7 @@ What the current screenshots show (before any polish):
 | B14 | Power on/off keeps state | `[ ]` |
 | B15 | Presets, curves, fixed, motherboard mode; pump floors | `[ ]` |
 | B16 | Sensor failure: fans safe and the page says so | `[x]` Missing CPU or graphics card reading: fans go to automatic and the Fans page says which and what to do; a hung sensor driver (30 s) or 3 failed ticks hand every fan back (existing tests) |
-| B17 | Match fan speeds, Identify, rename, order, hide fans | `[ ]` |
+| B17 | Match fan speeds, Identify, rename, order, hide fans | `[~]` Rename (pencil by the fan's name; empty = its own name) and Move up/down (kept between runs) added on the Fans page; headers with nothing plugged in were already hidden. Order checked by the app test; Match speeds and Identify still to check |
 | B18 | Nothing hidden under the Now Playing dock on any page | `[x]` Pages run to the window's bottom and fade out behind the dock; every scrolling page (and Home, Settings) ends far enough up that its last card clears the dock; scroll bars stop above it. Checked in the `-fans-bottom` screenshots |
 | B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
 | B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
@@ -193,7 +193,7 @@ What the current screenshots show (before any polish):
 | D1 | Same page structure and shared pieces | `[ ]` |
 | D2 | Settings grouped into eight sections | `[ ]` |
 | D3 | Devices: use the space, health at a glance, grouped | `[ ]` |
-| D4 | Fans: preset → fans → curve; pumps grouped | `[ ]` |
+| D4 | Fans: preset → fans → curve; pumps grouped | `[~]` Pumps now listed on their own above the fans; the rest still to do |
 | D5 | Screens & coolers consistent | `[ ]` |
 | D6 | Home at a glance | `[ ]` |
 | D7 | Navigation, Ctrl+1..7, narrow windows | `[ ]` |

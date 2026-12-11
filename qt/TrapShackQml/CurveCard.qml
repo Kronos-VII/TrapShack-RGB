@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import QtQuick.Controls.Basic
 import TrapShack 1.0
 
 /* One fan, shaped: how it's run, what it follows, and its curve.
@@ -9,6 +10,9 @@ import TrapShack 1.0
 Card {
     id: card
     property var fan
+    property bool renaming: false
+    onFanChanged: if(!fan || fan.id !== shownId) { renaming = false; shownId = fan ? fan.id : "" }
+    property string shownId: ""
     implicitHeight: col.implicitHeight + 44
 
     readonly property string mode: fan ? (fan.mode === "" ? "preset" : fan.mode) : "preset"
@@ -44,9 +48,35 @@ Card {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
-                Text { text: card.fan ? card.fan.name : ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
-                Text { text: card.fan ? card.fan.hardware : ""; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                RowLayout {
+                    spacing: 4
+                    visible: !card.renaming
+                    Text { text: card.fan ? card.fan.name : ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 320 }
+                    Btn { icon: icons.edit; tip: "Rename"; variant: "ghost"; implicitHeight: 30; implicitWidth: 30; onClicked: card.renaming = true }
+                }
+                TextField {
+                    id: nameField
+                    visible: card.renaming
+                    Layout.preferredWidth: 280
+                    implicitHeight: 34
+                    color: theme.text
+                    font.family: theme.display; font.pixelSize: 16; font.weight: Font.DemiBold
+                    leftPadding: 10
+                    selectByMouse: true
+                    maximumLength: 40
+                    placeholderText: card.fan ? card.fan.autoName : ""
+                    placeholderTextColor: theme.muted
+                    Accessible.name: "Fan name"
+                    background: Rectangle { radius: 9; color: Qt.rgba(1, 1, 1, 0.045); border.color: nameField.activeFocus ? theme.tint(0.55) : theme.line }
+                    onVisibleChanged: if(visible) { text = card.fan ? card.fan.name : ""; forceActiveFocus(); selectAll() }
+                    onAccepted: { if(card.fan) app.renameFan(card.fan.id, text); card.renaming = false }
+                    onActiveFocusChanged: if(!activeFocus && visible) card.renaming = false
+                    Keys.onEscapePressed: card.renaming = false
+                }
+                Text { text: card.renaming ? "Enter saves. Leave it empty for the fan's own name." : (card.fan ? card.fan.hardware : ""); color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
             }
+            Btn { icon: icons.chevron; tip: "Move up the list"; variant: "ghost"; implicitHeight: 34; implicitWidth: 34; rotation: 180; onClicked: if(card.fan) app.moveFan(card.fan.id, -1) }
+            Btn { icon: icons.chevron; tip: "Move down the list"; variant: "ghost"; implicitHeight: 34; implicitWidth: 34; onClicked: if(card.fan) app.moveFan(card.fan.id, 1) }
             ColumnLayout {
                 spacing: 0
                 Text {

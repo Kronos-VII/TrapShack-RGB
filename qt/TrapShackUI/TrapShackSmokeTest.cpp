@@ -279,6 +279,21 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
+    /* Fan order: a fan moves among fans only, and the order is kept */
+    {
+        TrapShackBridge* bridge = window->Bridge();
+        auto first = [bridge]() { QVariantList fans = bridge->Fans(); return(fans.isEmpty() ? QString() : fans[0].toMap().value("id").toString()); };
+        QString top = first();
+        bridge->moveFan(top, -1);
+        Step("the top fan can't move further up", first() == top);
+        QVariantList fans = bridge->Fans();
+        QString second = fans.size() > 1 ? fans[1].toMap().value("id").toString() : QString();
+        bridge->moveFan(second, -1);
+        Step("move a fan up", !second.isEmpty() && first() == second, first());
+        bridge->moveFan(second, 1);
+        Step("move it back down", first() == top, first());
+    }
+
     /* Coolers and screens (sample coolers: no service in a screenshot run) */
     {
         emit window->Bridge()->pageRequested("screens");
