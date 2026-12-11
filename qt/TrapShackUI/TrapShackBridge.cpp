@@ -22,6 +22,7 @@
 #include "TrapShackProfilesPage.h"
 #include "TrapShackLighting.h"
 #include "TrapShackNames.h"
+#include "TrapShackPeripherals.h"
 #include "TrapShackTheme.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
@@ -60,6 +61,16 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window, &TrapShackWindow::DevicesChanged, this, [this]() { conflicts_valid = false; emit conflictsChanged(); });
     connect(window, &TrapShackWindow::DetectionStateChanged, this, [this](bool running, int, QString)
     {
+        if(!running && rescan_again)
+        {
+            rescan_again = false;
+            rescan();
+            return;
+        }
+        if(!running)
+        {
+            emit peripheralsChanged();
+        }
         if(!running && rescan_toast)
         {
             rescan_toast = false;
@@ -190,7 +201,7 @@ static QString KindLabel(const QString& kind)
         { "board", "Motherboard" }, { "ram", "Memory" }, { "gpu", "Graphics card" }, { "cooler", "Cooler" },
         { "strip", "Lighting" }, { "keyboard", "Keyboard" }, { "mouse", "Mouse" }, { "mousemat", "Mousepad" },
         { "headset", "Headset" }, { "gamepad", "Controller" }, { "speaker", "Speaker" }, { "mic", "Microphone" },
-        { "case", "Case" }, { "monitor", "Monitor" }, { "laptop", "Laptop" }, { "light", "Light" }, { "storage", "Storage" }
+        { "case", "Case" }, { "monitor", "Monitor" }, { "laptop", "Laptop" }, { "light", "Light" }, { "storage", "Storage" }, { "keypad", "Keypad" }
     };
     return(labels.value(kind, "Device"));
 }
@@ -220,6 +231,58 @@ QVariantList TrapShackBridge::Devices() const
 int TrapShackBridge::DeviceCount() const
 {
     return((int)window->Controllers().size());
+}
+
+/*---------------------------------------------------------*\
+| Keyboards, mice and the like                              |
+\*---------------------------------------------------------*/
+static QString Brand(const QString& name)
+{
+    static const QStringList two_words = { "Attack Shark", "Cooler Master", "Dark Project", "Das Keyboard", "Raspberry Pi", "Red Square", "Turtle Beach" };
+
+    for(const QString& brand : two_words)
+    {
+        if(name.startsWith(brand)) return(brand);
+    }
+
+    QString first = name.section(' ', 0, 0);
+    return(first == "Asus" ? QString("ASUS") : first == "HID" ? QString("Other") : first);
+}
+
+QVariantList TrapShackBridge::Peripherals() const
+{
+    QVariantList list;
+
+    for(const TrapShackPeripherals::Entry& entry : TrapShackPeripherals::List())
+    {
+        QString name = QString::fromStdString(entry.name);
+
+        QVariantMap item;
+        item["name"]  = name;
+        item["brand"] = Brand(name);
+        item["type"]  = KindLabel(QString::fromStdString(entry.kind));
+        item["on"]    = entry.on;
+        item["found"] = entry.found;
+        list.append(item);
+    }
+
+    return(list);
+}
+
+void TrapShackBridge::setPeripheral(const QString& name, bool on)
+{
+    TrapShackPeripherals::Set(name.toStdString(), on);
+    emit peripheralsChanged();
+
+    /* A scan already under way may have passed it by */
+    if(rescan_toast || window->IsDetecting())
+    {
+        rescan_again = true;
+    }
+    else
+    {
+        rescan();
+    }
 }
 
 /*---------------------------------------------------------*\

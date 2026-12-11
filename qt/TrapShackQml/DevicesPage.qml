@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 ScrollPage {
     id: page
+    objectName: "devicesPage"
     property string filter: ""
     readonly property var kinds: {
         var seen = {}, out = [{ text: "All", value: "" }]
@@ -71,4 +72,6 @@ ScrollPage {
         action: app.scanning ? "" : "Rescan"
         onActed: app.rescan()
     }
+
+    PeripheralsCard { objectName: "peripherals"; Layout.fillWidth: true }
 }

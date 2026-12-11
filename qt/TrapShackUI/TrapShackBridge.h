@@ -22,6 +22,7 @@ class TrapShackWindow;
 class TrapShackBridge : public QObject
 {
     bool rescan_toast = false;
+    bool rescan_again = false;      /* something changed while a scan was running */
     mutable QVariantList conflicts_cache;
     mutable bool         conflicts_valid = false;
     Q_OBJECT
@@ -53,6 +54,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(int     deviceCount READ DeviceCount NOTIFY devicesChanged)
     Q_PROPERTY(bool    scanning    READ Scanning    NOTIFY devicesChanged)
     Q_PROPERTY(bool    userScan    READ UserScan    NOTIFY devicesChanged)
+
+    Q_PROPERTY(QVariantList peripherals READ Peripherals NOTIFY peripheralsChanged)
 
     /* Fans */
     Q_PROPERTY(QVariantList fans   READ Fans        NOTIFY fansChanged)
@@ -119,6 +122,7 @@ public:
 
     QVariantList    Devices() const;
     int             DeviceCount() const;
+    QVariantList    Peripherals() const;
     bool            Scanning() const        { return(scanning); }
     bool            UserScan() const        { return(rescan_toast); }
     bool            Demo() const            { return(qEnvironmentVariableIsSet("TRAPSHACK_DEMO")); }
@@ -206,6 +210,7 @@ public:
     Q_INVOKABLE void    openPage(const QString& page);
     Q_INVOKABLE void    openDevice(int index);
     Q_INVOKABLE void    rescan();
+    Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
     Q_INVOKABLE void    setFanSync(bool on);
@@ -221,6 +226,7 @@ public:
 signals:
     void            lookChanged();
     void            devicesChanged();
+    void            peripheralsChanged();
     void            fansChanged();
     void            statusChanged();
     void            healthChanged();

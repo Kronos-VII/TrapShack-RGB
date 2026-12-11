@@ -105,7 +105,9 @@ jobs:
                 {"type": "keyboard"},    {"type": "mouse"}, {"type": "argb"}
               ]
             },
-            "Detectors": { "detectors": {} }
+            "Detectors": { "detectors": {} },
+            "TrapShackPeripherals": { "on": ["Wooting 60HEv2"] },
+            "TrapShackPeripheralsFound": { "found": ["Razer Viper Mini"] }
           }
           '@ | Set-Content -Encoding UTF8 (Join-Path $cfg "TrapShackRGB.json")
           $env:TRAPSHACK_SMOKE_TEST = $out

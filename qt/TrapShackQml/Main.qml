@@ -295,6 +295,24 @@ Item {
 
     Component.onCompleted: updateClassicArea()
 
+    /* Once, for everyone: why a keyboard or mouse stopped following along.
+       The setup guide, when it shows, sits on top of it */
+    Sheet {
+        id: peripheralsNote
+        objectName: "peripheralsNote"
+        title: "Keyboards & mice"
+        subtitle: "Keyboards and mice are now off until you turn them on in Devices."
+        onClosed: app.setUiSetting("peripherals_note_seen", true)
+        Component.onCompleted: if(!app.uiSetting("peripherals_note_seen", false)) open()
+
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Btn { text: "Open Devices"; variant: "ghost"; onClicked: { peripheralsNote.close(); root.go("devices") } }
+            Btn { text: "OK"; variant: "primary"; onClicked: peripheralsNote.close() }
+        }
+    }
+
     /* First start and the setup guide */
     Welcome { id: welcomeOverlay; objectName: "welcome" }
 }

@@ -117,6 +117,21 @@ void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
     Step("screenshot " + name, saved, QString("%1x%2").arg(pixmap.width()).arg(pixmap.height()));
 }
 
+QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
+{
+    bool ready = window->QuickView() != nullptr && window->QuickView()->rootObject() != nullptr;
+    return(ready ? window->QuickView()->rootObject()->findChild<QObject*>(name) : nullptr);
+}
+
+void TrapShackSmokeTest::ScrollDown(const QString& name)
+{
+    if(QObject* page = InterfaceItem(name))
+    {
+        Settle(300);
+        page->setProperty("contentY", qMax(0.0, page->property("contentHeight").toDouble() - page->property("height").toDouble()));
+    }
+}
+
 void TrapShackSmokeTest::Run()
 {
     /*-----------------------------------------------------*\
@@ -151,6 +166,20 @@ void TrapShackSmokeTest::Run()
     Step("new interface loaded", window->ModernUi(), window->ModernUiErrors());
 
     /*-----------------------------------------------------*\
+    | The one-time note about keyboards and mice            |
+    \*-----------------------------------------------------*/
+    {
+        QObject* note = InterfaceItem("peripheralsNote");
+        Step("note about keyboards and mice", note != nullptr && note->property("visible").toBool());
+        Shot(window, "note-keyboards");
+        if(note != nullptr)
+        {
+            QMetaObject::invokeMethod(note, "close");
+        }
+        Settle(300);
+    }
+
+    /*-----------------------------------------------------*\
     | Every page                                            |
     \*-----------------------------------------------------*/
     const struct { int page; const char* name; } pages[] =
@@ -175,6 +204,18 @@ void TrapShackSmokeTest::Run()
         emit window->Bridge()->pageRequested("screens");
         Settle(1500);
         Shot(window, "page-screens");
+    }
+
+    /* Keyboards & mice, at the end of Devices: the ones plugged in, then every brand */
+    window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+    ScrollDown("devicesPage");
+    Shot(window, "page-devices-keyboards");
+    if(QObject* card = InterfaceItem("peripherals"))
+    {
+        card->setProperty("expanded", true);
+        card->setProperty("brand", "Razer");
+        Settle(300);
+        Shot(window, "page-devices-keyboards-brands");
     }
 
     /* Another accent colour: everything that was red follows it */
@@ -226,20 +267,20 @@ void TrapShackSmokeTest::Run()
                 Shot(window, QString("%1-%2").arg(tag, p.name));
             }
 
+            window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+            ScrollDown("devicesPage");
+            Shot(window, tag + "-devices-keyboards");
+
             window->ShowSetup();
             Settle(500);
-            if(window->QuickView() != nullptr && window->QuickView()->rootObject() != nullptr)
+            if(QObject* welcome = InterfaceItem("welcome"))
             {
-                QObject* welcome = window->QuickView()->rootObject()->findChild<QObject*>("welcome");
-                if(welcome != nullptr)
-                {
-                    welcome->setProperty("step", 4);
-                    Settle(500);
-                    Shot(window, tag + "-welcome-notes");
-                    welcome->setProperty("step", 1);
-                    Settle(400);
-                    Shot(window, tag + "-welcome-look");
-                }
+                welcome->setProperty("step", 4);
+                Settle(500);
+                Shot(window, tag + "-welcome-notes");
+                welcome->setProperty("step", 1);
+                Settle(400);
+                Shot(window, tag + "-welcome-look");
             }
             emit window->Bridge()->welcomeDismissRequested();
             Settle(400);

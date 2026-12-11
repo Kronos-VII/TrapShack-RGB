@@ -18,7 +18,9 @@ cat > "$CFG/TrapShackRGB.json" <<'EOF'
       {"type": "keyboard"},    {"type": "mouse"}, {"type": "argb"}
     ]
   },
-  "Detectors": { "detectors": {} }
+  "Detectors": { "detectors": {} },
+  "TrapShackPeripherals": { "on": ["Wooting 60HEv2"] },
+  "TrapShackPeripheralsFound": { "found": ["Razer Viper Mini"] }
 }
 EOF
 
