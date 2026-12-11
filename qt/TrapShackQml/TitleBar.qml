@@ -54,13 +54,13 @@ Item {
                 id: navRow
                 anchors.centerIn: parent
                 spacing: 2
-                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home" }
-                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects" }
-                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour" }
-                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks" }
-                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans" }
-                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens" }
+                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home"; shortcut: 1 }
+                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects"; shortcut: 2 }
+                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour"; shortcut: 3 }
+                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks"; shortcut: 4 }
+                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 5; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans"; shortcut: 6 }
+                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens"; shortcut: 7 }
             }
         }
 
@@ -150,7 +150,7 @@ Item {
             Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
             MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("settings") }
             ToolTip.visible: sm.containsMouse
-            ToolTip.text: "Settings"
+            ToolTip.text: "Settings (Ctrl+,)"
             ToolTip.delay: 400
         }
 

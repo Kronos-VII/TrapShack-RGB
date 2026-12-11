@@ -295,13 +295,14 @@ Item {
         function onPageRequested(p) { root.page = p; root.updateClassicArea() }
     }
 
-    /* Ctrl+1..7 jump between pages */
+    /* Ctrl+1..7 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
     Repeater {
         model: ["home", "effects", "colour", "looks", "devices", "fans", "screens"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
         }
     }
+    Shortcut { sequence: "Ctrl+,"; onActivated: root.go("settings") }
 
     /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */
     Timer {

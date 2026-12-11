@@ -196,7 +196,7 @@ What the current screenshots show (before any polish):
 | D4 | Fans: preset → fans → curve; pumps grouped | `[~]` Pumps now listed on their own above the fans; the rest still to do |
 | D5 | Screens & coolers consistent | `[ ]` |
 | D6 | Home at a glance | `[ ]` |
-| D7 | Navigation, Ctrl+1..7, narrow windows | `[ ]` |
+| D7 | Navigation, Ctrl+1..7, narrow windows | `[~]` Ctrl+1..7 follow the tab order (checked); Ctrl+, opens Settings; every tab shows its name and shortcut on hover, can be reached with Tab and opened with Enter, and is named for screen readers. Narrow windows: tabs already switch to icons below 1300 px; to check in the new screenshots |
 | D8 | One voice in the wording | `[ ]` |
 
 ## Part E: sharp at any size

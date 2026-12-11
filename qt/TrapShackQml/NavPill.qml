@@ -13,6 +13,15 @@ Rectangle {
     property bool compact: false
     readonly property bool active: root.page === page || root.page.indexOf(page + "-") === 0
 
+    /* Keyboard and screen readers: Tab reaches it, Space or Enter opens it */
+    activeFocusOnTab: true
+    Keys.onSpacePressed: root.go(pill.page)
+    Keys.onReturnPressed: root.go(pill.page)
+    Accessible.role: Accessible.PageTab
+    Accessible.name: pill.label
+    Accessible.selected: pill.active
+    Accessible.onPressAction: root.go(pill.page)
+
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 30
     radius: 19
@@ -47,8 +56,17 @@ Rectangle {
         color: theme.accent
     }
 
+    Rectangle {
+        visible: pill.activeFocus
+        anchors.fill: parent; anchors.margins: -3
+        radius: pill.radius + 3
+        color: "transparent"
+        border.width: 2; border.color: theme.tint(0.7)
+    }
+
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(pill.page) }
-    ToolTip.visible: pill.compact && !pill.active && m.containsMouse
-    ToolTip.text: pill.label
+    property int shortcut: 0                /* Ctrl+number for this tab */
+    ToolTip.visible: m.containsMouse && !pill.active
+    ToolTip.text: pill.label + (pill.shortcut > 0 ? "  (Ctrl+" + pill.shortcut + ")" : "")
     ToolTip.delay: 300
 }
