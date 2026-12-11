@@ -165,7 +165,7 @@ What the current screenshots show (before any polish):
 | B19 | Lian Li wireless, Strimers, L-Connect messages, pairing | `[ ]` |
 | B20 | Coolers recover from Armoury Crate, unplugging, sleep, restarts | `[~]` Armoury pause built (`9a6056a`); needs your Ryujin |
 | B21 | "8 - Test my cooler.bat" report | `[x]` Looks only: USB IDs, COM ports, Armoury Crate, the service's live cooler answer and its log; saves cooler-test.txt and copies it. Tried on this PC: it found the Ryujin III and the Turzx. |
-| B22 | Issue pill: every conflict, Close it / Ignore remembered | `[ ]` |
+| B22 | Issue pill: every conflict, Close it / Ignore remembered | `[x]` Every app found is listed; Ignore is saved and "Watch again" undoes it. The screenshot runs used to skip the Ignore setting, so it was never tested: fixed, and the app test now checks both. Cooler alerts now come first in the pill (C4) |
 | B23 | Update check every 3 h, popup once, upgrade keeps settings | `[ ]` |
 | B24 | Installer: shortcuts, clean uninstall, Defender check | `[ ]` |
 | B25 | "6 - Build on this PC.bat" every path | `[ ]` |

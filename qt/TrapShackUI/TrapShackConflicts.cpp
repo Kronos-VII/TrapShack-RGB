@@ -281,7 +281,7 @@ std::vector<App> Running(const QStringList& vendors)
                 app.id = known.id; app.name = known.name; app.affects = known.affects; app.advice = known.advice;
                 app.processes << QString(id + ".exe");
                 app.relevant = true;
-                app.ignored  = false;
+                app.ignored  = IsIgnored(app.id);
                 found.push_back(app);
             }
         }

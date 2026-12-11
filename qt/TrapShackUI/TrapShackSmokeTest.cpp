@@ -365,6 +365,23 @@ void TrapShackSmokeTest::Run()
         qputenv("TRAPSHACK_FAKE_CONFLICTS", "1");
         window->Bridge()->refreshConflicts();
 
+        /* Ignore is remembered, and undone */
+        auto ignored = [this](const QString& id)
+        {
+            for(const QVariant& item : window->Bridge()->Conflicts())
+            {
+                if(item.toMap().value("id").toString() == id) return(item.toMap().value("ignored").toBool());
+            }
+            return(false);
+        };
+        Step("other RGB apps are listed", window->Bridge()->Conflicts().size() == 4, QString::number(window->Bridge()->Conflicts().size()));
+        window->Bridge()->ignoreConflict("icue", true);
+        window->Bridge()->refreshConflicts();
+        Step("Ignore is remembered", ignored("icue") && !ignored("lconnect"));
+        window->Bridge()->ignoreConflict("icue", false);
+        window->Bridge()->refreshConflicts();
+        Step("Watch again undoes it", !ignored("icue"));
+
         const QSize sizes[] = { QSize(900, 620), QSize(1280, 700) };
         for(const QSize& size : sizes)
         {
