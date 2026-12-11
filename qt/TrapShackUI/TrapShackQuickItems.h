@@ -162,7 +162,25 @@ namespace TrapShackQuick
 }
 
 /*---------------------------------------------------------*\
-| The logo, drawn in the accent colour                      |
+| Put inside a Shape. When Qt draws without the graphics    |
+| card, a Shape that is scrolled completely out of view is  |
+| drawn anyway, over whatever is there (the bottom dock):   |
+| an empty clip area counts as none. This hides it.         |
+\*---------------------------------------------------------*/
+class TrapShackShapeClipItem : public QQuickItem
+{
+    Q_OBJECT
+
+protected:
+    void                itemChange(ItemChange change, const ItemChangeData& data) override;
+
+private:
+    void                Update();
+
+    QMetaObject::Connection before_drawing;
+};
+
+/*---------------------------------------------------------*| The logo, drawn in the accent colour                      |
 \*---------------------------------------------------------*/
 class TrapShackTintedImageItem : public QQuickPaintedItem
 {

@@ -25,6 +25,7 @@
 #include <QRadialGradient>
 #include <QtQml>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
 
 /*---------------------------------------------------------*\
 | Ambient                                                   |
@@ -746,6 +747,46 @@ void TrapShackTintedImageItem::paint(QPainter* painter)
     painter->drawImage(QRectF((width() - drawn.width()) / 2.0, (height() - drawn.height()) / 2.0, drawn.width(), drawn.height()), tinted);
 }
 
+/*---------------------------------------------------------*\
+| Shapes out of view                                        |
+\*---------------------------------------------------------*/
+void TrapShackShapeClipItem::itemChange(ItemChange change, const ItemChangeData& data)
+{
+    if(change == ItemSceneChange)
+    {
+        disconnect(before_drawing);
+
+        if(data.window != nullptr)
+        {
+            before_drawing = connect(data.window, &QQuickWindow::beforeSynchronizing, this, &TrapShackShapeClipItem::Update, Qt::DirectConnection);
+        }
+    }
+
+    QQuickItem::itemChange(change, data);
+}
+
+void TrapShackShapeClipItem::Update()
+{
+    QQuickItem* shape = parentItem();
+
+    if(shape == nullptr || window()->rendererInterface()->graphicsApi() != QSGRendererInterface::Software)
+    {
+        return;
+    }
+
+    QRectF in_view = shape->mapRectToScene(shape->boundingRect());
+
+    for(QQuickItem* item = shape->parentItem(); item != nullptr; item = item->parentItem())
+    {
+        if(item->clip())
+        {
+            in_view &= item->mapRectToScene(item->clipRect());
+        }
+    }
+
+    shape->setOpacity(in_view.isEmpty() ? 0.0 : 1.0);
+}
+
 void TrapShackQuick::Register()
 {
     static bool done = false;
@@ -758,6 +799,7 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
     qmlRegisterType<TrapShackTintedImageItem>("TrapShack", 1, 0, "TintedImage");
     qmlRegisterType<TrapShackPcSceneItem>("TrapShack", 1, 0, "PcScene");
+    qmlRegisterType<TrapShackShapeClipItem>("TrapShack", 1, 0, "ShapeClip");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");
     QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf");

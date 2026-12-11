@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import TrapShack 1.0
 
 /* Two-tone device icon: a soft accent fill under a crisp outline */
 Item {
@@ -31,6 +32,7 @@ Item {
 
     Shape {
         width: 24; height: 24
+        ShapeClip { }
         scale: icon.size / 24
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer

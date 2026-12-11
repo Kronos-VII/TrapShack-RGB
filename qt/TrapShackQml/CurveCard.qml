@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
+import TrapShack 1.0
 
 /* One fan, shaped: how it's run, what it follows, and its curve.
    Drag any point to make the curve your own; the glowing dot is
@@ -130,6 +131,7 @@ Card {
                 /* The curve: filled underneath, then the line */
                 Shape {
                     anchors.fill: parent
+                    ShapeClip { }
                     visible: card.mode !== "fixed"
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {

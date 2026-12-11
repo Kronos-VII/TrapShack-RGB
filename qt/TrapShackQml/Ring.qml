@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
+import TrapShack 1.0
 
 /* A rounded progress ring: value 0..1 over a 270 degree arc */
 Item {
@@ -15,6 +16,7 @@ Item {
 
     Shape {
         anchors.fill: parent
+        ShapeClip { }
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: Qt.rgba(1, 1, 1, 0.06); strokeWidth: ring.thickness; fillColor: "transparent"; capStyle: ShapePath.RoundCap
