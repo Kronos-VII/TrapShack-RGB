@@ -774,6 +774,11 @@ static QString LookKey(const std::string& profile_name)
     return(QString("looks/%1").arg(QString::fromLatin1(QByteArray::fromStdString(profile_name).toHex())));
 }
 
+QVariantMap TrapShackWindow::SavedLook(const std::string& name)
+{
+    return(TrapShackTheme::Settings()->value(LookKey(name)).toMap());
+}
+
 static QString BrandMarkup()
 {
     return(TrapShackUi::WordmarkMarkup(17));
@@ -2100,6 +2105,11 @@ void TrapShackWindow::ApplyProfile(const std::string& name)
         lighting_page->RestoreLook(look);
     }
 
+    if(screens != nullptr && look.contains("screens"))
+    {
+        screens->RestoreLook(look.value("screens").toList());
+    }
+
     SetStartupProfile(name);
 
     emit ProfilesChanged();
@@ -2154,7 +2164,12 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         return(false);
     }
 
-    TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), lighting_page->ExportLook());
+    QVariantMap look = lighting_page->ExportLook();
+    if(screens != nullptr)
+    {
+        look["screens"] = screens->ForLook();
+    }
+    TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
 
     return(true);

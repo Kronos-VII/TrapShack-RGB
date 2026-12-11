@@ -72,6 +72,14 @@ public:
     \*-----------------------------------------------------*/
     Q_INVOKABLE void        followAccent(const QColor& accent);
 
+    /*-----------------------------------------------------*\
+    | Looks remember each screen it runs: the built-in      |
+    | animation or a live face. A picture or GIF stays as   |
+    | it is (the Look would have to carry the file)         |
+    \*-----------------------------------------------------*/
+    QVariantList            ForLook() const;
+    void                    RestoreLook(const QVariantList& saved);
+
 signals:
     void                changed();
     void                previewChanged();

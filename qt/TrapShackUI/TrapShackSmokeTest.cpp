@@ -528,6 +528,12 @@ void TrapShackSmokeTest::Run()
         window->ApplyProfile("Smoke Test");
         Settle(500);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
+
+        /* The Look remembers the screen of the cooler that is switched on, and only that one */
+        QVariantList looked = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
+        Step("a Look remembers each cooler screen", looked.size() == 1
+             && looked[0].toMap().value("mode").toString() == "face" && looked[0].toMap().value("face").toString() == "temps",
+             QString::number(looked.size()));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
 
