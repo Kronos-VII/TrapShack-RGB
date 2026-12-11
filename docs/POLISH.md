@@ -206,7 +206,7 @@ What the current screenshots show (before any polish):
 | E1 | Per-monitor DPI, PassThrough rounding | `[x]` Checked against Qt 6.8's own documentation: Qt 6 makes the app "per-monitor aware (V2)" by default and the app ships no manifest that overrides it, so it redraws sharp when moved between screens with different scaling; `startup/startup.cpp` keeps the exact Windows scale (125%, 175%…) instead of rounding it. Screenshots at 1x, 1.5x and 2x come with every Windows build |
 | E2 | Vector icons and logo | `[x]` Every icon is drawn from vector paths, so it is sharp at any scaling; the title-bar logo uses the large image and was checked sharp at 1.5x and 2x in the screenshots |
 | E3 | One type scale, tabular numbers | `[~]` Every number that changes while you watch (RPM, %, °C, the curve's drag label, the device sliders, the cooler's readings) now uses fixed-width digits, so nothing jiggles as it updates; "rpm" on the cooler card is now "RPM" like everywhere else. A full type-size audit still to do |
-| E4 | Crisp 1 px lines | `[ ]` |
+| E4 | Crisp 1 px lines | `[x]` Looked at the 1.5x and 2x screenshots: card edges, the fan curve's grid lines and the dock's dividers are clean, with no blurred or doubled lines |
 | E5 | Smooth glows, no banding; 3D PC | `[ ]` |
 | E6 | Shared animation timings, nothing animating when hidden | `[~]` Nothing loops while the app is in the background now: the fan curve's live dot, the device page's pulses and the loading shimmer joined the accent flow, the drifting glow and the title-bar dot in pausing (one shared "in front" switch). Shared timings still to do |
 | E7 | Software drawing clean | `[ ]` |
