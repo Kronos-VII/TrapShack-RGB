@@ -20,9 +20,7 @@ Rectangle {
     Accessible.name: btn.text !== "" ? btn.text : btn.tip
     Accessible.onPressAction: btn.clicked()
 
-    ToolTip.visible: btn.tip !== "" && mouse.containsMouse
-    ToolTip.text: btn.tip
-    ToolTip.delay: 400
+    Tip { visible: btn.tip !== "" && mouse.containsMouse; text: btn.tip; delay: 400 }
 
     readonly property bool bright: (0.2126 * theme.accent.r + 0.7152 * theme.accent.g + 0.0722 * theme.accent.b) > 0.6
     readonly property color ink: variant === "primary" ? (bright ? "#0A0A0E" : "#FFFFFF")

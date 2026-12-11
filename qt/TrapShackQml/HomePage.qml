@@ -177,7 +177,7 @@ Item {
                                     border.color: theme.line
                                     Icon { anchors.centerIn: parent; path: "M12 6v12M6 12h12"; size: 12; stroke: 2.2; color: theme.text }
                                     Clickable { name: "Any colour"; round: 14; id: mc; anchors.fill: parent; onClicked: root.go("colour") }
-                                    ToolTip.visible: mc.containsMouse; ToolTip.text: "Any colour"; ToolTip.delay: 400
+                                    Tip { visible: mc.containsMouse; text: "Any colour"; delay: 400 }
                                 }
                             }
                         }
@@ -236,7 +236,7 @@ Item {
                                             color: theme.accent
                                         }
                                         Clickable { name: modelData.name; round: 10; id: dm; anchors.fill: parent; onClicked: app.openDevice(modelData.index) }
-                                        ToolTip.visible: dm.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 300
+                                        Tip { visible: dm.containsMouse; text: modelData.name; delay: 300 }
                                     }
                                 }
                                 Rectangle {
@@ -431,7 +431,7 @@ Item {
                             border.color: fo.containsMouse ? theme.lineHi : theme.line
                             Icon { anchors.centerIn: parent; path: "M9 6l6 6-6 6"; size: 15; stroke: 2.2; color: theme.text }
                             Clickable { name: "Fan Control"; round: 12; id: fo; anchors.fill: parent; onClicked: root.go("fans") }
-                            ToolTip.visible: fo.containsMouse; ToolTip.text: "Fan Control"; ToolTip.delay: 300
+                            Tip { visible: fo.containsMouse; text: "Fan Control"; delay: 300 }
                         }
                     }
                 }

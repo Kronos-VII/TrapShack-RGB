@@ -128,7 +128,7 @@ Item {
                                             Behavior on scale { NumberAnimation { duration: 100 } }
                                         }
                                         Clickable { name: modelData.name; round: 14; id: am; anchors.fill: parent; onClicked: app.setAccent(modelData.color) }
-                                        ToolTip.visible: am.containsMouse; ToolTip.text: modelData.name; ToolTip.delay: 400
+                                        Tip { visible: am.containsMouse; text: modelData.name; delay: 400 }
                                     }
                                 }
                                 Item { width: 8; height: 36 }

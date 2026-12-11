@@ -213,7 +213,7 @@ What the current screenshots show (before any polish):
 | E8 | Previews at real resolution | `[ ]` |
 | E9 | Hover/press/focus states | `[ ]` |
 | E10 | Title bar and window edges | `[ ]` |
-| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build (note: at 2x the test machine's screen is smaller than the biggest windows, so those shots are cut to the screen; the 1x shots cover the big sizes); first look done: fan curve card ran off the right edge at 900 px (fixed: its controls wrap, fan list narrower), pages stretched edge to edge on wide screens (fixed: pages stop at 1760 px and sit in the middle; Home also stops at 1000 px tall and sits in the middle); tooltips were plain white boxes (fixed: one dark rounded style for every hint); the extra size runs no longer report a false failure about the one-time note |
+| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build (note: at 2x the test machine's screen is smaller than the biggest windows, so those shots are cut to the screen; the 1x shots cover the big sizes); first look done: fan curve card ran off the right edge at 900 px (fixed: its controls wrap, fan list narrower), pages stretched edge to edge on wide screens (fixed: pages stop at 1760 px and sit in the middle; Home also stops at 1000 px tall and sits in the middle); tooltips were plain white boxes (fixed: a dark rounded hint, used everywhere; a first try that restyled Qt's shared tooltip caused interface warnings in the screenshot run and was replaced); the extra size runs no longer report a false failure about the one-time note |
 
 ## Part F: speed, accessibility, diagnostics
 

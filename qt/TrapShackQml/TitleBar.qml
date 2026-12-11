@@ -149,9 +149,7 @@ Item {
             border.color: active ? "transparent" : theme.line
             Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
             Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
-            ToolTip.visible: sm.containsMouse
-            ToolTip.text: "Settings (Ctrl+,)"
-            ToolTip.delay: 400
+            Tip { visible: sm.containsMouse; text: "Settings (Ctrl+,)"; delay: 400 }
         }
 
     }

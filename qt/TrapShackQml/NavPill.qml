@@ -66,7 +66,5 @@ Rectangle {
 
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(pill.page) }
     property int shortcut: 0                /* Ctrl+number for this tab */
-    ToolTip.visible: m.containsMouse && !pill.active
-    ToolTip.text: pill.label + (pill.shortcut > 0 ? "  (Ctrl+" + pill.shortcut + ")" : "")
-    ToolTip.delay: 300
+    Tip { visible: m.containsMouse && !pill.active; text: pill.label + (pill.shortcut > 0 ? "  (Ctrl+" + pill.shortcut + ")" : ""); delay: 300 }
 }

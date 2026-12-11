@@ -22,9 +22,7 @@ Rectangle {
     color: hot ? (danger ? "#C42B1C" : Qt.rgba(1, 1, 1, 0.07)) : "transparent"
     Behavior on color { ColorAnimation { duration: 90 } }
     Icon { anchors.centerIn: parent; path: btn.icon; size: 14; stroke: 1.3; color: btn.hot && btn.danger ? "#FFFFFF" : theme.text2 }
-    ToolTip.visible: tip !== "" && m.containsMouse
-    ToolTip.text: tip
-    ToolTip.delay: 600
+    Tip { visible: tip !== "" && m.containsMouse; text: tip; delay: 600 }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; onClicked: btn.clicked() }
     FocusRing { round: 0 }
 }

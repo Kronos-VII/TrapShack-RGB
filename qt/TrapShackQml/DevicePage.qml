@@ -144,7 +144,7 @@ ScrollPage {
                         width: 24; height: 24; radius: 12; color: "#0C0C11"; border.color: Qt.rgba(1, 1, 1, 0.2)
                         Icon { anchors.centerIn: parent; path: icons.power; size: 12; color: theme.text2 }
                         Clickable { name: "Paint lights off"; round: 12; anchors.fill: parent; onClicked: page.brush = "#000000" }
-                        ToolTip.visible: offTip.containsMouse; ToolTip.text: "Off (paint lights dark)"; ToolTip.delay: 300
+                        Tip { visible: offTip.containsMouse; text: "Off (paint lights dark)"; delay: 300 }
                         MouseArea { id: offTip; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     }
                     Btn { text: "Fill all"; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
@@ -234,9 +234,7 @@ ScrollPage {
                                 Rectangle { visible: modelData.flash; width: 6; height: 6; radius: 3; color: parent.parent.sel ? "#0B0B0F" : theme.accent }
                             }
                             Clickable { name: modelData.name; round: 17; id: mm; anchors.fill: parent; onClicked: app.setDeviceMode(modelData.index) }
-                            ToolTip.visible: modelData.flash && mm.containsMouse
-                            ToolTip.text: "Saved on the device itself, so it stays on with the PC off"
-                            ToolTip.delay: 300
+                            Tip { visible: modelData.flash && mm.containsMouse; text: "Saved on the device itself, so it stays on with the PC off"; delay: 300 }
                         }
                     }
                 }

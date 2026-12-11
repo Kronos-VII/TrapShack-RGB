@@ -96,9 +96,7 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: 200 } }
                 Icon { anchors.centerIn: parent; path: icons.power; size: 19; stroke: 2.2; color: "#FFFFFF" }
                 Clickable { name: app.isOn ? "Turn the lights off" : "Turn the lights on"; round: 24; id: pw; anchors.fill: parent; onClicked: app.power() }
-                ToolTip.visible: pw.containsMouse
-                ToolTip.text: app.isOn ? "Turn the lights off" : "Turn the lights on"
-                ToolTip.delay: 400
+                Tip { visible: pw.containsMouse; text: app.isOn ? "Turn the lights off" : "Turn the lights on"; delay: 400 }
             }
         }
     }
