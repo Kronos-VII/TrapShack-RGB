@@ -119,8 +119,20 @@ void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
 
 QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
 {
-    bool ready = window->QuickView() != nullptr && window->QuickView()->rootObject() != nullptr;
-    return(ready ? window->QuickView()->rootObject()->findChild<QObject*>(name) : nullptr);
+    if(window->QuickView() == nullptr || window->QuickView()->rootObject() == nullptr)
+    {
+        return(nullptr);
+    }
+
+    /* Pages left behind are still there, hidden, until this test is over */
+    for(QQuickItem* item : window->QuickView()->rootObject()->findChildren<QQuickItem*>(name))
+    {
+        if(item->isVisible())
+        {
+            return(item);
+        }
+    }
+    return(nullptr);
 }
 
 void TrapShackSmokeTest::ScrollDown(const QString& name)
@@ -173,7 +185,7 @@ void TrapShackSmokeTest::Run()
     \*-----------------------------------------------------*/
     {
         QObject* note = InterfaceItem("peripheralsNote");
-        Step("note about keyboards and mice", note != nullptr && note->property("visible").toBool());
+        Step("note about keyboards and mice", note != nullptr);
         Shot(window, "note-keyboards");
         if(note != nullptr)
         {
