@@ -222,7 +222,7 @@ What the current screenshots show (before any polish):
 | F1 | Start-up time | `[ ]` |
 | F2 | No waiting on the window's thread; no work on hidden pages | `[ ]` |
 | F3 | Keyboard use and screen-reader names | `[ ]` |
-| F4 | Logs capped; "Copy diagnostics" | `[ ]` |
+| F4 | Logs capped; "Copy diagnostics" | `[~]` "Copy" in Settings → Devices & advanced puts a short report on the clipboard (version, service, fans with readings and notes, coolers with state, firmware, liquid and pump, devices); the Windows user folder is replaced by %USERPROFILE%. Checked by the app test. Log size caps still to check |
 
 ## Part G: tests
 

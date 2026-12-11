@@ -20,6 +20,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QMetaObject>
 #include <QStandardPaths>
 #include <QSysInfo>
@@ -62,6 +63,91 @@ namespace
 
         CopyNewest(config_dir + "/logs", to_dir + "/logs", 3);
     }
+}
+
+QString TrapShackDiagnostics::Summary(const Facts& facts)
+{
+    QString     text;
+    QTextStream out(&text);
+
+    out << "TrapShack RGB " << facts.version << "\n";
+    out << "Windows: " << QSysInfo::prettyProductName() << " (" << QSysInfo::currentCpuArchitecture() << ")\n";
+    out << "Background service: " << facts.service << "\n";
+
+    /*-----------------------------------------------------*\
+    | Fans                                                  |
+    \*-----------------------------------------------------*/
+    if(facts.fans.isEmpty())
+    {
+        out << "\nFans: no answer from Fan Control\n";
+    }
+    else
+    {
+        out << "\nFans: " << (facts.fans.value("enabled").toBool() ? "on" : "off")
+            << ", preset " << facts.fans.value("preset").toString()
+            << ", CPU " << (facts.fans.value("cpu").isDouble() ? QString::number(facts.fans.value("cpu").toDouble(), 'f', 0) + " C" : QString("no reading"))
+            << ", GPU " << (facts.fans.value("gpu").isDouble() ? QString::number(facts.fans.value("gpu").toDouble(), 'f', 0) + " C" : QString("no reading")) << "\n";
+
+        if(!facts.fans.value("error").toString().isEmpty())
+        {
+            out << "  Note: " << facts.fans.value("error").toString() << "\n";
+        }
+
+        for(const QJsonValue& value : facts.fans.value("fans").toArray())
+        {
+            QJsonObject fan = value.toObject();
+            out << "  - " << fan.value("name").toString() << " (" << fan.value("hardware").toString() << ")"
+                << ": " << fan.value("mode").toString()
+                << ", " << QString::number(fan.value("rpm").toDouble(), 'f', 0) << " RPM"
+                << ", " << QString::number(fan.value("percent").toDouble(), 'f', 0) << "%"
+                << (fan.value("pump").toBool() ? ", pump" : "") << "\n";
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | Coolers                                               |
+    \*-----------------------------------------------------*/
+    out << "\nCoolers (" << facts.coolers.size() << "):\n";
+    for(const QVariant& entry : facts.coolers)
+    {
+        QVariantMap cooler = entry.toMap();
+        QVariantMap reading = cooler.value("reading").toMap();
+        out << "  - " << cooler.value("name").toString() << " [" << cooler.value("key").toString() << "]"
+            << ": " << cooler.value("state").toString()
+            << ", control " << (cooler.value("control").toBool() ? "on" : "off")
+            << ", Armoury pause " << (cooler.value("pause_armoury").toBool() ? "on" : "off")
+            << ", screen " << cooler.value("mode").toString()
+            << ", firmware " << (cooler.value("firmware").toString().isEmpty() ? QString("-") : cooler.value("firmware").toString());
+        if(!reading.isEmpty())
+        {
+            out << ", liquid " << reading.value("coolant").toString() << " C"
+                << ", pump " << reading.value("pump_rpm").toString() << " RPM";
+        }
+        out << "\n";
+    }
+
+    /*-----------------------------------------------------*\
+    | Devices                                               |
+    \*-----------------------------------------------------*/
+    out << "\nDevices (" << facts.devices.size() << "):\n";
+    for(RGBController* controller : facts.devices)
+    {
+        out << "  - " << QString::fromStdString(controller->GetName())
+            << " | " << QString::fromStdString(controller->GetVendor())
+            << " | " << controller->GetLEDCount() << " LEDs, " << controller->GetZoneCount() << " zones\n";
+    }
+
+    /*-----------------------------------------------------*\
+    | Nothing that names you: the user folder is hidden     |
+    \*-----------------------------------------------------*/
+    out.flush();
+    QString home = QDir::homePath();
+    if(home.length() > 3)
+    {
+        text.replace(home, "%USERPROFILE%", Qt::CaseInsensitive);
+        text.replace(QDir::toNativeSeparators(home), "%USERPROFILE%", Qt::CaseInsensitive);
+    }
+    return(text);
 }
 
 QString TrapShackDiagnostics::Collect(const std::vector<RGBController*>& controllers)

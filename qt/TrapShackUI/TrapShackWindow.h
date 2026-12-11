@@ -87,6 +87,7 @@ public:
     QString                         ModernUiErrors() const { return(modern_errors); }
     QStringList                     InterfaceWarnings() const { return(interface_warnings); }
     class TrapShackBridge*          Bridge() const         { return(bridge); }
+    class TrapShackScreens*         Screens() const        { return(screens); }
     void                            ShowClassicPage(const QString& page);   /* "" hides it */
     void                            SetClassicArea(const QRectF& area);
     void                            HealthRun(bool second);

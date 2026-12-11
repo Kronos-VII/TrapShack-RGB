@@ -269,8 +269,9 @@ Item {
                                 Btn { text: "Open"; onClicked: app.openAdvanced("engine") } }
                             SettingRow { title: "Log"; text: "What the engine is doing right now. Handy when a device is not behaving."
                                 Btn { text: "View log"; onClicked: app.openAdvanced("log") } }
-                            SettingRow { divider: false; title: "Collect diagnostics"; text: "Puts recent logs, your device list and settings in one folder on your Desktop, ready to send if you need help."
-                                Btn { text: "Collect"; onClicked: app.collectDiagnostics() } }
+                            SettingRow { divider: false; title: "Diagnostics"; text: "Copy a short report (version, background service, fans, coolers and devices) to paste into a message, or save logs and settings to a folder on your Desktop. Your Windows user folder is left out of the report."
+                                Btn { text: "Copy"; variant: "primary"; onClicked: app.copyDiagnostics() }
+                                Btn { text: "Save folder"; onClicked: app.collectDiagnostics() } }
                         }
 
                         /* About & updates */

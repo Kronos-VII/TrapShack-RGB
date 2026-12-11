@@ -14,6 +14,7 @@
 #include <QDesktopServices>
 #include "TrapShackConflicts.h"
 #include "TrapShackDiagnostics.h"
+#include "TrapShackScreens.h"
 #include "TrapShackWindow.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
@@ -793,6 +794,27 @@ void TrapShackBridge::collectDiagnostics()
         emit toast("Diagnostics saved to your Desktop");
         QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
     }
+}
+
+void TrapShackBridge::copyDiagnostics()
+{
+    QGuiApplication::clipboard()->setText(DiagnosticsText());
+    emit toast("Copied. Paste it into your message");
+}
+
+QString TrapShackBridge::DiagnosticsText() const
+{
+    TrapShackDiagnostics::Facts facts;
+    QString version = TrapShackUpdater::CurrentVersion();
+
+    facts.version = (version == "0") ? QString("development build") : version;
+    facts.service = window->IsServiceMode() ? QString("running, app connected to it")
+                  : (window->ServiceSupported() && window->ServiceInstalled()) ? QString("installed, not running")
+                  : QString("off");
+    facts.fans    = window->FansPage()->LastStatus();
+    facts.coolers = window->Screens() ? window->Screens()->Coolers() : QVariantList();
+    facts.devices = window->Controllers();
+    return(TrapShackDiagnostics::Summary(facts));
 }
 
 void TrapShackBridge::openAdvanced(const QString& which)

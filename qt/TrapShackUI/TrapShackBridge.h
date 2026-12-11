@@ -129,6 +129,7 @@ public:
     bool            Demo() const            { return(qEnvironmentVariableIsSet("TRAPSHACK_DEMO")); }
 
     QVariantList    Fans() const;
+    QString         DiagnosticsText() const;    /* what "Copy diagnostics" copies */
     QString         FanPreset() const;
     bool            FansEnabled() const;
     bool            FanSync() const;
@@ -172,6 +173,7 @@ public:
     Q_INVOKABLE void    resetAccent();
     Q_INVOKABLE void    checkUpdates();
     Q_INVOKABLE void    collectDiagnostics();
+    Q_INVOKABLE void    copyDiagnostics();
     Q_INVOKABLE void    openAdvanced(const QString& which);
     Q_INVOKABLE void    refreshConflicts();
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);

@@ -279,6 +279,14 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
+    /* The diagnostics report: fans and devices in, the user folder out */
+    {
+        QString report_text = window->Bridge()->DiagnosticsText();
+        Step("diagnostics report", report_text.startsWith("TrapShack RGB") && report_text.contains("Fans: on") && report_text.contains("Devices ("));
+        Step("diagnostics report hides the user folder", !report_text.contains(QDir::homePath(), Qt::CaseInsensitive)
+                                                       && !report_text.contains(QDir::toNativeSeparators(QDir::homePath()), Qt::CaseInsensitive));
+    }
+
     /* Fan order: a fan moves among fans only, and the order is kept */
     {
         TrapShackBridge* bridge = window->Bridge();
