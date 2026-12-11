@@ -69,6 +69,7 @@ jobs:
             net_port/**
             scsiapi/**
             dependencies/**
+            qt/TrapShackUI/TrapShackPeripheralList.h
             upstream/UPSTREAM_COMMIT
             upstream/SYNC_REPORT.md
 

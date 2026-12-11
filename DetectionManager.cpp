@@ -16,6 +16,7 @@
 #include <set>
 #include "DetectionManager.h"
 #include <set>
+#include "TrapShackPeripherals.h"
 #include "TrapShackReliability.h"
 #include "TrapShackAutoZones.h"
 #include "JsonUtils.h"
@@ -1062,13 +1063,9 @@ void DetectionManager::BackgroundDetectI2CDevices(json& detector_settings)
         }
 
         if(TrapShackSafety::IsQuarantined(detection_string))
-
         {
-
             this_device_enabled = false;
-
         }
-
 
         LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1150,13 +1147,9 @@ void DetectionManager::BackgroundDetectI2CDRAMDevices(json& detector_settings)
                     }
 
                     if(TrapShackSafety::IsQuarantined(detection_string))
-
                     {
-
                         this_device_enabled = false;
-
                     }
-
 
                     LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1214,13 +1207,9 @@ void DetectionManager::BackgroundDetectI2CPCIDevices(json& detector_settings)
         }
 
         if(TrapShackSafety::IsQuarantined(detection_string))
-
         {
-
             this_device_enabled = false;
-
         }
-
 
         LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1341,13 +1330,15 @@ void DetectionManager::BackgroundDetectHIDDevicesSafe(json& detector_settings)
                 }
 
                 if(TrapShackSafety::IsQuarantined(detection_string))
-
                 {
-
                     this_device_enabled = false;
-
                 }
 
+                if(TrapShackPeripherals::IsOff(detection_string))
+                {
+                    this_device_enabled = false;
+                    TrapShackPeripherals::Found(detection_string);
+                }
 
                 LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1459,13 +1450,9 @@ void DetectionManager::BackgroundDetectUSBSerialDevices(json& detector_settings)
         }
 
         if(TrapShackSafety::IsQuarantined(detection_string))
-
         {
-
             this_device_enabled = false;
-
         }
-
 
         LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1554,13 +1541,14 @@ void DetectionManager::BackgroundDetectOtherDevices(json& detector_settings)
         }
 
         if(TrapShackSafety::IsQuarantined(detection_string))
-
         {
-
             this_device_enabled = false;
-
         }
 
+        if(TrapShackPeripherals::IsOff(detection_string))
+        {
+            this_device_enabled = false;
+        }
 
         LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1768,13 +1756,24 @@ void DetectionManager::RunHIDDetector(hid_device_info* current_hid_device, json&
             }
 
             if(TrapShackSafety::IsQuarantined(detection_string))
-
             {
-
                 this_device_enabled = false;
-
             }
 
+            /*---------------------------------------------*\
+            | A keyboard or mouse that is off belongs to    |
+            | nobody: generic detectors leave it alone too  |
+            \*---------------------------------------------*/
+            if(TrapShackPeripherals::IsOff(detection_string))
+            {
+                this_device_enabled     = false;
+                skip_generic_detectors |= !generic_detector;
+
+                if(detector->compare(current_hid_device))
+                {
+                    TrapShackPeripherals::Found(detection_string);
+                }
+            }
 
             LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 
@@ -1897,13 +1896,24 @@ void DetectionManager::RunHIDWrappedDetector(const hidapi_wrapper* wrapper, hid_
             }
 
             if(TrapShackSafety::IsQuarantined(detection_string))
-
             {
-
                 this_device_enabled = false;
-
             }
 
+            /*---------------------------------------------*\
+            | A keyboard or mouse that is off belongs to    |
+            | nobody: generic detectors leave it alone too  |
+            \*---------------------------------------------*/
+            if(TrapShackPeripherals::IsOff(detection_string))
+            {
+                this_device_enabled     = false;
+                skip_generic_detectors |= !generic_detector;
+
+                if(detector->compare(current_hid_device))
+                {
+                    TrapShackPeripherals::Found(detection_string);
+                }
+            }
 
             LOG_DEBUG("[%s] %s is %s", DETECTIONMANAGER, detection_string.c_str(), ((this_device_enabled == true) ? "enabled" : "disabled"));
 

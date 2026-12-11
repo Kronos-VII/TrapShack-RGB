@@ -18,7 +18,9 @@ How it works
                                           upstream version is saved next to
                                           it as <file>.upstream for review
         - file removed by TrapShack    -> stays removed
-  4. Writes upstream/SYNC_REPORT.md and moves UPSTREAM_COMMIT forward.
+  4. Refreshes the list of keyboards and mice (find_peripherals.py), which
+     stay off until they are switched on in Devices.
+  5. Writes upstream/SYNC_REPORT.md and moves UPSTREAM_COMMIT forward.
 
 Controllers are picked up by the build automatically, so a normal build
 after syncing includes the new devices. Changes upstream made to the
@@ -41,6 +43,7 @@ UPSTREAM    = 'https://github.com/CalcProgrammer1/OpenRGB.git'
 BRANCH      = 'master'
 
 sys.path.insert(0, HERE)
+import find_peripherals  # noqa: E402
 import rebrand  # noqa: E402
 
 DEVICE_SCOPE = (
@@ -237,6 +240,13 @@ def main():
         if report[key]:
             lines.append('## %s (%d)' % (title, len(report[key])))
             lines += ['- `%s`' % p for p in report[key]]
+            lines.append('')
+    if args.apply:
+        unsure = find_peripherals.refresh()
+        if unsure:
+            lines.append('## New devices that may be keyboards or mice (%d)' % len(unsure))
+            lines.append('Off until switched on in Devices. Settle it in `upstream/peripheral_overrides.json`.')
+            lines += ['- `%s`' % name for name in unsure]
             lines.append('')
     lines += ['## Upstream commits', '', '```', log.strip(), '```', '']
     text = '\n'.join(lines)
