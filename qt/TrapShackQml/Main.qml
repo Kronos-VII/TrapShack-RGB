@@ -320,7 +320,30 @@ Item {
         onTriggered: app.pollFans()
     }
 
-    Component.onCompleted: updateClassicArea()
+    /* Every hint in the app shares one tooltip: dressed once here to
+       match the cards instead of the plain white box */
+    Component {
+        id: tipBackground
+        Rectangle { color: "#1C1C24"; radius: 8; border.width: 1; border.color: theme.lineHi }
+    }
+    Component {
+        id: tipText
+        Text {
+            required property ToolTip tip
+            text: tip.text
+            color: theme.text
+            font.family: theme.body; font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    Component.onCompleted: {
+        updateClassicArea()
+        var tip = ToolTip.toolTip
+        tip.padding = 8; tip.leftPadding = 10; tip.rightPadding = 10
+        tip.background = tipBackground.createObject(tip)
+        tip.contentItem = tipText.createObject(tip, { tip: tip })
+    }
 
     /* Once, for everyone: why a keyboard or mouse stopped following along.
        The setup guide, when it shows, sits on top of it */

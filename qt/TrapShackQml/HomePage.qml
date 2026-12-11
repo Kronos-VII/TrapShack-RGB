@@ -62,9 +62,11 @@ Item {
         }
 
     ColumnLayout {
+        /* Tall windows: the cards stop growing and sit in the middle */
+        readonly property real room: scroller.contentHeight - 14 - 6 - root.dockInset
         width: Math.min(scroller.width - page.margin * 2, root.pageMax)
-        height: scroller.contentHeight - 14 - 6 - root.dockInset
-        x: (scroller.width - width) / 2; y: 14
+        height: Math.min(room, 1000)
+        x: (scroller.width - width) / 2; y: 14 + (room - height) / 2
         spacing: 18
 
         /*===============================================*\
