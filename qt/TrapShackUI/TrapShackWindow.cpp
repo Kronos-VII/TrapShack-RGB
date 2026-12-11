@@ -232,9 +232,6 @@ bool TrapShackWindow::IsBootProfile(const std::string& name)
 \*---------------------------------------------------------*/
 TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 {
-    QElapsedTimer building;
-    building.start();
-
     setObjectName("TrapShackWindow");
     setWindowTitle("TrapShack RGB");
 
@@ -425,6 +422,9 @@ void TrapShackWindow::RegisterSettingsSchemas()
 \*---------------------------------------------------------*/
 void TrapShackWindow::BuildInterface()
 {
+    QElapsedTimer building;
+    building.start();
+
     TrapShackAmbient* central = new TrapShackAmbient(this);
     QHBoxLayout*      layout  = new QHBoxLayout(central);
     ambient = central;
