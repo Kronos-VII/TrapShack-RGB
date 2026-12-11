@@ -535,6 +535,23 @@ void TrapShackSmokeTest::Run()
     Step("sync off", !lighting->SyncEnabled());
 
     /*-----------------------------------------------------*\
+    | The power button: off, then back to the same look     |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app      = window->Bridge();
+        const int        effect   = app->Effect();
+        const QColor     colour   = app->Color();
+        const int        level    = app->Brightness();
+        app->power();
+        Settle(400);
+        Step("the power button turns the lights off", !app->IsOn());
+        app->power();
+        Settle(400);
+        Step("and back on to the same look", app->IsOn() && app->Effect() == effect && app->Color() == colour && app->Brightness() == level,
+             QString("effect %1 -> %2, brightness %3 -> %4").arg(effect).arg(app->Effect()).arg(level).arg(app->Brightness()));
+    }
+
+    /*-----------------------------------------------------*\
     | Profiles                                              |
     \*-----------------------------------------------------*/
     QString error;
