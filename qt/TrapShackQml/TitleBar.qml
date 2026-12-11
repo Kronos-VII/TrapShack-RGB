@@ -71,7 +71,8 @@ Item {
             id: pill
             readonly property bool problem: app.healthText !== ""
             implicitHeight: 30
-            implicitWidth: pillRow.implicitWidth + 24
+            /* Wide enough for every label, so the tabs never shift when it changes */
+            implicitWidth: Math.max(pillRow.implicitWidth + 24, 112)
             radius: 15
             color: pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045)
             border.color: problem ? Qt.rgba(0.98, 0.75, 0.14, 0.35) : theme.line
@@ -83,9 +84,9 @@ Item {
                 spacing: 8
                 Rectangle {
                     width: 7; height: 7; radius: 3.5
-                    color: pill.problem ? "#FBBF24" : theme.accent
+                    color: pill.problem ? theme.warn : theme.good
                     SequentialAnimation on opacity {
-                        loops: Animation.Infinite; running: pill.problem
+                        loops: Animation.Infinite; running: pill.problem && Qt.application.state === Qt.ApplicationActive
                         NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
                     }
@@ -114,7 +115,7 @@ Item {
                         Rectangle {
                             width: 30; height: 30; radius: 9
                             color: Qt.rgba(0.98, 0.75, 0.14, 0.12)
-                            Icon { anchors.centerIn: parent; path: icons.alert; size: 15; stroke: 2; color: "#FBBF24" }
+                            Icon { anchors.centerIn: parent; path: icons.alert; size: 15; stroke: 2; color: theme.warn }
                         }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                     }

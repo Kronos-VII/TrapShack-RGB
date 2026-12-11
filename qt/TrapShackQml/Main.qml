@@ -78,7 +78,11 @@ Item {
         readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
         readonly property color text:    "#F2F2F5"
         readonly property color text2:   "#9C9CA8"
-        readonly property color muted:   "#666673"
+        readonly property color muted:   "#7C7C8A"    /* 4.5:1 on the cards: small text stays readable */
+        /* Status colours: fine, needs a look, problem */
+        readonly property color good:    "#4ADE80"
+        readonly property color warn:    "#FBBF24"
+        readonly property color bad:     "#F87171"
         readonly property color card:    Qt.rgba(0.065, 0.065, 0.085, 0.66)
         readonly property color cardHi:  Qt.rgba(0.09, 0.09, 0.115, 0.76)
         readonly property color line:    Qt.rgba(1, 1, 1, 0.08)

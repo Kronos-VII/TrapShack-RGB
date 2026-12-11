@@ -77,7 +77,7 @@ ScrollPage {
                     }
                 }
             }
-            Text { visible: page.saveError !== ""; text: page.saveError; color: "#F87171"; font.family: theme.body; font.pixelSize: 13 }
+            Text { visible: page.saveError !== ""; text: page.saveError; color: theme.bad; font.family: theme.body; font.pixelSize: 13 }
         }
     }
 

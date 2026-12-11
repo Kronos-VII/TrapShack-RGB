@@ -10,7 +10,7 @@ Rectangle {
 
     readonly property bool bright: (0.2126 * theme.accent.r + 0.7152 * theme.accent.g + 0.0722 * theme.accent.b) > 0.6
     readonly property color ink: variant === "primary" ? (bright ? "#0A0A0E" : "#FFFFFF")
-                               : variant === "danger"  ? "#F87171"
+                               : variant === "danger"  ? theme.bad
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
 

@@ -284,7 +284,7 @@ Item {
                             id: dl
                             anchors.fill: parent; anchors.margins: 16
                             spacing: 14
-                            Icon { path: icons.alert; size: 20; color: "#FBBF24" }
+                            Icon { path: icons.alert; size: 20; color: theme.warn }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
                                 Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
@@ -305,7 +305,7 @@ Item {
                                 id: cr
                                 anchors.fill: parent; anchors.margins: 16
                                 spacing: 14
-                                Icon { path: icons.alert; size: 20; color: "#FBBF24" }
+                                Icon { path: icons.alert; size: 20; color: theme.warn }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 2
                                     Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
