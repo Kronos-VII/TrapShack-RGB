@@ -208,7 +208,7 @@ What the current screenshots show (before any polish):
 | E3 | One type scale, tabular numbers | `[~]` Every number that changes while you watch (RPM, %, °C, the curve's drag label, the device sliders, the cooler's readings) now uses fixed-width digits, so nothing jiggles as it updates; "rpm" on the cooler card is now "RPM" like everywhere else. A full type-size audit still to do |
 | E4 | Crisp 1 px lines | `[ ]` |
 | E5 | Smooth glows, no banding; 3D PC | `[ ]` |
-| E6 | Shared animation timings, nothing animating when hidden | `[ ]` |
+| E6 | Shared animation timings, nothing animating when hidden | `[~]` Nothing loops while the app is in the background now: the fan curve's live dot, the device page's pulses and the loading shimmer joined the accent flow, the drifting glow and the title-bar dot in pausing (one shared "in front" switch). Shared timings still to do |
 | E7 | Software drawing clean | `[ ]` |
 | E8 | Previews at real resolution | `[ ]` |
 | E9 | Hover/press/focus states | `[ ]` |

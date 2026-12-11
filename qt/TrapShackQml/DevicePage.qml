@@ -113,7 +113,7 @@ ScrollPage {
                     Layout.fillWidth: true
                     Overline { text: page.painting ? "PAINT" : "LIVE"; Layout.fillWidth: true }
                     Rectangle { width: 7; height: 7; radius: 3.5; color: theme.accent
-                        SequentialAnimation on opacity { loops: Animation.Infinite; running: true
+                        SequentialAnimation on opacity { loops: Animation.Infinite; running: root.inFront
                             NumberAnimation { to: 0.3; duration: 900 } NumberAnimation { to: 1; duration: 900 } } }
                     Text { visible: !page.painting; text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                     Segmented {
@@ -162,7 +162,7 @@ ScrollPage {
                             GradientStop { position: 0.5; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.10) }
                             GradientStop { position: 1.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
                         }
-                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering
+                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering && root.inFront
                             NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
                     }
                     readonly property bool dark: (page.average.r + page.average.g + page.average.b) < 0.08

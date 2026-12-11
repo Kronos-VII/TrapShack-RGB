@@ -228,7 +228,7 @@ Card {
                     Rectangle {
                         anchors.centerIn: parent; width: 26; height: 26; radius: 13
                         color: Qt.rgba(1, 1, 1, 0.16)
-                        SequentialAnimation on scale { loops: Animation.Infinite; running: true
+                        SequentialAnimation on scale { loops: Animation.Infinite; running: root.inFront
                             NumberAnimation { from: 0.6; to: 1.2; duration: 1200; easing.type: Easing.OutCubic }
                             NumberAnimation { from: 1.2; to: 0.6; duration: 1200; easing.type: Easing.InCubic } }
                     }

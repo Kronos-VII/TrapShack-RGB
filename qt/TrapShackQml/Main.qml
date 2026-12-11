@@ -198,6 +198,9 @@ Item {
        the middle, so cards keep their shape instead of stretching */
     readonly property real pageMax: 1760
 
+    /* Endless motion (pulses, glows) runs only while the app is in front */
+    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive || app.demo
+
     Item {
         id: contentArea
         anchors.left: parent.left; anchors.right: parent.right
