@@ -4,7 +4,7 @@
 // Safety, in order:
 //  1. CPU at 95 C or GPU at 88 C or hotter: every fan we control goes to 100 %.
 //  2. A temperature we can't read: that fan goes back to the BIOS.
-//  3. Never below the fan's floor (20 %, pumps 60 %) unless set to BIOS control.
+//  3. Never below the fan's floor (20 %, pumps 50 %) unless set to BIOS control.
 //  4. On exit, crash, or the service going away: every fan goes back to the BIOS.
 
 using System;
@@ -76,6 +76,8 @@ namespace TrapShackFans
     {
         public const double CpuCritical = 95.0;
         public const double GpuCritical = 88.0;
+        const int FailedTicksAllowed  = 3;      // then the fans go back to the BIOS
+        const int StallSecondsAllowed = 30;     // a tick this long means a driver hung
         const double HoldBand = 2.0;    // % : smaller drops than this are ignored
 
         // How fast fans speed up and slow down (% per second), per preset.
@@ -155,12 +157,18 @@ namespace TrapShackFans
         string  cpuName = "", gpuName = "";
         bool    released;
         bool    opened;
+        int     failedTicks;
+        long    ticksDone;
         string  error = "";
+
+        // Where the CPU and graphics card temperatures come from (the self-test feeds its own)
+        Func<KeyValuePair<double, double>> readTemperatures;
 
         public FanEngine(string configPath, Log log)
         {
-            this.configPath = configPath;
-            this.log        = log;
+            this.configPath  = configPath;
+            this.log         = log;
+            readTemperatures = ReadTemperatures;
 
             computer = new Computer
             {
@@ -312,19 +320,15 @@ namespace TrapShackFans
         //--------------------------------------------------------------------//
         public void Run(WaitHandle stop)
         {
+            new Thread(WatchForHang) { IsBackground = true, Name = "Hang watch" }.Start();
+
             int      interval = 1000;
             DateTime nextTrim = DateTime.UtcNow.AddSeconds(20);
 
             while(!stop.WaitOne(interval))
             {
-                try
-                {
-                    Tick();
-                }
-                catch(Exception e)
-                {
-                    log.Write("Tick failed: " + e);
-                }
+                TryTick();
+                Interlocked.Increment(ref ticksDone);
 
                 interval = Busy() ? 1000 : 2000;
 
@@ -357,6 +361,85 @@ namespace TrapShackFans
             }
         }
 
+        void TryTick()
+        {
+            try
+            {
+                Tick();
+                failedTicks = 0;
+            }
+            catch(Exception e)
+            {
+                failedTicks++;
+
+                // The first is worth the details; the same thing every second is not
+                if(failedTicks == 1)
+                {
+                    log.Write("Tick failed: " + e);
+                }
+
+                // Driving fans blind is worse than not driving them
+                if(failedTicks == FailedTicksAllowed)
+                {
+                    log.Write("The sensors keep failing: fans handed back to the BIOS until they work");
+                    HandBackAll();
+                }
+            }
+        }
+
+        void HandBackAll()
+        {
+            List<string> releases;
+
+            lock(sync)
+            {
+                foreach(Fan fan in fans)
+                {
+                    try
+                    {
+                        HandBack(fan);
+                    }
+                    catch(Exception e)
+                    {
+                        log.Write($"{fan.AutoName}: {e.Message}");
+                    }
+                }
+
+                releases = new List<string>(pendingReleases);
+                pendingSets.Clear();
+                pendingReleases.Clear();
+            }
+
+            foreach(string id in releases)
+            {
+                bridge.Release(id);
+            }
+        }
+
+        //--------------------------------------------------------------------//
+        // A sensor driver can hang a tick for good, and fans would stay at   //
+        // their last speed. This hands them back, then ends the engine; the  //
+        // service starts a fresh one.                                        //
+        //--------------------------------------------------------------------//
+        void WatchForHang()
+        {
+            var watch = new StallWatch(StallSecondsAllowed);
+
+            while(!watch.Stalled(Interlocked.Read(ref ticksDone)))
+            {
+                Thread.Sleep(1000);
+            }
+
+            log.Write("The sensors stopped responding: handing the fans back and starting again");
+
+            // Handing back goes through the same driver, so it may hang too
+            var release = new Thread(Release) { IsBackground = true };
+            release.Start();
+            release.Join(5000);
+
+            System.Diagnostics.Process.GetCurrentProcess().Kill();
+        }
+
         void Tick()
         {
             if(!opened)
@@ -366,14 +449,8 @@ namespace TrapShackFans
 
             // Hardware and service reads happen outside the lock, so the app
             // always gets an answer straight away
-            computer.Accept(visitor);
-
-            if(controllersOpened)
-            {
-                controllers.Accept(visitor);
-            }
-
-            JsonArray external = bridge.List();
+            KeyValuePair<double, double> temperatures = readTemperatures();
+            JsonArray                    external     = bridge.List();   // null: no answer, so nothing is sent to it this tick
 
             // A long gap between ticks means the PC slept. The motherboard
             // hands its fans back to the BIOS on wake, so take every fan back
@@ -391,7 +468,8 @@ namespace TrapShackFans
                     return;
                 }
 
-                ReadTemperatures();
+                cpuTemp = temperatures.Key;
+                gpuTemp = temperatures.Value;
 
                 if(resumed)
                 {
@@ -411,14 +489,17 @@ namespace TrapShackFans
                 pendingReleases.Clear();
             }
 
+            // One that stopped answering never holds up the motherboard's fans
+            bool answering = external != null;
+
             foreach(KeyValuePair<string, int> set in sets)
             {
-                bridge.Set(set.Key, set.Value);
+                answering = answering && bridge.Set(set.Key, set.Value);
             }
 
             foreach(string id in releases)
             {
-                bridge.Release(id);
+                answering = answering && bridge.Release(id);
             }
         }
 
@@ -708,6 +789,32 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"enabled\":false}"));
             run(1, 60, 40);
             check(sims.All(x => x.Fan.Applied < 0 && !x.Fan.Software), "turning fan control off hands every fan back");
+
+            // Readings that keep failing: the BIOS gets the fans until they work again
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            engine.readTemperatures = () => new KeyValuePair<double, double>(60, 40);
+            engine.TryTick();
+            check(a.Fan.Software, "a working engine drives the fans");
+            engine.readTemperatures = () => { throw new InvalidOperationException("sensor gone"); };
+            engine.TryTick();
+            check(a.Fan.Software, "one failed reading changes nothing");
+            for(int i = 0; i < 4; i++) engine.TryTick();
+            check(sims.All(x => !x.Fan.Software && x.Fan.Applied < 0), "readings that keep failing hand every fan back");
+            engine.readTemperatures = () => new KeyValuePair<double, double>(60, 40);
+            engine.TryTick();
+            check(a.Fan.Software, "fans are taken over again once readings work");
+
+            var watch = new StallWatch(3);
+            check(!watch.Stalled(0) && !watch.Stalled(0) && !watch.Stalled(0) && !watch.Stalled(1), "a slow tick is not a hang");
+            check(!watch.Stalled(1) && !watch.Stalled(1) && watch.Stalled(1), "a tick that never ends is noticed");
+
+            // A damaged settings file: the copy kept beside it is used instead
+            engine.Apply(cmd("{\"preset\":\"performance\"}"));
+            engine.Apply(cmd("{\"preset\":\"quiet\"}"));
+            File.WriteAllText(config, "{ \"enabled\": tr");
+            check(new FanEngine(config, log).preset == "performance", "a damaged settings file falls back to its backup");
+
+            check(Program.SelfTestPipe(engine, log), "a program that connects and says nothing can't block the others");
 
             cleanup();
 
@@ -1169,10 +1276,17 @@ namespace TrapShackFans
         }
 
         //--------------------------------------------------------------------//
-        // Temperatures, lightly smoothed so fans don't react to spikes       //
+        // Read every sensor: the CPU's temperature, then the graphics card's //
         //--------------------------------------------------------------------//
-        void ReadTemperatures()
+        KeyValuePair<double, double> ReadTemperatures()
         {
+            computer.Accept(visitor);
+
+            if(controllersOpened)
+            {
+                controllers.Accept(visitor);
+            }
+
             double cpu = double.NaN, gpu = double.NaN;
 
             foreach(IHardware hardware in AllHardware())
@@ -1189,8 +1303,7 @@ namespace TrapShackFans
                 }
             }
 
-            cpuTemp = cpu;
-            gpuTemp = gpu;
+            return new KeyValuePair<double, double>(cpu, gpu);
         }
 
         //--------------------------------------------------------------------//
@@ -1300,15 +1413,21 @@ namespace TrapShackFans
 
                 released = true;
 
-                foreach(Fan fan in fans)
+                // The motherboard's own first: nothing else can hand those back
+                foreach(Fan fan in fans.Where(f => !f.External))
                 {
                     try
                     {
-                        if(fan.External) { if(fan.Software) bridge.Release(fan.Id); }
-                        else             fan.Control.SetDefault();
+                        fan.Control.SetDefault();
                     }
-                    catch { }
+                    catch(Exception e)
+                    {
+                        log.Write($"{fan.AutoName} could not be handed back: {e.Message}");
+                    }
                 }
+
+                // The service also hands these back by itself when the engine goes quiet
+                fans.Where(f => f.External && f.Software).All(f => bridge.Release(f.Id));
 
                 try { computer.Close(); } catch { }
                 if(controllersOpened) { try { controllers.Close(); } catch { } }
@@ -1490,20 +1609,15 @@ namespace TrapShackFans
         //--------------------------------------------------------------------//
         void LoadConfig()
         {
+            JsonObject root = ReadConfig(configPath) ?? ReadConfig(configPath + ".bak");
+
+            if(root == null)
+            {
+                return;
+            }
+
             try
             {
-                string path = File.Exists(configPath) ? configPath : (File.Exists(configPath + ".bak") ? configPath + ".bak" : null);
-
-                if(path == null)
-                {
-                    return;
-                }
-
-                if(!(JsonNode.Parse(File.ReadAllText(path)) is JsonObject root))
-                {
-                    return;
-                }
-
                 if(root["enabled"] is JsonValue e && e.TryGetValue(out bool on)) enabled = on;
                 if(root["sync_rpm"] is JsonValue syncValue && syncValue.TryGetValue(out bool matchSpeeds)) syncRpm = matchSpeeds;
                 if(root["preset"]  is JsonValue p && p.TryGetValue(out string name)) preset = name;
@@ -1530,6 +1644,20 @@ namespace TrapShackFans
             catch(Exception e)
             {
                 log.Write("Could not read fan settings: " + e.Message);
+            }
+        }
+
+        // Null when the file is missing or damaged
+        JsonObject ReadConfig(string path)
+        {
+            try
+            {
+                return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
+            }
+            catch(Exception e)
+            {
+                log.Write("Could not read " + Path.GetFileName(path) + ": " + e.Message);
+                return null;
             }
         }
 
@@ -1564,21 +1692,43 @@ namespace TrapShackFans
                 string text = root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
 
                 // Crash-safe: write aside, keep the previous copy, then swap
-                string tmp = configPath + ".tmp";
-                File.WriteAllText(tmp, text);
+                string tmp   = configPath + ".tmp";
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
 
-                if(File.Exists(configPath))
+                using(var file = new FileStream(tmp, FileMode.Create, FileAccess.Write))
                 {
-                    File.Copy(configPath, configPath + ".bak", true);
-                    File.Delete(configPath);
+                    file.Write(bytes, 0, bytes.Length);
+                    file.Flush(true);   // on the disk before the swap: safe from a power cut
                 }
 
-                File.Move(tmp, configPath);
+                if(File.Exists(configPath)) File.Replace(tmp, configPath, configPath + ".bak");
+                else                        File.Move(tmp, configPath);
             }
             catch(Exception e)
             {
                 log.Write("Could not save fan settings: " + e.Message);
             }
+        }
+    }
+
+    //------------------------------------------------------------------------//
+    // Asked once a second whether the count of finished ticks still moves.    //
+    // Counts its own questions, not the clock, so a PC that slept is not      //
+    // taken for one that hung                                                 //
+    //------------------------------------------------------------------------//
+    sealed class StallWatch
+    {
+        readonly int limit;
+        long         last = -1;
+        int          same;
+
+        public StallWatch(int limit) { this.limit = limit; }
+
+        public bool Stalled(long done)
+        {
+            same = (done == last) ? same + 1 : 0;
+            last = done;
+            return same >= limit;
         }
     }
 
@@ -1598,14 +1748,15 @@ namespace TrapShackFans
             return reply?["fans"] as JsonArray;
         }
 
-        public void Set(string id, int percent)
+        // False when the service did not answer
+        public bool Set(string id, int percent)
         {
-            Call(new JsonObject { ["cmd"] = "set", ["id"] = id, ["percent"] = percent });
+            return null != Call(new JsonObject { ["cmd"] = "set", ["id"] = id, ["percent"] = percent });
         }
 
-        public void Release(string id)
+        public bool Release(string id)
         {
-            Call(new JsonObject { ["cmd"] = "release", ["id"] = id });
+            return null != Call(new JsonObject { ["cmd"] = "release", ["id"] = id });
         }
 
         //--------------------------------------------------------------------//

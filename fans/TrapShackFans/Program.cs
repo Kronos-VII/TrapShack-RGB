@@ -15,12 +15,14 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace TrapShackFans
 {
     static class Program
     {
         public const string PipeName = "TrapShackFans";
+        const int ExchangeLimitMs    = 3000;
 
         static int Main(string[] args)
         {
@@ -83,8 +85,7 @@ namespace TrapShackFans
                 log.Write("TrapShack Fan Control starting");
 
                 // Answer the app straight away ("starting") while the sensors are scanned
-                var server = new Thread(() => Serve(engine, stop, log)) { IsBackground = true };
-                server.Start();
+                StartServers(PipeName, engine, stop, log);
 
                 engine.Open();
 
@@ -100,9 +101,20 @@ namespace TrapShackFans
         // Local pipe: one JSON request in, one JSON reply out. Signed-in     //
         // users on this PC may connect; nothing from the network.            //
         //--------------------------------------------------------------------//
-        static void Serve(FanEngine engine, ManualResetEvent stop, Log log)
+        static void StartServers(string name, FanEngine engine, ManualResetEvent stop, Log log)
+        {
+            // Two, so the service's "shutdown" gets in while the app is being answered
+            for(int i = 0; i < 2; i++)
+            {
+                new Thread(() => Serve(name, engine, stop, log)) { IsBackground = true, Name = "App pipe" }.Start();
+            }
+        }
+
+        static void Serve(string name, FanEngine engine, ManualResetEvent stop, Log log)
         {
             var security = new PipeSecurity();
+            // Whoever runs the engine (SYSTEM, or the self-test's user) opens the next instance
+            security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User, PipeAccessRights.FullControl, AccessControlType.Allow));
             security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
             security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
             security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null), PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
@@ -112,19 +124,24 @@ namespace TrapShackFans
             {
                 try
                 {
-                    using(var pipe = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Message,
-                                                               PipeOptions.None, 64 * 1024, 256 * 1024, security))
+                    using(var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 4, PipeTransmissionMode.Message,
+                                                               PipeOptions.Asynchronous, 64 * 1024, 256 * 1024, security))
                     {
                         pipe.WaitForConnection();
 
-                        string request = ReadMessage(pipe);
-                        string reply   = Handle(engine, request, stop);
-                        byte[] bytes   = Encoding.UTF8.GetBytes(reply);
+                        // A program that connects and goes silent is cut off
+                        Task exchange = Task.Run(() => Answer(pipe, engine, stop));
 
-                        pipe.Write(bytes, 0, bytes.Length);
-                        pipe.Flush();
-                        pipe.WaitForPipeDrain();
+                        if(!exchange.Wait(ExchangeLimitMs))
+                        {
+                            pipe.Disconnect();
+                            exchange.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                        }
                     }
+                }
+                catch(AggregateException)
+                {
+                    // The other program left half way: its business
                 }
                 catch(Exception e)
                 {
@@ -132,6 +149,48 @@ namespace TrapShackFans
                     Thread.Sleep(200);
                 }
             }
+        }
+
+        //--------------------------------------------------------------------//
+        // Self-test: two programs connect and go silent; another must        //
+        // still get its answer                                               //
+        //--------------------------------------------------------------------//
+        public static bool SelfTestPipe(FanEngine engine, Log log)
+        {
+            string name   = "TrapShackFansSelfTest-" + Guid.NewGuid().ToString("N");
+            var    stop   = new ManualResetEvent(false);
+            StartServers(name, engine, stop, log);
+
+            var ask = Task.Run(() =>
+            {
+                using(var silent  = new NamedPipeClientStream(".", name, PipeDirection.InOut))
+                using(var silent2 = new NamedPipeClientStream(".", name, PipeDirection.InOut))
+                using(var client = new NamedPipeClientStream(".", name, PipeDirection.InOut))
+                {
+                    silent.Connect(2000);
+                    silent2.Connect(2000);
+                    client.Connect(5000);
+                    client.ReadMode = PipeTransmissionMode.Message;
+
+                    byte[] request = Encoding.UTF8.GetBytes("{\"cmd\":\"shutdown\"}");
+                    client.Write(request, 0, request.Length);
+
+                    return client.ReadByte() == '{' && stop.WaitOne(0);
+                }
+            });
+
+            try { return ask.Wait(8000) && ask.Result; }
+            catch(AggregateException e) { Console.WriteLine(e.InnerException); return false; }
+        }
+
+        static void Answer(NamedPipeServerStream pipe, FanEngine engine, ManualResetEvent stop)
+        {
+            string request = ReadMessage(pipe);
+            byte[] bytes   = Encoding.UTF8.GetBytes(Handle(engine, request, stop));
+
+            pipe.Write(bytes, 0, bytes.Length);
+            pipe.Flush();
+            pipe.WaitForPipeDrain();
         }
 
         static string ReadMessage(NamedPipeServerStream pipe)
