@@ -14,6 +14,8 @@ Item {
         { id: "appearance", name: "Appearance",           hint: "Accent colour and drawing",          icon: icons.colour },
         { id: "startup",    name: "Startup & background", hint: "Restore at startup, sign-in, tray",  icon: icons.power },
         { id: "lighting",   name: "Lighting",             hint: "Sync and effects on every device",   icon: icons.effects },
+        { id: "fans",       name: "Fans",                 hint: "Fan control and matched speeds",     icon: icons.fan },
+        { id: "coolers",    name: "Coolers & screens",    hint: "Cooler control and Armoury Crate",   icon: icons.screen },
         { id: "apps",       name: "Other RGB apps",       hint: "Apps that can fight over your lights", icon: icons.alert },
         { id: "devices",    name: "Devices & advanced",   hint: "Rescan, network devices, logs",      icon: icons.devices },
         { id: "about",      name: "About & updates",      hint: "Version and automatic updates",      icon: icons.home }
@@ -168,6 +170,43 @@ Item {
                                 Toggle { checked: page.s.syncEffects === true; onToggled: (on) => app.setSetting("syncEffects", on) } }
                             SettingRow { divider: false; title: "Show every effect on every device"; text: "When a device doesn't have an effect built in, TrapShack draws it for that device so everything matches. Turn off to use the closest built-in effect instead, which costs nothing. Scenes are always drawn."
                                 Toggle { checked: page.s.fillIn === true; onToggled: (on) => app.setSetting("fillIn", on) } }
+                        }
+
+                        /* Fans */
+                        ColumnLayout {
+                            visible: page.section === "fans"
+                            Layout.fillWidth: true
+                            spacing: 0
+                            SettingRow { title: "Fan control"; text: "TrapShack runs your fans from the background service, so they keep working with the app closed. Off gives every fan back to your motherboard."
+                                Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
+                            SettingRow { title: "Match fan speeds"; text: "Fans of different sizes and makes spin at the same speed, so they sound like one. Pumps are left alone."
+                                Toggle { enabled: app.fansEnabled; opacity: enabled ? 1 : 0.5; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
+                            SettingRow { divider: false; title: "Presets, curves and each fan"; text: "Pick Quiet, Balanced or Performance, or shape a fan's own curve, on the Fans page."
+                                Btn { text: "Open Fans"; onClicked: root.go("fans") } }
+                        }
+
+                        /* Coolers & screens */
+                        ColumnLayout {
+                            visible: page.section === "coolers"
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Repeater {
+                                model: screens.coolers
+                                SettingRow {
+                                    title: modelData.name
+                                    text: modelData.control
+                                          ? "TrapShack runs its pump, fans and screen." + (modelData.pause_armoury ? " Armoury Crate is paused while it does." : "")
+                                          : "Its own software runs it. Turn on control on the Screens page."
+                                    Toggle { visible: modelData.control === true; checked: modelData.pause_armoury === true; onToggled: (on) => screens.pauseArmoury(modelData.key, on) }
+                                }
+                            }
+                            SettingRow {
+                                visible: screens.coolers.length === 0
+                                title: "No cooler with a screen found"
+                                text: screens.reachable ? "Supported coolers show up here by themselves when they're plugged in." : "The background service isn't answering, so coolers can't be shown. Turn on \"Restore lighting at startup\"."
+                            }
+                            SettingRow { divider: false; title: "Pictures, GIFs and faces"; text: "Choose what each cooler's screen shows, and switch control on or off, on the Screens page."
+                                Btn { text: "Open Screens"; onClicked: root.go("screens") } }
                         }
 
                         /* Other RGB apps */

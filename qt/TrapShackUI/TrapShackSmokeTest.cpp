@@ -413,9 +413,12 @@ void TrapShackSmokeTest::Run()
     Shot(window, "page-settings-apps");
     if(window->Bridge() != nullptr)
     {
-        emit window->Bridge()->settingsSectionRequested("about");
-        Settle(300);
-        Shot(window, "page-settings-about");
+        for(const char* section : { "startup", "lighting", "fans", "coolers", "devices", "about" })
+        {
+            emit window->Bridge()->settingsSectionRequested(section);
+            Settle(300);
+            Shot(window, QString("page-settings-%1").arg(section));
+        }
         emit window->Bridge()->settingsSectionRequested("appearance");
 
         /* The first-run welcome, then a toast */

@@ -191,7 +191,7 @@ What the current screenshots show (before any polish):
 | # | Item | State |
 |---|---|---|
 | D1 | Same page structure and shared pieces | `[ ]` |
-| D2 | Settings grouped into eight sections | `[ ]` |
+| D2 | Settings grouped into eight sections | `[~]` Fans and Coolers & screens sections added (fan control, match speeds, each cooler's Armoury Crate pause, links to the pages), so all eight exist; wording and the fixed side margins still to do |
 | D3 | Devices: use the space, health at a glance, grouped | `[ ]` |
 | D4 | Fans: preset → fans → curve; pumps grouped | `[~]` Pumps now listed on their own above the fans; the rest still to do |
 | D5 | Screens & coolers consistent | `[ ]` |
