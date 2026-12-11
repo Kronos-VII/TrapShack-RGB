@@ -27,6 +27,8 @@ Rectangle {
     radius: 19
     color: active ? "#F2F2F5" : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
     Behavior on color { ColorAnimation { duration: 160 } }
+    scale: m.pressed ? 0.97 : 1.0
+    Behavior on scale { NumberAnimation { duration: 90 } }
 
     RowLayout {
         id: row
@@ -56,13 +58,7 @@ Rectangle {
         color: theme.accent
     }
 
-    Rectangle {
-        visible: pill.activeFocus
-        anchors.fill: parent; anchors.margins: -3
-        radius: pill.radius + 3
-        color: "transparent"
-        border.width: 2; border.color: theme.tint(0.7)
-    }
+    FocusRing { round: pill.radius }
 
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(pill.page) }
     property int shortcut: 0                /* Ctrl+number for this tab */

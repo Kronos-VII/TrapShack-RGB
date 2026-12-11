@@ -65,14 +65,7 @@ Rectangle {
         }
     }
 
-    /* Focus ring, only when reached with the keyboard */
-    Rectangle {
-        visible: btn.activeFocus
-        anchors.fill: parent; anchors.margins: -3
-        radius: btn.radius + 3
-        color: "transparent"
-        border.width: 2; border.color: theme.tint(0.7)
-    }
+    FocusRing { round: btn.radius }
 
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
 }
