@@ -44,6 +44,7 @@ namespace TrapShackFans
         public string   AutoName;
         public bool     IsGpu;
         public double   Applied = -1;
+        public int      Sent    = -1;               // last whole percent the hardware was given
         public double   Target  = -1;
         public bool     Software;
         public DateTime IdentifyUntil = DateTime.MinValue;
@@ -78,6 +79,8 @@ namespace TrapShackFans
         public const double GpuCritical = 88.0;
         const int FailedTicksAllowed  = 3;      // then the fans go back to the BIOS
         const int StallSecondsAllowed = 30;     // a tick this long means a driver hung
+        const string NoCpuTemperature = "The CPU temperature can't be read, so fans that depend on it are on automatic. "
+                                      + "Installing the PawnIO driver (Settings in TrapShack RGB) usually fixes this.";
         const double HoldBand = 2.0;    // % : smaller drops than this are ignored
 
         // How fast fans speed up and slow down (% per second), per preset.
@@ -609,6 +612,21 @@ namespace TrapShackFans
             }
         }
 
+        sealed class SimControl : IControl
+        {
+            public double Percent = -1;
+
+            public ControlMode ControlMode   { get; private set; }
+            public Identifier  Identifier    { get { return new Identifier("sim"); } }
+            public float       MaxSoftwareValue { get { return 100; } }
+            public float       MinSoftwareValue { get { return 0; } }
+            public ISensor     Sensor        { get { return null; } }
+            public float       SoftwareValue { get { return (float)Percent; } }
+
+            public void SetDefault()           { Percent = -1;    ControlMode = ControlMode.Default; }
+            public void SetSoftware(float value) { Percent = value; ControlMode = ControlMode.Software; }
+        }
+
         public static int SelfTest(Log log)
         {
             int failures = 0;
@@ -785,6 +803,31 @@ namespace TrapShackFans
             run(1, 60, 40);
             check(a.Fan.Software && a.Fan.Applied > 0, $"after sleep the fans are taken back (got {a.Fan.Applied:0.0}%)");
 
+            // Motherboard fans: a slow change still reaches the fan, however small its steps
+            var header = new SimControl();
+            var board  = new Fan { Id = "board", Control = header, HardwareName = "Simulated", AutoName = "Motherboard fan" };
+            lock(engine.sync)
+            {
+                for(double percent = 30; percent <= 60; percent += 0.3) engine.Write(board, percent, false, 1.0);
+                check(header.Percent >= 59, $"a slow rise reaches a motherboard fan (got {header.Percent:0}%)");
+
+                for(double percent = 60; percent <= 99.8; percent += 0.3) engine.Write(board, percent, false, 1.0);
+                engine.Write(board, 100, true, 1.0);
+                check(header.Percent == 100, $"the safety step reaches a motherboard fan already close to full (got {header.Percent:0}%)");
+
+                engine.HandBack(board);
+                engine.Write(board, 100, true, 1.0);
+                check(header.Percent == 100, $"a fan taken back is written again (got {header.Percent:0}%)");
+            }
+
+            // Case fans cool the CPU too: without its temperature they go back to the BIOS
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            run(1, double.NaN, 45);
+            check(a.Fan.Applied < 0 && !a.Fan.Software, "case fans go back to the BIOS when the CPU temperature can't be read");
+            check(engine.Status()["error"].ToString().Contains("CPU temperature"), "the app is told when the CPU temperature can't be read");
+            run(1, 60, 45);
+            check(a.Fan.Software, "case fans are taken back once the CPU temperature reads again");
+
             // Off: everything back to the BIOS
             engine.Apply(cmd("{\"enabled\":false}"));
             run(1, 60, 40);
@@ -901,7 +944,7 @@ namespace TrapShackFans
             {
                 double temp = source == "gpu" ? gpuControl
                             : source == "cpu" ? cpuControl
-                            : MaxOf(cpuControl, gpuControl);
+                            : double.IsNaN(cpuControl) ? cpuControl : MaxOf(cpuControl, gpuControl);
                 return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
             }
 
@@ -913,7 +956,9 @@ namespace TrapShackFans
             {
                 case "gpu": return gpu;
                 case "cpu": return cpu;
-                default:    return MaxOf(cpu, gpu);   // each heat source on its own scale
+                // Each heat source on its own scale. Never on the graphics card
+                // alone: these fans cool the CPU too (no graphics card is fine)
+                default:    return double.IsNaN(cpu) ? cpu : MaxOf(cpu, gpu);
             }
         }
 
@@ -1146,10 +1191,18 @@ namespace TrapShackFans
                 pendingSets.Add(new KeyValuePair<string, int>(fan.Id, (int)Math.Round(next)));
                 fan.Software = true;
             }
-            else if(!fan.Software || Math.Abs(next - fan.Applied) >= 0.5)
+            else
             {
-                fan.Control.SetSoftware((float)Math.Round(next));
-                fan.Software = true;
+                // Compared with what the hardware was last given, not with the
+                // last step: many small steps must still add up at the fan
+                int percent = (int)Math.Round(next);
+
+                if(!fan.Software || percent != fan.Sent)
+                {
+                    fan.Control.SetSoftware(percent);
+                    fan.Sent     = percent;
+                    fan.Software = true;
+                }
             }
 
             fan.Applied = next;
@@ -1483,6 +1536,8 @@ namespace TrapShackFans
                     });
                 }
 
+                bool blind = opened && enabled && fans.Count > 0 && double.IsNaN(cpuTemp);
+
                 return new JsonObject
                 {
                     ["ok"]        = true,
@@ -1495,7 +1550,7 @@ namespace TrapShackFans
                     ["cpu_name"]  = cpuName,
                     ["gpu_name"]  = gpuName,
                     ["critical"]  = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical),
-                    ["error"]     = error,
+                    ["error"]     = error.Length == 0 && blind ? NoCpuTemperature : error,
                     ["fans"]      = list,
                 };
             }

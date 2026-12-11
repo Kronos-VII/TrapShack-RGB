@@ -53,6 +53,13 @@ namespace
             return;
         }
 
+        /*-------------------------------------------------*\
+        | .NET sizes its scratch memory from the CPU's      |
+        | cache, up to 96 MB on an X3D chip. 4 MB (in hex)  |
+        | is plenty, and Fan Control inherits the setting   |
+        \*-------------------------------------------------*/
+        SetEnvironmentVariableW(L"COMPlus_GCgen0size", L"400000");
+
         unsigned int failures = 0;
 
         while(WaitForSingleObject(stop_event, 0) != WAIT_OBJECT_0)

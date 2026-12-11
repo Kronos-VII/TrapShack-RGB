@@ -1,0 +1,73 @@
+{
+  "format": 1,
+  "restore": {
+    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj": {}
+  },
+  "projects": {
+    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj": {
+      "version": "1.0.0",
+      "restore": {
+        "projectUniqueName": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj",
+        "projectName": "TrapShackFans",
+        "projectPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj",
+        "packagesPath": "C:\\Users\\jaide\\.nuget\\packages\\",
+        "outputPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\obj\\",
+        "projectStyle": "PackageReference",
+        "configFilePaths": [
+          "C:\\Users\\jaide\\AppData\\Roaming\\NuGet\\NuGet.Config"
+        ],
+        "originalTargetFrameworks": [
+          "net472"
+        ],
+        "sources": {
+          "https://api.nuget.org/v3/index.json": {}
+        },
+        "frameworks": {
+          "net472": {
+            "framework": "net472",
+            "targetAlias": "net472",
+            "projectReferences": {}
+          }
+        },
+        "warningProperties": {
+          "warnAsError": [
+            "NU1605"
+          ]
+        },
+        "restoreAuditProperties": {
+          "enableAudit": "true",
+          "auditLevel": "low",
+          "auditMode": "direct"
+        },
+        "SdkAnalysisLevel": "10.0.400"
+      },
+      "frameworks": {
+        "net472": {
+          "framework": "net472",
+          "targetAlias": "net472",
+          "dependencies": {
+            "LibreHardwareMonitorLib": {
+              "target": "Package",
+              "version": "[0.9.6, )"
+            },
+            "Microsoft.NETFramework.ReferenceAssemblies": {
+              "suppressParent": "All",
+              "target": "Package",
+              "version": "[1.0.3, )"
+            },
+            "System.Text.Json": {
+              "target": "Package",
+              "version": "[8.0.5, )"
+            }
+          },
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.404\\RuntimeIdentifierGraph.json"
+        }
+      },
+      "runtimes": {
+        "win-x64": {
+          "#import": []
+        }
+      }
+    }
+  }
+}
