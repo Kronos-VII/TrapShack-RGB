@@ -42,7 +42,7 @@ Item {
 
     function updateClassicArea() {
         var pos = contentArea.mapToItem(root, 0, 0)
-        app.setClassicArea(pos.x + 20, pos.y, contentArea.width - 40, contentArea.height)   /* lines older pages up with the new ones */
+        app.setClassicArea(pos.x + 20, pos.y, contentArea.width - 40, contentArea.height - root.dockInset)   /* lines older pages up with the new ones */
     }
 
     /*---------------------------------------------------*\
@@ -183,11 +183,14 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
+    /* Pages run to the bottom of the window and scroll under the dock;
+       each ends this far up, so the last card always clears it */
+    readonly property real dockInset: dock.height + dock.anchors.bottomMargin + 18
+
     Item {
         id: contentArea
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: titleBar.bottom; anchors.bottom: dock.top
-        anchors.bottomMargin: 12
+        anchors.top: titleBar.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
         onHeightChanged: root.updateClassicArea()
@@ -207,6 +210,17 @@ Item {
             id: pageIn
             NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
             NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        }
+    }
+
+    /* Pages fade out softly behind the dock instead of stopping in a line */
+    Rectangle {
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: root.dockInset + 36
+        gradient: Gradient {
+            GradientStop { position: 0.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0) }
+            GradientStop { position: 0.45; color: Qt.rgba(0.031, 0.031, 0.043, 0.72) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0.92) }
         }
     }
 

@@ -25,10 +25,11 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.implicitHeight + 40
+        contentHeight: body.y + body.implicitHeight + root.dockInset
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
+            bottomPadding: root.dockInset
             policy: flick.contentHeight > flick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
         }
@@ -177,7 +178,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true; Layout.bottomMargin: 8
                                 wrapMode: Text.WordWrap
-                                text: "Other RGB apps running now. Ignore one you need (like Armoury Crate for a Ryujin cooler) so it's never flagged again."
+                                text: "Other RGB apps running now. Choose Ignore on one you want to keep and it won't be flagged again."
                                 color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2
                             }
                             SettingRow {
@@ -297,7 +298,7 @@ Item {
         id: confirmSheet
         property var target: null
         title: confirmSheet.target ? "Close " + confirmSheet.target.name + "?" : ""
-        subtitle: confirmSheet.target ? "This closes it" + (confirmSheet.target.services !== "" ? ", stops its background service (" + confirmSheet.target.services + ")" + (confirmSheet.target.id === "armourycrate" ? "" : " and sets that to start by hand") : "") + ". Anything that needs it stops working too, for example an ASUS cooler's screen for Armoury Crate. " + (confirmSheet.target.id === "armourycrate" ? "Restarting your PC brings it back." : "Uninstalling TrapShack RGB puts the service back.") + " Windows will ask for permission." : ""
+        subtitle: confirmSheet.target ? "This closes it" + (confirmSheet.target.services !== "" ? ", stops its background service (" + confirmSheet.target.services + ")" + (confirmSheet.target.id === "armourycrate" ? "" : " and sets that to start by hand") : "") + ". Anything that needs it stops working too. " + (confirmSheet.target.id === "armourycrate" ? "Restarting your PC brings it back." : "Uninstalling TrapShack RGB puts the service back.") + " Windows will ask for permission." : ""
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

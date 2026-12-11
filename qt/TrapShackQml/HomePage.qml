@@ -51,18 +51,19 @@ Item {
         id: scroller
         anchors.fill: parent
         contentWidth: width
-        contentHeight: Math.max(height, page.needed)
+        contentHeight: Math.max(height - root.dockInset, page.needed) + root.dockInset
         clip: true
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
+            bottomPadding: root.dockInset
             policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
         }
 
     ColumnLayout {
         width: scroller.width - page.margin * 2
-        height: scroller.contentHeight - 14 - 6
+        height: scroller.contentHeight - 14 - 6 - root.dockInset
         x: page.margin; y: 14
         spacing: 18
 
