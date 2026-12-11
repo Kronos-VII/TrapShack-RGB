@@ -11,6 +11,7 @@
 #include "TrapShackPipe.h"
 #include "TrapShackPlayerProcess.h"
 #include "HidapiChannel.h"
+#include "UsbSerial.h"
 #include "WinUsbBulk.h"
 #include "LogManager.h"
 #include "nlohmann/json.hpp"
@@ -31,6 +32,7 @@ namespace TrapShackCoolers
 namespace
 {
     const DWORD                 TICK_MS             = 100;
+    const DWORD                 SHOWING_TICK_MS     = 30;       /* a screen is fed steadily */
     const ULONGLONG             RESCAN_MS           = 30000;
     const ULONGLONG             PLAYER_MS           = 1000;
     const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
@@ -62,8 +64,14 @@ namespace
                     }
 
                     /* Key: vid-pid-serial, lower case letters and digits only */
+                    std::wstring known_serial = aio::UsbSerial(info->path);
+                    if(known_serial.empty() && info->serial_number != nullptr)
+                    {
+                        known_serial = info->serial_number;
+                    }
+
                     std::string serial;
-                    for(const wchar_t* c = info->serial_number; c != nullptr && *c != L'\0' && serial.size() < 32; c++)
+                    for(const wchar_t* c = known_serial.c_str(); *c != L'\0' && serial.size() < 32; c++)
                     {
                         if(*c < 128 && std::isalnum((int)*c))
                         {
@@ -236,7 +244,7 @@ namespace
         ULONGLONG    next_rescan = 0;
         ULONGLONG    next_player = 0;
 
-        while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
+        while(WaitForMultipleObjects(2, wakes, FALSE, hub->Showing() ? SHOWING_TICK_MS : TICK_MS) != WAIT_OBJECT_0)
         {
             ULONGLONG now = GetTickCount64();
 

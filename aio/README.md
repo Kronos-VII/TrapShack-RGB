@@ -19,7 +19,7 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 - Experimental devices accept no writes until the user switches on control of that device on the Screens page.
 - The pump never goes below its floor (20 %), and the fan in the block never below the speed it reliably spins at (30 %).
 - A cooler TrapShack never wrote to is never touched when control ends. One it did drive is handed back to a level set by the liquid temperature: pump 60 % and fan 40 % up to 30 °C, rising to 100 % at 40 °C, and pump 100 % / fan 60 % without a reading. The level follows the liquid while the service runs. When the service stops, it uses the liquid temperature plus 5 °C.
-- Frames that come faster than a screen takes them are dropped before any work is done on them. A screen is fed its last frame again every 500 ms so the firmware does not fall back to its own clip.
+- Frames that come faster than a screen takes them are dropped before any work is done on them. A screen is fed its last frame again every 100 ms so the firmware does not fall back to its own clip.
 - Flash writes (not used yet) need a fresh confirmation, valid for 30 s and used once. They are never retried, and a failure locks flash until the user unlocks it.
 
 ## Devices

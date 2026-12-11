@@ -29,6 +29,7 @@ public:
     std::deque<std::vector<uint8_t>>       pending;
 
     int                                    failing_writes = 0;    // how many more it will not take
+    std::chrono::milliseconds              waited{0};             // the longest all its reads could have taken
 
     bool Write(const std::vector<uint8_t>& report) override
     {
@@ -47,8 +48,9 @@ public:
         return true;
     }
 
-    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds) override
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds timeout) override
     {
+        waited += timeout;
         if(pending.empty())
         {
             return std::nullopt;

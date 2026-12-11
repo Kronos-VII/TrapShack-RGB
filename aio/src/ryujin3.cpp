@@ -9,7 +9,11 @@ namespace
 {
 
 constexpr int                       kAskAttempts   = 4;
-constexpr std::chrono::milliseconds kAskTimeout{200};
+
+// A Ryujin III answers in under 1 ms. Waiting long for one that does not would
+// leave its screen without frames meanwhile.
+constexpr std::chrono::milliseconds kAskTimeout{25};
+
 constexpr std::chrono::milliseconds kSettle{50};
 constexpr std::chrono::milliseconds kModeSettle{100};
 constexpr std::chrono::milliseconds kFrameTimeout{5000};

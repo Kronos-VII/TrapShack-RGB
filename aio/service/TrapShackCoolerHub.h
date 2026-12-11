@@ -107,10 +107,15 @@ public:
     void                                ReleaseFan(const std::string& id) override;
 
     /*-----------------------------------------------------*\
+    | Is any screen showing something of ours?              |
+    \*-----------------------------------------------------*/
+    bool                                Showing();
+
+    /*-----------------------------------------------------*\
     | The steadiest a screen is fed when nothing changes,   |
     | so the firmware never falls back to its own clip      |
     \*-----------------------------------------------------*/
-    static constexpr std::chrono::milliseconds KEEP_ALIVE{500};
+    static constexpr std::chrono::milliseconds KEEP_ALIVE{100};
 
 private:
     struct Cooler;

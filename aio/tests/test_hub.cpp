@@ -291,11 +291,12 @@ TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
     CHECK(rig.Show()["ok"] == true);
     CHECK(rig.platform.bulk->writes.size() == 1);
 
-    rig.platform.Advance(std::chrono::milliseconds(100));
+    rig.platform.Advance(std::chrono::milliseconds(50));
     rig.hub.Tick();
     CHECK(rig.platform.bulk->writes.size() == 1);
 
-    rig.platform.Advance(CoolerHub::KEEP_ALIVE);
+    // Ten times a second: any slower and the cooler goes back to its own animation
+    rig.platform.Advance(std::chrono::milliseconds(50));
     rig.hub.Tick();
     CHECK(rig.platform.bulk->writes.size() == 2);
 
@@ -307,6 +308,30 @@ TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
     CHECK(First(hub)["mode"] == "picture" && First(hub)["control"] == true);
     CHECK(again.bulk->writes.size() == 1);
     CHECK(again.bulk->writes[0][0] == 200);
+}
+
+TEST(hub_a_cooler_that_does_not_answer_never_holds_up_its_picture)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+    rig.platform.hid->replies.clear();
+    rig.platform.hid->pending.clear();
+
+    rig.platform.Advance(std::chrono::seconds(2));
+    rig.platform.hid->waited = std::chrono::milliseconds(0);
+    rig.hub.Tick();
+    CHECK(rig.platform.hid->waited <= CoolerHub::KEEP_ALIVE);
+}
+
+TEST(hub_knows_when_a_screen_needs_feeding)
+{
+    Rig rig;
+    CHECK(!rig.hub.Showing());
+    rig.On();
+    CHECK(!rig.hub.Showing());      // still the cooler's own animation
+    rig.Show();
+    CHECK(rig.hub.Showing());
 }
 
 TEST(hub_refuses_pictures_that_do_not_fit_the_screen)

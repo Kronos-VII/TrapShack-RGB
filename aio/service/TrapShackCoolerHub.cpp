@@ -553,6 +553,20 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     }
 }
 
+bool CoolerHub::Showing()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+
+    for(const std::unique_ptr<Cooler>& cooler : coolers)
+    {
+        if(cooler->Connected() && cooler->control && cooler->mode != "builtin")
+        {
+            return(true);
+        }
+    }
+    return(false);
+}
+
 void CoolerHub::SetControl(Cooler& cooler, bool on)
 {
     if(on == cooler.control)
