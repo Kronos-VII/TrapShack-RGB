@@ -203,7 +203,7 @@ What the current screenshots show (before any polish):
 
 | # | Item | State |
 |---|---|---|
-| E1 | Per-monitor DPI, PassThrough rounding | `[~]` PassThrough already set in `startup/startup.cpp`; manifest to check |
+| E1 | Per-monitor DPI, PassThrough rounding | `[x]` Checked against Qt 6.8's own documentation: Qt 6 makes the app "per-monitor aware (V2)" by default and the app ships no manifest that overrides it, so it redraws sharp when moved between screens with different scaling; `startup/startup.cpp` keeps the exact Windows scale (125%, 175%…) instead of rounding it. Screenshots at 1x, 1.5x and 2x come with every Windows build |
 | E2 | Vector icons and logo | `[x]` Every icon is drawn from vector paths, so it is sharp at any scaling; the title-bar logo uses the large image and was checked sharp at 1.5x and 2x in the screenshots |
 | E3 | One type scale, tabular numbers | `[~]` Every number that changes while you watch (RPM, %, °C, the curve's drag label, the device sliders, the cooler's readings) now uses fixed-width digits, so nothing jiggles as it updates; "rpm" on the cooler card is now "RPM" like everywhere else. A full type-size audit still to do |
 | E4 | Crisp 1 px lines | `[ ]` |
