@@ -21,6 +21,7 @@ namespace TrapShackFans
     {
         public string Name;                         // user's name, null = automatic
         public string Mode = "preset";              // preset | fixed | curve | auto
+        public string Own  = null;                  // fixed | curve while a preset borrows the fan
         public string Source = null;                // cpu | gpu | max, null = automatic
         public double Fixed = 50;
         public List<double[]> Curve = null;         // [[temp, percent], ...]
@@ -786,6 +787,19 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"fan\":{\"id\":\"b\",\"mode\":\"auto\"}}"));
             run(1, 60, 40);
             check(b.Fan.Applied < 0 && !b.Fan.Software, "a fan set to BIOS is handed back");
+
+            // A preset borrows the fans; Custom gives each its own setting back
+            engine.Apply(cmd("{\"fan\":{\"id\":\"c\",\"mode\":\"curve\",\"curve\":[[30,20],[80,90]]}}"));
+            engine.Apply(cmd("{\"preset\":\"quiet\"}"));
+            check(engine.settings["c"].Mode == "preset", "a preset puts a fan with its own curve on the preset");
+            engine.Apply(cmd("{\"preset\":\"custom\"}"));
+            check(engine.settings["c"].Mode == "curve" && engine.settings["c"].Curve != null, "Custom brings back a fan's own curve");
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            lock(engine.sync) { engine.SaveConfig(); }
+            var borrowed = new FanEngine(config, log);
+            check(borrowed.settings["c"].Own == "curve", "a fan's own setting is remembered after a restart");
+            engine.Apply(cmd("{\"fan\":{\"id\":\"c\",\"mode\":\"preset\"}}"));
+            engine.Apply(cmd("{\"preset\":\"custom\"}"));
 
             // Status answers and survives JSON
             string status = engine.Status().ToJsonString();
@@ -1576,12 +1590,19 @@ namespace TrapShackFans
                     preset  = name;
                     enabled = true;
 
-                    // A preset puts every fan back on the preset curve
-                    if(name != "custom")
+                    // A preset puts every fan on the preset curve, remembering
+                    // a fan's own setting; Custom gives that back
+                    foreach(FanSettings s in settings.Values)
                     {
-                        foreach(FanSettings s in settings.Values)
+                        if(name == "custom")
                         {
-                            if(s.Mode != "auto") s.Mode = "preset";
+                            if(s.Own != null && s.Mode == "preset") s.Mode = s.Own;
+                            s.Own = null;
+                        }
+                        else if(s.Mode != "auto")
+                        {
+                            if(s.Mode == "fixed" || s.Mode == "curve") s.Own = s.Mode;
+                            s.Mode = "preset";
                         }
                     }
                 }
@@ -1603,6 +1624,7 @@ namespace TrapShackFans
                     if(f["mode"] is JsonValue m && m.TryGetValue(out string mode) && (mode == "preset" || mode == "fixed" || mode == "curve" || mode == "auto"))
                     {
                         s.Mode = mode;
+                        s.Own  = null;
 
                         if(mode == "fixed" || mode == "curve")
                         {
@@ -1686,6 +1708,7 @@ namespace TrapShackFans
                         var s = new FanSettings();
                         if(f["name"]   is JsonValue n  && n.TryGetValue(out string fanName)) s.Name   = fanName;
                         if(f["mode"]   is JsonValue m  && m.TryGetValue(out string mode))    s.Mode   = mode;
+                        if(f["own"]    is JsonValue o  && o.TryGetValue(out string own) && (own == "fixed" || own == "curve")) s.Own = own;
                         if(f["source"] is JsonValue sr && sr.TryGetValue(out string source)) s.Source = source;
                         if(f["fixed"]  is JsonValue fx && fx.TryGetValue(out double value))  s.Fixed  = value;
                         if(f["curve"]  is JsonArray c) s.Curve = ParseCurve(c);
@@ -1732,6 +1755,7 @@ namespace TrapShackFans
                     {
                         ["name"]   = s.Name,
                         ["mode"]   = s.Mode,
+                        ["own"]    = s.Own,
                         ["source"] = s.Source,
                         ["fixed"]  = s.Fixed,
                         ["curve"]  = curve,
