@@ -204,7 +204,7 @@ What the current screenshots show (before any polish):
 | # | Item | State |
 |---|---|---|
 | E1 | Per-monitor DPI, PassThrough rounding | `[~]` PassThrough already set in `startup/startup.cpp`; manifest to check |
-| E2 | Vector icons and logo | `[ ]` |
+| E2 | Vector icons and logo | `[x]` Every icon is drawn from vector paths, so it is sharp at any scaling; the title-bar logo uses the large image and was checked sharp at 1.5x and 2x in the screenshots |
 | E3 | One type scale, tabular numbers | `[~]` Every number that changes while you watch (RPM, %, °C, the curve's drag label, the device sliders, the cooler's readings) now uses fixed-width digits, so nothing jiggles as it updates; "rpm" on the cooler card is now "RPM" like everywhere else. A full type-size audit still to do |
 | E4 | Crisp 1 px lines | `[ ]` |
 | E5 | Smooth glows, no banding; 3D PC | `[ ]` |
@@ -213,7 +213,7 @@ What the current screenshots show (before any polish):
 | E8 | Previews at real resolution | `[ ]` |
 | E9 | Hover/press/focus states | `[ ]` |
 | E10 | Title bar and window edges | `[ ]` |
-| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build; first look done: fan curve card ran off the right edge at 900 px (fixed: its controls wrap, fan list narrower), pages stretched edge to edge on wide screens (fixed: pages stop at 1760 px and sit in the middle; Home also stops at 1000 px tall and sits in the middle); tooltips were plain white boxes (fixed: one dark rounded style for every hint); the extra size runs no longer report a false failure about the one-time note |
+| E11 | Before/after screenshots | `[~]` sizes and scaling now captured every build (note: at 2x the test machine's screen is smaller than the biggest windows, so those shots are cut to the screen; the 1x shots cover the big sizes); first look done: fan curve card ran off the right edge at 900 px (fixed: its controls wrap, fan list narrower), pages stretched edge to edge on wide screens (fixed: pages stop at 1760 px and sit in the middle; Home also stops at 1000 px tall and sits in the middle); tooltips were plain white boxes (fixed: one dark rounded style for every hint); the extra size runs no longer report a false failure about the one-time note |
 
 ## Part F: speed, accessibility, diagnostics
 
