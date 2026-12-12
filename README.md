@@ -38,12 +38,12 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Colour, brightness, effects, quick looks and fans, one click each.</td>
-    <td width="50%"><img src="docs/screenshots/effects.png" alt="Effects"><br><b>Effects.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
+    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Every effect and scene behind one button, with your colour, looks and cooling around it.</td>
+    <td width="50%"><img src="docs/screenshots/lighting.png" alt="Lighting"><br><b>Lighting.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/colour.png" alt="Colour"><br><b>Colour.</b> Any colour, quick picks, recent colours, and which devices follow.</td>
-    <td><img src="docs/screenshots/fans.png" alt="Fan Control"><br><b>Fan Control.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
+    <td><img src="docs/screenshots/screens.png" alt="Screens"><br><b>Screens.</b> Lay out your cooler's or case's screen yourself: drag usage, temperatures, a clock and more into place, with a picture or GIF behind.</td>
+    <td><img src="docs/screenshots/fans.png" alt="Cooling"><br><b>Cooling.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/device.png" alt="A device"><br><b>Any device on its own.</b> Its own effect and colour, a live view of every light, and Paint mode for single LEDs.</td>
@@ -62,7 +62,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 | **Motherboards** | ASUS, MSI, Gigabyte, ASRock and more, including the ARGB headers (sized for you) |
 | **RAM** | Most RGB memory: G.Skill, Corsair, Kingston FURY, TeamGroup, ADATA XPG and more |
 | **Graphics cards** | NVIDIA and AMD cards from the major brands |
-| **Fans and coolers** | Lian Li UNI FAN wired hubs, the TL hub and every wireless generation, GALAHAD II and HydroShift coolers, Strimers and Lancool case fans; Corsair Commander; NZXT Kraken and Grid; any ARGB fans on your motherboard's headers |
+| **Fans and coolers** | Lian Li UNI FAN wired hubs, the TL hub and every wireless generation, GALAHAD II and HydroShift coolers, Strimers and Lancool case fans; Corsair Commander; NZXT Kraken and Grid; ASUS ROG Ryujin III pump, fan and screen, and the Turzx 8.8" screen (both experimental); any ARGB fans on your motherboard's headers |
 | **Peripherals** | Keyboards, mice, headsets and mousepads from Razer, Logitech, Corsair, SteelSeries, HyperX and many more |
 | **Smart lights** | WLED (found on its own), Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, E1.31 and DDP |
 

@@ -518,7 +518,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
 
     QQuickWidget* view = new QQuickWidget(host);
     view->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    view->setClearColor(QColor(0x08, 0x08, 0x0B));
+    view->setClearColor(QColor(0x0D, 0x0D, 0x10));
     view->rootContext()->setContextProperty("app", bridge);
 
     /* Coolers and screens: their page, and previews of what each screen will show */
@@ -2528,7 +2528,7 @@ void TrapShackWindow::UpdateHealth(bool tick)
                 text   = (alert == "pump_stopped")
                        ? QString("%1's pump has stopped, so your CPU is barely cooled. Save your work and check the pump's cable.").arg(name)
                        : QString("%1's liquid is running hot. Check its radiator fans are spinning and nothing blocks the air.").arg(name);
-                action = "Open Screens & Coolers";
+                action = "Open Screens";
                 run    = [this]() { if(bridge) emit bridge->pageRequested("screens"); };
             }
         }

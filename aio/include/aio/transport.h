@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace aio
@@ -26,7 +27,9 @@ class BulkChannel
 public:
     virtual ~BulkChannel() = default;
 
-    virtual bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout) = 0;
+    virtual bool                                 Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout) = 0;
+    virtual std::optional<std::vector<uint8_t>>  Read(std::chrono::milliseconds timeout) = 0;   // one packet
+    virtual std::string                          Product() = 0;     // the name the device gives itself over USB
 };
 
 } // namespace aio

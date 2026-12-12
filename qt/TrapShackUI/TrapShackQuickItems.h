@@ -109,7 +109,7 @@ private:
 };
 
 /*---------------------------------------------------------*\
-| A clean picture of an effect: a glossy orb or a light bar |
+| An effect as an RGB fan shows it: a ring of light         |
 \*---------------------------------------------------------*/
 class TrapShackEffectSwatchItem : public QQuickPaintedItem
 {
@@ -119,13 +119,10 @@ class TrapShackEffectSwatchItem : public QQuickPaintedItem
     Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
-    Q_PROPERTY(bool   orb        MEMBER orb        NOTIFY Changed)
-    Q_PROPERTY(bool   ring       MEMBER ring       NOTIFY Changed)
     Q_PROPERTY(qreal  gap        MEMBER gap        NOTIFY Changed)
     Q_PROPERTY(qreal  inner      MEMBER inner      NOTIFY Changed)
     Q_PROPERTY(qreal  inset      MEMBER inset      NOTIFY Changed)
     Q_PROPERTY(bool   glow       MEMBER glow       NOTIFY Changed)
-    Q_PROPERTY(qreal  corner     MEMBER corner     NOTIFY Changed)
 
 public:
     explicit TrapShackEffectSwatchItem(QQuickItem* parent = nullptr);
@@ -143,13 +140,10 @@ private:
     int                 brightness  = 100;
     int                 speed       = 50;
     bool                animate     = false;
-    bool                orb         = true;
-    bool                ring        = false;
-    qreal               gap         = 0.0;      /* ring: degrees left open at the bottom */
-    qreal               inner       = 0.76;     /* ring: inner radius / outer radius     */
-    qreal               inset       = 0.10;     /* ring: room left for the glow          */
+    qreal               gap         = 0.0;      /* degrees left open at the bottom */
+    qreal               inner       = 0.76;     /* inner radius / outer radius     */
+    qreal               inset       = 0.10;     /* room left for the glow          */
     bool                glow        = false;
-    qreal               corner      = 12.0;
     QTimer              timer;
 };
 

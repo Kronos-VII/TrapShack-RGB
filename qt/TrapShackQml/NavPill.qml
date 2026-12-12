@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 
-/* One tab in the navigation capsule. The current page is a bright pill */
+/* One tab in the navigation capsule. The current page is lit, its icon in the accent */
 Rectangle {
     id: pill
     property string label
@@ -25,7 +25,7 @@ Rectangle {
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 30
     radius: 19
-    color: active ? "#F2F2F5" : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
+    color: active ? Qt.rgba(1, 1, 1, 0.10) : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
     Behavior on color { ColorAnimation { duration: 160 } }
     scale: m.pressed ? 0.97 : 1.0
     Behavior on scale { NumberAnimation { duration: 90 } }
@@ -34,28 +34,19 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 8
-        Icon { path: pill.icon; size: 16; stroke: pill.active ? 2 : 1.8; color: pill.active ? "#0B0B0F" : (m.containsMouse ? theme.text : theme.text2) }
+        Icon { path: pill.icon; size: 16; stroke: pill.active ? 2 : 1.8; color: pill.active ? theme.accent : (m.containsMouse ? theme.text : theme.text2) }
         Text {
             visible: !pill.compact || pill.active
             text: pill.label
-            color: pill.active ? "#0B0B0F" : (m.containsMouse ? theme.text : theme.text2)
+            color: pill.active ? theme.text : (m.containsMouse ? theme.text : theme.text2)
             font.family: theme.body; font.pixelSize: 13; font.weight: pill.active ? Font.DemiBold : Font.Medium
         }
         Rectangle {
             visible: pill.badge !== ""
             implicitWidth: Math.max(18, bt.implicitWidth + 10); implicitHeight: 18; radius: 9
-            color: pill.active ? Qt.rgba(0, 0, 0, 0.12) : Qt.rgba(1, 1, 1, 0.08)
-            Text { id: bt; anchors.centerIn: parent; text: pill.badge; color: pill.active ? "#0B0B0F" : theme.text2; font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold }
+            color: Qt.rgba(1, 1, 1, 0.08)
+            Text { id: bt; anchors.centerIn: parent; text: pill.badge; color: theme.text2; font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold }
         }
-    }
-
-    /* A small accent mark under the current page */
-    Rectangle {
-        visible: pill.active
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.top: parent.bottom; anchors.topMargin: 6
-        width: 16; height: 3; radius: 1.5
-        color: theme.accent
     }
 
     FocusRing { round: pill.radius }

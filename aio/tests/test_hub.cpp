@@ -45,6 +45,9 @@ public:
 
     bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout) override { return real->Write(data, timeout); }
 
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds timeout) override { return real->Read(timeout); }
+    std::string                         Product() override { return real->Product(); }
+
 private:
     std::shared_ptr<FakeBulk> real;
 };
@@ -60,6 +63,8 @@ public:
     std::shared_ptr<FakeBulk> bulk;
     int                    opens = 0;
     bool                   openable = true;
+    uint8_t                pump_duty = 30;      // what the cooler runs at when it is opened
+    uint8_t                fan_duty  = 40;
 
     std::vector<Candidate> Scan(const Registry&) override { return present; }
 
@@ -73,15 +78,17 @@ public:
         Ports ports;
         hid = std::make_shared<FakeHid>();
         AnswerEverything(*hid, firmware);
+        hid->RunAt(pump_duty, fan_duty);
         ports.hid = std::make_unique<SharedHid>(hid);
         if(with_bulk)
         {
-            bulk       = std::make_shared<FakeBulk>();
+            bulk       = std::make_shared<FakeBulk>(*hid);
             ports.bulk = std::make_unique<SharedBulk>(bulk);
         }
         return ports;
     }
 
+    std::vector<uint8_t> Jpeg(const Frame&, int) override { return {}; }
     void              Pause(std::chrono::milliseconds) override {}
     Clock::time_point Now() override { return now; }
 
@@ -113,24 +120,6 @@ json First(CoolerHub& hub)
     return list["coolers"].empty() ? json() : list["coolers"][0];
 }
 
-std::string Base64(const std::vector<uint8_t>& data)
-{
-    static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string        out;
-    for(size_t i = 0; i < data.size(); i += 3)
-    {
-        unsigned group = static_cast<unsigned>(data[i]) << 16;
-        const size_t have = data.size() - i;
-        if(have > 1) group |= static_cast<unsigned>(data[i + 1]) << 8;
-        if(have > 2) group |= data[i + 2];
-        out += alphabet[(group >> 18) & 63];
-        out += alphabet[(group >> 12) & 63];
-        out += have > 1 ? alphabet[(group >> 6) & 63] : '=';
-        out += have > 2 ? alphabet[group & 63] : '=';
-    }
-    return out;
-}
-
 json Picture(uint16_t width = kLcdWidth, uint16_t height = kLcdHeight)
 {
     std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4, 200);
@@ -138,7 +127,7 @@ json Picture(uint16_t width = kLcdWidth, uint16_t height = kLcdHeight)
     {
         rgba[i] = 255;
     }
-    return {{"cmd", "picture"}, {"key", kKey}, {"width", width}, {"height", height}, {"rgba", Base64(rgba)}};
+    return {{"cmd", "picture"}, {"key", kKey}, {"width", width}, {"height", height}, {"rgba", EncodeBase64(rgba)}};
 }
 
 // A hub that has found the cooler and read it once
@@ -218,6 +207,9 @@ TEST(hub_offers_no_fans_until_control_is_switched_on)
     CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
     CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
 
+    /* Its switch is the one on the Screens page, not the one for case fans */
+    CHECK(channels[0].own_switch && channels[1].own_switch);
+
     /* Both carry the liquid temperature, so fans can follow it */
     const json reading = First(rig.hub)["reading"];
     CHECK(reading["coolant"].is_number() && channels[0].liquid_celsius && channels[1].liquid_celsius);
@@ -241,10 +233,10 @@ TEST(hub_fan_control_drives_then_hands_back_following_the_coolant)
     rig.On();
 
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 10);
-    CHECK(rig.platform.hid->writes.back() == SetDuties(20, 40));   // the pump floor
+    CHECK(rig.platform.hid->writes.back() == SetDuties(20, 35));   // the pump floor
 
     rig.hub.ReleaseFan(std::string(kKey) + ":pump");
-    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 40));   // 29.3 C: the quiet level
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 35));   // 29.3 C: the quiet level
 
     rig.Coolant(45);
     rig.Second();
@@ -284,33 +276,32 @@ TEST(hub_switching_control_off_hands_back_and_restores_the_screen)
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":fan", 80);
     CHECK(rig.Show()["ok"] == true);
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
     Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
     rig.hub.Tick();
     CHECK(rig.platform.hid->Count(0x1A) == 2);                     // driven, then handed back
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(rig.hub.FanChannels().empty());
 
     rig.Second();
-    CHECK(rig.platform.bulk->writes.size() == 1);                  // the screen is left alone
+    CHECK(rig.platform.hid->shown == 1);                           // the screen is left alone
 }
 
-TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
+TEST(hub_picture_is_sent_once_and_comes_back_after_a_restart)
 {
     Rig rig;
     rig.On();
     CHECK(rig.Show()["ok"] == true);
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
-    rig.platform.Advance(std::chrono::milliseconds(50));
-    rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
-
-    // Ten times a second: any slower and the cooler goes back to its own animation
-    rig.platform.Advance(std::chrono::milliseconds(50));
-    rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 2);
+    // The cooler keeps it up by itself
+    for(int second = 0; second < 60; second++)
+    {
+        rig.Second();
+    }
+    CHECK(rig.platform.hid->shown == 1 && rig.platform.hid->item[0] == 0x20);
+    CHECK(First(rig.hub)["screen_taken"] == false);
 
     // The service starts again: the same picture goes straight back up
     FakePlatform again;
@@ -318,22 +309,48 @@ TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
     hub.Rescan();
     hub.Tick();
     CHECK(First(hub)["mode"] == "picture" && First(hub)["control"] == true);
-    CHECK(again.bulk->writes.size() == 1);
+    CHECK(again.hid->shown == 1);
     CHECK(again.bulk->writes[0][0] == 200);
 }
 
-TEST(hub_a_cooler_that_does_not_answer_never_holds_up_its_picture)
+TEST(hub_takes_its_screen_back_and_says_when_another_program_keeps_taking_it)
 {
     Rig rig;
     rig.On();
     rig.Show();
-    rig.platform.hid->replies.clear();
-    rig.platform.hid->pending.clear();
 
-    rig.platform.Advance(std::chrono::seconds(2));
-    rig.platform.hid->waited = std::chrono::milliseconds(0);
+    for(int time = 1; time <= 3; time++)
+    {
+        CHECK(First(rig.hub)["screen_taken"] == false);
+        rig.platform.hid->SwitchTo({0x14, 0, 0});
+        rig.Second();
+        CHECK(rig.platform.hid->item[0] == 0x20 && rig.platform.hid->shown == 1 + time);
+    }
+    CHECK(First(rig.hub)["screen_taken"] == true);
+
+    for(int second = 0; second < 62; second++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["screen_taken"] == false);     // it stopped
+}
+
+TEST(hub_a_frame_that_does_not_make_it_is_sent_again_at_once)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+
+    rig.platform.bulk->works = false;
+    rig.platform.Advance(std::chrono::milliseconds(100));
+    Ask(rig.hub, Picture());
     rig.hub.Tick();
-    CHECK(rig.platform.hid->waited <= CoolerHub::KEEP_ALIVE);
+    CHECK(rig.platform.hid->shown == 1);
+
+    rig.platform.bulk->works = true;
+    rig.platform.Advance(std::chrono::milliseconds(500));
+    rig.hub.Tick();
+    CHECK(rig.platform.hid->shown == 2);
 }
 
 TEST(hub_pauses_armoury_crate_only_while_it_controls)
@@ -356,16 +373,6 @@ TEST(hub_pauses_armoury_crate_only_while_it_controls)
 
     rig.hub.Handle(json{ { "cmd", "control" }, { "key", kKey }, { "on", false } }.dump());
     CHECK(!rig.hub.ArmouryPaused());
-}
-
-TEST(hub_knows_when_a_screen_needs_feeding)
-{
-    Rig rig;
-    CHECK(!rig.hub.Showing());
-    rig.On();
-    CHECK(!rig.hub.Showing());      // still the cooler's own animation
-    rig.Show();
-    CHECK(rig.hub.Showing());
 }
 
 TEST(hub_refuses_pictures_that_do_not_fit_the_screen)
@@ -391,7 +398,7 @@ TEST(hub_a_picture_waits_for_control)
     CHECK(rig.platform.bulk->writes.empty());        // but not shown: control is off
 
     rig.On();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 }
 
 TEST(hub_a_cooler_that_stops_answering_gets_no_writes)
@@ -456,16 +463,154 @@ TEST(hub_live_faces_and_gifs_go_to_the_player)
     Frame frame(kLcdWidth, kLcdHeight);
     rig.hub.PlayerFrame(kKey, frame);
     rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
     Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
     rig.hub.Tick();
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"].empty());
 
     rig.hub.PlayerFrame(kKey, frame);                // a late frame is ignored
     rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
+}
+
+TEST(hub_keeps_a_layout_of_your_own)
+{
+    const json layout = {{"widgets", {{{"kind", "gpu_load"}, {"style", "number"}, {"x", 250}, {"y", 500}, {"size", 60}}}}};
+
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", layout}})["ok"] == true);
+
+    Temperatures now;
+    now.cpu_load = 23.0;
+    now.gpu_load = 97.0;
+    json script = json::parse(rig.hub.PlayerScript(now));
+    CHECK(script["cpu_load"] == 23.0 && script["gpu_load"] == 97.0);
+    CHECK(script["screens"][0]["face"] == "custom" && script["screens"][0]["layout"] == layout);
+    CHECK(First(rig.hub)["layout"] == layout);
+
+    // Another face and back: the layout is still there, also after a restart
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "clock"}});
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}});
+    CHECK(First(rig.hub)["layout"] == layout);
+
+    CoolerHub again(rig.platform, rig.folder.path);
+    again.Rescan();
+    CHECK(First(again)["layout"] == layout);
+
+    // A bad one changes nothing
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", {{"widgets", 3}}}})["ok"] == false);
+    CHECK(First(rig.hub)["layout"] == layout);
+}
+
+TEST(hub_plays_a_picture_behind_a_layout)
+{
+    const auto behind = [](const std::string& bytes)
+    {
+        return json{{"cmd", "behind"}, {"key", kKey}, {"data", EncodeBase64(std::vector<uint8_t>(bytes.begin(), bytes.end()))}};
+    };
+
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", {{"widgets", json::array()}}}});
+    CHECK(!json::parse(rig.hub.PlayerScript({}))["screens"][0].contains("behind"));
+
+    CHECK(Ask(rig.hub, behind("MZ not a picture"))["ok"] == false);
+    CHECK(Ask(rig.hub, behind(std::string("\x89PNG\r\n\x1a\n", 8) + "rest"))["ok"] == true);
+    const json script = json::parse(rig.hub.PlayerScript({}))["screens"][0];
+    CHECK(script.contains("behind") && std::filesystem::exists(std::filesystem::u8path(script.value("behind", ""))));
+    CHECK(First(rig.hub)["behind"] == true);
+
+    CHECK(Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}})["data"] == behind(std::string("\x89PNG\r\n\x1a\n", 8) + "rest")["data"]);
+
+    Ask(rig.hub, behind("GIF89a and frames"));       // the player must not keep the older one
+    CHECK(json::parse(rig.hub.PlayerScript({}))["screens"][0]["behind_version"] != script["behind_version"]);
+
+    CHECK(Ask(rig.hub, behind(""))["ok"] == true);
+    CHECK(First(rig.hub)["behind"] == false);
+    CHECK(!json::parse(rig.hub.PlayerScript({}))["screens"][0].contains("behind"));
+}
+
+TEST(hub_the_screen_can_be_turned_and_dimmed)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "#c8102e"}});
+    CHECK(First(rig.hub)["turn"] == 0 && First(rig.hub)["brightness"] == 100);
+
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 90}})["ok"] == true);
+    const json script = json::parse(rig.hub.PlayerScript({}));
+    CHECK(script["screens"][0]["width"] == kLcdHeight && script["screens"][0]["height"] == kLcdWidth);
+
+    // Its top left corner ends up at the top right of the panel
+    Frame upright(kLcdHeight, kLcdWidth);
+    for(size_t i = 3; i < upright.rgba.size(); i += 4) upright.rgba[i] = 255;
+    upright.rgba[0] = 200;
+    rig.hub.PlayerFrame(kKey, upright);
+    rig.hub.Tick();
+    const size_t corner = (kLcdWidth - 1) * 3 + 2;
+    CHECK(rig.platform.hid->shown == 1 && rig.platform.bulk->writes.back()[corner] == 200);
+
+    // Dimmer: the same frame again, without waiting for a new one
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"brightness", 50}})["ok"] == true);
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 2 && rig.platform.bulk->writes.back()[corner] == 100);
+
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 45}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"brightness", 5}})["ok"] == false);
+    CHECK(First(rig.hub)["turn"] == 90 && First(rig.hub)["brightness"] == 50);
+
+    FakePlatform again;
+    CoolerHub    hub(again, rig.folder.path);
+    hub.Rescan();
+    CHECK(First(hub)["turn"] == 90 && First(hub)["brightness"] == 50);
+}
+
+TEST(hub_a_turned_screen_takes_upright_pictures)
+{
+    Rig rig;
+    rig.On();
+    CHECK(rig.Show()["ok"] == true);
+
+    Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 270}});
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 2);            // the one it had, fitted again
+    CHECK(Ask(rig.hub, Picture())["ok"] == false);
+    CHECK(Ask(rig.hub, Picture(kLcdHeight, kLcdWidth))["ok"] == true);
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 3);
+}
+
+TEST(hub_faces_know_the_units_and_the_clock)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "clock"}, {"accent", "#c8102e"}});
+    CHECK(First(rig.hub)["fahrenheit"] == false && First(rig.hub)["clock12"] == false);
+
+    Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"fahrenheit", true}, {"clock12", true}});
+    const json screen = json::parse(rig.hub.PlayerScript({}))["screens"][0];
+    CHECK(screen["fahrenheit"] == true && screen["clock12"] == true);
+}
+
+TEST(hub_tells_what_is_on_the_screen)
+{
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}})["ok"] == false);
+
+    rig.Show();
+    const json shown = Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}});
+    CHECK(shown["width"] == kLcdWidth && shown["height"] == kLcdHeight);
+    CHECK(shown["rgba"] == Picture()["rgba"]);
+    const int frame = First(rig.hub)["frame"];
+
+    Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
+    rig.hub.Tick();
+    CHECK(Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}})["ok"] == false);
+    CHECK(First(rig.hub)["frame"] == frame);
 }
 
 TEST(hub_faces_and_gifs_are_checked)
@@ -477,12 +622,12 @@ TEST(hub_faces_and_gifs_are_checked)
     CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "red"}})["ok"] == false);
 
     const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
-    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}, {"fit", "contain"}})["ok"] == true);
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}, {"fit", "contain"}})["ok"] == true);
     CHECK(std::filesystem::file_size(rig.folder.path / (std::string(kKey) + ".gif")) == gif.size());
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["fit"] == "contain");
 
     const std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5};
-    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(png)}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(png)}})["ok"] == false);
 }
 
 TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
@@ -491,11 +636,13 @@ TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
     rig.Show();
+    rig.Coolant(38);
+    rig.Second();
 
     rig.hub.Close();
-    // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %, and the fan 40 + 4.3 / 10 * 60 = 66 %
-    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 66));
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    // 38 C plus the 5 C margin: 60 + 8 / 10 * 40 = 92 %, and the fan 35 + 8 / 10 * 65 = 87 %
+    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(92, 87));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(First(rig.hub).is_null());
 }
 
@@ -635,7 +782,96 @@ TEST(hub_closing_tries_again_when_the_cooler_does_not_take_it)
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
     rig.platform.hid->failing_writes = 2;
     rig.hub.Close();
-    CHECK(rig.platform.hid->writes.back() == SetDuties(77, 66));
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 35));
+}
+
+TEST(hub_a_cooler_left_loud_comes_back_down_after_a_restart)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.Coolant(38);
+    rig.Second();
+    rig.hub.Close();
+
+    // Cool again and still at the cautious speeds it was left with
+    FakePlatform again;
+    again.pump_duty = 92;
+    again.fan_duty  = 87;
+    CoolerHub hub(again, rig.folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["control"] == false);
+    CHECK(again.hid->Count(0x1A) > 0 && again.hid->writes.back() == SetDuties(60, 35));
+}
+
+TEST(hub_a_cooler_something_else_set_meanwhile_is_left_alone_after_a_restart)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.hub.Close();
+
+    FakePlatform again;
+    again.pump_duty = 45;
+    again.fan_duty  = 50;
+    CoolerHub hub(again, rig.folder.path);
+    hub.Rescan();
+    for(int second = 0; second < 5; second++)
+    {
+        hub.Tick();
+        again.Advance(std::chrono::seconds(1));
+    }
+    CHECK(again.hid->Count(0x1A) == 0);
+}
+
+TEST(hub_lets_go_once_another_program_sets_the_speeds)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.Second();
+
+    // One odd reading is not another program
+    rig.platform.hid->RunAt(45, 50);
+    rig.Second();
+    rig.platform.hid->RunAt(60, 35);
+    rig.Second();
+    rig.Coolant(40);
+    rig.Second();
+    CHECK(rig.platform.hid->writes.back() == SetDuties(80, 68));
+
+    const int before = rig.platform.hid->Count(0x1A);
+    rig.platform.hid->RunAt(45, 50);
+    for(int second = 0; second < 5; second++)
+    {
+        rig.Second();
+    }
+    rig.Coolant(45);
+    rig.Second();
+    rig.hub.Close();
+    CHECK(rig.platform.hid->Count(0x1A) == before);
+}
+
+TEST(hub_the_same_speed_is_sent_once_and_put_back_when_it_was_changed)
+{
+    Rig rig;
+    rig.On();
+    for(int second = 0; second < 10; second++)
+    {
+        rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+        rig.hub.SetFanPercent(std::string(kKey) + ":fan", 40);
+        rig.Second();
+    }
+    CHECK(rig.platform.hid->Count(0x1A) == 2);
+
+    rig.platform.hid->RunAt(20, 20);
+    rig.Second();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    CHECK(rig.platform.hid->writes.back() == SetDuties(70, 40));
 }
 
 TEST(hub_a_stuck_screen_does_not_hold_up_the_fans)
@@ -713,9 +949,9 @@ TEST(hub_a_new_gif_replaces_the_old_one)
     rig.On();
 
     const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
-    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
     const json first = json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"];
-    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"] != first);
 }
 

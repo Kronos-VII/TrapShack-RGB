@@ -115,3 +115,38 @@ TEST(frame_invalid_input_is_rejected)
 
     CHECK(!FitToScreen(Solid(10, 10, 0, 0, 0), ScreenSpec{}, Fit::Cover).has_value());
 }
+
+namespace
+{
+// Two pixels side by side: red 10, then red 20
+Frame Pair()
+{
+    Frame pair(2, 1);
+    pair.rgba = {10, 0, 0, 255, 20, 0, 0, 255};
+    return pair;
+}
+} // namespace
+
+TEST(frame_turning_is_clockwise)
+{
+    const Frame quarter = Turned(Pair(), 90);
+    CHECK(quarter.width == 1 && quarter.height == 2 && quarter.rgba[0] == 10 && quarter.rgba[4] == 20);
+
+    const Frame half = Turned(Pair(), 180);
+    CHECK(half.width == 2 && half.height == 1 && half.rgba[0] == 20 && half.rgba[4] == 10);
+
+    const Frame back = Turned(Pair(), 270);
+    CHECK(back.width == 1 && back.height == 2 && back.rgba[0] == 20 && back.rgba[4] == 10);
+
+    CHECK(Turned(Pair(), 0).rgba == Pair().rgba);
+    CHECK(Turned(Turned(Pair(), 90), 270).rgba == Pair().rgba);
+}
+
+TEST(frame_dimming_keeps_transparency)
+{
+    Frame pair = Pair();
+    Dim(pair, 50);
+    CHECK(pair.rgba[0] == 5 && pair.rgba[3] == 255 && pair.rgba[4] == 10);
+    Dim(pair, 100);
+    CHECK(pair.rgba[4] == 10);
+}

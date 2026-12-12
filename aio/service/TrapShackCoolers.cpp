@@ -13,6 +13,7 @@
 #include "ArmouryPrograms.h"
 #include "HidapiChannel.h"
 #include "UsbSerial.h"
+#include "WindowsJpeg.h"
 #include "WinUsbBulk.h"
 #include "LogManager.h"
 #include "nlohmann/json.hpp"
@@ -22,6 +23,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cctype>
+#include <cwchar>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <thread>
@@ -34,13 +37,12 @@ namespace
 {
     const DWORD                 ARMOURY_MS          = 3000;
     const DWORD                 TICK_MS             = 100;
-    const DWORD                 SHOWING_TICK_MS     = 30;       /* a screen is fed steadily */
     const ULONGLONG             RESCAN_MS           = 30000;
-    const ULONGLONG             PLAYER_MS           = 1000;
+    const DWORD                 PLAYER_MS           = 1000;
     const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
     const unsigned int          PLAYER_RETRY_MAX_S  = 60;
     const unsigned int          TEMPERATURES_MS     = 500;      /* how long Fan Control has to answer */
-    const size_t                LONGEST_REQUEST     = 16u * 1024u * 1024u;
+    const size_t                LONGEST_REQUEST     = 24u * 1024u * 1024u;      /* a 16 MB GIF as base64 */
 
     /*-----------------------------------------------------*\
     | The real hardware                                     |
@@ -65,29 +67,34 @@ namespace
                         continue;
                     }
 
-                    /* Key: vid-pid-serial, lower case letters and digits only */
                     std::wstring known_serial = aio::UsbSerial(info->path);
                     if(known_serial.empty() && info->serial_number != nullptr)
                     {
                         known_serial = info->serial_number;
                     }
 
-                    std::string serial;
-                    for(const wchar_t* c = known_serial.c_str(); *c != L'\0' && serial.size() < 32; c++)
-                    {
-                        if(*c < 128 && std::isalnum((int)*c))
-                        {
-                            serial.push_back((char)std::tolower((int)*c));
-                        }
-                    }
-
-                    char key[96];
-                    snprintf(key, sizeof(key), "%04x-%04x-%s", info->vendor_id, info->product_id, serial.empty() ? "unit" : serial.c_str());
-
-                    found.push_back({ key, { info->vendor_id, info->product_id }, info->path });
+                    found.push_back({ Key(model->id, known_serial), model->id, info->path });
                 }
 
                 hid_free_enumeration(list);
+            }
+
+            for(const aio::DeviceModel& model : known.Models())
+            {
+                if(model.driver != aio::DriverKind::Turzx)
+                {
+                    continue;
+                }
+
+                for(const std::wstring& name : aio::WinUsbBulk::Find(UsbName(model.id) + L"\\"))
+                {
+                    /* One with a & in it is Windows' own: the device has no serial number */
+                    const std::wstring serial = name.substr(name.rfind(L'\\') + 1);
+                    std::string        place;
+                    std::transform(name.begin(), name.end(), std::back_inserter(place), [](wchar_t c) { return((char)c); });
+
+                    found.push_back({ Key(model.id, serial.find(L'&') == std::wstring::npos ? serial : std::wstring()), model.id, place });
+                }
             }
 
             return(found);
@@ -95,6 +102,18 @@ namespace
 
         std::optional<aio::Ports> Open(const aio::Candidate& candidate) override
         {
+            aio::Ports  ports;
+            std::string reason;
+
+            /* A screen of its own: its place is its Windows name, not a HID path */
+            if(candidate.place.compare(0, 4, "USB\\") == 0)
+            {
+                ports.bulk = aio::WinUsbBulk::Open(std::wstring(candidate.place.begin(), candidate.place.end()), reason);
+
+                Report(candidate.key, ports.bulk ? "opened" : reason);
+                return(ports.bulk ? std::optional<aio::Ports>(std::move(ports)) : std::nullopt);
+            }
+
             hid_device* device = hid_open_path(candidate.place.c_str());
 
             if(device == nullptr)
@@ -103,14 +122,16 @@ namespace
                 return(std::nullopt);
             }
 
-            aio::Ports  ports;
-            std::string reason;
-
             ports.hid  = std::make_unique<aio::HidapiChannel>((hid_device_*)device);
-            ports.bulk = aio::WinUsbBulk::Open(candidate.id.vid, candidate.id.pid, reason);
+            ports.bulk = aio::WinUsbBulk::Open(UsbName(candidate.id) + L"&MI_00", reason);
 
             Report(candidate.key, ports.bulk ? "opened" : "opened, but its screen is not available: " + reason);
             return(ports);
+        }
+
+        std::vector<uint8_t> Jpeg(const aio::Frame& frame, int quality) override
+        {
+            return(aio::WindowsJpeg(frame, quality));
         }
 
         void Pause(std::chrono::milliseconds time) override
@@ -124,6 +145,30 @@ namespace
         }
 
     private:
+        static std::wstring UsbName(aio::UsbId id)
+        {
+            wchar_t name[32];
+            swprintf(name, 32, L"USB\\VID_%04X&PID_%04X", id.vid, id.pid);
+            return(name);
+        }
+
+        /* vid-pid-serial, lower case letters and digits only */
+        static std::string Key(aio::UsbId id, const std::wstring& full_serial)
+        {
+            std::string serial;
+            for(size_t i = 0; i < full_serial.size() && serial.size() < 32; i++)
+            {
+                if(full_serial[i] < 128 && std::isalnum((int)full_serial[i]))
+                {
+                    serial.push_back((char)std::tolower((int)full_serial[i]));
+                }
+            }
+
+            char key[96];
+            snprintf(key, sizeof(key), "%04x-%04x-%s", id.vid, id.pid, serial.empty() ? "unit" : serial.c_str());
+            return(key);
+        }
+
         /*-------------------------------------------------*\
         | Opening is tried again and again: say only what   |
         | changed                                           |
@@ -147,23 +192,24 @@ namespace
     std::thread*            worker      = nullptr;
     std::thread*            server      = nullptr;
     std::thread*            armoury     = nullptr;
+    std::thread*            keeper      = nullptr;
 
     /*-----------------------------------------------------*\
-    | CPU and graphics card temperatures, for the faces     |
+    | CPU and graphics card readings, for the faces         |
     \*-----------------------------------------------------*/
     aio::Temperatures ReadTemperatures()
     {
         nlohmann::json    status = nlohmann::json::parse(TrapShackFanHost::Transact("{\"cmd\":\"status\"}", TEMPERATURES_MS), nullptr, false);
         aio::Temperatures temperatures;
 
-        if(status.is_object() && status.contains("cpu") && status["cpu"].is_number())
+        auto read = [&status](const char* name)
         {
-            temperatures.cpu = status["cpu"].get<double>();
-        }
-        if(status.is_object() && status.contains("gpu") && status["gpu"].is_number())
-        {
-            temperatures.gpu = status["gpu"].get<double>();
-        }
+            return(status.is_object() && status.contains(name) && status[name].is_number() ? std::optional<double>(status[name].get<double>()) : std::nullopt);
+        };
+        temperatures.cpu      = read("cpu");
+        temperatures.gpu      = read("gpu");
+        temperatures.cpu_load = read("cpu_load");
+        temperatures.gpu_load = read("gpu_load");
         return(temperatures);
     }
 
@@ -242,12 +288,10 @@ namespace
 
     void Work()
     {
-        PlayerKeeper player;
-        HANDLE       wakes[2]    = { stop_event, frame_event };
-        ULONGLONG    next_rescan = 0;
-        ULONGLONG    next_player = 0;
+        HANDLE    wakes[2]    = { stop_event, frame_event };
+        ULONGLONG next_rescan = 0;
 
-        while(WaitForMultipleObjects(2, wakes, FALSE, hub->Showing() ? SHOWING_TICK_MS : TICK_MS) != WAIT_OBJECT_0)
+        while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
         {
             ULONGLONG now = GetTickCount64();
 
@@ -258,13 +302,22 @@ namespace
             }
 
             hub->Tick();
-
-            if(now >= next_player)
-            {
-                next_player = now + PLAYER_MS;
-                player.Tend();
-            }
         }
+    }
+
+    /*-----------------------------------------------------*\
+    | On its own: Fan Control can take a moment to answer,  |
+    | and a GIF would stutter every second                  |
+    \*-----------------------------------------------------*/
+    void TendPlayer()
+    {
+        PlayerKeeper player;
+
+        do
+        {
+            player.Tend();
+        }
+        while(WaitForSingleObject(stop_event, PLAYER_MS) != WAIT_OBJECT_0);
     }
 
     /*-----------------------------------------------------*\
@@ -309,6 +362,7 @@ void Start(const std::wstring& config_dir)
     worker      = new std::thread(Work);
     server      = new std::thread(Serve);
     armoury     = new std::thread(TendArmoury);
+    keeper      = new std::thread(TendPlayer);
 }
 
 void Stop()
@@ -326,10 +380,12 @@ void Stop()
 
     server->join();
     armoury->join();
+    keeper->join();
 
     delete worker;
     delete server;
     delete armoury;
+    delete keeper;
     delete hub;
     delete platform;
     CloseHandle(stop_event);
@@ -337,6 +393,7 @@ void Stop()
     worker      = nullptr;
     server      = nullptr;
     armoury     = nullptr;
+    keeper      = nullptr;
     hub         = nullptr;
     platform    = nullptr;
     stop_event  = NULL;

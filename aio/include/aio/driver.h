@@ -32,6 +32,10 @@ public:
 
     virtual Status PushFrame(const Frame& fitted) = 0;
     virtual Status ShowBuiltIn() = 0;   // return the panel to its own built-in display
+
+    // False once something else took the panel since the last frame. True
+    // when the device does not say.
+    virtual bool   StillShowing() = 0;
 };
 
 // Only for devices whose flash storage is supported. A driver that cannot do
@@ -62,6 +66,20 @@ public:
     // driver that only knew about one would have to guess at the others
     virtual Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) = 0;
     virtual std::optional<CoolingReading> Read() = 0;
+};
+
+// Everything one device can do. A screen without a pump leaves the cooling as it is.
+class HidChannel;
+class BulkChannel;
+
+class Driver : public FirmwareReader, public ScreenDriver, public CoolingDriver
+{
+public:
+    // Plugged in or opened again; null while it is not connected
+    virtual void Attach(HidChannel* hid, BulkChannel* bulk) = 0;
+
+    Status                        SetSpeeds(unsigned, const std::vector<unsigned>&) override { return Status::Refused; }
+    std::optional<CoolingReading> Read() override { return std::nullopt; }
 };
 
 } // namespace aio

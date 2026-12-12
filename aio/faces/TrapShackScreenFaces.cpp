@@ -9,6 +9,7 @@
 
 #include <QFontDatabase>
 #include <QFontMetricsF>
+#include <QJsonArray>
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
@@ -16,6 +17,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace TrapShackScreenFaces
 {
@@ -65,13 +67,15 @@ namespace
         return(celsius >= hot ? HOT : (celsius >= warm ? WARM : accent));
     }
 
-    QString Degrees(double celsius, bool tenths = false)
+    QString Degrees(double celsius, const Values& v, bool tenths = false)
     {
         if(celsius < 0)
         {
             return(QString::fromUtf8("—"));
         }
-        return(tenths ? QString::number(celsius, 'f', 1) + QString::fromUtf8("°") : QString::number((int)std::lround(celsius)) + QString::fromUtf8("°"));
+
+        double shown = v.fahrenheit ? celsius * 9.0 / 5.0 + 32.0 : celsius;
+        return(QString::number(shown, 'f', tenths ? 1 : 0) + QString::fromUtf8("°"));
     }
 
     QString Rpm(int rpm)
@@ -115,10 +119,79 @@ namespace
     }
 
     /*-----------------------------------------------------*\
+    | One reading as big as its area allows                 |
+    \*-----------------------------------------------------*/
+    struct Reading
+    {
+        const char* label;
+        QString     text;
+        double      share;      /* of the ring */
+        QColor      color;
+    };
+
+    Reading Temperature(const char* label, double celsius, const QColor& accent, const Values& v)
+    {
+        return(Reading { label, Degrees(celsius, v), celsius < 0 ? 0 : celsius / 100.0, TempColor(celsius, accent, 70, 85) });
+    }
+
+    /* The liquid from 20 C to 50 C */
+    Reading Liquid(const QColor& accent, const Values& v)
+    {
+        return(Reading { "LIQUID", Degrees(v.coolant, v, true), v.coolant < 0 ? 0 : qBound(0.04, (v.coolant - 20.0) / 30.0, 1.0), TempColor(v.coolant, accent, 38, 45) });
+    }
+
+    void DrawOne(QPainter& p, const QRectF& area, const Reading& reading)
+    {
+        double  unit   = qMin(area.width(), area.height()) / 240.0;
+        double  radius = 104 * unit;
+        QPointF centre(area.center().x(), area.top() + area.height() / 2 + 8 * unit);
+        double  size   = reading.text.size() <= 3 ? 86 : (reading.text.size() == 4 ? 72 : 58);
+
+        Ring(p, centre, radius, 13 * unit, reading.share, reading.color);
+        Text(p, QRectF(centre.x() - radius, centre.y() - 60 * unit, radius * 2, 100 * unit), reading.text, Font(Display(), size * unit, QFont::Bold), TEXT);
+        Text(p, QRectF(centre.x() - radius, centre.y() + 46 * unit, radius * 2, 30 * unit), reading.label, Font(Body(), 22 * unit, QFont::DemiBold), TEXT2);
+    }
+
+    /*-----------------------------------------------------*\
+    | A bar, like the Turzx: equal parts along its length   |
+    \*-----------------------------------------------------*/
+    bool IsBar(const QRectF& area)
+    {
+        return(qMax(area.width(), area.height()) > 2 * qMin(area.width(), area.height()));
+    }
+
+    QRectF Part(const QRectF& area, int index, int count)
+    {
+        double gap  = qMin(area.width(), area.height()) * 0.04;
+        QRectF part = area.width() > area.height() ? QRectF(area.left() + area.width() * index / count, area.top(), area.width() / count, area.height())
+                                                   : QRectF(area.left(), area.top() + area.height() * index / count, area.width(), area.height() / count);
+        return(part.adjusted(gap, gap, -gap, -gap));
+    }
+
+    void DrawReadings(QPainter& p, const QRectF& area, const std::vector<Reading>& readings)
+    {
+        for(size_t i = 0; i < readings.size(); i++)
+        {
+            DrawOne(p, Part(area, (int)i, (int)readings.size()), readings[i]);
+        }
+    }
+
+    /*-----------------------------------------------------*\
     | System: CPU and GPU rings, the coolant underneath     |
     \*-----------------------------------------------------*/
     void DrawTemps(QPainter& p, const QRectF& area, const QColor& accent, const Values& v)
     {
+        if(IsBar(area))
+        {
+            std::vector<Reading> readings { Temperature("CPU", v.cpu, accent, v), Temperature("GPU", v.gpu, accent, v) };
+            if(v.coolant >= 0)
+            {
+                readings.push_back(Liquid(accent, v));
+            }
+            DrawReadings(p, area, readings);
+            return;
+        }
+
         double unit   = qMin(area.width() / 320.0, area.height() / 240.0);
         double radius = 52 * unit;
         double y      = area.top() + area.height() * 0.43;
@@ -133,12 +206,12 @@ namespace
         {
             QColor color = TempColor(ring.t, accent, 70, 85);
             Ring(p, QPointF(ring.x, y), radius, 9 * unit, ring.t < 0 ? 0 : ring.t / 100.0, color);
-            Text(p, QRectF(ring.x - radius, y - radius * 0.62, radius * 2, radius * 1.1), Degrees(ring.t), Font(Display(), 38 * unit, QFont::Bold), TEXT);
+            Text(p, QRectF(ring.x - radius, y - radius * 0.62, radius * 2, radius * 1.1), Degrees(ring.t, v), Font(Display(), (v.fahrenheit ? 32 : 38) * unit, QFont::Bold), TEXT);
             Text(p, QRectF(ring.x - radius, y + radius * 0.38, radius * 2, radius * 0.5), ring.label, Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
         }
 
         QRectF line(area.left(), area.top() + area.height() * 0.78, area.width(), area.height() * 0.14);
-        QString coolant = v.coolant < 0 ? QString() : QString("LIQUID  ") + Degrees(v.coolant, true);
+        QString coolant = v.coolant < 0 ? QString() : QString("LIQUID  ") + Degrees(v.coolant, v, true);
         Text(p, line, coolant, Font(Body(), 16 * unit, QFont::DemiBold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
     }
 
@@ -147,12 +220,21 @@ namespace
     \*-----------------------------------------------------*/
     void DrawCooler(QPainter& p, const QRectF& area, const QColor& accent, const Values& v)
     {
+        if(IsBar(area))
+        {
+            /* Rings run to 3,600 and 2,400 rpm: about what these pumps and fans reach */
+            DrawReadings(p, area, { Liquid(accent, v),
+                                    Reading { "PUMP RPM", Rpm(v.pump_rpm), v.pump_rpm < 0 ? 0 : v.pump_rpm / 3600.0, accent },
+                                    Reading { "FAN RPM",  Rpm(v.fan_rpm),  v.fan_rpm < 0 ? 0 : v.fan_rpm / 2400.0,   accent } });
+            return;
+        }
+
         double unit = qMin(area.width() / 320.0, area.height() / 240.0);
 
         Text(p, QRectF(area.left(), area.top() + area.height() * 0.08, area.width(), area.height() * 0.12), "LIQUID",
              Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
-        Text(p, QRectF(area.left(), area.top() + area.height() * 0.17, area.width(), area.height() * 0.42), Degrees(v.coolant, true),
-             Font(Display(), 78 * unit, QFont::Bold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
+        Text(p, QRectF(area.left(), area.top() + area.height() * 0.17, area.width(), area.height() * 0.42), Degrees(v.coolant, v, true),
+             Font(Display(), (v.fahrenheit ? 70 : 78) * unit, QFont::Bold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
 
         /* A thin bar: 20 C to 50 C */
         QRectF bar(area.left() + area.width() * 0.18, area.top() + area.height() * 0.62, area.width() * 0.64, 5 * unit);
@@ -182,19 +264,38 @@ namespace
     }
 
     /*-----------------------------------------------------*\
-    | Clock: the time big, the date and CPU under it        |
+    | Clock: the time big, the date and CPU under it. On a  |
+    | bar the temperatures sit next to it instead.          |
     \*-----------------------------------------------------*/
-    void DrawClock(QPainter& p, const QRectF& area, const QColor& accent, const Values& v)
+    void DrawClock(QPainter& p, const QRectF& whole, const QColor& accent, const Values& v)
     {
+        const bool bar  = IsBar(whole);
+        QRectF     area = whole;
+
+        if(bar)
+        {
+            /* The usual shape in the middle of its half, a little lower for want of the CPU line */
+            const QRectF half   = Part(whole, 0, 2);
+            const double height = qMin(half.height(), half.width() * 0.75);
+            area = QRectF(0, 0, height / 0.75, height);
+            area.moveCenter(half.center() + QPointF(0, height * 0.09));
+        }
+
         double unit = qMin(area.width() / 320.0, area.height() / 240.0);
         QDateTime now = v.now.isValid() ? v.now : QDateTime::currentDateTime();
 
-        Text(p, QRectF(area.left(), area.top() + area.height() * 0.14, area.width(), area.height() * 0.44), now.toString("HH:mm"),
+        Text(p, QRectF(area.left(), area.top() + area.height() * 0.14, area.width(), area.height() * 0.44), now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0),
              Font(Display(), 84 * unit, QFont::Bold), TEXT);
         Text(p, QRectF(area.left(), area.top() + area.height() * 0.56, area.width(), area.height() * 0.12),
              QLocale(QLocale::English).toString(now.date(), "dddd d MMMM").toUpper(), Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
 
-        QString cpu = QString("CPU  ") + Degrees(v.cpu);
+        if(bar)
+        {
+            DrawReadings(p, Part(whole, 1, 2), { Temperature("CPU", v.cpu, accent, v), Temperature("GPU", v.gpu, accent, v) });
+            return;
+        }
+
+        QString cpu = QString("CPU  ") + Degrees(v.cpu, v);
         QFont   chip_font = Font(Body(), 15 * unit, QFont::DemiBold);
         double  chip_w = QFontMetricsF(chip_font).horizontalAdvance(cpu) + 28 * unit;
         QRectF  chip(area.center().x() - chip_w / 2, area.top() + area.height() * 0.74, chip_w, 30 * unit);
@@ -213,19 +314,24 @@ bool Values::operator==(const Values& other) const
 {
     auto same = [](double a, double b) { return((a < 0 && b < 0) || std::lround(a * 10) == std::lround(b * 10)); };
 
-    return(same(cpu, other.cpu) && same(gpu, other.gpu) && same(coolant, other.coolant)
+    return(fahrenheit == other.fahrenheit && clock12 == other.clock12
+        && same(cpu_load, other.cpu_load) && same(gpu_load, other.gpu_load)
+        && same(cpu, other.cpu) && same(gpu, other.gpu) && same(coolant, other.coolant)
         && pump_rpm / 10 == other.pump_rpm / 10 && fan_rpm / 10 == other.fan_rpm / 10
         && now.toString("yyyyMMddHHmm") == other.now.toString("yyyyMMddHHmm"));
 }
 
 QStringList Names()
 {
-    return(QStringList { "temps", "cooler", "clock" });
+    return(QStringList { "custom", "temps", "cpu", "gpu", "cooler", "clock" });
 }
 
 QString Title(const QString& face)
 {
+    if(face == "custom") return("My layout");
     if(face == "temps")  return("System temps");
+    if(face == "cpu")    return("CPU");
+    if(face == "gpu")    return("Graphics card");
     if(face == "cooler") return("Liquid and pump");
     if(face == "clock")  return("Clock");
     return(face);
@@ -254,7 +360,11 @@ QImage Render(const QString& face, QSize size, bool round, QColor accent, const 
 
     Backdrop(p, QRectF(0, 0, size.width(), size.height()), accent);
 
-    if(face == "cooler")
+    if(face == "cpu" || face == "gpu")
+    {
+        DrawOne(p, area, face == "cpu" ? Temperature("CPU", values.cpu, accent, values) : Temperature("GPU", values.gpu, accent, values));
+    }
+    else if(face == "cooler")
     {
         DrawCooler(p, area, accent, values);
     }
@@ -269,6 +379,208 @@ QImage Render(const QString& face, QSize size, bool round, QColor accent, const 
 
     p.end();
     return(image);
+}
+
+/*---------------------------------------------------------*\
+| The user's own layout                                     |
+\*---------------------------------------------------------*/
+namespace
+{
+    const QString   DASH = QString::fromUtf8("—");
+
+    QString Percent(double load)
+    {
+        return(load < 0 ? DASH : QString::number(qRound(load)) + "%");
+    }
+
+    /* A reading, and the widest it gets: its box never moves as it changes */
+    struct Metric
+    {
+        Reading     reading;
+        QString     widest;
+    };
+
+    Metric MetricOf(const QString& kind, const QColor& accent, const Values& v)
+    {
+        const QString degrees = QString::fromUtf8(v.fahrenheit ? "188°" : "88°");
+
+        if(kind == "cpu_load")  return(Metric { Reading { "CPU", Percent(v.cpu_load), v.cpu_load / 100.0, accent }, "100%" });
+        if(kind == "gpu_load")  return(Metric { Reading { "GPU", Percent(v.gpu_load), v.gpu_load / 100.0, accent }, "100%" });
+        if(kind == "cpu_temp")  return(Metric { Temperature("CPU", v.cpu, accent, v), degrees });
+        if(kind == "gpu_temp")  return(Metric { Temperature("GPU", v.gpu, accent, v), degrees });
+        if(kind == "coolant")   return(Metric { Liquid(accent, v), QString::fromUtf8(v.fahrenheit ? "188.8°" : "88.8°") });
+        if(kind == "pump")      return(Metric { Reading { "PUMP", Rpm(v.pump_rpm), v.pump_rpm / 3600.0, accent }, "8,888" });
+        return(Metric { Reading { "FAN", Rpm(v.fan_rpm), v.fan_rpm / 2400.0, accent }, "8,888" });
+    }
+
+    bool IsRow(const QString& kind)
+    {
+        return(kind == "cpu" || kind == "gpu");
+    }
+
+    /* Columns of a CPU or GPU row, in heights of the row: the same for both, so they line up */
+    const double ROW_LABEL = 1.25;
+    const double ROW_LOAD  = 1.95;
+    const double ROW_TEMP  = 1.75;
+
+    struct Line
+    {
+        QString     text;
+        QFont       font;
+    };
+
+    Line LineOf(const QString& kind, const QString& text, double height, const Values& v)
+    {
+        const QDateTime now = v.now.isValid() ? v.now : QDateTime::currentDateTime();
+
+        if(kind == "time") return(Line { now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0), Font(Display(), height * 0.95, QFont::Bold) });
+        if(kind == "date") return(Line { QLocale(QLocale::English).toString(now.date(), "dddd d MMMM"), Font(Body(), height * 0.72, QFont::DemiBold) });
+        return(Line { text.isEmpty() ? QString("Text") : text, Font(Display(), height * 0.78, QFont::DemiBold) });
+    }
+
+    void DrawWidget(QPainter& p, const QJsonObject& widget, QSize size, const QColor& accent, const Values& v)
+    {
+        const QString kind   = widget.value("kind").toString();
+        const QRectF  box    = WidgetBox(widget, size, v);
+        const double  h      = box.height();
+        const QColor  chosen = QColor(widget.value("colour").toString());
+        const QColor  plain  = chosen.isValid() ? chosen : TEXT;
+
+        if(IsRow(kind))
+        {
+            const bool   cpu  = kind == "cpu";
+            const double temp = cpu ? v.cpu : v.gpu;
+            const QFont  big  = Font(Display(), h * 0.80, QFont::Bold);
+
+            Text(p, QRectF(box.left(), box.top(), h * ROW_LABEL, h), cpu ? "CPU" : "GPU", Font(Body(), h * 0.44, QFont::DemiBold), TEXT2, Qt::AlignLeft | Qt::AlignVCenter);
+            Text(p, QRectF(box.left() + h * ROW_LABEL, box.top(), h * ROW_LOAD, h), Percent(cpu ? v.cpu_load : v.gpu_load), big, plain, Qt::AlignRight | Qt::AlignVCenter);
+            Text(p, QRectF(box.right() - h * ROW_TEMP, box.top(), h * ROW_TEMP, h), Degrees(temp, v), big,
+                 temp < 0 ? TEXT2 : TempColor(temp, chosen.isValid() ? chosen : accent, 70, 85), Qt::AlignRight | Qt::AlignVCenter);
+            return;
+        }
+
+        if(kind == "time" || kind == "date" || kind == "text")
+        {
+            const Line line = LineOf(kind, widget.value("text").toString(), h, v);
+            Text(p, box, line.text, line.font, kind == "date" && !chosen.isValid() ? TEXT2 : plain);
+            return;
+        }
+
+        const Metric metric = MetricOf(kind, chosen.isValid() ? chosen : accent, v);
+
+        if(widget.value("style").toString() == "ring")
+        {
+            DrawOne(p, box, metric.reading);
+            return;
+        }
+
+        Text(p, QRectF(box.left(), box.top(), box.width(), h * 0.24), metric.reading.label, Font(Body(), h * 0.19, QFont::DemiBold), TEXT2);
+        Text(p, QRectF(box.left(), box.top() + h * 0.22, box.width(), h * 0.78), metric.reading.text, Font(Display(), h * 0.74, QFont::Bold), plain);
+    }
+
+    QVariantMap Widget(const char* kind, int x, int y, int height, const char* style = "number")
+    {
+        return(QVariantMap { { "kind", kind }, { "style", style }, { "x", x }, { "y", y }, { "size", height } });
+    }
+}
+
+QRectF WidgetBox(const QJsonObject& widget, QSize size, const Values& values)
+{
+    const QString kind = widget.value("kind").toString();
+    const double  h    = qMin(size.width(), size.height()) * widget.value("size").toInt() / 100.0;
+    double        w    = h;
+
+    if(IsRow(kind))
+    {
+        w = h * (ROW_LABEL + ROW_LOAD + ROW_TEMP);
+    }
+    else if(kind == "time" || kind == "date" || kind == "text")
+    {
+        const Line line = LineOf(kind, widget.value("text").toString(), h, values);
+        w = QFontMetricsF(line.font).horizontalAdvance(kind == "time" ? QString("08:00") : line.text) + h * 0.1;
+    }
+    else if(widget.value("style").toString() != "ring")
+    {
+        w = QFontMetricsF(Font(Display(), h * 0.74, QFont::Bold)).horizontalAdvance(MetricOf(kind, TEXT, values).widest) + h * 0.1;
+    }
+
+    QRectF box(0, 0, w, h);
+    box.moveCenter(QPointF(size.width() * widget.value("x").toInt() / 1000.0, size.height() * widget.value("y").toInt() / 1000.0));
+    return(box);
+}
+
+QVariantList WidgetKinds()
+{
+    auto kind = [](const char* name, const char* title, bool ring) { return(QVariantMap { { "kind", name }, { "title", title }, { "ring", ring } }); };
+
+    return(QVariantList {
+        kind("gpu",      "GPU row: usage and temperature", false), kind("cpu",      "CPU row: usage and temperature", false),
+        kind("gpu_load", "GPU usage", true),                       kind("cpu_load", "CPU usage", true),
+        kind("gpu_temp", "GPU temperature", true),                 kind("cpu_temp", "CPU temperature", true),
+        kind("coolant",  "Liquid temperature", true),              kind("pump",     "Pump speed", true),
+        kind("fan",      "Cooler fan speed", true),                kind("time",     "Clock", false),
+        kind("date",     "Date", false),                           kind("text",     "Text", false),
+    });
+}
+
+QVariantList Templates(QSize size)
+{
+    auto start = [](const char* title, const QVariantList& widgets) { return(QVariantMap { { "title", title }, { "widgets", widgets } }); };
+
+    if(size.width() > 2 * size.height())        /* a bar on its side, like the Turzx */
+    {
+        return(QVariantList {
+            start("GPU first", { Widget("gpu_load", 250, 500, 84), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }),
+            start("Rings",     { Widget("cpu_temp", 167, 500, 88, "ring"), Widget("gpu_temp", 500, 500, 88, "ring"), Widget("gpu_load", 833, 500, 88, "ring") }),
+            start("Clock",     { Widget("time", 250, 420, 62), Widget("date", 250, 790, 14), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }),
+        });
+    }
+    if(size.height() > 2 * size.width())        /* standing up */
+    {
+        return(QVariantList {
+            start("GPU first", { Widget("gpu_load", 500, 270, 50), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }),
+            start("Rings",     { Widget("cpu_temp", 500, 180, 78, "ring"), Widget("gpu_temp", 500, 500, 78, "ring"), Widget("gpu_load", 500, 820, 78, "ring") }),
+            start("Clock",     { Widget("time", 500, 230, 36), Widget("date", 500, 340, 8), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }),
+        });
+    }
+    return(QVariantList {
+        start("GPU first", { Widget("gpu_load", 500, 310, 46), Widget("cpu", 500, 680, 17), Widget("gpu", 500, 860, 17) }),
+        start("Rings",     { Widget("cpu_temp", 270, 500, 60, "ring"), Widget("gpu_temp", 730, 500, 60, "ring") }),
+        start("Clock",     { Widget("time", 500, 280, 36), Widget("date", 500, 500, 10), Widget("cpu", 500, 700, 15), Widget("gpu", 500, 860, 15) }),
+    });
+}
+
+QImage RenderLayout(const QJsonObject& layout, QSize size, bool round, QColor accent, const Values& values, bool clear)
+{
+    QImage image(size, QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+
+    QPainter p(&image);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setRenderHint(QPainter::TextAntialiasing);
+
+    if(round)
+    {
+        const double side = qMin(size.width(), size.height());
+        QPainterPath circle;
+        circle.addEllipse(QPointF(size.width() / 2.0, size.height() / 2.0), side / 2, side / 2);
+        p.setClipPath(circle);
+    }
+    if(!clear)
+    {
+        Backdrop(p, QRectF(0, 0, size.width(), size.height()), accent);
+    }
+
+    for(const QJsonValue& widget : layout.value("widgets").toArray())
+    {
+        DrawWidget(p, widget.toObject(), size, accent, values);
+    }
+    return(image);
+}
+
+QImage ToImage(const aio::Frame& frame)
+{
+    return(QImage(frame.rgba.data(), frame.width, frame.height, frame.width * 4, QImage::Format_RGBA8888).copy());
 }
 
 aio::Frame ToFrame(const QImage& image)

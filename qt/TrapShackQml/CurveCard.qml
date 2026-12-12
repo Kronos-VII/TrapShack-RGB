@@ -32,8 +32,13 @@ Card {
     readonly property var points: {
         if(editPoints) return editPoints
         if(fan && mode === "curve" && fan.curve && fan.curve.length >= 2) return fan.curve
-        return app.presetCurve(app.fanPreset, source)
+        return presetPoints(source)
     }
+
+    readonly property string preset: fan && fan.preset ? fan.preset : app.fanPreset
+    /* A cooler on the Screens page runs with fan control off too */
+    readonly property bool adjustable: app.fansEnabled || (fan && fan.ownSwitch === true)
+    function presetPoints(follows) { return app.presetCurve(preset, fan && fan.pump && follows === "liquid" ? "pump" : follows) }
 
     /* Chart scale: liquid sits far below the CPU, so it gets its own */
     readonly property bool liquidScale: source === "liquid"
@@ -105,7 +110,7 @@ Card {
             rowSpacing: 10
             Segmented {
                 id: modes
-                enabled: app.fansEnabled
+                enabled: card.adjustable
                 opacity: enabled ? 1 : 0.5
                 options: [
                     { text: "Preset", value: "preset" }, { text: "Custom curve", value: "curve" },
@@ -122,7 +127,7 @@ Card {
             Dropdown {
                 id: follows
                 visible: card.mode === "preset" || card.mode === "curve"
-                enabled: app.fansEnabled
+                enabled: card.adjustable
                 implicitWidth: 190
                 /* The liquid is offered once a cooler reports it */
                 readonly property var choices: {
@@ -139,7 +144,7 @@ Card {
                     /* An own curve is drawn on one scale: switching to or
                        from the liquid starts it again from that scale's preset */
                     if(card.mode === "curve" && (next === "liquid") !== (card.source === "liquid"))
-                        app.setFanMode(card.fan.id, "curve", app.presetCurve(app.fanPreset, next))
+                        app.setFanMode(card.fan.id, "curve", card.presetPoints(next))
                 }
             }
         }
@@ -257,7 +262,7 @@ Card {
                         MouseArea {
                             id: hm
                             x: -14; y: -14; width: 28; height: 28
-                            enabled: app.fansEnabled && card.mode !== "auto"
+                            enabled: card.adjustable && card.mode !== "auto"
                             hoverEnabled: true
                             cursorShape: Qt.SizeAllCursor
                             onPressed: card.editPoints = card.points.map(function(p) { return { t: p.t, p: p.p } })
@@ -321,7 +326,8 @@ Card {
             color: theme.muted; font.family: theme.body; font.pixelSize: 12
             text: card.waitingForLiquid && card.mode !== "fixed" && card.mode !== "auto"
                     ? "No liquid reading from the cooler right now, so this fan follows the CPU and graphics card until there is."
-                : card.mode === "preset" ? "Following the " + app.fanPreset + " preset. Drag a point to give this fan its own curve."
+                : card.mode === "preset" ? (card.fan && card.fan.pump ? "Steady on the " + card.preset + " preset, with more flow once it gets hot. Drag a point to give this pump its own curve."
+                                                                     : "Following the " + card.preset + " preset. Drag a point to give this fan its own curve.")
                 : card.mode === "curve" ? "Your own curve. Drag the points; changes apply when you let go."
                 : card.mode === "fixed" ? "Always this speed, whatever the temperature."
                 : "Fan control leaves this fan alone."

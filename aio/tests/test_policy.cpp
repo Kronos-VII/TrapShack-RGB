@@ -65,10 +65,13 @@ TEST(policy_a_model_without_a_firmware_prefix_is_never_trusted)
 TEST(hand_back_levels_are_quiet_when_cool_and_full_when_hot)
 {
     const CoolingLevels cool = HandBackLevels(25.0f, kSpec);
-    CHECK(cool.pump_percent == 60 && cool.fan_percent == 40);
+    CHECK(cool.pump_percent == 60 && cool.fan_percent == 35);
 
-    const CoolingLevels warm = HandBackLevels(35.0f, kSpec);
-    CHECK(warm.pump_percent == 80 && warm.fan_percent == 70);
+    const CoolingLevels idle = HandBackLevels(35.0f, kSpec);      // an ordinary idle in a warm room
+    CHECK(idle.pump_percent == 60 && idle.fan_percent == 35);
+
+    const CoolingLevels warm = HandBackLevels(40.0f, kSpec);
+    CHECK(warm.pump_percent == 80 && warm.fan_percent == 68);
 
     const CoolingLevels hot = HandBackLevels(48.0f, kSpec);
     CHECK(hot.pump_percent == 100 && hot.fan_percent == 100);

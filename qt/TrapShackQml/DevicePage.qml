@@ -166,15 +166,12 @@ ScrollPage {
                             NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
                     }
                     readonly property bool dark: (page.average.r + page.average.g + page.average.b) < 0.08
-                    EffectFrame {
+                    Rectangle {
                         anchors.centerIn: parent
                         opacity: parent.dark ? 0.35 : 1
-                        width: 168; height: 168; radius: 84
-                        effect: 0
+                        width: 132; height: 132; radius: 66
                         color: page.average
-                        brightness: 100
-                        glow: true
-                        animate: false
+                        border.color: Qt.rgba(1, 1, 1, 0.14)
                         Behavior on color { ColorAnimation { duration: 90 } }
                     }
                     Text {

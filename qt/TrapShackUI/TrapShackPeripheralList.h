@@ -284,6 +284,7 @@ namespace TrapShackPeripherals
         { "EVision Keyboard 320F:5000",                                         "keyboard" },
         { "EVision Keyboard 320F:502A",                                         "keyboard" },
         { "EVision Keyboard 320F:5041",                                         "keyboard" },
+        { "EVision Keyboard 320F:5055",                                         "keyboard" },
         { "EVision Keyboard 320F:505B",                                         "keyboard" },
         { "EVision Keyboard 320F:5064",                                         "keyboard" },
         { "EVision Keyboard 320F:5078",                                         "keyboard" },

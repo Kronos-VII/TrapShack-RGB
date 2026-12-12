@@ -321,6 +321,8 @@ QVariantList TrapShackBridge::Fans() const
         item["cardAuto"] = fan.value("card_auto").toBool();
         item["driven"]   = fan.value("software").toBool();
         item["mode"]     = fan.value("mode").toString();
+        item["preset"]   = fan.value("preset").toString();
+        item["ownSwitch"] = fan.value("own_switch").toBool();
         item["source"]   = fan.value("source").toString();
         item["fixed"]    = fan.value("fixed").toDouble(50);
 
@@ -398,23 +400,17 @@ QString TrapShackBridge::FansProblem() const     { return(window->FansPage()->Un
 QString TrapShackBridge::FansProblemText() const { return(window->FansPage()->UnavailableText()); }
 QString TrapShackBridge::FansNote() const        { return(window->FansPage()->LastStatus().value("error").toString()); }
 
-double TrapShackBridge::CpuTemp() const
+/* A reading of the fan engine; -1: none */
+static double Reading(const QJsonObject& status, const char* name)
 {
-    QJsonValue v = window->FansPage()->LastStatus().value("cpu");
-    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
+    return(status.value(name).toDouble(-1.0));
 }
 
-double TrapShackBridge::GpuTemp() const
-{
-    QJsonValue v = window->FansPage()->LastStatus().value("gpu");
-    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
-}
-
-double TrapShackBridge::LiquidTemp() const
-{
-    QJsonValue v = window->FansPage()->LastStatus().value("liquid");
-    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
-}
+double TrapShackBridge::CpuTemp() const     { return(Reading(window->FansPage()->LastStatus(), "cpu")); }
+double TrapShackBridge::GpuTemp() const     { return(Reading(window->FansPage()->LastStatus(), "gpu")); }
+double TrapShackBridge::CpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "cpu_load")); }
+double TrapShackBridge::GpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "gpu_load")); }
+double TrapShackBridge::LiquidTemp() const  { return(Reading(window->FansPage()->LastStatus(), "liquid")); }
 
 /*---------------------------------------------------------*\
 | App                                                       |
@@ -995,6 +991,19 @@ void TrapShackBridge::pollFans()                        { window->FansPage()->Po
 void TrapShackBridge::openDevice(int index)
 {
     window->OpenDeviceAt(index);
+}
+
+void TrapShackBridge::setCoolerPreset(const QString& cooler, const QString& preset)
+{
+    for(const QVariant& entry : Fans())
+    {
+        const QString id = entry.toMap().value("id").toString();
+        if(id.startsWith(cooler + ":"))
+        {
+            window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
+        }
+    }
+    pollFans();
 }
 
 void TrapShackBridge::setFansEnabled(bool on)

@@ -3,18 +3,12 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* Home: one glance, one click. Four cards on one grid, nothing else.
-     Lighting (what's playing, brightness, colour, speed, devices) | Fans
-     Effects (every effect, as orbs)                               | Quick looks
-   The cards fill the window at any size, so there is no empty space */
+/* Home: one glance, one click. Your PC as it is lit now, with every effect
+   and scene behind one button; how cool it runs; your looks in a row */
 Item {
     id: page
 
     readonly property var parts: app.lookTitle.split(" · ")
-    readonly property var current: {
-        for(var i = 0; i < app.effects.length; i++) if(app.effects[i].id === app.effect) return app.effects[i]
-        return null
-    }
     readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu })
     readonly property int avgRpm: {
         var n = 0, sum = 0
@@ -26,15 +20,10 @@ Item {
         for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { n++; sum += caseFans[i].percent }
         return n > 0 ? Math.round(sum / n) : -1
     }
-    property string filter: "all"
-    property int hovered: -1
+    readonly property int hovered: picker.hovered
     readonly property bool previewing: hovered >= 0 && hovered !== app.effect
-    readonly property var shown: app.effects.filter(function(e) {
-        return filter === "all" || (filter === "scenes" ? e.scene : !e.scene)
-    })
 
-    /* The right column is a third of the width, on both rows, so the two
-       rows line up exactly */
+    /* The right column is a third of the width */
     readonly property real side: Math.max(330, Math.round((width - margin * 2 - 18) / 3))
 
     /*---------------------------------------------------*\
@@ -45,7 +34,7 @@ Item {
     readonly property bool narrow: width < 1120
     readonly property real margin: width < 1000 ? 28 : 56
     readonly property real minRow1: narrow ? 0 : 430
-    readonly property real needed: narrow ? (14 + 400 + 18 + 330 + 18 + 196 + 18 + 196 + 24) : (14 + minRow1 + 18 + 196 + 6)
+    readonly property real needed: narrow ? (14 + 420 + 18 + 330 + 18 + 132 + 24) : (14 + minRow1 + 18 + 132 + 6)
 
     Flickable {
         id: scroller
@@ -70,7 +59,7 @@ Item {
         spacing: 18
 
         /*===============================================*\
-        | Row 1: Lighting | Fans                          |
+        | Row 1: Lighting | Cooling                       |
         \*===============================================*/
         GridLayout {
             Layout.fillWidth: true
@@ -87,7 +76,7 @@ Item {
                 id: lightCard
                 Layout.fillWidth: true
                 Layout.fillHeight: !page.narrow
-                Layout.preferredHeight: page.narrow ? 400 : -1
+                Layout.preferredHeight: page.narrow ? 420 : -1
                 /* The PC is square */
                 readonly property real pcHeight: Math.max(220, Math.min(580, height - 24, width * 0.47))
 
@@ -121,7 +110,7 @@ Item {
                         spacing: 0
 
                         Item { Layout.fillHeight: true; Layout.minimumHeight: 14; Layout.preferredHeight: 14 }
-                        Overline { text: page.previewing ? "PREVIEW" : "NOW PLAYING"; color: page.previewing ? theme.accent : theme.muted }
+                        Overline { text: page.previewing ? "PREVIEW" : "YOUR PC"; color: page.previewing ? theme.accent : theme.muted }
 
                         /* The look: the effect in white, the colour in its own colour */
                         Text {
@@ -133,9 +122,9 @@ Item {
                                   : app.lookTitle
                             color: theme.text
                             font.family: theme.display
-                            font.pixelSize: Math.round(Math.max(36, Math.min(60, lightCard.height * 0.12)))
-                            font.weight: Font.ExtraBold
-                            font.letterSpacing: -1.5
+                            font.pixelSize: Math.round(Math.max(30, Math.min(48, lightCard.height * 0.095)))
+                            font.weight: Font.Bold
+                            font.letterSpacing: -1
                             elide: Text.ElideRight
                             maximumLineCount: 1
                             opacity: app.isOn ? 1 : 0.45
@@ -143,13 +132,21 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
-                            Layout.topMargin: 8
+                            Layout.topMargin: 6
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
                             elide: Text.ElideRight
                             text: !app.isOn ? "Lights are off. Press the power button below to bring them back."
-                                  : (page.current ? page.current.description : app.lookDetail)
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.25
+                                  : (picker.current ? picker.current.description : app.lookDetail)
+                            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+                        }
+
+                        /* Every effect and scene, one click away */
+                        EffectPicker {
+                            id: picker
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 460
+                            Layout.topMargin: Math.round(Math.max(14, Math.min(26, lightCard.height * 0.04)))
                         }
 
                         /* Colour */
@@ -176,21 +173,10 @@ Item {
                                     color: mc.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
                                     border.color: theme.line
                                     Icon { anchors.centerIn: parent; path: "M12 6v12M6 12h12"; size: 12; stroke: 2.2; color: theme.text }
-                                    Clickable { name: "Any colour"; round: 14; id: mc; anchors.fill: parent; onClicked: root.go("colour") }
+                                    Clickable { name: "Any colour"; round: 14; id: mc; anchors.fill: parent; onClicked: root.openLighting("effects") }
                                     Tip { visible: mc.containsMouse; text: "Any colour"; delay: 400 }
                                 }
                             }
-                        }
-
-                        /* Brightness */
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 14
-                            spacing: 10
-                            Overline { text: "BRIGHTNESS"; Layout.preferredWidth: 96 }
-                            AccentSlider { Layout.fillWidth: true; Layout.maximumWidth: 380; value: app.brightness; enabled: app.isOn; onMoved2: (v) => app.setBrightness(v) }
-                            Text { text: app.brightness + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 36 }
-                            Item { Layout.fillWidth: true }
                         }
 
                         /* Speed, for moving effects */
@@ -264,7 +250,7 @@ Item {
             }
 
             /*-------------------------------------------*\
-            | Fans                                        |
+            | Cooling                                     |
             \*-------------------------------------------*/
             Card {
                 id: fanCard
@@ -286,7 +272,7 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Overline { text: "FANS"; Layout.fillWidth: true }
+                        Overline { text: "COOLING"; Layout.fillWidth: true }
                         Dropdown {
                             implicitWidth: 148
                             model: fanCard.presets
@@ -430,8 +416,8 @@ Item {
                             color: fo.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
                             border.color: fo.containsMouse ? theme.lineHi : theme.line
                             Icon { anchors.centerIn: parent; path: "M9 6l6 6-6 6"; size: 15; stroke: 2.2; color: theme.text }
-                            Clickable { name: "Fan Control"; round: 12; id: fo; anchors.fill: parent; onClicked: root.go("fans") }
-                            Tip { visible: fo.containsMouse; text: "Fan Control"; delay: 300 }
+                            Clickable { name: "Cooling"; round: 12; id: fo; anchors.fill: parent; onClicked: root.go("fans") }
+                            Tip { visible: fo.containsMouse; text: "Cooling"; delay: 300 }
                         }
                     }
                 }
@@ -439,175 +425,68 @@ Item {
         }
 
         /*===============================================*\
-        | Row 2: Effects | Quick looks                    |
+        | Row 2: looks, in one line                       |
         \*===============================================*/
-        GridLayout {
+        Card {
             Layout.fillWidth: true
-            Layout.preferredHeight: page.narrow ? 196 * 2 + 18 : 196
-            Layout.maximumHeight: page.narrow ? 196 * 2 + 18 : 196
-            columns: page.narrow ? 1 : 2
-            rowSpacing: 18
-            columnSpacing: 18
+            Layout.preferredHeight: 132
+            Layout.maximumHeight: 132
 
-            /*-------------------------------------------*\
-            | Effects: every effect as an orb, a page at  |
-            | a time; nothing is ever cut off             |
-            \*-------------------------------------------*/
-            Card {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 16; anchors.bottomMargin: 18
+                spacing: 12
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 16; anchors.bottomMargin: 10
-                    spacing: 10
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 14
-                        Overline { text: "EFFECTS" }
-                        Repeater {
-                            model: [{ t: "All", v: "all" }, { t: "Colour", v: "colour" }, { t: "Scenes", v: "scenes" }]
-                            Text {
-                                text: modelData.t
-                                color: page.filter === modelData.v ? theme.text : (fm.containsMouse ? theme.text2 : theme.muted)
-                                font.family: theme.body; font.pixelSize: 13; font.weight: page.filter === modelData.v ? Font.DemiBold : Font.Medium
-                                Clickable { name: modelData.t + " effects"; round: 8; id: fm; anchors.fill: parent; anchors.margins: -6; onClicked: { page.filter = modelData.v; page.hovered = -1; strip.contentX = 0 } }
-                            }
-                        }
-                        Item { Layout.fillWidth: true }
-                        Text { text: page.shown.length + " effects"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                        RoundIcon { tip: "Back"; icon: "M15 6l-6 6 6 6"; enabled: strip.contentX > 1; opacity: enabled ? 1 : 0.35; onClicked: strip.slide(-1) }
-                        RoundIcon { tip: "More effects"; icon: "M9 6l6 6-6 6"; enabled: strip.contentX < strip.contentWidth - strip.width - 1; opacity: enabled ? 1 : 0.35; onClicked: strip.slide(1) }
-                    }
-
-                    ListView {
-                        id: strip
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        orientation: ListView.Horizontal
-                        clip: true
-                        interactive: false
-                        model: page.shown
-                        cacheBuffer: 400
-
-                        /* As many whole orbs as fit, spread evenly; paging moves by a
-                           whole page so an orb is never cut in half */
-                        readonly property int cell: 86
-                        readonly property int perPage: Math.max(1, Math.floor((width + 12) / (cell + 12)))
-                        spacing: (count > perPage && perPage > 1) ? (width - perPage * cell) / (perPage - 1) : 16
-                        readonly property real pageWidth: perPage * (cell + spacing)
-
-                        function slide(dir) {
-                            var last = Math.max(0, contentWidth - width)
-                            var target = Math.round((contentX + dir * pageWidth) / (cell + spacing)) * (cell + spacing)
-                            slideAnim.to = Math.max(0, Math.min(last, target))
-                            slideAnim.restart()
-                        }
-                        NumberAnimation { id: slideAnim; target: strip; property: "contentX"; duration: 420; easing.type: Easing.OutCubic }
-
-                        WheelHandler {
-                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: (e) => { var d = (e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x); if(!slideAnim.running) strip.slide(d > 0 ? -1 : 1) }
-                        }
-
-                        delegate: EffectOrb {
-                            width: strip.cell; height: 122
-                            size: 74
-                            effect: modelData.id
-                            label: modelData.name
-                            onHotChanged: if(hot) page.hovered = modelData.id; else if(page.hovered === modelData.id) page.hovered = -1
-                            Component.onDestruction: if(page.hovered === modelData.id) page.hovered = -1
-                            onClicked: app.applyEffect(modelData.id)
-                        }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Overline { text: "LOOKS"; Layout.fillWidth: true }
+                    Text {
+                        text: "All looks"
+                        color: al.containsMouse ? theme.text : theme.text2
+                        font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
+                        Clickable { name: "All looks"; round: 8; id: al; anchors.fill: parent; anchors.margins: -6; onClicked: root.openLighting("looks") }
                     }
                 }
-            }
 
-            /*-------------------------------------------*\
-            | Quick looks                                 |
-            \*-------------------------------------------*/
-            Card {
-                id: lookCard
-                Layout.preferredWidth: page.narrow ? -1 : page.side
-                Layout.fillWidth: page.narrow
-                Layout.fillHeight: true
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 22; anchors.rightMargin: 22; anchors.topMargin: 16; anchors.bottomMargin: 10
+                RowLayout {
+                    id: lookRow
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                     spacing: 10
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Overline { text: "QUICK LOOKS"; Layout.fillWidth: true }
-                        Text {
-                            text: "All looks"
-                            color: al.containsMouse ? theme.text : theme.text2
-                            font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                            Clickable { name: "All looks"; round: 8; id: al; anchors.fill: parent; anchors.margins: -6; onClicked: root.go("looks") }
+                    /* Yours first, then the ready-made ones: as many as fit, and Save */
+                    readonly property var all: app.profiles.map(function(p) { return { name: p.name, active: p.active, saved: true } })
+                                               .concat(app.quickLooks.map(function(l, i) { return { name: l.name, effect: l.effect, color: l.color, index: i, active: false, saved: false } }))
+                    readonly property int fit: Math.max(2, Math.floor((width + spacing) / 176))
+                    Repeater {
+                        model: lookRow.all.slice(0, lookRow.fit - 1)
+                        Rectangle {
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            Layout.preferredWidth: 1
+                            radius: 16
+                            color: modelData.active ? theme.tint(0.1) : (lm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.035))
+                            border.color: modelData.active ? theme.tint(0.4) : (lm.containsMouse ? theme.lineHi : theme.line)
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                            RowLayout {
+                                anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 12
+                                spacing: 11
+                                EffectLogo {
+                                    visible: !modelData.saved
+                                    Layout.preferredWidth: 36; Layout.preferredHeight: 36
+                                    effect: modelData.saved ? 0 : modelData.effect; color: modelData.saved ? theme.accent : modelData.color
+                                    animate: lm.containsMouse
+                                }
+                                Rectangle {
+                                    visible: modelData.saved
+                                    Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 10
+                                    color: theme.tint(0.12); border.color: theme.tint(0.22)
+                                    Icon { anchors.centerIn: parent; path: icons.looks; size: 18; color: theme.accent }
+                                }
+                                Text { Layout.fillWidth: true; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                            }
+                            Clickable { id: lm; name: modelData.name; round: 16; anchors.fill: parent; onClicked: modelData.saved ? app.applyProfile(modelData.name) : app.applyQuickLook(modelData.index) }
                         }
                     }
-
-                    RowLayout {
-                        id: lookRow
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 0
-                        readonly property int fit: Math.max(2, Math.min(5, Math.floor(width / 72)))
-                        Repeater {
-                            model: Math.min(lookRow.fit - 1, app.quickLooks.length)
-                            Item {
-                                readonly property var look: app.quickLooks[index]
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                EffectFrame {
-                                    id: qf
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    y: 10
-                                    width: 58; height: 58; radius: 29
-                                    effect: look.effect; color: look.color; brightness: look.brightness; speed: look.speed
-                                    animate: ql.containsMouse
-                                    glow: true
-                                    scale: ql.containsMouse ? 1.07 : 1
-                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.top: qf.bottom; anchors.topMargin: 14
-                                    width: parent.width - 4
-                                    horizontalAlignment: Text.AlignHCenter
-                                    elide: Text.ElideRight
-                                    text: look.name
-                                    color: ql.containsMouse ? theme.text : theme.text2
-                                    font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                                }
-                                Clickable { name: look.name; round: 12; id: ql; anchors.fill: parent; onClicked: app.applyQuickLook(index) }
-                            }
-                        }
-                        /* Save what's playing as a look */
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Rectangle {
-                                id: saveOrb
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: 10
-                                width: 58; height: 58; radius: 29
-                                color: sv.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.04)
-                                border.color: sv.containsMouse ? theme.lineHi : theme.line
-                                Icon { anchors.centerIn: parent; path: icons.save; size: 20; color: theme.text2 }
-                            }
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.top: saveOrb.bottom; anchors.topMargin: 14
-                                text: "Save"
-                                color: sv.containsMouse ? theme.text : theme.text2
-                                font.family: theme.body; font.pixelSize: 12; font.weight: Font.Medium
-                            }
-                            Clickable { name: "Save a look"; round: 12; id: sv; anchors.fill: parent; onClicked: root.go("looks") }
-                        }
-                    }
+                    Btn { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; radius: 16; text: "Save look"; icon: icons.save; onClicked: root.openLighting("looks") }
                 }
             }
         }

@@ -48,7 +48,7 @@ struct Candidate
 
 struct Ports
 {
-    std::unique_ptr<HidChannel>  hid;
+    std::unique_ptr<HidChannel>  hid;       /* null: a screen that has none */
     std::unique_ptr<BulkChannel> bulk;      /* null: the screen's bulk interface could not be opened */
 };
 
@@ -58,7 +58,8 @@ public:
     virtual                         ~Platform() = default;
 
     virtual std::vector<Candidate>  Scan(const Registry& known) = 0;
-    virtual std::optional<Ports>    Open(const Candidate& candidate) = 0;   /* nothing: the HID interface would not open */
+    virtual std::optional<Ports>    Open(const Candidate& candidate) = 0;   /* nothing: what it is run through would not open */
+    virtual std::vector<uint8_t>    Jpeg(const Frame& frame, int quality) = 0;  /* called from any thread */
     virtual void                    Pause(std::chrono::milliseconds time) = 0;
     virtual Clock::time_point       Now() = 0;
 };
@@ -70,6 +71,8 @@ struct Temperatures
 {
     std::optional<double> cpu;
     std::optional<double> gpu;
+    std::optional<double> cpu_load = std::nullopt;      /* percent */
+    std::optional<double> gpu_load = std::nullopt;
 };
 
 class CoolerHub : public TrapShackFanProvider
@@ -86,7 +89,7 @@ public:
     | called from any thread, and never waits for a screen. |
     \*-----------------------------------------------------*/
     void                                Rescan();   /* coolers plugged in or out */
-    void                                Tick();     /* readings, steady screen feed, retries: call every 100 ms */
+    void                                Tick();     /* readings, screens, retries: call every 100 ms */
     void                                Close();    /* hand everything back before the service stops */
 
     std::string                         Handle(const std::string& request);
@@ -111,17 +114,6 @@ public:
     \*-----------------------------------------------------*/
     bool                                ArmouryPaused();
 
-    /*-----------------------------------------------------*\
-    | Is any screen showing something of ours?              |
-    \*-----------------------------------------------------*/
-    bool                                Showing();
-
-    /*-----------------------------------------------------*\
-    | The steadiest a screen is fed when nothing changes,   |
-    | so the firmware never falls back to its own clip      |
-    \*-----------------------------------------------------*/
-    static constexpr std::chrono::milliseconds KEEP_ALIVE{100};
-
 private:
     struct Cooler;
 
@@ -129,10 +121,12 @@ private:
     void                                Open(Cooler& cooler);
     void                                Restore(Cooler& cooler);
     void                                Lose(Cooler& cooler);
+    void                                Release(Cooler& cooler, std::unique_lock<std::mutex>& lock);
     void                                Identify(Cooler& cooler, Clock::time_point now);
     void                                ReadCooler(Cooler& cooler, Clock::time_point now);
     void                                Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock);
     std::string                         Answer(const std::string& request);
+    void                                WatchSpeeds(Cooler& cooler);
     bool                                HandBack(Cooler& cooler, std::optional<float> coolant);
     void                                SetControl(Cooler& cooler, bool on);
     void                                Load();
@@ -147,8 +141,9 @@ private:
 };
 
 /*---------------------------------------------------------*\
-| Pictures travel to the service as base64 text            |
+| Pictures travel between the app and the service as base64 |
 \*---------------------------------------------------------*/
 std::optional<std::vector<uint8_t>> DecodeBase64(const std::string& text);
+std::string                         EncodeBase64(const std::vector<uint8_t>& data);
 
 }

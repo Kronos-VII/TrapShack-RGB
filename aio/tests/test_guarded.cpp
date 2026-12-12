@@ -20,6 +20,7 @@ public:
 
     Status PushFrame(const Frame& frame) override { pushes++; last_red = frame.rgba[0]; return Status::Ok; }
     Status ShowBuiltIn() override { built_in++; return Status::Ok; }
+    bool   StillShowing() override { return true; }
 };
 
 class FakeFlash : public FlashWriter
@@ -347,7 +348,7 @@ TEST(hand_back_follows_the_coolant_and_skips_unchanged_levels)
     CHECK(cooling.HandBackPump(25.0f) == Status::Ok);
     CHECK(driver.pump_percent == 60);
     CHECK(cooling.HandBackFan(1, 25.0f) == Status::Ok);
-    CHECK(driver.fan_percents[1] == 40);
+    CHECK(driver.fan_percents[1] == 35);
 
     const int before = driver.writes;
     CHECK(cooling.HandBackPump(26.0f) == Status::Ok);   // same level: nothing sent
@@ -372,10 +373,10 @@ TEST(cooling_a_channel_nobody_set_runs_at_its_hand_back_level)
     CHECK(driver.pump_percent == 100 && driver.fan_percents[1] == 60);     // no reading yet: cooling first
 
     GuardedCooling warm(model, driver, policy);
-    driver.coolant = 35.0f;
+    driver.coolant = 40.0f;
     warm.Read();
     CHECK(warm.SetFan(0, 50) == Status::Ok);
-    CHECK(driver.pump_percent == 80 && driver.fan_percents[1] == 70);
+    CHECK(driver.pump_percent == 80 && driver.fan_percents[1] == 68);
 }
 
 TEST(hand_back_is_sent_again_until_the_cooler_takes_it)

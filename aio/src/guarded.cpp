@@ -131,7 +131,13 @@ Status GuardedCooling::SetPump(unsigned percent)
         return Status::Refused;
     }
 
-    pump_ = std::clamp<unsigned>(percent, spec_->pump_floor_percent, 100);
+    const unsigned level = std::clamp<unsigned>(percent, spec_->pump_floor_percent, 100);
+    if(sent_ && pump_ == level)
+    {
+        return Status::Ok;
+    }
+
+    pump_ = level;
     return Send();
 }
 
@@ -142,7 +148,13 @@ Status GuardedCooling::SetFan(unsigned channel, unsigned percent)
         return Status::Refused;
     }
 
-    fans_[channel] = std::clamp<unsigned>(percent, spec_->fan_floor_percent, 100);
+    const unsigned level = std::clamp<unsigned>(percent, spec_->fan_floor_percent, 100);
+    if(sent_ && fans_[channel] == level)
+    {
+        return Status::Ok;
+    }
+
+    fans_[channel] = level;
     return Send();
 }
 
@@ -178,6 +190,29 @@ Status GuardedCooling::HandBackFan(unsigned channel, std::optional<float> coolan
 
     fans_[channel] = level;
     return Send();
+}
+
+void GuardedCooling::Resume(const CoolingLevels& left)
+{
+    pump_ = left.pump_percent;
+    fans_.assign(fans_.size(), left.fan_percent);
+    wrote_ = true;
+    sent_  = true;
+}
+
+void GuardedCooling::LetGo()
+{
+    wrote_ = false;
+    sent_  = false;
+}
+
+bool GuardedCooling::RunsAsSent(const CoolingReading& reading) const
+{
+    auto close = [](const std::optional<unsigned>& reported, unsigned level)
+    {
+        return !reported || (*reported + 1 >= level && *reported <= level + 1);
+    };
+    return !sent_ || (close(reading.pump_percent, pump_) && (fans_.empty() || close(reading.fan_percent, fans_[0])));
 }
 
 std::optional<CoolingReading> GuardedCooling::Read()

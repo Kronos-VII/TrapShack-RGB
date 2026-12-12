@@ -24,7 +24,7 @@ Item {
 
     /* Narrow windows: the tabs show icons only (the current one keeps its
        name), then the name next to the logo goes */
-    readonly property bool compact: bar.width < 1300
+    readonly property bool compact: bar.width < 1120
     readonly property bool tight: bar.width < 960
 
     RowLayout {
@@ -46,21 +46,19 @@ Item {
             implicitHeight: 48
             implicitWidth: navRow.implicitWidth + 10
             radius: 24
-            color: Qt.rgba(0.08, 0.08, 0.10, 0.80)
+            color: theme.card
             border.color: Qt.rgba(1, 1, 1, 0.08)
             onWidthChanged: Qt.callLater(bar.report)
-            GlassSheen { strength: 0.9 }
+            GlassSheen { }
             RowLayout {
                 id: navRow
                 anchors.centerIn: parent
                 spacing: 2
                 NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home"; shortcut: 1 }
-                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects"; shortcut: 2 }
-                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour"; shortcut: 3 }
-                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks"; shortcut: 4 }
-                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 5; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans"; shortcut: 6 }
-                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens"; shortcut: 7 }
+                NavPill { compact: bar.compact; label: "Lighting"; icon: icons.effects; page: "lighting"; shortcut: 2 }
+                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 3; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+                NavPill { compact: bar.compact; label: "Cooling"; icon: icons.fan;     page: "fans"; shortcut: 4 }
+                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens"; shortcut: 5 }
             }
         }
 
@@ -145,9 +143,9 @@ Item {
             id: settingsBtn
             width: 38; height: 38; radius: 19
             readonly property bool active: root.page === "settings"
-            color: active ? "#F2F2F5" : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
+            color: active ? Qt.rgba(1, 1, 1, 0.10) : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
             border.color: active ? "transparent" : theme.line
-            Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
+            Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? theme.accent : theme.text2 }
             Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
             Tip { visible: sm.containsMouse; text: "Settings (Ctrl+,)"; delay: 400 }
         }

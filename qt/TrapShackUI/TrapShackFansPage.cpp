@@ -446,7 +446,7 @@ public:
                         : (source == "liquid") ? QString("cooler's liquid") : QString("CPU");
         QString how;
 
-        if(!enabled || mode == "auto")
+        if((!enabled && !driven) || mode == "auto")
         {
             how = "BIOS control";
         }
@@ -631,8 +631,14 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
 QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key, const QString& source)
 {
     /*-----------------------------------------------------*\
-    | Same liquid and CPU curves as the fan engine          |
+    | Same liquid, CPU and pump curves as the fan engine    |
     \*-----------------------------------------------------*/
+    if(source == "pump")
+    {
+        const double level = (key == "quiet") ? 55 : (key == "performance") ? 85 : 70;
+        return(QVector<QPointF>{ QPointF(30, level), QPointF(40, level), QPointF(45, 100) });
+    }
+
     if(source == "liquid")
     {
         if(key == "quiet")       return(QVector<QPointF>{ QPointF(30, 25), QPointF(35, 35), QPointF(39, 55), QPointF(43, 100) });
@@ -855,12 +861,12 @@ void TrapShackFansPage::onPoll()
     if(TrapShackSmokeTest::Enabled())
     {
         QJsonArray fans;
-        auto add = [&fans](const char* id, const char* name, const char* hw, double rpm, double percent, bool gpu, bool pump, const char* source)
+        auto add = [&fans](const char* id, const char* name, const char* hw, double rpm, double percent, bool gpu, bool pump, const char* source, const char* preset = "balanced")
         {
             QJsonObject fan;
             fan["id"] = id; fan["name"] = name; fan["auto_name"] = name; fan["hardware"] = hw;
             fan["gpu"] = gpu; fan["rpm"] = rpm; fan["has_rpm"] = true; fan["percent"] = percent; fan["target"] = percent;
-            fan["software"] = !gpu; fan["ever_spun"] = true; fan["mode"] = "preset"; fan["source"] = source;
+            fan["software"] = !gpu; fan["ever_spun"] = true; fan["mode"] = "preset"; fan["source"] = source; fan["preset"] = preset;
             fan["pump"] = pump; fan["card_auto"] = gpu; fan["synced"] = false; fan["target_rpm"] = -1;
             fan["max_rpm"] = -1; fan["fixed"] = 50; fan["floor"] = 20;
             fans.append(fan);
@@ -868,13 +874,14 @@ void TrapShackFansPage::onPoll()
         add("s1", "CPU cooler",   "ITE IT8696E",            1240, 38, false, false, "cpu");
         add("s2", "Front intake", "ITE IT8696E",             912, 34, false, false, "max");
         add("s3", "Rear exhaust", "ITE IT8696E",             887, 34, false, false, "max");
-        add("s4", "Pump",         "ITE IT8696E",            2950, 60, false, true,  "cpu");
+        add("0b05-1bcb-sample:pump", "Pump",      "ASUS ROG Ryujin III Extreme", 2290, 55, false, true,  "liquid", "quiet");
+        add("0b05-1bcb-sample:fan",  "Block fan", "ASUS ROG Ryujin III Extreme", 1240, 30, false, false, "liquid", "quiet");
         add("s5", "Top fans",     "Lian Li UNI HUB AL",      905, 34, false, false, "max");
         add("s6", "GPU Fan 1",    "NVIDIA GeForce RTX 5080",   0,  0, true,  false, "gpu");
 
         QJsonObject status;
         status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
-        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["liquid"] = 31.4;
+        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["cpu_load"] = 23.0; status["gpu_load"] = 97.0; status["liquid"] = 31.4;
         status["cpu_name"] = "AMD Ryzen 7 9800X3D"; status["gpu_name"] = "NVIDIA GeForce RTX 5080";
         status["fans"] = fans;
         onReply(status);

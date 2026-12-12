@@ -87,46 +87,57 @@ INCLUDEPATH +=                                                                  
 
 HEADERS +=                                                                                      \
     aio/include/aio/frame.h                                                                     \
+    aio/include/aio/layout.h                                                                    \
     aio/include/aio/types.h                                                                     \
     aio/faces/TrapShackScreenFaces.h                                                            \
     aio/ui/TrapShackScreens.h                                                                   \
 
 SOURCES +=                                                                                      \
     aio/src/frame.cpp                                                                           \
+    aio/src/layout.cpp                                                                          \
     aio/faces/TrapShackScreenFaces.cpp                                                          \
     aio/ui/TrapShackScreens.cpp                                                                 \
 
 win32:INCLUDEPATH += aio/windows
 
 win32:HEADERS +=                                                                                \
+    aio/include/aio/background_screen.h                                                         \
+    aio/include/aio/des.h                                                                       \
     aio/include/aio/driver.h                                                                    \
     aio/include/aio/guarded.h                                                                   \
+    aio/include/aio/pacer.h                                                                     \
     aio/include/aio/policy.h                                                                    \
     aio/include/aio/registry.h                                                                  \
     aio/include/aio/ryujin3.h                                                                   \
     aio/include/aio/ryujin3_protocol.h                                                          \
     aio/include/aio/transport.h                                                                 \
+    aio/include/aio/turzx.h                                                                     \
     aio/service/TrapShackCoolerHub.h                                                            \
     aio/service/TrapShackCoolers.h                                                              \
     aio/service/TrapShackPlayerProcess.h                                                        \
     aio/windows/ArmouryPrograms.h                                                               \
     aio/windows/HidapiChannel.h                                                                 \
     aio/windows/UsbSerial.h                                                                     \
+    aio/windows/WindowsJpeg.h                                                                   \
     aio/windows/WinUsbBulk.h                                                                    \
     aio/faces/TrapShackScreenPlayer.h                                                           \
 
 win32:SOURCES +=                                                                                \
+    aio/src/background_screen.cpp                                                               \
+    aio/src/des.cpp                                                                             \
     aio/src/guarded.cpp                                                                         \
     aio/src/policy.cpp                                                                          \
     aio/src/registry.cpp                                                                        \
     aio/src/ryujin3.cpp                                                                         \
     aio/src/ryujin3_protocol.cpp                                                                \
+    aio/src/turzx.cpp                                                                           \
     aio/service/TrapShackCoolerHub.cpp                                                          \
     aio/service/TrapShackCoolers.cpp                                                            \
     aio/service/TrapShackPlayerProcess.cpp                                                      \
     aio/windows/ArmouryPrograms.cpp                                                             \
     aio/windows/HidapiChannel.cpp                                                               \
     aio/windows/UsbSerial.cpp                                                                   \
+    aio/windows/WindowsJpeg.cpp                                                                 \
     aio/windows/WinUsbBulk.cpp                                                                  \
     aio/faces/TrapShackScreenPlayer.cpp                                                         \
 
@@ -134,6 +145,7 @@ win32:LIBS +=                                                                   
     -lsetupapi                                                                                  \
     -lcfgmgr32                                                                                  \
     -lwinusb                                                                                    \
+    -lwindowscodecs                                                                             \
 
 SOURCES +=                                                                                      \
     dependencies/tinyuz/tinyuz/compress/tuz_enc.cpp                                             \

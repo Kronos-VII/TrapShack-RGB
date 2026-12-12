@@ -64,6 +64,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    fanSync     READ FanSync     NOTIFY fansChanged)
     Q_PROPERTY(double  cpuTemp     READ CpuTemp     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuTemp     READ GpuTemp     NOTIFY fansChanged)
+    Q_PROPERTY(double  cpuLoad     READ CpuLoad     NOTIFY fansChanged)
+    Q_PROPERTY(double  gpuLoad     READ GpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
@@ -136,6 +138,8 @@ public:
     bool            FanSync() const;
     double          CpuTemp() const;
     double          GpuTemp() const;
+    double          CpuLoad() const;
+    double          GpuLoad() const;
     double          LiquidTemp() const;
     QString         CpuName() const;
     QString         GpuName() const;
@@ -222,6 +226,7 @@ public:
     Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
+    Q_INVOKABLE void    setCoolerPreset(const QString& cooler, const QString& preset);   /* its pump and fans only */
     Q_INVOKABLE void    setFanSync(bool on);
     Q_INVOKABLE void    identifyFan(const QString& id);
     Q_INVOKABLE void    healthRun();

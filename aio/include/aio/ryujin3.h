@@ -5,7 +5,6 @@
 #pragma once
 
 #include <chrono>
-#include <functional>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -17,41 +16,46 @@
 namespace aio::ryujin3
 {
 
-class Device : public FirmwareReader, public ScreenDriver, public CoolingDriver
+class Device : public Driver
 {
 public:
-    using Pause = std::function<void(std::chrono::milliseconds)>;
-
-    // The firmware needs short settling gaps between display commands; pause
-    // supplies them (tests pass one that does nothing). bulk is null when the
-    // panel's bulk interface could not be opened: frames are then refused.
-    // Reading and setting speeds is fine from one thread while another pushes
-    // a frame, which a stuck panel can hold up for seconds.
-    Device(HidChannel* hid, BulkChannel* bulk, Pause pause);
+    // bulk is null when the panel's bulk interface could not be opened: frames
+    // are then refused. Setting speeds is fine from one thread while another
+    // pushes a frame, which a stuck panel can hold up for a second or two.
+    Device(HidChannel* hid, BulkChannel* bulk);
 
     // The cooler was plugged in or opened again; null while it is not connected
-    void Attach(HidChannel* hid, BulkChannel* bulk);
+    void Attach(HidChannel* hid, BulkChannel* bulk) override;
 
     std::optional<std::string> ReadFirmware() override;
 
     Status PushFrame(const Frame& fitted) override;
     Status ShowBuiltIn() override;
+    bool   StillShowing() override;
 
     Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) override;
     std::optional<CoolingReading> Read() override;
 
 private:
-    std::optional<std::vector<uint8_t>> Ask(uint8_t request, uint8_t reply);
-    Status                              Send(const std::vector<uint8_t>& report);
-    std::optional<Duties>               ReadDuties();
-    Status                              EnterFramebuffer();
+    using Report = std::vector<uint8_t>;
 
-    std::mutex   hid_mutex_;    // one command or question at a time
+    // The first report that decodes; nothing once the cooler stays silent
+    template<typename T>
+    std::optional<T> Await(std::optional<T> (*decode)(const Report&), int silences);
+    template<typename T>
+    std::optional<T> Ask(uint8_t request, std::optional<T> (*decode)(const Report&));
+
+    void   Drain();
+    Status Send(const Report& report);
+    bool   GoLive(const Report& pixels);
+    bool   PushLive(const Report& pixels);
+    bool   Announce();
+
+    std::mutex   hid_mutex_;    // one read or write at a time
     HidChannel*  hid_;
     BulkChannel* bulk_;
-    Pause        pause_;
-    bool         in_framebuffer_    = false;
-    unsigned     frames_since_mode_ = 0;
+    bool         live_   = false;       // in live mode, and the next frame is announced
+    ScreenItem   before_ = kRogClip;    // what the screen showed before the first frame
 };
 
 } // namespace aio::ryujin3

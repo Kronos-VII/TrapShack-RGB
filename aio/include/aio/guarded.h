@@ -23,10 +23,11 @@ public:
 
     // Frames that come sooner than the panel's minimum interval are dropped
     // (Refused) before any work is done on them. The last frame shown is
-    // kept, so Repeat() can send it again for panels that need a steady feed.
+    // kept, so Repeat() can put it back once something else took the panel.
     Status Show(const Frame& image, Fit fit, Clock::time_point now);
     Status Repeat(Clock::time_point now);
     bool   Showing() const { return current_.has_value(); }
+    bool   StillShowing()  { return current_ && driver_.StillShowing(); }
 
     Status Store(const std::vector<Frame>& images, Fit fit, std::chrono::milliseconds frame_time, Clock::time_point now);
     Status ShowBuiltIn();   // the recovery path: allowed whenever the device may be controlled
@@ -62,8 +63,20 @@ public:
     Status HandBackPump(std::optional<float> coolant_celsius);
     Status HandBackFan(unsigned channel, std::optional<float> coolant_celsius);
 
-    // The cooler was connected again: it may have forgotten its speeds
+    // The cooler was connected again, or runs at something else: the speeds
+    // are sent again, even unchanged ones
     void   Forget() { sent_ = false; }
+
+    // A restarted program carries on with a cooler it left at these levels
+    void          Resume(const CoolingLevels& left);
+    CoolingLevels Levels() const { return {pump_, fans_.empty() ? 0 : fans_[0]}; }
+
+    // Another program runs this cooler now: nothing more is sent to it
+    void   LetGo();
+
+    // Does the cooler report the speeds it was last sent? Give or take the
+    // one percent it rounds by; a speed it does not report counts as right.
+    bool   RunsAsSent(const CoolingReading& reading) const;
 
     // Only from a device with trusted firmware; an impossible coolant
     // temperature counts as no reading

@@ -1,145 +1,141 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "aio/ryujin3.h"
 
-#include <utility>
-
 namespace aio::ryujin3
 {
 namespace
 {
 
-constexpr int                       kAskAttempts   = 4;
+// A Ryujin III answers most questions in under 1 ms. It is listened to in
+// short turns, so setting the pump never waits long for a screen.
+constexpr std::chrono::milliseconds kTurn{25};
+constexpr int                       kAskSilences   = 4;     // 100 ms
+constexpr int                       kFrameSilences = 12;    // 300 ms: a frame is on the glass within 30
+constexpr int                       kMostReports   = 64;    // never listen to unrelated ones for ever
 
-// A Ryujin III answers in under 1 ms. Waiting long for one that does not would
-// leave its screen without frames meanwhile.
-constexpr std::chrono::milliseconds kAskTimeout{25};
-
-constexpr std::chrono::milliseconds kSettle{50};
-constexpr std::chrono::milliseconds kModeSettle{100};
-constexpr std::chrono::milliseconds kFrameTimeout{5000};
-
-// The firmware drops back to its own clip if a frame is late, so the mode is
-// asserted again now and then while streaming (as killryujin does).
-constexpr unsigned kFramesBetweenModeAsserts = 12;
+constexpr std::chrono::milliseconds kBulkTimeout{1000};
 
 } // namespace
 
-Device::Device(HidChannel* hid, BulkChannel* bulk, Pause pause)
-    : hid_(hid), bulk_(bulk), pause_(std::move(pause))
+Device::Device(HidChannel* hid, BulkChannel* bulk)
+    : hid_(hid), bulk_(bulk)
 {
 }
 
 void Device::Attach(HidChannel* hid, BulkChannel* bulk)
 {
     const std::lock_guard<std::mutex> lock(hid_mutex_);
-    hid_            = hid;
-    bulk_           = bulk;
-    in_framebuffer_ = false;
+    hid_  = hid;
+    bulk_ = bulk;
+    live_ = false;
 }
 
-std::optional<std::string> Device::ReadFirmware()
+template<typename T>
+std::optional<T> Device::Await(std::optional<T> (*decode)(const Report&), int silences)
 {
-    const auto reply = Ask(kRequestFirmware, kReplyFirmware);
-    return reply ? DecodeFirmware(*reply) : std::nullopt;
-}
-
-std::optional<std::vector<uint8_t>> Device::Ask(uint8_t request, uint8_t reply)
-{
-    const std::lock_guard<std::mutex> lock(hid_mutex_);
-    if(hid_ == nullptr)
+    for(int seen = 0; seen < kMostReports && silences > 0; seen++)
     {
-        return std::nullopt;
-    }
-
-    hid_->Drain();
-    if(!hid_->Write(Request(request)))
-    {
-        return std::nullopt;
-    }
-
-    // Other reports can arrive between the request and its reply
-    for(int attempt = 0; attempt < kAskAttempts; attempt++)
-    {
-        std::optional<std::vector<uint8_t>> report = hid_->Read(kAskTimeout);
-        if(report && report->size() > 1 && (*report)[1] == reply)
+        const std::lock_guard<std::mutex> lock(hid_mutex_);
+        if(hid_ == nullptr)
         {
-            return report;
+            return std::nullopt;
+        }
+
+        // Other reports can arrive before the one waited for
+        const std::optional<Report> report = hid_->Read(kTurn);
+        if(!report)
+        {
+            silences--;
+        }
+        else if(const std::optional<T> found = decode(*report))
+        {
+            return found;
         }
     }
 
     return std::nullopt;
 }
 
-Status Device::Send(const std::vector<uint8_t>& report)
+template<typename T>
+std::optional<T> Device::Ask(uint8_t request, std::optional<T> (*decode)(const Report&))
+{
+    Drain();
+    return Send(Request(request)) == Status::Ok ? Await(decode, kAskSilences) : std::nullopt;
+}
+
+void Device::Drain()
+{
+    const std::lock_guard<std::mutex> lock(hid_mutex_);
+    if(hid_ != nullptr)
+    {
+        hid_->Drain();
+    }
+}
+
+Status Device::Send(const Report& report)
 {
     const std::lock_guard<std::mutex> lock(hid_mutex_);
     return hid_ != nullptr && hid_->Write(report) ? Status::Ok : Status::Failed;
 }
 
-std::optional<Duties> Device::ReadDuties()
+std::optional<std::string> Device::ReadFirmware()
 {
-    const auto reply = Ask(kRequestDuty, kReplyDuty);
-    return reply ? DecodeDuties(*reply) : std::nullopt;
-}
-
-Status Device::EnterFramebuffer()
-{
-    if(Send(Wake()) != Status::Ok)
-    {
-        return Status::Failed;
-    }
-    pause_(kSettle);
-
-    if(Send(SwitchMode(kModeFramebuffer)) != Status::Ok)
-    {
-        return Status::Failed;
-    }
-    pause_(kModeSettle);
-
-    in_framebuffer_    = true;
-    frames_since_mode_ = 0;
-    return Status::Ok;
+    return Ask(kRequestFirmware, DecodeFirmware);
 }
 
 Status Device::PushFrame(const Frame& fitted)
 {
-    const std::vector<uint8_t> pixels = ToBgr888(fitted);
+    const Report pixels = ToBgr888(fitted);
     if(bulk_ == nullptr || pixels.size() != kFrameBytes)
     {
         return Status::Refused;
     }
 
-    if(!in_framebuffer_)
+    // After a failure the next frame starts again from the mode switch
+    live_ = (live_ || GoLive(pixels)) && PushLive(pixels);
+    return live_ ? Status::Ok : Status::Failed;
+}
+
+bool Device::GoLive(const Report& pixels)
+{
+    const std::optional<ScreenItem> item = Ask(kRequestItem, DecodeItem);
+    if(item && *item != kLive)
     {
-        if(EnterFramebuffer() != Status::Ok)
-        {
-            return Status::Failed;
-        }
-    }
-    else if(frames_since_mode_ >= kFramesBetweenModeAsserts)
-    {
-        if(Send(SwitchMode(kModeFramebuffer)) != Status::Ok)
-        {
-            in_framebuffer_ = false;
-            return Status::Failed;
-        }
-        frames_since_mode_ = 0;
+        before_ = *item;
     }
 
-    if(!bulk_->Write(pixels, kFrameTimeout) || Send(FlushFramebuffer()) != Status::Ok)
-    {
-        in_framebuffer_ = false;    // start again from a clean mode switch
-        return Status::Failed;
-    }
+    Drain();
+    return Send(ShowItem(kLive)) == Status::Ok
+        && Await(DecodeShowItem, kFrameSilences)
+        && bulk_->Write(pixels, kBulkTimeout)       // starts the transfer, and is not shown
+        && Announce();
+}
 
-    frames_since_mode_++;
-    return Status::Ok;
+bool Device::PushLive(const Report& pixels)
+{
+    Drain();
+    return bulk_->Write(pixels, kBulkTimeout) && Await(DecodeFrameShown, kFrameSilences) && Announce();
+}
+
+bool Device::Announce()
+{
+    return Send(AnnounceFrame()) == Status::Ok && Await(DecodeAnnounce, kFrameSilences).value_or(false);
+}
+
+bool Device::StillShowing()
+{
+    if(live_)
+    {
+        const std::optional<ScreenItem> item = Ask(kRequestItem, DecodeItem);
+        live_ = !item || (*item)[0] == kLive[0];
+    }
+    return live_;
 }
 
 Status Device::ShowBuiltIn()
 {
-    in_framebuffer_ = false;
-    return Send(SwitchMode(kModeBuiltIn));
+    live_ = false;
+    return Send(ShowItem(before_));
 }
 
 Status Device::SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents)
@@ -154,8 +150,7 @@ Status Device::SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan
 
 std::optional<CoolingReading> Device::Read()
 {
-    const auto reply  = Ask(kRequestStatus, kReplyStatus);
-    const auto status = reply ? DecodeStatus(*reply) : std::nullopt;
+    const std::optional<Sensors> status = Ask(kRequestStatus, DecodeStatus);
     if(!status)
     {
         return std::nullopt;
@@ -166,7 +161,7 @@ std::optional<CoolingReading> Device::Read()
     reading.fan_rpm         = status->fan_rpm;
     reading.coolant_celsius = status->liquid_celsius;
 
-    if(const std::optional<Duties> duties = ReadDuties())
+    if(const std::optional<Duties> duties = Ask(kRequestDuty, DecodeDuties))
     {
         reading.pump_percent = duties->pump_percent;
         reading.fan_percent  = duties->fan_percent;

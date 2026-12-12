@@ -8,11 +8,13 @@
 #include "TrapShackScreenPlayer.h"
 #include "TrapShackScreenFaces.h"
 #include "TrapShackPlayerProcess.h"
+#include "aio/pacer.h"
 
 #include <QBuffer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QImageReader>
+#include <QPainter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -38,9 +40,7 @@ namespace
 {
     using Clock = std::chrono::steady_clock;
 
-    const std::chrono::milliseconds LOOP(20);
     const std::chrono::milliseconds FACE_EVERY(1000);
-    const std::chrono::milliseconds SHORTEST_GIF_FRAME(40);     /* screens drop anything faster */
     const size_t                    GIF_CACHE_BYTES = 24u * 1024u * 1024u;
 
     /*-----------------------------------------------------*\
@@ -49,6 +49,7 @@ namespace
     std::mutex          script_mutex;
     QByteArray          script;
     std::atomic<bool>   input_closed(false);
+    HANDLE              news = NULL;        /* a new script, or the service went away */
 
     void ReadInput()
     {
@@ -67,11 +68,47 @@ namespace
                 std::lock_guard<std::mutex> lock(script_mutex);
                 script = pending.left(end);
                 pending.remove(0, end + 1);
+                SetEvent(news);
             }
         }
 
         input_closed = true;
+        SetEvent(news);
     }
+
+    /*-----------------------------------------------------*\
+    | Sleeps until the next frame is due, to the millisecond|
+    | where Windows can (10 1803 and later); a plain sleep  |
+    | is up to 16 ms late, which shows in a GIF             |
+    \*-----------------------------------------------------*/
+    class Alarm
+    {
+    public:
+        Alarm() : timer(CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
+        {
+            if(timer == NULL)
+            {
+                timer = CreateWaitableTimerExW(NULL, NULL, 0, TIMER_ALL_ACCESS);
+            }
+        }
+        ~Alarm() { CloseHandle(timer); }
+
+        Alarm(const Alarm&)            = delete;
+        Alarm& operator=(const Alarm&) = delete;
+
+        void WaitUntil(Clock::time_point due)
+        {
+            LARGE_INTEGER in;
+            in.QuadPart = -std::max<LONGLONG>(1, std::chrono::duration_cast<std::chrono::microseconds>(due - Clock::now()).count() * 10);
+
+            HANDLE wakes[2] = { news, timer };
+            SetWaitableTimer(timer, &in, 0, NULL, NULL, FALSE);
+            WaitForMultipleObjects(2, wakes, FALSE, INFINITE);
+        }
+
+    private:
+        HANDLE timer;
+    };
 
     bool Send(const QString& key, const aio::Frame& frame)
     {
@@ -102,6 +139,7 @@ namespace
         TrapShackScreenFaces::Values    shown;
         bool                            drawn = false;
         Clock::time_point               next_face;
+        QImage                          widgets;    /* a layout, to go over each frame of what plays behind it */
 
         /* GIF: frames fitted once and kept while they fit the budget, else decoded as they play */
         std::unique_ptr<QBuffer>        file;       /* read whole, so the service can replace the file meanwhile */
@@ -112,7 +150,21 @@ namespace
         bool                            cache_full = false;
         size_t                          cache_at = 0;
         unsigned int                    frames_this_pass = 0;
-        Clock::time_point               next_gif;
+        aio::FramePacer                 pacer;
+        Clock::time_point               retry_gif;
+
+        bool Custom() const { return(settings.value("kind").toString() == "face" && settings.value("face").toString() == "custom"); }
+
+        /* The file that plays, if any: the GIF, or what is behind a layout */
+        QString File() const { return(settings.value("kind").toString() == "gif" ? settings.value("gif").toString() : Custom() ? settings.value("behind").toString() : QString()); }
+
+        /* One picture behind a layout, once loaded: only drawn again with new readings */
+        bool Still() const { return(Custom() && cache_complete && cache.size() == 1); }
+
+        Clock::time_point Due(Clock::time_point now) const
+        {
+            return(File().isEmpty() || Still() ? next_face : std::max(pacer.Next(now), retry_gif));
+        }
     };
 
     bool NextGifFrame(Screen& screen, aio::Frame& frame, int& delay)
@@ -129,7 +181,7 @@ namespace
         {
             if(!screen.file)
             {
-                QFile gif(screen.settings.value("gif").toString());
+                QFile gif(screen.File());
                 if(!gif.open(QIODevice::ReadOnly))
                 {
                     return(false);
@@ -189,43 +241,77 @@ namespace
         return(true);
     }
 
-    bool Play(Screen& screen, const QString& key, const TrapShackScreenFaces::Values& values, Clock::time_point now)
+    /* Draws the face again if it is due and reads differently now. Over: a layout without its backdrop */
+    bool NewFace(Screen& screen, const TrapShackScreenFaces::Values& values, Clock::time_point now, QImage& image, bool over)
     {
-        if(screen.settings.value("kind").toString() == "gif")
-        {
-            if(now < screen.next_gif)
-            {
-                return(true);
-            }
-
-            aio::Frame frame;
-            int        delay = 100;
-            if(!NextGifFrame(screen, frame, delay))
-            {
-                screen.next_gif = now + std::chrono::seconds(1);
-                return(true);
-            }
-
-            screen.next_gif = now + std::max(SHORTEST_GIF_FRAME, std::chrono::milliseconds(delay));
-            return(Send(key, frame));
-        }
-
         if(now < screen.next_face)
         {
-            return(true);
+            return(false);
         }
         screen.next_face = now + FACE_EVERY;
 
         if(screen.drawn && values == screen.shown)
         {
-            return(true);
+            return(false);
         }
-
-        QImage image = TrapShackScreenFaces::Render(screen.settings.value("face").toString(), QSize(screen.spec.width, screen.spec.height),
-                                                    screen.spec.shape == aio::ScreenShape::Circle, QColor(screen.settings.value("accent").toString()), values);
         screen.shown = values;
         screen.drawn = true;
-        return(Send(key, TrapShackScreenFaces::ToFrame(image)));
+
+        const QSize  size(screen.spec.width, screen.spec.height);
+        const bool   round = screen.spec.shape == aio::ScreenShape::Circle;
+        const QColor accent(screen.settings.value("accent").toString());
+
+        image = screen.Custom() ? TrapShackScreenFaces::RenderLayout(screen.settings.value("layout").toObject(), size, round, accent, values, over)
+                                : TrapShackScreenFaces::Render(screen.settings.value("face").toString(), size, round, accent, values);
+        return(true);
+    }
+
+    aio::Frame WithWidgets(const aio::Frame& behind, const QImage& widgets)
+    {
+        QImage image = TrapShackScreenFaces::ToImage(behind);
+        QPainter(&image).drawImage(0, 0, widgets);
+        return(TrapShackScreenFaces::ToFrame(image));
+    }
+
+    bool Play(Screen& screen, const QString& key, const TrapShackScreenFaces::Values& values, Clock::time_point now)
+    {
+        if(screen.Still())
+        {
+            return(!NewFace(screen, values, now, screen.widgets, true) || Send(key, WithWidgets(screen.cache.front().first, screen.widgets)));
+        }
+
+        if(!screen.File().isEmpty())
+        {
+            if(now < screen.retry_gif || !screen.pacer.Due(now))
+            {
+                return(true);
+            }
+
+            aio::Frame frame;
+            int        delay = 0;
+            if(!NextGifFrame(screen, frame, delay))
+            {
+                screen.retry_gif = now + std::chrono::seconds(1);
+
+                /* Nothing to play behind a layout: the layout still shows */
+                QImage image;
+                return(!screen.Custom() || !NewFace(screen, values, now, image, false) || Send(key, TrapShackScreenFaces::ToFrame(image)));
+            }
+
+            if(!screen.pacer.Take(std::chrono::milliseconds(delay), now))
+            {
+                return(true);
+            }
+            if(screen.Custom())
+            {
+                NewFace(screen, values, now, screen.widgets, true);
+                frame = WithWidgets(frame, screen.widgets);
+            }
+            return(Send(key, frame));
+        }
+
+        QImage image;
+        return(!NewFace(screen, values, now, image, false) || Send(key, TrapShackScreenFaces::ToFrame(image)));
     }
 }
 
@@ -233,12 +319,15 @@ int Run(int argc, char* argv[])
 {
     QGuiApplication app(argc, argv);
 
+    news = CreateEventW(NULL, FALSE, FALSE, NULL);
+    Alarm alarm;
+
     std::thread reader(ReadInput);
     reader.detach();
 
     std::map<QString, Screen>   screens;
     QByteArray                  applied;
-    double                      cpu = -1.0, gpu = -1.0;
+    double                      cpu = -1.0, gpu = -1.0, cpu_load = -1.0, gpu_load = -1.0;
 
     while(!input_closed)
     {
@@ -259,6 +348,8 @@ int Run(int argc, char* argv[])
 
             cpu = wanted.value("cpu").toDouble(-1.0);
             gpu = wanted.value("gpu").toDouble(-1.0);
+            cpu_load = wanted.value("cpu_load").toDouble(-1.0);
+            gpu_load = wanted.value("gpu_load").toDouble(-1.0);
 
             for(const QJsonValue& entry : wanted.value("screens").toArray())
             {
@@ -270,10 +361,17 @@ int Run(int argc, char* argv[])
                 bool same_look = old != screens.end()
                               && old->second.settings.value("kind") == settings.value("kind") && old->second.settings.value("face") == settings.value("face")
                               && old->second.settings.value("accent") == settings.value("accent") && old->second.settings.value("fit") == settings.value("fit")
-                              && old->second.settings.value("gif_version") == settings.value("gif_version");
+                              && old->second.settings.value("gif_version") == settings.value("gif_version")
+                              && old->second.settings.value("behind") == settings.value("behind") && old->second.settings.value("behind_version") == settings.value("behind_version")
+                              && old->second.settings.value("width") == settings.value("width") && old->second.settings.value("height") == settings.value("height");
                 if(same_look)
                 {
-                    screen = std::move(old->second);
+                    screen       = std::move(old->second);
+                    screen.drawn = screen.drawn && screen.settings.value("layout") == settings.value("layout");
+                    if(!screen.drawn)
+                    {
+                        screen.next_face = now;     /* a widget moved: shown straight away */
+                    }
                 }
 
                 screen.settings               = settings;
@@ -293,10 +391,14 @@ int Run(int argc, char* argv[])
 
             values.cpu      = cpu;
             values.gpu      = gpu;
+            values.cpu_load = cpu_load;
+            values.gpu_load = gpu_load;
             values.coolant  = settings.value("coolant").isDouble() ? settings.value("coolant").toDouble() : -1.0;
             values.pump_rpm = settings.value("pump_rpm").isDouble() ? settings.value("pump_rpm").toInt() : -1;
             values.fan_rpm  = settings.value("fan_rpm").isDouble() ? settings.value("fan_rpm").toInt() : -1;
             values.now      = QDateTime::currentDateTime();
+            values.fahrenheit = settings.value("fahrenheit").toBool();
+            values.clock12    = settings.value("clock12").toBool();
 
             if(!Play(entry.second, entry.first, values, now))
             {
@@ -304,7 +406,13 @@ int Run(int argc, char* argv[])
             }
         }
 
-        std::this_thread::sleep_for(LOOP);
+        /* Nothing to do until the next frame is due, or the service says something new */
+        Clock::time_point next = now + FACE_EVERY;
+        for(const std::pair<const QString, Screen>& entry : screens)
+        {
+            next = std::min(next, entry.second.Due(now));
+        }
+        alarm.WaitUntil(next);
     }
 
     return(0);

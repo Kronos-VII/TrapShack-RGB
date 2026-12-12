@@ -35,6 +35,12 @@ enum class Fit
 // anti-aliased circular edge. Nothing if the source image is invalid.
 std::optional<Frame> FitToScreen(const Frame& source, const ScreenSpec& screen, Fit fit);
 
+// Turned clockwise by 90, 180 or 270 degrees; anything else leaves it as it is
+Frame Turned(const Frame& source, unsigned degrees);
+
+// Down to a share of its brightness, 0 to 100
+void  Dim(Frame& frame, unsigned percent);
+
 // Packed blue, green, red bytes with transparency flattened onto black.
 // Empty if the frame is invalid.
 std::vector<uint8_t> ToBgr888(const Frame& frame);

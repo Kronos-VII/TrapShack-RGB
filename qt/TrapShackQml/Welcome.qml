@@ -105,7 +105,7 @@ Item {
                 lineHeight: 1.25
                 text: ["TrapShack RGB controls them all from one place, whatever the brand. More can be added any time from Devices.",
                        "It goes on every device at once. You can change it whenever you like.",
-                       "Presets follow your CPU and GPU temperature. You can tune each fan later on the Fans page.",
+                       "Presets follow your CPU and GPU temperature. You can tune each fan later on the Cooling page.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
                 color: theme.text2; font.family: theme.body; font.pixelSize: 14
@@ -184,15 +184,12 @@ Item {
                             Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 width: 84; height: 84
-                                Rectangle { anchors.fill: parent; radius: 42; color: "transparent"; border.width: 2; border.color: parent.parent.sel ? "#FFFFFF" : "transparent" }
-                                EffectFrame {
+                                Rectangle { anchors.fill: parent; radius: 26; color: "transparent"; border.width: 2; border.color: parent.parent.sel ? "#FFFFFF" : "transparent" }
+                                EffectLogo {
                                     anchors.centerIn: parent
-                                    width: 72; height: 72; radius: 36
-                                    effect: look.effect; color: look.color; brightness: look.brightness; speed: look.speed
+                                    width: 72; height: 72
+                                    effect: look.effect; color: look.color
                                     animate: welcome.visible && (lm.containsMouse || parent.parent.sel)
-                                    glow: true
-                                    scale: lm.containsMouse ? 1.06 : 1
-                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                                 }
                                 MouseArea { id: lm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                     onClicked: { welcome.look = index; app.applyQuickLook(index) } }

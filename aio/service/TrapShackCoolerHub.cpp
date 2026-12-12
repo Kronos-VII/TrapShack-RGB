@@ -6,13 +6,17 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackCoolerHub.h"
+#include "aio/background_screen.h"
+#include "aio/layout.h"
 #include "aio/ryujin3.h"
+#include "aio/turzx.h"
 #include "nlohmann/json.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -26,13 +30,20 @@ namespace
 {
     const std::chrono::seconds              READ_EVERY(1);
     const std::chrono::seconds              IDENTIFY_EVERY(5);
-    const std::chrono::seconds              SCREEN_RETRY(5);    /* after a frame the panel did not take, then longer each time */
-    const std::chrono::seconds              SCREEN_RETRY_LONGEST(60);
+    const std::chrono::seconds              LOOK_EVERY(1);      /* is the screen still showing ours? */
+    const std::chrono::milliseconds         SCREEN_RETRY(500);  /* after a frame the panel did not take, then twice as long each time */
+    const std::chrono::milliseconds         SCREEN_RETRY_LONGEST(60000);
+    const std::chrono::seconds              TAKEN_WITHIN(60);   /* losing the screen this often in this long is another program */
+    const size_t                            TAKEN_TIMES      = 3;
     const int                               CLOSING_TRIES    = 3;
     const std::chrono::milliseconds         CLOSING_PAUSE(100);
     const unsigned int                      MISSES_BEFORE_DISTRUST = 5;
+    const unsigned int                      OVERRULED_BEFORE_LETTING_GO = 3;    /* readings in a row with speeds we did not set */
     const float                             CLOSING_MARGIN_C = 5.0f;   /* the loop warms up once nothing drives it */
-    const size_t                            MAX_GIF_BYTES    = 8u * 1024u * 1024u;
+    const size_t                            MAX_GIF_BYTES    = 16u * 1024u * 1024u;
+    const unsigned int                      FAILURES_BEFORE_REOPENING = 3;      /* a screen without readings to tell it is gone */
+    const int                               WIDEST_PREVIEW   = 1024;    /* pixels: the app only shows it small */
+    const unsigned int                      DIMMEST          = 20;      /* percent: darker looks broken */
     const size_t                            LONGEST_KEY      = 96;
     const size_t                            LONGEST_FACE     = 32;
     const char                              PICTURE_MAGIC[4] = { 'T', 'S', 'P', 'F' };
@@ -83,6 +94,23 @@ namespace
         return(text == "builtin" || text == "picture" || text == "face" || text == "gif");
     }
 
+    bool IsTurn(unsigned int degrees)
+    {
+        return(degrees == 0 || degrees == 90 || degrees == 180 || degrees == 270);
+    }
+
+    bool IsBrightness(unsigned int percent)
+    {
+        return(percent >= DIMMEST && percent <= 100);
+    }
+
+    /* What can play behind a layout: a GIF, PNG or JPEG */
+    bool IsPicture(const std::vector<uint8_t>& data)
+    {
+        auto starts = [&data](const char* with, size_t size) { return(data.size() > size && std::memcmp(data.data(), with, size) == 0); };
+        return(starts("GIF8", 4) || starts("\x89PNG", 4) || starts("\xFF\xD8\xFF", 3));
+    }
+
     bool IsFit(const std::string& text)
     {
         return(text == "cover" || text == "contain");
@@ -116,6 +144,24 @@ namespace
 }
 
 /*---------------------------------------------------------*\
+| Only a driver that is never slow may run on the hub's own |
+| thread                                                    |
+\*---------------------------------------------------------*/
+static std::unique_ptr<Driver> MakeDriver(const DeviceModel& model, Platform& platform)
+{
+    switch(model.driver)
+    {
+        case DriverKind::Turzx:
+            return(std::make_unique<BackgroundScreen>(std::make_unique<turzx::Device>(
+                [&platform](const Frame& frame, int quality) { return(platform.Jpeg(frame, quality)); })));
+
+        case DriverKind::Ryujin3:
+            break;
+    }
+    return(std::make_unique<ryujin3::Device>(nullptr, nullptr));
+}
+
+/*---------------------------------------------------------*\
 | One cooler: its driver, the guards around it and what the |
 | user chose for it                                         |
 \*---------------------------------------------------------*/
@@ -124,8 +170,8 @@ struct CoolerHub::Cooler
     Candidate                           candidate;
     DeviceModel                         model;
     WritePolicy                         policy;
-    Ports                               ports;          /* no hid: not connected for now */
-    ryujin3::Device                     device;
+    Ports                               ports;          /* empty: not connected for now */
+    std::unique_ptr<Driver>             device;
     GuardedCooling                      cooling;
     GuardedScreen                       screen;         /* the hub's own thread only: a frame is sent without the lock */
 
@@ -141,6 +187,8 @@ struct CoolerHub::Cooler
 
     Channel                             pump            = Channel::Untouched;
     std::vector<Channel>                fans;
+    std::optional<CoolingLevels>        left;           /* what the last run left it at, until it has been looked at */
+    unsigned int                        overruled       = 0;
 
     /* What the user chose */
     bool                                control         = false;
@@ -149,29 +197,48 @@ struct CoolerHub::Cooler
     std::string                         face            = "temps";
     std::string                         accent          = "#c8102e";
     std::string                         fit             = "cover";
+    unsigned int                        turn            = 0;        /* degrees clockwise: the block can sit any way round */
+    unsigned int                        brightness      = 100;
+    bool                                fahrenheit      = false;
+    bool                                clock12         = false;
     unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
+    std::string                         layout          = "{\"widgets\":[]}";    /* of their own: the face "custom" */
+    bool                                behind          = false;    /* a picture or GIF behind it */
+    unsigned int                        behind_version  = 0;
 
     /* The screen */
     std::optional<Frame>                picture;
     bool                                picture_new     = false;
     std::optional<Frame>                pending;
+    std::optional<Frame>                shown;                      /* what is up now, the right way round and at full brightness */
+    unsigned int                        frames          = 0;
     bool                                screen_ours     = false;
-    Clock::time_point                   last_feed;
+    Clock::time_point                   next_look;
     Clock::time_point                   screen_retry_at;
     unsigned int                        screen_failures = 0;
+    std::deque<Clock::time_point>       screen_lost;    /* when it was found gone, lately */
 
-    Cooler(const Candidate& new_candidate, const DeviceModel& new_model, ryujin3::Device::Pause pause)
+    Cooler(const Candidate& new_candidate, const DeviceModel& new_model, Platform& platform)
         : candidate(new_candidate), model(new_model), policy(new_model.support, new_model.firmware_prefix),
-          device(nullptr, nullptr, std::move(pause)), cooling(model, device, policy), screen(model, device, policy)
+          device(MakeDriver(new_model, platform)), cooling(model, *device, policy), screen(model, *device, policy)
     {
         if(model.cooling)
         {
             fans.assign(model.cooling->fan_channels, Channel::Untouched);
         }
+        if(ScreenOnly())
+        {
+            mode = "face";
+        }
+        turn    = model.turn;
         control = (model.support == Support::Verified);
     }
 
-    bool Connected() const { return(ports.hid != nullptr); }
+    /* No pump or fans: only a screen, which its own program may want too. Only one can have it open */
+    bool ScreenOnly() const { return(!model.cooling); }
+    bool Wanted() const     { return(control || !ScreenOnly()); }
+
+    bool Connected() const { return(ports.hid != nullptr || (ScreenOnly() && ports.bulk != nullptr)); }
     bool Ready() const     { return(Connected() && policy.FirmwareTrusted()); }
 
     /* Everything it has is open: a screen another app held is tried again */
@@ -180,6 +247,57 @@ struct CoolerHub::Cooler
     bool PlaysLive() const   { return(mode == "face" || mode == "gif"); }
     bool NeedsPlayer() const { return(ports.bulk != nullptr && control && policy.MayControl() && PlaysLive()); }
 
+    /* The screen as you look at it, with the block turned */
+    ScreenSpec Upright() const
+    {
+        ScreenSpec spec = *model.screen;
+        if(turn % 180 != 0)
+        {
+            std::swap(spec.width, spec.height);
+        }
+        return(spec);
+    }
+
+    /* An upright frame as the panel needs it */
+    std::optional<Frame> ForPanel(const Frame& frame) const
+    {
+        std::optional<Frame> fitted = FitToScreen(frame, Upright(), Fit::Cover);
+        if(fitted)
+        {
+            fitted = Turned(*fitted, turn);
+            Dim(*fitted, brightness);
+        }
+        return(fitted);
+    }
+
+    /* What is up is sent again, unless something newer is on its way */
+    void ShowAgain()
+    {
+        picture_new = picture.has_value();
+        if(PlaysLive() && !pending)
+        {
+            pending = shown;
+        }
+    }
+
+    /* Another program keeps putting its own on the screen */
+    bool ScreenTaken(Clock::time_point now)
+    {
+        while(!screen_lost.empty() && now - screen_lost.front() > TAKEN_WITHIN)
+        {
+            screen_lost.pop_front();
+        }
+        return(control && screen_lost.size() >= TAKEN_TIMES);
+    }
+
+    bool Held() const { return(pump != Channel::Untouched); }       /* channels are taken over together */
+
+    void SetChannels(Channel to)
+    {
+        pump = to;
+        fans.assign(fans.size(), to);
+    }
+
     std::optional<float> Coolant() const
     {
         return(reading ? reading->coolant_celsius : std::nullopt);
@@ -187,12 +305,14 @@ struct CoolerHub::Cooler
 
     std::filesystem::path PicturePath(const std::filesystem::path& where) const { return(where / (candidate.key + ".rgba")); }
     std::filesystem::path GifPath(const std::filesystem::path& where) const     { return(where / (candidate.key + ".gif")); }
+    std::filesystem::path BehindPath(const std::filesystem::path& where) const  { return(where / (candidate.key + ".behind")); }
 };
 
 CoolerHub::CoolerHub(Platform& new_platform, std::filesystem::path new_folder)
     : platform(new_platform), folder(std::move(new_folder))
 {
     ryujin3::RegisterModels(registry);
+    turzx::RegisterModels(registry);
     Load();
     TrapShackFanRegistry::Register(this);
 }
@@ -263,7 +383,7 @@ void CoolerHub::Rescan()
 
         if(cooler == nullptr)
         {
-            coolers.push_back(std::make_unique<Cooler>(candidate, *model, [this](std::chrono::milliseconds time) { platform.Pause(time); }));
+            coolers.push_back(std::make_unique<Cooler>(candidate, *model, platform));
             cooler = coolers.back().get();
             Restore(*cooler);
         }
@@ -273,7 +393,7 @@ void CoolerHub::Rescan()
             Lose(*cooler);
         }
 
-        if(!cooler->Complete())
+        if(cooler->Wanted() && !cooler->Complete())
         {
             Open(*cooler);
         }
@@ -310,6 +430,27 @@ void CoolerHub::Restore(Cooler& cooler)
     {
         cooler.pause_armoury = settings["pause_armoury"].get<bool>();
     }
+    if(settings.contains("turn") && settings["turn"].is_number_unsigned() && IsTurn(settings["turn"].get<unsigned int>()))
+    {
+        cooler.turn = settings["turn"].get<unsigned int>();
+    }
+    if(settings.contains("brightness") && settings["brightness"].is_number_unsigned() && IsBrightness(settings["brightness"].get<unsigned int>()))
+    {
+        cooler.brightness = settings["brightness"].get<unsigned int>();
+    }
+    if(settings.contains("fahrenheit") && settings["fahrenheit"].is_boolean())
+    {
+        cooler.fahrenheit = settings["fahrenheit"].get<bool>();
+    }
+    if(settings.contains("clock12") && settings["clock12"].is_boolean())
+    {
+        cooler.clock12 = settings["clock12"].get<bool>();
+    }
+    if(settings.contains("left_pump") && settings["left_pump"].is_number_unsigned()
+    && settings.contains("left_fan")  && settings["left_fan"].is_number_unsigned())
+    {
+        cooler.left = CoolingLevels{ settings["left_pump"].get<unsigned int>(), settings["left_fan"].get<unsigned int>() };
+    }
     if(read("mode") && IsMode(text))
     {
         cooler.mode = text;
@@ -317,6 +458,14 @@ void CoolerHub::Restore(Cooler& cooler)
     if(read("face") && IsName(text, LONGEST_FACE))
     {
         cooler.face = text;
+    }
+    if(settings.contains("layout"))
+    {
+        cooler.layout = CleanLayout(settings["layout"].dump()).value_or(cooler.layout);
+    }
+    if(settings.contains("behind") && settings["behind"].is_boolean())
+    {
+        cooler.behind = settings["behind"].get<bool>();
     }
     if(read("accent") && IsColour(text))
     {
@@ -352,17 +501,17 @@ void CoolerHub::Open(Cooler& cooler)
     cooler.next_open = now + IDENTIFY_EVERY;
 
     /* Already connected, and the screen that was missing still is: nothing to change */
-    if(!ports || !ports->hid || (cooler.Connected() && !ports->bulk))
+    if(!ports || (cooler.Connected() && !ports->bulk))
     {
         return;
     }
 
-    cooler.device.Attach(ports->hid.get(), ports->bulk.get());
+    cooler.device->Attach(ports->hid.get(), ports->bulk.get());
     cooler.ports           = std::move(*ports);
     cooler.next_identify   = now;
     cooler.screen_retry_at = now;
     cooler.screen_failures = 0;
-    cooler.picture_new     = cooler.picture.has_value();
+    cooler.ShowAgain();
     cooler.cooling.Forget();
     cooler.policy.SetFirmware(std::nullopt);
 }
@@ -373,7 +522,7 @@ void CoolerHub::Open(Cooler& cooler)
 \*---------------------------------------------------------*/
 void CoolerHub::Lose(Cooler& cooler)
 {
-    cooler.device.Attach(nullptr, nullptr);
+    cooler.device->Attach(nullptr, nullptr);
     cooler.ports    = Ports();
     cooler.lost     = cooler.lost || cooler.answered;
     cooler.answered = false;
@@ -381,6 +530,19 @@ void CoolerHub::Lose(Cooler& cooler)
     cooler.reading.reset();
     cooler.watch.Clear();
     cooler.policy.SetFirmware(std::nullopt);
+}
+
+/*---------------------------------------------------------*\
+| A screen of its own is closed: what it was sent last goes |
+| out first, and nothing else waits for that                |
+\*---------------------------------------------------------*/
+void CoolerHub::Release(Cooler& cooler, std::unique_lock<std::mutex>& lock)
+{
+    lock.unlock();
+    cooler.device->Attach(nullptr, nullptr);
+    lock.lock();
+    Lose(cooler);
+    cooler.next_open = platform.Now() + IDENTIFY_EVERY;
 }
 
 /*---------------------------------------------------------*\
@@ -393,7 +555,7 @@ void CoolerHub::Identify(Cooler& cooler, Clock::time_point now)
         return;
     }
 
-    cooler.firmware      = cooler.device.ReadFirmware();
+    cooler.firmware      = cooler.device->ReadFirmware();
     cooler.next_identify = now + IDENTIFY_EVERY;
     cooler.next_read     = now;
     cooler.misses        = 0;
@@ -417,7 +579,7 @@ void CoolerHub::Tick()
         Cooler&           cooler = *entry;
         Clock::time_point now    = platform.Now();
 
-        if(!cooler.Connected() && now >= cooler.next_open)
+        if(cooler.Wanted() && !cooler.Connected() && now >= cooler.next_open)
         {
             Open(cooler);
         }
@@ -427,12 +589,17 @@ void CoolerHub::Tick()
             Identify(cooler, now);
         }
 
-        if(cooler.Ready() && now >= cooler.next_read)
+        if(cooler.Ready() && cooler.model.cooling && now >= cooler.next_read)
         {
             ReadCooler(cooler, now);
         }
 
         Feed(cooler, lock);
+
+        if(cooler.ScreenOnly() && cooler.Connected() && (!cooler.Wanted() || cooler.screen_failures >= FAILURES_BEFORE_REOPENING))
+        {
+            Release(cooler, lock);
+        }
     }
 }
 
@@ -448,6 +615,7 @@ void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
         cooler.misses  = 0;
         cooler.lost    = false;
         cooler.watch.Feed(*reading, now);
+        WatchSpeeds(cooler);
     }
     else if(++cooler.misses >= MISSES_BEFORE_DISTRUST)
     {
@@ -456,6 +624,41 @@ void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
     }
 
     HandBack(cooler, cooler.Coolant());
+}
+
+/*---------------------------------------------------------*\
+| Does it run at the speeds we set? While the user has      |
+| control on here, ours go back up. With control off, a     |
+| cooler another program set is that program's. One still   |
+| at what the last run left it at comes back to a calm      |
+| level instead of staying there for good.                  |
+\*---------------------------------------------------------*/
+void CoolerHub::WatchSpeeds(Cooler& cooler)
+{
+    if(cooler.left && !cooler.Held())
+    {
+        cooler.cooling.Resume(*cooler.left);
+
+        if(cooler.cooling.RunsAsSent(*cooler.reading)) cooler.SetChannels(Channel::HandedBack);
+        else                                           cooler.cooling.LetGo();
+    }
+    cooler.left.reset();
+
+    if(!cooler.Held() || cooler.cooling.RunsAsSent(*cooler.reading))
+    {
+        cooler.overruled = 0;
+    }
+    else if(cooler.control)
+    {
+        cooler.cooling.Forget();
+    }
+    else if(++cooler.overruled >= OVERRULED_BEFORE_LETTING_GO)
+    {
+        cooler.cooling.LetGo();
+        cooler.SetChannels(Channel::Untouched);
+        cooler.overruled = 0;
+        Save();
+    }
 }
 
 bool CoolerHub::HandBack(Cooler& cooler, std::optional<float> coolant)
@@ -495,6 +698,7 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
 
     if(builtin)
     {
+        cooler.shown.reset();
         if(cooler.screen_ours)
         {
             cooler.screen_ours = (cooler.screen.ShowBuiltIn() != Status::Ok) && cooler.control;
@@ -524,13 +728,17 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
         next = std::move(cooler.pending);
         cooler.pending.reset();
     }
-    else if(!cooler.screen.Showing() || now - cooler.last_feed < KEEP_ALIVE)
+    else if(!cooler.screen.Showing() || now < cooler.next_look)
     {
         return;
     }
 
+    /* A panel keeps the last frame up by itself. Only one that lost it gets it again */
+    const std::optional<Frame> panel = next ? cooler.ForPanel(*next) : std::nullopt;
+
     lock.unlock();
-    Status status = next ? cooler.screen.Show(*next, Fit::Cover, now) : cooler.screen.Repeat(now);
+    const bool   kept   = !next && cooler.screen.StillShowing();
+    const Status status = panel ? cooler.screen.Show(*panel, Fit::Cover, now) : (kept ? Status::Ok : cooler.screen.Repeat(now));
     lock.lock();
 
     if(status == Status::Refused)
@@ -547,7 +755,19 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
         return;
     }
 
-    cooler.last_feed   = now;
+    /* It was fine until now */
+    if(!cooler.ScreenOnly() && cooler.screen_failures == 0 && ((!next && !kept) || (cooler.screen_ours && status == Status::Failed)))
+    {
+        cooler.screen_lost.push_back(now);
+    }
+
+    if(next)
+    {
+        cooler.shown = std::move(next);
+        cooler.frames++;
+    }
+
+    cooler.next_look   = now + LOOK_EVERY;
     cooler.screen_ours = true;
 
     if(status == Status::Ok)
@@ -556,8 +776,9 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     }
     else
     {
+        cooler.next_look       = now;
+        cooler.screen_retry_at = platform.Now() + std::min(SCREEN_RETRY * (1 << std::min(cooler.screen_failures, 7u)), SCREEN_RETRY_LONGEST);
         cooler.screen_failures++;
-        cooler.screen_retry_at = platform.Now() + std::min(SCREEN_RETRY * cooler.screen_failures, SCREEN_RETRY_LONGEST);
     }
 }
 
@@ -575,20 +796,6 @@ bool CoolerHub::ArmouryPaused()
     return(false);
 }
 
-bool CoolerHub::Showing()
-{
-    std::lock_guard<std::mutex> lock(mutex);
-
-    for(const std::unique_ptr<Cooler>& cooler : coolers)
-    {
-        if(cooler->Connected() && cooler->control && cooler->mode != "builtin")
-        {
-            return(true);
-        }
-    }
-    return(false);
-}
-
 void CoolerHub::SetControl(Cooler& cooler, bool on)
 {
     if(on == cooler.control)
@@ -599,13 +806,9 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
     if(!on)
     {
         /* Pump and fans to their safe level; the next Tick gives the screen back */
-        if(cooler.pump == Channel::Driven)
+        if(cooler.Held())
         {
-            cooler.pump = Channel::HandedBack;
-        }
-        for(Channel& fan : cooler.fans)
-        {
-            fan = (fan == Channel::Driven) ? Channel::HandedBack : fan;
+            cooler.SetChannels(Channel::HandedBack);
         }
 
         HandBack(cooler, cooler.Coolant());
@@ -635,10 +838,9 @@ void CoolerHub::Close()
             *coolant += CLOSING_MARGIN_C;
         }
 
-        cooler.pump = (cooler.pump == Channel::Untouched) ? Channel::Untouched : Channel::HandedBack;
-        for(Channel& fan : cooler.fans)
+        if(cooler.Held())
         {
-            fan = (fan == Channel::Untouched) ? Channel::Untouched : Channel::HandedBack;
+            cooler.SetChannels(Channel::HandedBack);
         }
 
         /* Nothing looks after it from here on, so be sure */
@@ -653,6 +855,7 @@ void CoolerHub::Close()
         }
     }
 
+    Save();
     coolers.clear();
 }
 
@@ -682,14 +885,28 @@ void CoolerHub::Save()
 {
     for(const std::unique_ptr<Cooler>& cooler : coolers)
     {
-        saved[cooler->candidate.key] = json{
+        json settings = {
             { "control", cooler->control },
             { "pause_armoury", cooler->pause_armoury },
             { "mode",    cooler->mode },
             { "face",    cooler->face },
             { "accent",  cooler->accent },
             { "fit",     cooler->fit },
-        }.dump();
+            { "turn",       cooler->turn },
+            { "brightness", cooler->brightness },
+            { "fahrenheit", cooler->fahrenheit },
+            { "clock12",    cooler->clock12 },
+            { "layout",     json::parse(cooler->layout) },
+            { "behind",     cooler->behind },
+        };
+
+        const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;
+        if(left)
+        {
+            settings["left_pump"] = left->pump_percent;
+            settings["left_fan"]  = left->fan_percent;
+        }
+        saved[cooler->candidate.key] = settings.dump();
     }
 
     json all = json::object();
@@ -734,10 +951,11 @@ std::string CoolerHub::Answer(const std::string& request)
     {
         json list = json::array();
 
-        for(const std::unique_ptr<Cooler>& entry : coolers)
+        for(std::unique_ptr<Cooler>& entry : coolers)
         {
-            const Cooler& cooler = *entry;
-            const char*   state  = !cooler.Connected() ? (cooler.lost ? "no_answer" : "no_access")
+            Cooler&       cooler = *entry;
+            const char*   state  = !cooler.Wanted() ? "standby"
+                                 : !cooler.Connected() ? (cooler.lost ? "no_answer" : "no_access")
                                  : cooler.policy.FirmwareTrusted() ? "ready"
                                  : cooler.answered ? "unknown_firmware" : "no_answer";
 
@@ -753,6 +971,14 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "face",      cooler.face },
                 { "accent",    cooler.accent },
                 { "fit",       cooler.fit },
+                { "turn",      cooler.turn },
+                { "brightness", cooler.brightness },
+                { "fahrenheit", cooler.fahrenheit },
+                { "clock12",   cooler.clock12 },
+                { "layout",    json::parse(cooler.layout) },
+                { "behind",    cooler.behind },
+                { "frame",     cooler.frames },
+                { "screen_taken", cooler.ScreenTaken(platform.Now()) },
                 { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
                              : cooler.watch.Alert() == CoolingAlert::LiquidHot   ? "liquid_hot" : "" },
             };
@@ -826,7 +1052,7 @@ std::string CoolerHub::Answer(const std::string& request)
             return(Error("no screen"));
         }
 
-        const ScreenSpec&                   spec  = *cooler->model.screen;
+        const ScreenSpec                    spec  = cooler->Upright();
         std::optional<std::vector<uint8_t>> rgba  = DecodeBase64(command.value("rgba", std::string()));
         Frame                               frame(spec.width, spec.height);
 
@@ -865,6 +1091,15 @@ std::string CoolerHub::Answer(const std::string& request)
         {
             return(Error("unknown face"));
         }
+        if(command.contains("layout"))
+        {
+            const std::optional<std::string> layout = CleanLayout(command["layout"].dump());
+            if(!layout)
+            {
+                return(Error("that layout can't be shown"));
+            }
+            cooler->layout = *layout;
+        }
 
         cooler->mode   = "face";
         cooler->face   = face;
@@ -881,7 +1116,7 @@ std::string CoolerHub::Answer(const std::string& request)
 
         if(!data || data->size() < 6 || data->size() > MAX_GIF_BYTES || std::memcmp(data->data(), "GIF8", 4) != 0)
         {
-            return(Error("not a GIF, or larger than 8 MB"));
+            return(Error("not a GIF, or larger than 16 MB"));
         }
         if(!IsFit(fit))
         {
@@ -898,6 +1133,79 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->pending.reset();
         Save();
         return("{\"ok\":true}");
+    }
+
+    /* Behind a layout: without data it is asked for, empty data takes it away */
+    if(cmd == "behind" && !command.contains("data"))
+    {
+        std::ifstream        file(cooler->BehindPath(folder), std::ios::binary);
+        std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        return(json{ { "ok", cooler->behind && !data.empty() }, { "data", EncodeBase64(data) } }.dump());
+    }
+    if(cmd == "behind")
+    {
+        const std::optional<std::vector<uint8_t>> data = DecodeBase64(command.value("data", std::string()));
+
+        if(!data || data->size() > MAX_GIF_BYTES || (!data->empty() && !IsPicture(*data)))
+        {
+            return(Error("not a picture, or larger than 16 MB"));
+        }
+        if(data->empty())
+        {
+            std::error_code gone;
+            std::filesystem::remove(cooler->BehindPath(folder), gone);
+        }
+        else if(!WriteFile(cooler->BehindPath(folder), (const char*)data->data(), data->size()))
+        {
+            return(Error("could not save the picture"));
+        }
+
+        cooler->behind = !data->empty();
+        cooler->behind_version++;
+        Save();
+        return("{\"ok\":true}");
+    }
+
+    if(cmd == "screen")
+    {
+        const unsigned int turn       = command.value("turn", cooler->turn);
+        const unsigned int brightness = command.value("brightness", cooler->brightness);
+
+        if(!IsTurn(turn) || !IsBrightness(brightness))
+        {
+            return(Error("the screen can't be set like that"));
+        }
+
+        cooler->turn       = turn;
+        cooler->brightness = brightness;
+        cooler->fahrenheit = command.value("fahrenheit", cooler->fahrenheit);
+        cooler->clock12    = command.value("clock12", cooler->clock12);
+
+        cooler->ShowAgain();
+        Save();
+        return("{\"ok\":true}");
+    }
+
+    if(cmd == "shown")
+    {
+        if(!cooler->shown)
+        {
+            return(Error("nothing of ours is on the screen"));
+        }
+
+        ScreenSpec small = cooler->Upright();
+        while(std::max(small.width, small.height) > WIDEST_PREVIEW)
+        {
+            small.width  /= 2;
+            small.height /= 2;
+        }
+
+        const std::optional<Frame> copy = FitToScreen(*cooler->shown, small, Fit::Cover);
+        if(!copy)
+        {
+            return(Error("nothing of ours is on the screen"));
+        }
+        return(json{ { "ok", true }, { "width", copy->width }, { "height", copy->height }, { "rgba", EncodeBase64(copy->rgba) } }.dump());
     }
 
     return(Error("unknown command"));
@@ -927,22 +1235,38 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
             continue;
         }
 
-        json screen = {
+        const ScreenSpec spec   = cooler.Upright();
+        json             screen = {
             { "key",    cooler.candidate.key },
-            { "width",  cooler.model.screen->width },
-            { "height", cooler.model.screen->height },
-            { "round",  cooler.model.screen->shape == ScreenShape::Circle },
+            { "width",  spec.width },
+            { "height", spec.height },
+            { "round",  spec.shape == ScreenShape::Circle },
+            { "fahrenheit", cooler.fahrenheit },
+            { "clock12", cooler.clock12 },
             { "kind",   cooler.mode },
             { "face",   cooler.face },
             { "accent", cooler.accent },
             { "fit",    cooler.fit },
             { "gif",    cooler.GifPath(folder).u8string() },
             { "gif_version", cooler.gif_version },
+            { "layout", json::parse(cooler.layout) },
+            { "behind_version", cooler.behind_version },
         };
-
-        if(cooler.reading)
+        if(cooler.behind)
         {
-            const CoolingReading& r = *cooler.reading;
+            screen["behind"] = cooler.BehindPath(folder).u8string();
+        }
+
+        /* A screen of its own shows the cooler next to it */
+        const Cooler* source = &cooler;
+        for(const std::unique_ptr<Cooler>& other : coolers)
+        {
+            source = (!source->reading && cooler.ScreenOnly() && other->reading) ? other.get() : source;
+        }
+
+        if(source->reading)
+        {
+            const CoolingReading& r = *source->reading;
             screen["coolant"]  = r.coolant_celsius ? json(*r.coolant_celsius) : json();
             screen["pump_rpm"] = r.pump_rpm ? json(*r.pump_rpm) : json();
             screen["fan_rpm"]  = r.fan_rpm ? json(*r.fan_rpm) : json();
@@ -954,6 +1278,8 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
     return(json{
         { "cpu",     temperatures.cpu ? json(*temperatures.cpu) : json() },
         { "gpu",     temperatures.gpu ? json(*temperatures.gpu) : json() },
+        { "cpu_load", temperatures.cpu_load ? json(*temperatures.cpu_load) : json() },
+        { "gpu_load", temperatures.gpu_load ? json(*temperatures.gpu_load) : json() },
         { "screens", screens },
     }.dump());
 }
@@ -1000,6 +1326,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             pump.percent     = (cooler.reading && cooler.reading->pump_percent) ? (int)*cooler.reading->pump_percent : -1;
             pump.min_percent = spec.pump_floor_percent;
             pump.pump        = true;
+            pump.own_switch  = true;
             pump.liquid_celsius = cooler.Coolant();
             channels.push_back(pump);
         }
@@ -1013,6 +1340,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             fan.rpm         = (channel == 0 && cooler.reading && cooler.reading->fan_rpm) ? *cooler.reading->fan_rpm : -1;
             fan.percent     = (channel == 0 && cooler.reading && cooler.reading->fan_percent) ? (int)*cooler.reading->fan_percent : -1;
             fan.min_percent = spec.fan_floor_percent;
+            fan.own_switch  = true;
             fan.liquid_celsius = cooler.Coolant();
             channels.push_back(fan);
         }
@@ -1083,10 +1411,9 @@ void CoolerHub::SetFanPercent(const std::string& id, unsigned int percent)
     | Setting one takes the whole cooler over, so the ones  |
     | nobody drives follow the coolant from here on         |
     \*-----------------------------------------------------*/
-    cooler->pump = (cooler->pump == Channel::Untouched) ? Channel::HandedBack : cooler->pump;
-    for(Channel& fan : cooler->fans)
+    if(!cooler->Held())
     {
-        fan = (fan == Channel::Untouched) ? Channel::HandedBack : fan;
+        cooler->SetChannels(Channel::HandedBack);
     }
 
     (pump ? cooler->pump : cooler->fans[channel]) = Channel::Driven;
@@ -1135,6 +1462,26 @@ namespace
         const char* at = (c == '\0') ? nullptr : std::strchr(ALPHABET, c);
         return(at ? (int)(at - ALPHABET) : -1);
     }
+}
+
+std::string EncodeBase64(const std::vector<uint8_t>& data)
+{
+    std::string out;
+    out.reserve((data.size() + 2) / 3 * 4);
+
+    for(size_t i = 0; i < data.size(); i += 3)
+    {
+        const size_t have  = data.size() - i;
+        unsigned int group = (unsigned int)data[i] << 16;
+        group |= (have > 1) ? (unsigned int)data[i + 1] << 8 : 0u;
+        group |= (have > 2) ? (unsigned int)data[i + 2] : 0u;
+
+        out.push_back(ALPHABET[(group >> 18) & 63]);
+        out.push_back(ALPHABET[(group >> 12) & 63]);
+        out.push_back((have > 1) ? ALPHABET[(group >> 6) & 63] : '=');
+        out.push_back((have > 2) ? ALPHABET[group & 63] : '=');
+    }
+    return(out);
 }
 
 std::optional<std::vector<uint8_t>> DecodeBase64(const std::string& text)

@@ -33,6 +33,7 @@ struct TrapShackFanChannel
     int             percent     = -1;
     unsigned int    min_percent = 20;
     bool            pump        = false;
+    bool            own_switch  = false;    /* the user switched this device on itself, so it runs with fan control off too */
     std::optional<float> liquid_celsius;   /* an AIO's coolant, so fans can follow it */
 };
 

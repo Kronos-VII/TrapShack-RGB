@@ -38,8 +38,8 @@ private:
 
 // What a pump and its fans run at once the program stops driving them. No
 // cooler documents a command that hands control back to its own curve, so
-// they are set by the coolant temperature: quiet while the loop is cool,
-// full speed from 40 C. With no reading, cooling comes first.
+// they are set by the coolant temperature: quiet up to 35 C (idle in a warm
+// room), full speed from 45 C. With no reading, cooling comes first.
 struct CoolingLevels
 {
     unsigned pump_percent = 0;

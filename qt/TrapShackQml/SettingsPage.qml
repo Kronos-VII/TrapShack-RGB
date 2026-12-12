@@ -14,7 +14,7 @@ Item {
         { id: "appearance", name: "Appearance",           hint: "Accent colour and drawing",          icon: icons.colour },
         { id: "startup",    name: "Startup & background", hint: "Restore at startup, sign-in, tray",  icon: icons.power },
         { id: "lighting",   name: "Lighting",             hint: "Sync and effects on every device",   icon: icons.effects },
-        { id: "fans",       name: "Fans",                 hint: "Fan control and matched speeds",     icon: icons.fan },
+        { id: "fans",       name: "Cooling",               hint: "Fan control and matched speeds",     icon: icons.fan },
         { id: "coolers",    name: "Coolers & screens",    hint: "Cooler control and Armoury Crate",   icon: icons.screen },
         { id: "apps",       name: "Other RGB apps",       hint: "Apps that can fight over your lights", icon: icons.alert },
         { id: "devices",    name: "Devices & advanced",   hint: "Rescan, network devices, logs",      icon: icons.devices },
@@ -183,8 +183,8 @@ Item {
                                 Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
                             SettingRow { title: "Match fan speeds"; text: "Fans of different sizes and makes spin at the same speed, so they sound like one. Pumps are left alone."
                                 Toggle { enabled: app.fansEnabled; opacity: enabled ? 1 : 0.5; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
-                            SettingRow { divider: false; title: "Presets, curves and each fan"; text: "Pick Quiet, Balanced or Performance, or shape a fan's own curve, on the Fans page."
-                                Btn { text: "Open Fans"; onClicked: root.go("fans") } }
+                            SettingRow { divider: false; title: "Presets, curves and each fan"; text: "Pick Quiet, Balanced or Performance, or shape a fan's own curve, on the Cooling page."
+                                Btn { text: "Open Cooling"; onClicked: root.go("fans") } }
                         }
 
                         /* Coolers & screens */

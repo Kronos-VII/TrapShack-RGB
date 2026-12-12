@@ -20,15 +20,37 @@ Card {
     readonly property var r: cooler.reading || ({})
     readonly property bool ready: cooler.state === "ready"
     readonly property bool controlled: cooler.control === true
+    /* A screen with no pump or fans, like the Turzx */
+    readonly property bool screenOnly: cooler.pump_floor === undefined
+    readonly property bool switchable: ready || controlled || cooler.state === "standby"
     readonly property bool verified: cooler.support === "verified"
     readonly property bool hasScreen: !!cooler.screen
     readonly property bool screenUsable: hasScreen && cooler.screen.available && ready && controlled
     readonly property string mode: cooler.mode === "picture" || cooler.mode === "gif" ? "file" : cooler.mode
     readonly property string status: cooler.state === "ready" ? "Firmware " + cooler.firmware
+                                   : cooler.state === "standby" ? "Switched off here, so its own app can use it"
+                                   : cooler.state === "no_access" && screenOnly ? "Another app is using it. Close the TURZX app, also next to the clock, and TrapShack takes over by itself"
                                    : cooler.state === "no_answer" ? "Not answering"
                                    : cooler.state === "unknown_firmware" ? "Firmware " + cooler.firmware + " is one TrapShack doesn't know, so it only watches"
                                    : "Windows wouldn't let TrapShack open it"
-    readonly property real previewScale: 0.75
+    /* As you look at it: a screen turned on its side is taller than wide */
+    readonly property bool sideways: hasScreen && (cooler.turn || 0) % 180 !== 0
+    readonly property int panelWidth: hasScreen ? (sideways ? cooler.screen.height : cooler.screen.width) : 320
+    readonly property int panelHeight: hasScreen ? (sideways ? cooler.screen.width : cooler.screen.height) : 240
+    /* A long bar gets the whole width, with its settings below */
+    readonly property bool bar: panelWidth > 2 * panelHeight
+    readonly property real previewScale: Math.min(0.75, (bar ? Math.max(200, col.width - 16) : 400) / panelWidth, 420 / panelHeight)
+
+    /* The user's own layout is edited on the preview itself */
+    readonly property bool editing: screenUsable && !pick && mode === "face" && cooler.face === "custom"
+    readonly property string faceSource: "image://screens/face/" + cooler.face + "/" + cooler.key + "/" + String(app.accent).substring(1)
+                                         + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
+                                         + "/" + tick + "/" + panelWidth + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
+
+    /* Its pump as Fan Control runs it, and the preset the pump and block fan share */
+    readonly property var own: app.fans.filter(function(f) { return f.id.indexOf(cooler.key + ":") === 0 })
+    readonly property var pump: own.find(function(f) { return f.pump }) || null
+    readonly property string coolerPreset: !pump ? "" : own.every(function(f) { return f.mode === "preset" && f.preset === pump.preset }) ? pump.preset : "own"
 
     implicitHeight: col.implicitHeight + 44
 
@@ -48,7 +70,7 @@ Card {
             Rectangle {
                 width: 44; height: 44; radius: 14
                 color: theme.tint(0.12); border.color: theme.tint(0.25)
-                Icon { anchors.centerIn: parent; path: icons.cooler; size: 22; color: Qt.lighter(theme.soft, 1.3) }
+                Icon { anchors.centerIn: parent; path: card.screenOnly ? icons.screen : icons.cooler; size: 22; color: Qt.lighter(theme.soft, 1.3) }
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -58,21 +80,21 @@ Card {
                     Text { text: card.cooler.name; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 420 }
                     Chip { text: card.verified ? "Verified" : "Experimental"; accent: card.verified }
                 }
-                Text { Layout.fillWidth: true; text: card.status; color: card.ready ? theme.text2 : theme.warn; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: card.status; color: card.ready || card.cooler.state === "standby" ? theme.text2 : theme.warn; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
             }
             Text { text: "Control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
             Toggle {
                 name: "Control " + card.cooler.name
                 checked: card.controlled
-                opacity: card.ready || card.controlled ? 1 : 0.4
-                enabled: card.ready || card.controlled
+                opacity: card.switchable ? 1 : 0.4
+                enabled: card.switchable
                 onToggled: (on) => { if(on && !card.verified) card.askControl(); else screens.setControl(card.cooler.key, on) }
             }
         }
 
         /* Not answering: almost always another app holding it */
         Rectangle {
-            visible: cooler.state === "no_answer"
+            visible: cooler.state === "no_answer" && !card.screenOnly
             Layout.fillWidth: true
             implicitHeight: noteRow.implicitHeight + 28
             radius: 14
@@ -95,7 +117,7 @@ Card {
 
         /* Two programs setting one cooler */
         RowLayout {
-            visible: card.controlled
+            visible: card.controlled && !card.screenOnly
             Layout.fillWidth: true
             spacing: 14
             ColumnLayout {
@@ -113,7 +135,7 @@ Card {
 
         /* Readings */
         RowLayout {
-            visible: card.ready
+            visible: card.ready && !card.screenOnly
             Layout.fillWidth: true
             spacing: 12
             Repeater {
@@ -140,32 +162,56 @@ Card {
             }
         }
 
+        /* How it runs: the pump and block fan together */
         RowLayout {
-            visible: card.ready && card.controlled
+            visible: card.ready && card.controlled && !card.screenOnly
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 14
+            Segmented {
+                enabled: card.pump !== null
+                opacity: enabled ? 1 : 0.5
+                options: [ { text: "Quiet", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" } ]
+                current: card.coolerPreset
+                onPicked: (v) => app.setCoolerPreset(card.cooler.key, v)
+            }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
-                text: "The pump and block fan are on the Fans page, where your preset or your own curve drives them. The pump never drops below "
-                      + card.cooler.pump_floor + "%, the fan never below " + card.cooler.fan_floor + "%."
+                text: !card.pump ? "Waiting for Fan Control to pick this cooler up."
+                    : card.coolerPreset === "quiet" ? "The slowest steady pump that still cools everything, and a near silent block fan."
+                    : card.coolerPreset === "balanced" ? "A steady pump with flow to spare. The fan follows the liquid."
+                    : card.coolerPreset === "performance" ? "More flow and an earlier fan for long, heavy loads. Short of full speed, which only adds noise and wear."
+                    : card.coolerPreset === "full" ? "Full speed, like the rest of your fans. Pick a preset to give the cooler its own."
+                    : "Your own settings from the Cooling page. Pick a preset to replace them."
                 color: theme.text2; font.family: theme.body; font.pixelSize: 13
             }
-            Btn { text: "Open Fan Control"; implicitHeight: 34; onClicked: root.go("fans") }
+            Btn { text: "Fine-tune"; tip: "Open it on the Cooling page"; implicitHeight: 34; onClicked: root.go("fans") }
+        }
+
+        Loader {
+            Layout.fillWidth: true
+            visible: active
+            active: card.editing
+            sourceComponent: LayoutEditor {
+                cooler: card.cooler
+                source: card.faceSource
+                screenWidth: card.panelWidth; screenHeight: card.panelHeight
+                zoom: card.bar ? Math.min(0.55, card.previewScale) : Math.min(1.5, (col.width - 16) / card.panelWidth, 480 / card.panelHeight)
+            }
         }
 
         /* The screen */
-        RowLayout {
+        GridLayout {
             visible: card.hasScreen
             Layout.fillWidth: true
-            spacing: 22
+            columns: card.bar ? 1 : 2
+            columnSpacing: 22; rowSpacing: 18
 
             Rectangle {
                 id: frame
+                visible: !card.editing
                 Layout.alignment: Qt.AlignTop
-                readonly property int pw: card.hasScreen ? card.cooler.screen.width : 320
-                readonly property int ph: card.hasScreen ? card.cooler.screen.height : 240
-                implicitWidth: Math.round(pw * card.previewScale) + 16
-                implicitHeight: Math.round(ph * card.previewScale) + 16
+                implicitWidth: Math.round(card.panelWidth * card.previewScale) + 16
+                implicitHeight: Math.round(card.panelHeight * card.previewScale) + 16
                 radius: card.hasScreen && card.cooler.screen.round ? width / 2 : 18
                 color: "#050507"
                 border.color: drop.containsDrag ? theme.accent : theme.lineHi
@@ -174,22 +220,34 @@ Card {
                 Image {
                     id: preview
                     anchors.centerIn: parent
-                    width: Math.round(frame.pw * card.previewScale); height: Math.round(frame.ph * card.previewScale)
+                    width: Math.round(card.panelWidth * card.previewScale); height: Math.round(card.panelHeight * card.previewScale)
                     cache: false
                     smooth: true
                     source: card.pick ? "image://screens/chosen/" + card.cooler.key + "/" + screens.revision
-                          : card.mode === "face" ? "image://screens/face/" + card.cooler.face + "/" + card.cooler.key + "/" + String(app.accent).substring(1)
-                                                   + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + card.tick
+                          : card.mode === "face" ? card.faceSource
+                          : card.mode === "file" && card.cooler.frame > 0 ? "image://screens/shown/" + card.cooler.key + "/" + screens.revision
                           : ""
                 }
+                /* A GIF about to be sent plays, as it will on the screen */
+                AnimatedImage {
+                    anchors.fill: preview
+                    visible: card.pick !== null && card.pick.gif === true
+                    playing: visible && root.inFront
+                    source: visible ? card.pick.url : ""
+                    clip: true
+                    cache: false
+                    fillMode: fit.fitChoice === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                    Rectangle { z: -1; anchors.fill: parent; color: "#000000" }
+                }
                 Column {
-                    visible: preview.source == ""
+                    visible: preview.status !== Image.Ready
                     anchors.centerIn: parent
                     spacing: 6
                     Icon { anchors.horizontalCenter: parent.horizontalCenter; path: card.mode === "file" ? icons.check : icons.drop; size: 22; color: theme.text2 }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: card.mode === "file" ? (card.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture") : "The cooler's own animation"
+                        text: card.mode === "file" ? (card.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture")
+                            : card.screenOnly ? "Off" : "The cooler's own animation"
                         color: theme.text2; font.family: theme.body; font.pixelSize: 12
                     }
                 }
@@ -215,7 +273,7 @@ Card {
                 Segmented {
                     enabled: card.screenUsable
                     opacity: card.screenUsable ? 1 : 0.5
-                    options: [ { text: "Built-in", value: "builtin" }, { text: "Live face", value: "face" }, { text: "Picture or GIF", value: "file" } ]
+                    options: [ { text: card.screenOnly ? "Off" : "Built-in", value: "builtin" }, { text: "Live face", value: "face" }, { text: "Picture or GIF", value: "file" } ]
                     current: card.pick ? "file" : card.mode
                     onPicked: (v) => {
                         if(v === "builtin") screens.showBuiltIn(card.cooler.key)
@@ -242,6 +300,62 @@ Card {
                     }
                 }
 
+                RowLayout {
+                    visible: card.screenUsable && !card.pick && card.mode === "face"
+                    spacing: 10
+                    Segmented {
+                        options: [ { text: "°C", value: false }, { text: "°F", value: true } ]
+                        current: card.cooler.fahrenheit === true
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { fahrenheit: v })
+                    }
+                    Segmented {
+                        visible: card.cooler.face === "clock"
+                        options: [ { text: "24 hour", value: false }, { text: "12 hour", value: true } ]
+                        current: card.cooler.clock12 === true
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { clock12: v })
+                    }
+                }
+
+                /* How the screen sits and how bright it is */
+                GridLayout {
+                    visible: card.screenUsable && !card.pick && card.mode !== "builtin"
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 14; rowSpacing: 10
+                    Text { text: "Turn"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                    Segmented {
+                        options: [ { text: "0°", value: 0 }, { text: "90°", value: 90 }, { text: "180°", value: 180 }, { text: "270°", value: 270 } ]
+                        current: card.cooler.turn || 0
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { turn: v })
+                    }
+                    Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        AccentSlider {
+                            id: light
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 260
+                            from: 20
+                            Accessible.name: "Screen brightness"
+                            onMoved2: lightSend.restart()
+                            /* Follows the cooler, except while it is being dragged */
+                            Binding on value { when: !light.pressed && !lightSend.running; value: card.cooler.brightness || 100 }
+                        }
+                        Text { text: Math.round(light.value) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                        Timer { id: lightSend; interval: 200; onTriggered: screens.setScreen(card.cooler.key, { brightness: Math.round(light.value) }) }
+                    }
+                }
+
+                /* Another program keeps putting its own on it */
+                Text {
+                    visible: card.screenUsable && card.cooler.screen_taken === true
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: card.cooler.pause_armoury ? "Another program keeps taking this screen. Close other cooler or screen apps."
+                                                    : "Another program keeps taking this screen, most likely Armoury Crate. Pause it with the switch above."
+                    color: theme.warn; font.family: theme.body; font.pixelSize: 12
+                }
+
                 /* A picture or GIF waiting to be sent */
                 ColumnLayout {
                     visible: card.pick !== null
@@ -254,7 +368,7 @@ Card {
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap
-                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed (up to 25 frames a second)."
+                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed."
                                                              : "Picture. The preview is exactly what the screen will show."
                         color: theme.text2; font.family: theme.body; font.pixelSize: 12
                     }
@@ -291,7 +405,9 @@ Card {
                 Text {
                     visible: !card.screenUsable
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    text: card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Pause it with the switch above and TrapShack takes over by itself."
+                    text: card.screenOnly && card.controlled ? "The screen works once its own app lets go of it."
+                        : card.screenOnly ? "Switch on control to choose what it shows. Pictures and GIFs can be dropped on the preview."
+                        : card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Pause it with the switch above and TrapShack takes over by itself."
                         : card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
                         : !card.ready ? "The screen works once the cooler answers."
                         : "Switch on control to choose what the screen shows. Pictures and GIFs can be dropped on the preview."

@@ -17,6 +17,8 @@ public:
 
     const DeviceModel* Find(UsbId id) const;
 
+    const std::vector<DeviceModel>& Models() const { return models_; }
+
     // Every vendor id with a registered model, once each, so a scan can ask
     // the system for just those devices
     std::vector<uint16_t> Vendors() const;
