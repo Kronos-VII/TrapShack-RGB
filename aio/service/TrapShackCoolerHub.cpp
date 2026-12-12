@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackCoolerHub.h"
+#include "aio/clip.h"
 #include "aio/background_screen.h"
 #include "aio/layout.h"
 #include "aio/ryujin3.h"
@@ -104,11 +105,11 @@ namespace
         return(percent >= DIMMEST && percent <= 100);
     }
 
-    /* What can play behind a layout: a GIF, PNG or JPEG */
+    /* What can play behind a layout: a clip, GIF, PNG or JPEG */
     bool IsPicture(const std::vector<uint8_t>& data)
     {
         auto starts = [&data](const char* with, size_t size) { return(data.size() > size && std::memcmp(data.data(), with, size) == 0); };
-        return(starts("GIF8", 4) || starts("\x89PNG", 4) || starts("\xFF\xD8\xFF", 3));
+        return(starts("GIF8", 4) || starts("\x89PNG", 4) || starts("\xFF\xD8\xFF", 3) || !ReadClip(data).empty());
     }
 
     bool IsFit(const std::string& text)
@@ -990,6 +991,7 @@ std::string CoolerHub::Answer(const std::string& request)
                     { "height",    cooler.model.screen->height },
                     { "round",     cooler.model.screen->shape == ScreenShape::Circle },
                     { "available", cooler.ports.bulk != nullptr },
+                    { "frame_ms",  cooler.model.screen->min_frame_interval.count() },
                 };
             }
 
@@ -1114,9 +1116,9 @@ std::string CoolerHub::Answer(const std::string& request)
         std::optional<std::vector<uint8_t>> data = DecodeBase64(command.value("data", std::string()));
         std::string                         fit  = command.value("fit", std::string("cover"));
 
-        if(!data || data->size() < 6 || data->size() > MAX_GIF_BYTES || std::memcmp(data->data(), "GIF8", 4) != 0)
+        if(!data || data->size() < 6 || data->size() > MAX_GIF_BYTES || (std::memcmp(data->data(), "GIF8", 4) != 0 && ReadClip(*data).empty()))
         {
-            return(Error("not a GIF, or larger than 16 MB"));
+            return(Error("that animation can't be played"));
         }
         if(!IsFit(fit))
         {
@@ -1135,11 +1137,17 @@ std::string CoolerHub::Answer(const std::string& request)
         return("{\"ok\":true}");
     }
 
-    /* Behind a layout: without data it is asked for, empty data takes it away */
+    /* Behind a layout: without data it is asked for (of a clip, the first frame), empty data takes it away */
     if(cmd == "behind" && !command.contains("data"))
     {
         std::ifstream        file(cooler->BehindPath(folder), std::ios::binary);
         std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+        const std::vector<ClipFrame> frames = ReadClip(data);
+        if(!frames.empty())
+        {
+            data = std::vector<uint8_t>(data.begin() + (std::ptrdiff_t)frames[0].at, data.begin() + (std::ptrdiff_t)(frames[0].at + frames[0].size));
+        }
         return(json{ { "ok", cooler->behind && !data.empty() }, { "data", EncodeBase64(data) } }.dump());
     }
     if(cmd == "behind")
@@ -1148,7 +1156,7 @@ std::string CoolerHub::Answer(const std::string& request)
 
         if(!data || data->size() > MAX_GIF_BYTES || (!data->empty() && !IsPicture(*data)))
         {
-            return(Error("not a picture, or larger than 16 MB"));
+            return(Error("that picture can't be shown"));
         }
         if(data->empty())
         {

@@ -146,7 +146,7 @@ namespace TrapShackFans
         // CPU is close to its limit, and every change is a slow one
         static readonly Dictionary<string, double> PumpLevels = new Dictionary<string, double>
         {
-            { "quiet", 55.0 }, { "balanced", 70.0 }, { "performance", 85.0 },
+            { "quiet", 50.0 }, { "balanced", 60.0 }, { "performance", 75.0 },
         };
         const double PumpStepUp       = 3.0;    // % a second
         const double PumpStepDown     = 1.0;
@@ -749,7 +749,7 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"preset\":\"quiet\"}"));
             run(30, 50, 40);
             check(Math.Abs(a.Fan.Applied - 27.5) < 1.5, $"quiet, CPU 50 C: case fans near 27.5% (got {a.Fan.Applied:0.0})");
-            check(Math.Abs(pump.Fan.Applied - 55) < 0.5, $"pump steady at 55% on quiet (got {pump.Fan.Applied:0.0})");
+            check(Math.Abs(pump.Fan.Applied - 50) < 0.5, $"pump steady at 50% on quiet (got {pump.Fan.Applied:0.0})");
             check(st.Fan.Applied >= 30 && st.Rpm() > 0, $"a fan that stalls below 30% learns a higher minimum (got {st.Fan.Applied:0.0}%)");
 
             // Noise smoothing: a short CPU spike (a game or app opening) is ignored...
@@ -1028,20 +1028,20 @@ namespace TrapShackFans
 
             // Its switch on the Screens page is what hands it over, not the one for case fans
             run(30, 50, 30);
-            check(fan("aio:pump").Applied == 70 && fan("aio:fan").Software, $"a cooler switched on runs on Balanced with fan control off (pump {fan("aio:pump").Applied:0}%)");
+            check(fan("aio:pump").Applied == 60 && fan("aio:fan").Software, $"a cooler switched on runs on Balanced with fan control off (pump {fan("aio:pump").Applied:0}%)");
             check(!fan("case").Software && !fan("rad").Software && !fan("hub:pump").Software, "and nothing else is touched");
 
             // Its own preset, whatever the case fans are on
             engine.Apply(cmd("{\"preset\":\"balanced\"}"));
             foreach(string id in new[] { "aio:pump", "aio:fan" }) engine.Apply(cmd("{\"fan\":{\"id\":\"" + id + "\",\"preset\":\"quiet\"}}"));
             run(60, 50, 30);
-            check(fan("aio:pump").Applied == 55 && fan("aio:fan").Applied < 33, $"a cooler on Quiet (pump {fan("aio:pump").Applied:0}%, block fan {fan("aio:fan").Applied:0}%)");
+            check(fan("aio:pump").Applied == 50 && fan("aio:fan").Applied < 33, $"a cooler on Quiet (pump {fan("aio:pump").Applied:0}%, block fan {fan("aio:fan").Applied:0}%)");
             check(engine.preset == "balanced" && fan("case").Applied > 34, "leaves the case fans on Balanced");
             engine.SaveConfig();
             check(new FanEngine(config, log).settings["aio:pump"].Preset == "quiet", "a cooler's own preset is kept after a restart");
             engine.Apply(cmd("{\"preset\":\"performance\"}"));
             run(60, 50, 30);
-            check(fan("aio:pump").Applied == 85, $"a preset for everything takes the cooler along (pump {fan("aio:pump").Applied:0}%)");
+            check(fan("aio:pump").Applied == 75, $"a preset for everything takes the cooler along (pump {fan("aio:pump").Applied:0}%)");
             engine.Apply(cmd("{\"preset\":\"balanced\"}"));
             run(60, 50, 30);
 
@@ -1061,7 +1061,7 @@ namespace TrapShackFans
             run(60, 74, 45);
             check(fan("aio:pump").Applied == 100, $"hot liquid brings the pump to full (got {fan("aio:pump").Applied:0}%)");
             run(120, 50, 32);
-            check(fan("aio:pump").Applied == 70, $"and it comes back down (got {fan("aio:pump").Applied:0}%)");
+            check(fan("aio:pump").Applied == 60, $"and it comes back down (got {fan("aio:pump").Applied:0}%)");
             check(biggestRise <= 3.01 && biggestDrop <= 1.01, $"the pump never jumps (up {biggestRise:0.0}%, down {biggestDrop:0.0}% a second)");
 
             // A liquid temperature sitting on a step doesn't make the pump hunt
@@ -1079,7 +1079,7 @@ namespace TrapShackFans
             run(90, 50, double.NaN);
             double idle = fan("rad").Applied;
             run(60, 80, double.NaN);
-            check(fan("rad").Applied > idle + 20 && fan("aio:pump").Applied == 70, $"without a liquid reading the radiator follows the CPU ({idle:0}% -> {fan("rad").Applied:0}%)");
+            check(fan("rad").Applied > idle + 20 && fan("aio:pump").Applied == 60, $"without a liquid reading the radiator follows the CPU ({idle:0}% -> {fan("rad").Applied:0}%)");
 
             // A curve drawn while it followed the liquid stays on the liquid's scale
             run(60, 50, 30);

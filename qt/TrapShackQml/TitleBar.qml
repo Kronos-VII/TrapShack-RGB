@@ -58,7 +58,7 @@ Item {
                 NavPill { compact: bar.compact; label: "Lighting"; icon: icons.effects; page: "lighting"; shortcut: 2 }
                 NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 3; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
                 NavPill { compact: bar.compact; label: "Cooling"; icon: icons.fan;     page: "fans"; shortcut: 4 }
-                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens"; shortcut: 5 }
+                NavPill { visible: screens.any; compact: bar.compact; label: screens.cooling && !screens.monitor ? "AIO" : "Screens"; icon: icons.screen;  page: "screens"; shortcut: 5 }
             }
         }
 

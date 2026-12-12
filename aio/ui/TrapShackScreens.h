@@ -19,9 +19,11 @@
 #include <QMap>
 #include <QObject>
 #include <QQuickImageProvider>
+#include <QRectF>
 #include <QSet>
 #include <QVariantList>
 
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -35,6 +37,10 @@ class TrapShackScreens : public QObject
     Q_PROPERTY(bool         reachable READ Reachable NOTIFY changed)
     Q_PROPERTY(QVariantList faces     READ Faces     CONSTANT)
     Q_PROPERTY(QVariantList widgetKinds READ WidgetKinds CONSTANT)
+    Q_PROPERTY(bool         any       READ Any       NOTIFY changed)       /* a cooler or screen TrapShack runs is here */
+    Q_PROPERTY(bool         cooling   READ Cooling   NOTIFY changed)       /* one of them cools: liquid, pump and fan readings */
+    Q_PROPERTY(bool         monitor   READ Monitor   NOTIFY changed)       /* one of them is only a screen */
+    Q_PROPERTY(int          preparing READ Preparing NOTIFY preparingChanged)   /* percent of the GIF being made ready; -1: none */
     Q_PROPERTY(int          revision  READ Revision  NOTIFY previewChanged)
 
 public:
@@ -43,6 +49,10 @@ public:
 
     QVariantList        Coolers() const     { return(coolers); }
     bool                Reachable() const   { return(reachable); }
+    bool                Any() const;
+    bool                Cooling() const     { return(Has(true)); }
+    bool                Monitor() const     { return(Has(false)); }
+    int                 Preparing() const   { return(preparing); }
     QVariantList        Faces() const;
     QVariantList        WidgetKinds() const;
     int                 Revision() const    { return(revision); }
@@ -65,24 +75,31 @@ public:
 
     /*-----------------------------------------------------*\
     | A layout of the user's own (the face "custom"): the   |
-    | widgets as aio/layout.h describes them, x and y in    |
-    | thousandths of the screen                             |
+    | layout as aio/layout.h describes it. What is drawn    |
+    | here stays a draft, kept between runs, until shown    |
     \*-----------------------------------------------------*/
     Q_INVOKABLE QVariantList templates(const QString& key) const;
-    Q_INVOKABLE void         drawLayout(const QString& key, const QVariantList& widgets);      /* in the preview only */
-    Q_INVOKABLE void         showLayout(const QString& key, const QVariantList& widgets, const QColor& accent);
+    Q_INVOKABLE QVariantMap  layout(const QString& key) const;                                 /* the draft, or what the screen has */
+    Q_INVOKABLE void         drawLayout(const QString& key, const QVariantMap& layout);        /* in the preview only */
+    Q_INVOKABLE void         keepLayout(const QString& key) const;                             /* the draft, for the next time */
+    Q_INVOKABLE void         showLayout(const QString& key, const QColor& accent);
+    Q_INVOKABLE bool         unsent(const QString& key) const;                                 /* the draft is not what the screen has */
     Q_INVOKABLE QVariantList widgetBoxes(const QString& key, const QVariantList& widgets) const;    /* { x, y, w, h }, thousandths, from the corner */
     Q_INVOKABLE QVariantMap  snap(const QString& key, const QVariantList& widgets, int index, double x, double y) const;   /* { x, y, guideX, guideY }; a guide below 0: none */
     Q_INVOKABLE QVariantMap  place(const QString& key, const QVariantMap& widget, int column, int row) const;              /* { x, y } of a usual spot */
-    Q_INVOKABLE void         setBehind(const QString& key, const QString& file);               /* a picture or GIF behind it; empty: none */
+    Q_INVOKABLE void         removeBehind(const QString& key);
 
     /*-----------------------------------------------------*\
     | Pictures and GIFs: pick (file dialog or a dropped     |
-    | file), see the preview, then send                     |
+    | file), place it in the preview, then send. Whatever   |
+    | its size or speed, it is made to fit the screen first |
     \*-----------------------------------------------------*/
     Q_INVOKABLE QString     browse();
-    Q_INVOKABLE QVariantMap choose(const QString& key, const QString& file);
-    Q_INVOKABLE void        setFit(const QString& key, const QString& fit);
+    Q_INVOKABLE QVariantMap choose(const QString& key, const QString& file, bool behind);
+    Q_INVOKABLE void        setFit(const QString& key, const QString& fit);             /* "cover", "contain" or "blur": all of it, its own blur around it */
+    Q_INVOKABLE void        setZoom(const QString& key, double zoom);                   /* 1 to 4 */
+    Q_INVOKABLE void        move(const QString& key, double dx, double dy);             /* in screens */
+    Q_INVOKABLE QRectF      placed(const QString& key) const;                           /* where it lies, in screens */
     Q_INVOKABLE void        send(const QString& key);
     Q_INVOKABLE void        forget(const QString& key);
 
@@ -102,18 +119,34 @@ public:
 signals:
     void                changed();
     void                previewChanged();
+    void                preparingChanged();
     void                toast(QString text);
 
 private:
+    /* How a picture lies on a screen */
+    struct Placing
+    {
+        QString     fit     = "cover";
+        double      zoom    = 1.0;
+        double      x       = 0.5;      /* 0: its left edge on the screen's, 1: its right edge */
+        double      y       = 0.5;
+    };
+
     struct Chosen
     {
         QString     file;
         bool        gif     = false;
+        bool        behind  = false;    /* for behind the layout, not instead of it */
         QImage      first;              /* the first frame, as loaded */
-        QString     fit     = "cover";
-        int         frames  = 1;
-        qint64      bytes   = 0;
+        Placing     placing;
     };
+
+    static QRectF       PlacedRect(QSize picture, QSize screen, const Placing& placing);
+    static QImage       Placed(const QImage& picture, QSize screen, const Placing& placing);
+    QByteArray          MakeClip(const QString& file, QSize screen, const Placing& placing, int frame_ms, QString& problem);
+    void                SendAnimation(const QString& key, const Chosen& pick);
+    void                Supersede(const QString& key, bool behind_layout);   /* something newer was chosen: the GIF being made for it is dropped */
+    bool                Has(bool cools) const;
 
     void                Queue(const QJsonObject& command);
     void                Run();
@@ -124,7 +157,7 @@ private:
     bool                    reachable   = false;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
-    QMap<QString, QJsonObject> drafts;          /* layouts being edited */
+    QMap<QString, QJsonObject> drafts;          /* layouts as edited here */
     QMap<QString, QImage>   behind;             /* first frame of what is behind one */
     QSet<QString>           asked_behind;
     QMap<QString, QImage>   shown;
@@ -135,6 +168,11 @@ private:
     std::condition_variable cv;
     std::deque<QJsonObject> queue;
     bool                    quitting    = false;
+    std::thread             maker;              /* makes a GIF ready, one at a time */
+    std::atomic<bool>       stop_making { false };
+    int                     preparing   = -1;
+    QString                 preparing_for;      /* the screen it is for; empty: no longer wanted */
+    bool                    preparing_behind = false;
     bool                    list_queued = false;
     std::thread             worker;
 };

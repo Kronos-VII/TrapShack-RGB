@@ -19,7 +19,7 @@ Item {
         { id: "apps",       name: "Other RGB apps",       hint: "Apps that can fight over your lights", icon: icons.alert },
         { id: "devices",    name: "Devices & advanced",   hint: "Rescan, network devices, logs",      icon: icons.devices },
         { id: "about",      name: "About & updates",      hint: "Version and automatic updates",      icon: icons.home }
-    ]
+    ].filter(function(s) { return s.id !== "coolers" || screens.any })
 
     Connections { target: app; function onSettingsSectionRequested(id) { page.show(id) } }
 

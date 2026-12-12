@@ -10,12 +10,27 @@ Card {
     property bool armouryRunning: false
     signal askControl()
     signal pauseArmoury(bool on)
-    signal chooseFile(string file)
+    signal chooseFile(string file, bool behind)
     signal sendPick()
     signal dropPick()
 
     /* A newly chosen picture always starts out filling the screen */
-    onPickChanged: fit.fitChoice = "cover"
+    onPickChanged: { fit.fitChoice = "cover"; zoom.value = 1 }
+
+    /* What is being looked at here; the screen keeps what it has until "Show on screen" */
+    property string want: ""
+    property string wantFace: ""
+    readonly property string tab: pick ? (pick.behind ? "face" : "file") : want || mode
+    readonly property string face: wantFace || cooler.face || "temps"
+    readonly property bool waiting: !pick && (tab === "file" ? false : tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" && unsent))))
+    readonly property bool unsent: screens.revision >= 0 && screens.unsent(cooler.key)
+    function settled() { want = ""; wantFace = "" }
+    onCoolerChanged: if(want !== "" && want === mode && (mode !== "face" || face === cooler.face)) settled()
+    function show() {
+        if(tab === "builtin") screens.showBuiltIn(cooler.key)
+        else if(face === "custom") screens.showLayout(cooler.key, app.accent)
+        else screens.showFace(cooler.key, face, app.accent)
+    }
 
     readonly property var r: cooler.reading || ({})
     readonly property bool ready: cooler.state === "ready"
@@ -42,8 +57,8 @@ Card {
     readonly property real previewScale: Math.min(0.75, (bar ? Math.max(200, col.width - 16) : 400) / panelWidth, 420 / panelHeight)
 
     /* The user's own layout is edited on the preview itself */
-    readonly property bool editing: screenUsable && !pick && mode === "face" && cooler.face === "custom"
-    readonly property string faceSource: "image://screens/face/" + cooler.face + "/" + cooler.key + "/" + String(app.accent).substring(1)
+    readonly property bool editing: hasScreen && !pick && tab === "face" && face === "custom"
+    readonly property string faceSource: "image://screens/face/" + face + "/" + cooler.key + "/" + String(app.accent).substring(1)
                                          + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
                                          + "/" + tick + "/" + panelWidth + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
 
@@ -54,7 +69,6 @@ Card {
 
     implicitHeight: col.implicitHeight + 44
 
-    function megabytes(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + " MB" }
     function number(v, unit) { return (v === undefined || v === null) ? "—" : Math.round(v).toLocaleString(Qt.locale(), "f", 0) + unit }
 
     ColumnLayout {
@@ -194,6 +208,7 @@ Card {
             sourceComponent: LayoutEditor {
                 cooler: card.cooler
                 source: card.faceSource
+                onBrowseBehind: card.chooseFile(screens.browse(), true)
                 screenWidth: card.panelWidth; screenHeight: card.panelHeight
                 zoom: card.bar ? Math.min(0.55, card.previewScale) : Math.min(1.5, (col.width - 16) / card.panelWidth, 480 / card.panelHeight)
             }
@@ -224,29 +239,44 @@ Card {
                     cache: false
                     smooth: true
                     source: card.pick ? "image://screens/chosen/" + card.cooler.key + "/" + screens.revision
-                          : card.mode === "face" ? card.faceSource
-                          : card.mode === "file" && card.cooler.frame > 0 ? "image://screens/shown/" + card.cooler.key + "/" + screens.revision
+                          : card.tab === "face" ? card.faceSource
+                          : card.tab === "file" && card.mode === "file" && card.cooler.frame > 0 ? "image://screens/shown/" + card.cooler.key + "/" + screens.revision
                           : ""
                 }
-                /* A GIF about to be sent plays, as it will on the screen */
-                AnimatedImage {
+                /* A GIF about to be sent plays, where it will lie on the screen */
+                Item {
                     anchors.fill: preview
-                    visible: card.pick !== null && card.pick.gif === true
-                    playing: visible && root.inFront
-                    source: visible ? card.pick.url : ""
+                    visible: card.pick !== null
                     clip: true
-                    cache: false
-                    fillMode: fit.fitChoice === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                    Rectangle { z: -1; anchors.fill: parent; color: "#000000" }
+                    AnimatedImage {
+                        readonly property rect at: screens.revision >= 0 ? screens.placed(card.cooler.key) : Qt.rect(0, 0, 1, 1)
+                        visible: card.pick !== null && card.pick.gif === true
+                        x: at.x * parent.width; y: at.y * parent.height
+                        width: at.width * parent.width; height: at.height * parent.height
+                        playing: visible && root.inFront
+                        source: visible ? card.pick.url : ""
+                        cache: false
+                    }
+                    /* Drag to move it, scroll to zoom */
+                    MouseArea {
+                        property real lastX: 0
+                        property real lastY: 0
+                        anchors.fill: parent
+                        preventStealing: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        onPressed: (m) => { lastX = m.x; lastY = m.y }
+                        onPositionChanged: (m) => { screens.move(card.cooler.key, (m.x - lastX) / width, (m.y - lastY) / height); lastX = m.x; lastY = m.y }
+                        onWheel: (w) => { zoom.value = Math.max(1, Math.min(4, zoom.value + w.angleDelta.y / 1200)); screens.setZoom(card.cooler.key, zoom.value) }
+                    }
                 }
                 Column {
                     visible: preview.status !== Image.Ready
                     anchors.centerIn: parent
                     spacing: 6
-                    Icon { anchors.horizontalCenter: parent.horizontalCenter; path: card.mode === "file" ? icons.check : icons.drop; size: 22; color: theme.text2 }
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; path: card.tab === "file" ? icons.screen : icons.drop; size: 22; color: theme.text2 }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: card.mode === "file" ? (card.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture")
+                        text: card.tab === "file" ? (card.mode !== "file" ? "Drop a picture or GIF here" : card.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture")
                             : card.screenOnly ? "Off" : "The cooler's own animation"
                         color: theme.text2; font.family: theme.body; font.pixelSize: 12
                     }
@@ -259,9 +289,9 @@ Card {
                 DropArea {
                     id: drop
                     anchors.fill: parent
-                    enabled: card.screenUsable
+                    enabled: card.hasScreen
                     keys: ["text/uri-list"]
-                    onDropped: (d) => { if(d.urls.length > 0) card.chooseFile(d.urls[0].toString()) }
+                    onDropped: (d) => { if(d.urls.length > 0) card.chooseFile(d.urls[0].toString(), false) }
                 }
             }
 
@@ -271,37 +301,41 @@ Card {
                 spacing: 12
                 Overline { text: "SCREEN" }
                 Segmented {
-                    enabled: card.screenUsable
-                    opacity: card.screenUsable ? 1 : 0.5
                     options: [ { text: card.screenOnly ? "Off" : "Built-in", value: "builtin" }, { text: "Live face", value: "face" }, { text: "Picture or GIF", value: "file" } ]
-                    current: card.pick ? "file" : card.mode
-                    onPicked: (v) => {
-                        if(v === "builtin") screens.showBuiltIn(card.cooler.key)
-                        else if(v === "face") screens.showFace(card.cooler.key, card.cooler.face || "temps", app.accent)
-                        else card.chooseFile(screens.browse())
-                    }
+                    current: card.tab
+                    onPicked: (v) => { if(card.pick) card.dropPick(); card.wantFace = ""; card.want = v }
+                }
+
+                /* Choosing a file is a button of its own */
+                RowLayout {
+                    visible: card.tab === "file" && !card.pick
+                    Layout.fillWidth: true
+                    spacing: 14
+                    Btn { text: card.mode === "file" ? "Choose another" : "Choose a picture or GIF"; variant: card.mode === "file" ? "" : "primary"; onClicked: card.chooseFile(screens.browse(), false) }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Any size works: TrapShack makes it fit this screen."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                 }
 
                 /* Faces */
                 Flow {
-                    visible: card.screenUsable && !card.pick && card.mode === "face"
+                    visible: !card.pick && card.tab === "face"
                     Layout.fillWidth: true
                     spacing: 8
                     Repeater {
-                        model: screens.faces
+                        /* Liquid and pump only where something reads them */
+                        model: screens.faces.filter(function(f) { return f.id !== "cooler" || screens.cooling })
                         Rectangle {
-                            readonly property bool on: card.cooler.face === modelData.id
+                            readonly property bool on: card.face === modelData.id
                             implicitHeight: 34; implicitWidth: faceText.implicitWidth + 28; radius: 17
                             color: on ? theme.tint(0.16) : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
                             border.color: on ? theme.tint(0.5) : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-                            Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
+                            Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: { card.want = "face"; card.wantFace = modelData.id } }
                         }
                     }
                 }
 
                 RowLayout {
-                    visible: card.screenUsable && !card.pick && card.mode === "face"
+                    visible: !card.pick && card.tab === "face"
                     spacing: 10
                     Segmented {
                         options: [ { text: "°C", value: false }, { text: "°F", value: true } ]
@@ -309,16 +343,36 @@ Card {
                         onPicked: (v) => screens.setScreen(card.cooler.key, { fahrenheit: v })
                     }
                     Segmented {
-                        visible: card.cooler.face === "clock"
+                        visible: card.face === "clock" || card.face === "custom"
                         options: [ { text: "24 hour", value: false }, { text: "12 hour", value: true } ]
                         current: card.cooler.clock12 === true
                         onPicked: (v) => screens.setScreen(card.cooler.key, { clock12: v })
                     }
                 }
 
+                /* Nothing changes on the screen before this */
+                RowLayout {
+                    visible: card.waiting || screens.preparing >= 0
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Btn {
+                        visible: card.waiting
+                        text: card.tab === "builtin" && card.screenOnly ? "Switch the screen off" : "Show on screen"
+                        variant: "primary"; enabled: card.screenUsable; opacity: enabled ? 1 : 0.45
+                        onClicked: card.show()
+                    }
+                    Btn { visible: card.want !== ""; text: "Cancel"; variant: "ghost"; onClicked: card.settled() }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.WordWrap
+                        text: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + "%"
+                            : !card.screenUsable ? "Only a preview so far. Switch on Control above to put it on the screen." : "Only a preview until you show it."
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                    }
+                }
+
                 /* How the screen sits and how bright it is */
                 GridLayout {
-                    visible: card.screenUsable && !card.pick && card.mode !== "builtin"
+                    visible: card.hasScreen && !card.pick && card.tab !== "builtin"
                     Layout.fillWidth: true
                     columns: 2
                     columnSpacing: 14; rowSpacing: 10
@@ -368,49 +422,44 @@ Card {
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap
-                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed."
-                                                             : "Picture. The preview is exactly what the screen will show."
+                        text: card.pick ? card.pick.detail + (card.pick.gif ? ", at a speed it can show" : "") + ". Drag it to move it, scroll to zoom." : ""
                         color: theme.text2; font.family: theme.body; font.pixelSize: 12
-                    }
-                    /* Size against what the service takes */
-                    ColumnLayout {
-                        visible: card.pick !== null && card.pick.gif === true
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Rectangle {
-                            Layout.fillWidth: true; implicitHeight: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.08)
-                            Rectangle {
-                                height: parent.height; radius: 3
-                                width: card.pick ? parent.width * Math.min(1, Math.max(0.02, card.pick.bytes / card.pick.limit)) : 0
-                                color: card.pick && card.pick.bytes / card.pick.limit > 0.85 ? theme.warn : theme.accent
-                            }
-                        }
-                        Text { text: card.pick ? card.megabytes(card.pick.bytes) + " of " + card.megabytes(card.pick.limit) : ""; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
                     }
                     Segmented {
                         id: fit
-                        options: [ { text: "Fill the screen", value: "cover" }, { text: "Show it all", value: "contain" } ]
+                        options: [ { text: "Fill the screen", value: "cover" }, { text: "Show it all", value: "contain" }, { text: "Blurred sides", value: "blur" } ]
                         current: fitChoice
                         property string fitChoice: "cover"
-                        onPicked: (v) => { fitChoice = v; screens.setFit(card.cooler.key, v) }
+                        onPicked: (v) => { fitChoice = v; zoom.value = 1; screens.setFit(card.cooler.key, v) }
+                    }
+                    RowLayout {
+                        spacing: 12
+                        Text { text: "Zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                        AccentSlider {
+                            id: zoom
+                            Layout.preferredWidth: 240
+                            from: 1; to: 4; value: 1; stepSize: 0
+                            Accessible.name: "Zoom"
+                            onMoved2: screens.setZoom(card.cooler.key, value)
+                        }
                     }
                     RowLayout {
                         spacing: 10
-                        Btn { text: "Show on screen"; variant: "primary"; onClicked: card.sendPick() }
-                        Btn { text: "Choose another"; onClicked: card.chooseFile(screens.browse()) }
+                        Btn { text: card.pick && card.pick.behind ? "Use as background" : "Show on screen"; variant: "primary"; enabled: card.pick !== null && (card.screenUsable || card.pick.behind === true) && !(card.pick.gif && screens.preparing >= 0); opacity: enabled ? 1 : 0.45; onClicked: { if(!card.pick.behind) { card.want = "file"; card.wantFace = "" } card.sendPick() } }
+                        Btn { text: "Choose another"; onClicked: card.chooseFile(screens.browse(), card.pick.behind) }
                         Btn { text: "Cancel"; variant: "ghost"; onClicked: card.dropPick() }
                     }
                 }
 
                 Text {
-                    visible: !card.screenUsable
+                    visible: !card.screenUsable && !card.waiting
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: card.screenOnly && card.controlled ? "The screen works once its own app lets go of it."
-                        : card.screenOnly ? "Switch on control to choose what it shows. Pictures and GIFs can be dropped on the preview."
+                        : card.screenOnly ? "Set it all up here first if you like. It goes on the screen once you switch on Control."
                         : card.hasScreen && !card.cooler.screen.available && card.armouryRunning ? "Armoury Crate is using this screen. Pause it with the switch above and TrapShack takes over by itself."
                         : card.hasScreen && !card.cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
                         : !card.ready ? "The screen works once the cooler answers."
-                        : "Switch on control to choose what the screen shows. Pictures and GIFs can be dropped on the preview."
+                        : "Set it all up here first if you like. It goes on the screen once you switch on Control."
                     color: theme.muted; font.family: theme.body; font.pixelSize: 12
                 }
             }

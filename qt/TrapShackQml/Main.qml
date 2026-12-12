@@ -35,6 +35,9 @@ Item {
         }
     }
 
+    /* The last cooler or screen was unplugged */
+    Connections { target: screens; function onChanged() { if(root.page === "screens" && !screens.any) root.go("home") } }
+
     function go(p) {
         page = p
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
@@ -202,11 +205,14 @@ Item {
             onLoaded: pageIn.restart()
         }
 
-        /* Each page eases in */
-        ParallelAnimation {
-            id: pageIn
-            NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
-            NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        /* Each page settles into place. No fade: that showed an empty window on every change */
+        NumberAnimation { id: pageIn; target: pageShift; property: "y"; from: 6; to: 0; duration: 180; easing.type: Easing.OutCubic }
+
+        /* Every page is read once shortly after the start, so the first visit is as quick as the next */
+        Timer {
+            property var ready: []
+            interval: 1200; running: true
+            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
         }
     }
 
@@ -259,7 +265,7 @@ Item {
     Repeater {
         model: ["home", "lighting", "devices", "fans", "screens"]
         Item {
-            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
+            Shortcut { sequence: "Ctrl+" + (index + 1); enabled: modelData !== "screens" || screens.any; onActivated: root.go(modelData) }
         }
     }
     Shortcut { sequence: "Ctrl+,"; onActivated: root.go("settings") }

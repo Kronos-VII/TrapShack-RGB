@@ -8,6 +8,7 @@
 #include "TrapShackScreenPlayer.h"
 #include "TrapShackScreenFaces.h"
 #include "TrapShackPlayerProcess.h"
+#include "aio/clip.h"
 #include "aio/pacer.h"
 
 #include <QBuffer>
@@ -150,6 +151,12 @@ namespace
         bool                            cache_full = false;
         size_t                          cache_at = 0;
         unsigned int                    frames_this_pass = 0;
+
+        /* Or an animation the app made ready for this screen: small enough to read as it plays */
+        std::vector<uint8_t>            clip;
+        std::vector<aio::ClipFrame>     clip_frames;
+        size_t                          clip_at = 0;
+
         aio::FramePacer                 pacer;
         Clock::time_point               retry_gif;
 
@@ -177,6 +184,20 @@ namespace
             return(true);
         }
 
+        if(!screen.clip_frames.empty())
+        {
+            const aio::ClipFrame&           next   = screen.clip_frames[screen.clip_at++ % screen.clip_frames.size()];
+            const QImage                    image  = QImage::fromData(screen.clip.data() + next.at, (int)next.size, "JPG");
+            const std::optional<aio::Frame> fitted = image.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(image), screen.spec, screen.fit);
+            if(!fitted)
+            {
+                return(false);
+            }
+            frame = *fitted;
+            delay = (int)next.delay.count();
+            return(true);
+        }
+
         if(!screen.reader)
         {
             if(!screen.file)
@@ -186,8 +207,16 @@ namespace
                 {
                     return(false);
                 }
+                const QByteArray data = gif.readAll();
+                screen.clip.assign(data.begin(), data.end());
+                screen.clip_frames = aio::ReadClip(screen.clip);
+                if(!screen.clip_frames.empty())
+                {
+                    return(NextGifFrame(screen, frame, delay));
+                }
+                std::vector<uint8_t>().swap(screen.clip);
                 screen.file = std::make_unique<QBuffer>();
-                screen.file->setData(gif.readAll());
+                screen.file->setData(data);
             }
 
             screen.file->close();

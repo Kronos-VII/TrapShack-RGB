@@ -56,8 +56,8 @@ namespace TrapShackScreenFaces
     \*-----------------------------------------------------*/
     QImage          RenderLayout(const QJsonObject& layout, QSize size, bool round, QColor accent, const Values& values, bool clear);
     QRectF          WidgetBox(const QJsonObject& widget, QSize size, const Values& values);     /* in pixels; as wide for any reading */
-    QVariantList    WidgetKinds();                              /* { kind, title, ring } */
-    QVariantList    Templates(QSize size);                      /* { title, widgets } to start from */
+    QVariantList    WidgetKinds();                              /* { kind, title, ring }: ring, also a bar or the bare number */
+    QVariantList    Templates(QSize size);                      /* { title, widgets, back } to start from */
 
     /*-----------------------------------------------------*\
     | Between Qt images and the frames screens take, and    |

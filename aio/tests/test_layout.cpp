@@ -112,3 +112,13 @@ TEST(the_nine_usual_spots)
     const Box end = Placed(box, 2, 2, 1920, 480);
     CHECK(end.x == 1920 - margin - 100 && end.y == 480 - margin - 50);
 }
+
+TEST(layout_styles_backgrounds_and_fonts_are_checked)
+{
+    const std::string bar = R"({"kind":"gpu_load","style":"bar","x":500,"y":500,"size":30,"text":"RTX","font":"clean"})";
+
+    const auto kept = CleanLayout(R"({"back":"black","widgets":[)" + bar + "]}");
+    CHECK(kept && kept->find("\"back\":\"black\"") != std::string::npos && kept->find("\"font\":\"clean\"") != std::string::npos && kept->find("\"bar\"") != std::string::npos);
+    CHECK(!CleanLayout(R"({"back":"pink","widgets":[]})"));
+    CHECK(!CleanLayout(R"({"widgets":[{"kind":"time","x":1,"y":1,"size":30,"font":7}]})"));
+}

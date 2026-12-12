@@ -18,15 +18,8 @@ Rectangle {
     implicitHeight: compact ? 76 : 96
     radius: 18
 
-    /* Lifts a touch on hover and eases in on arrival */
-    transform: Translate { y: (mouse.containsMouse ? -2 : 0) + arrive.y; Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
-    Item { id: arrive; visible: false; y: 10 }
-    opacity: 0
-    ParallelAnimation {
-        running: true
-        NumberAnimation { target: arrive.parent; property: "opacity"; from: 0; to: 1; duration: 260; easing.type: Easing.OutCubic }
-        NumberAnimation { target: arrive; property: "y"; from: 10; to: 0; duration: 320; easing.type: Easing.OutCubic }
-    }
+    /* Lifts a touch on hover */
+    transform: Translate { y: mouse.containsMouse ? -2 : 0; Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
     color: mouse.containsMouse ? theme.cardHi : theme.card
     border.color: mouse.containsMouse ? theme.lineHi : theme.line
     Behavior on border.color { ColorAnimation { duration: 140 } }

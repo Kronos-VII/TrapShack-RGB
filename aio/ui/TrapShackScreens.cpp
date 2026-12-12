@@ -9,6 +9,7 @@
 #include "TrapShackScreenFaces.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackTheme.h"
+#include "aio/clip.h"
 #include "aio/layout.h"
 
 #include <QBuffer>
@@ -20,6 +21,7 @@
 #include <QJsonDocument>
 #include <QMetaObject>
 #include <QPainter>
+#include <QSettings>
 #include <QUrl>
 
 #include <utility>
@@ -31,7 +33,8 @@
 
 namespace
 {
-    const qint64    LARGEST_GIF     = 16 * 1024 * 1024;    /* as the service accepts */
+    const size_t    LARGEST_CLIP    = 15 * 1024 * 1024;    /* the service accepts 16 MB */
+    const int       QUALITIES[]     = { 92, 82, 70, 55, 40 };   /* JPEG: the best that fits */
     const int       LARGEST_SOURCE  = 2048;                /* bigger pictures are scaled down as they load */
 
     /* The screen of a cooler in the list, the way round it is looked at */
@@ -73,10 +76,10 @@ namespace
     }
 
     /* QML numbers arrive as doubles; a layout holds whole ones */
-    QJsonObject Layout(const QVariantList& widgets)
+    QJsonObject Layout(const QVariantMap& layout)
     {
         QJsonArray list;
-        for(const QVariant& entry : widgets)
+        for(const QVariant& entry : layout.value("widgets").toList())
         {
             QJsonObject widget = QJsonObject::fromVariantMap(entry.toMap());
             for(const char* name : { "x", "y", "size" })
@@ -85,7 +88,12 @@ namespace
             }
             list.append(widget);
         }
-        return(QJsonObject { { "widgets", list } });
+        QJsonObject whole { { "widgets", list } };
+        if(!layout.value("back").toString().isEmpty())
+        {
+            whole["back"] = layout.value("back").toString();
+        }
+        return(whole);
     }
 
     /* Screenshot runs have no service: two sample coolers and a screen */
@@ -121,6 +129,15 @@ namespace
 
 TrapShackScreens::TrapShackScreens(QObject* parent) : QObject(parent)
 {
+    /* Layouts worked on before, shown or not */
+    QSettings* settings = TrapShackTheme::Settings();
+    settings->beginGroup("screens/layouts");
+    for(const QString& key : settings->childKeys())
+    {
+        drafts[key] = QJsonDocument::fromJson(settings->value(key).toByteArray()).object();
+    }
+    settings->endGroup();
+
     worker = std::thread(&TrapShackScreens::Run, this);
 }
 
@@ -132,6 +149,29 @@ TrapShackScreens::~TrapShackScreens()
     }
     cv.notify_all();
     worker.join();
+    stop_making = true;
+    if(maker.joinable())
+    {
+        maker.join();
+    }
+}
+
+bool TrapShackScreens::Has(bool cools) const
+{
+    for(const QVariant& entry : coolers)
+    {
+        if(entry.toMap().contains("pump_floor") == cools)
+        {
+            return(true);
+        }
+    }
+    return(false);
+}
+
+/* With the service away nobody knows: then as it was last time */
+bool TrapShackScreens::Any() const
+{
+    return(reachable ? !coolers.isEmpty() : TrapShackTheme::Settings()->value("screens/any", false).toBool());
 }
 
 QVariantList TrapShackScreens::Faces() const
@@ -201,7 +241,8 @@ void TrapShackScreens::Run()
 
         std::string answer;
 #ifdef _WIN32
-        answer = TrapShackCoolers::Transact(QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString(), 1500);
+        /* An animation is megabytes to hand over and save */
+        answer = TrapShackCoolers::Transact(QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString(), request.contains("data") ? 20000 : 1500);
 #endif
         QJsonObject reply = QJsonDocument::fromJson(QByteArray::fromStdString(answer)).object();
 
@@ -243,9 +284,9 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
 
     if(cmd != "list")
     {
-        if(!reply.isEmpty() && !reply.value("ok").toBool())
+        if(!reply.value("ok").toBool())
         {
-            emit toast(reply.value("error").toString());
+            emit toast(reply.isEmpty() ? QString("The background service didn't answer. Try again in a moment.") : reply.value("error").toString());
         }
         refresh();
         return;
@@ -256,6 +297,10 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
     {
         reachable = !reply.isEmpty();
         coolers   = now;
+        if(reachable)
+        {
+            TrapShackTheme::Settings()->setValue("screens/any", !coolers.isEmpty());
+        }
         emit changed();
     }
 
@@ -267,7 +312,7 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         const QString     mode   = cooler.value("mode").toString();
         const int         frame  = cooler.value("frame").toInt();
 
-        if(cooler.value("behind").toBool() && mode == "face" && !asked_behind.contains(key))
+        if(cooler.value("behind").toBool() && !asked_behind.contains(key))
         {
             asked_behind.insert(key);
             Queue(QJsonObject { { "cmd", "behind" }, { "key", key } });
@@ -287,7 +332,8 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         if(accent.isValid() && cooler.value("control").toBool() && cooler.value("mode").toString() == "face"
         && QColor(cooler.value("accent").toString()) != accent)
         {
-            showFace(cooler.value("key").toString(), cooler.value("face").toString(), accent);
+            /* Not a new choice: a GIF being made for it still goes on */
+            Queue(QJsonObject { { "cmd", "face" }, { "key", cooler.value("key").toString() }, { "face", cooler.value("face").toString() }, { "accent", accent.name(QColor::HexRgb) } });
         }
     }
 }
@@ -320,6 +366,7 @@ void TrapShackScreens::pauseArmoury(const QString& key, bool on)
 
 void TrapShackScreens::showBuiltIn(const QString& key)
 {
+    Supersede(key, false);
     Queue(QJsonObject { { "cmd", "builtin" }, { "key", key } });
 }
 
@@ -333,17 +380,37 @@ QVariantList TrapShackScreens::templates(const QString& key) const
     return(TrapShackScreenFaces::Templates(SizeOf(Cooler(key))));
 }
 
-void TrapShackScreens::drawLayout(const QString& key, const QVariantList& widgets)
+QVariantMap TrapShackScreens::layout(const QString& key) const
 {
-    drafts[key] = Layout(widgets);
+    return(drafts.value(key, Cooler(key).value("layout").toObject()).toVariantMap());
+}
+
+void TrapShackScreens::drawLayout(const QString& key, const QVariantMap& layout)
+{
+    drafts[key] = Layout(layout);
     revision++;
     emit previewChanged();
 }
 
-void TrapShackScreens::showLayout(const QString& key, const QVariantList& widgets, const QColor& colour)
+bool TrapShackScreens::unsent(const QString& key) const
 {
-    drawLayout(key, widgets);
-    Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", "custom" }, { "layout", drafts[key] }, { "accent", colour.name(QColor::HexRgb) } });
+    const auto clean = [](const QJsonObject& layout) { return(aio::CleanLayout(QJsonDocument(layout).toJson(QJsonDocument::Compact).toStdString())); };
+    return(drafts.contains(key) && clean(drafts[key]) != clean(Cooler(key).value("layout").toObject()));
+}
+
+void TrapShackScreens::keepLayout(const QString& key) const
+{
+    if(drafts.contains(key) && !TrapShackSmokeTest::Enabled())
+    {
+        TrapShackTheme::Settings()->setValue("screens/layouts/" + key, QJsonDocument(drafts[key]).toJson(QJsonDocument::Compact));
+    }
+}
+
+void TrapShackScreens::showLayout(const QString& key, const QColor& colour)
+{
+    Supersede(key, false);
+    keepLayout(key);
+    Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", "custom" }, { "layout", QJsonObject::fromVariantMap(layout(key)) }, { "accent", colour.name(QColor::HexRgb) } });
 }
 
 QVariantList TrapShackScreens::widgetBoxes(const QString& key, const QVariantList& widgets) const
@@ -390,53 +457,13 @@ QVariantMap TrapShackScreens::place(const QString& key, const QVariantMap& widge
     return(QVariantMap { { "x", Thousandths(at.x, size.width()) }, { "y", Thousandths(at.y, size.height()) } });
 }
 
-void TrapShackScreens::setBehind(const QString& key, const QString& file)
+void TrapShackScreens::removeBehind(const QString& key)
 {
-    QByteArray data;
-
-    if(!file.isEmpty())
-    {
-        const QVariantMap info = choose(key, file);
-        const Chosen      pick = chosen.value(key);
-        forget(key);
-
-        if(!info.value("ok").toBool())
-        {
-            emit toast(info.value("error").toString());
-            return;
-        }
-
-        if(pick.gif)
-        {
-            QFile gif(pick.file);
-            data = gif.open(QIODevice::ReadOnly) ? gif.readAll() : QByteArray();
-        }
-        else
-        {
-            /* Sent at the size it is shown */
-            const std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(pick.first), Spec(Cooler(key)), aio::Fit::Cover);
-            QBuffer                         buffer(&data);
-            if(fitted && buffer.open(QIODevice::WriteOnly))
-            {
-                TrapShackScreenFaces::ToImage(*fitted).save(&buffer, "PNG");
-            }
-        }
-        if(data.isEmpty())
-        {
-            emit toast("Couldn't read that file.");
-            return;
-        }
-        behind[key] = pick.first;
-        asked_behind.insert(key);
-    }
-    else
-    {
-        behind.remove(key);
-    }
-
+    Supersede(key, true);
+    behind.remove(key);
     revision++;
     emit previewChanged();
-    Queue(QJsonObject { { "cmd", "behind" }, { "key", key }, { "data", QString::fromLatin1(data.toBase64()) } });
+    Queue(QJsonObject { { "cmd", "behind" }, { "key", key }, { "data", QString() } });
 }
 
 void TrapShackScreens::setScreen(const QString& key, const QVariantMap& changes)
@@ -449,6 +476,7 @@ void TrapShackScreens::setScreen(const QString& key, const QVariantMap& changes)
 
 void TrapShackScreens::showFace(const QString& key, const QString& face, const QColor& colour)
 {
+    Supersede(key, false);
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
 }
 
@@ -514,7 +542,7 @@ QString TrapShackScreens::browse()
                                         "Pictures and GIFs (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"));
 }
 
-QVariantMap TrapShackScreens::choose(const QString& key, const QString& file)
+QVariantMap TrapShackScreens::choose(const QString& key, const QString& file, bool behind_layout)
 {
     QString      path = file.startsWith("file:") ? QUrl(file).toLocalFile() : file;
     QImageReader reader(path);
@@ -529,36 +557,226 @@ QVariantMap TrapShackScreens::choose(const QString& key, const QString& file)
 
     Chosen pick;
     pick.file   = path;
-    pick.gif    = reader.format() == "gif" && reader.imageCount() > 1;
-    pick.frames = qMax(1, reader.imageCount());
-    pick.bytes  = QFileInfo(path).size();
+    pick.behind = behind_layout;
+    pick.gif    = reader.supportsAnimation() && reader.imageCount() != 1;
     pick.first  = reader.read();
 
     if(pick.first.isNull())
     {
         return(QVariantMap { { "ok", false }, { "error", "That file isn't a picture TrapShack can open." } });
     }
-    if(pick.gif && pick.bytes > LARGEST_GIF)
-    {
-        return(QVariantMap { { "ok", false }, { "error", "GIFs can be up to 16 MB. Trim it or make it smaller first." } });
-    }
 
     chosen[key] = pick;
     revision++;
     emit previewChanged();
 
-    return(QVariantMap { { "ok", true }, { "gif", pick.gif }, { "frames", pick.frames }, { "url", QUrl::fromLocalFile(path) }, { "bytes", pick.bytes }, { "limit", LARGEST_GIF },
-                         { "name", QFileInfo(path).fileName() } });
+    const QSize screen = SizeOf(Cooler(key));
+    return(QVariantMap { { "ok", true }, { "gif", pick.gif }, { "behind", behind_layout }, { "url", QUrl::fromLocalFile(path) }, { "name", QFileInfo(path).fileName() },
+                         { "detail", QString::fromUtf8("%1 × %2, made to fit the screen's %3 × %4").arg(size.width()).arg(size.height()).arg(screen.width()).arg(screen.height()) } });
 }
 
 void TrapShackScreens::setFit(const QString& key, const QString& fit)
 {
-    if(chosen.contains(key) && (fit == "cover" || fit == "contain"))
+    if(chosen.contains(key))
     {
-        chosen[key].fit = fit;
+        chosen[key].placing     = Placing();
+        chosen[key].placing.fit = fit;
         revision++;
         emit previewChanged();
     }
+}
+
+void TrapShackScreens::setZoom(const QString& key, double zoom)
+{
+    if(chosen.contains(key))
+    {
+        chosen[key].placing.zoom = qBound(1.0, zoom, 4.0);
+        revision++;
+        emit previewChanged();
+    }
+}
+
+void TrapShackScreens::move(const QString& key, double dx, double dy)
+{
+    if(!chosen.contains(key))
+    {
+        return;
+    }
+
+    Placing&     placing = chosen[key].placing;
+    const QRectF at      = placed(key);
+    const double free_x  = 1.0 - at.width();
+    const double free_y  = 1.0 - at.height();
+
+    if(qAbs(free_x) > 0.001) placing.x = qBound(0.0, placing.x + dx / free_x, 1.0);
+    if(qAbs(free_y) > 0.001) placing.y = qBound(0.0, placing.y + dy / free_y, 1.0);
+
+    revision++;
+    emit previewChanged();
+}
+
+QRectF TrapShackScreens::PlacedRect(QSize picture, QSize screen, const Placing& placing)
+{
+    const double across = (double)screen.width() / picture.width();
+    const double down   = (double)screen.height() / picture.height();
+    const double scale  = (placing.fit == "cover" ? qMax(across, down) : qMin(across, down)) * placing.zoom;
+    const QSizeF size(picture.width() * scale, picture.height() * scale);
+
+    return(QRectF(QPointF((screen.width() - size.width()) * placing.x, (screen.height() - size.height()) * placing.y), size));
+}
+
+QRectF TrapShackScreens::placed(const QString& key) const
+{
+    const QSize screen = SizeOf(Cooler(key));
+    if(!chosen.contains(key) || screen.isEmpty())
+    {
+        return(QRectF());
+    }
+
+    const QRectF at = PlacedRect(chosen[key].first.size(), screen, chosen[key].placing);
+    return(QRectF(at.x() / screen.width(), at.y() / screen.height(), at.width() / screen.width(), at.height() / screen.height()));
+}
+
+QImage TrapShackScreens::Placed(const QImage& picture, QSize screen, const Placing& placing)
+{
+    QImage whole(screen, QImage::Format_RGB32);
+    whole.fill(Qt::black);
+
+    QPainter p(&whole);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+
+    if(placing.fit == "blur")
+    {
+        /* Very small and back up again is a blur */
+        const QImage small = picture.scaled(screen / 24 + QSize(1, 1), Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        p.drawImage(PlacedRect(small.size(), screen, Placing()), small);
+        p.fillRect(whole.rect(), QColor(0, 0, 0, 110));
+    }
+
+    /* Only the part that shows is scaled */
+    const QRectF at     = PlacedRect(picture.size(), screen, placing);
+    const double scale  = at.width() / picture.width();
+    const QRectF seen   = at & QRectF(whole.rect());
+    const QRect  source = QRectF((seen.x() - at.x()) / scale, (seen.y() - at.y()) / scale, seen.width() / scale, seen.height() / scale).toAlignedRect() & picture.rect();
+    const QRectF target(at.x() + source.x() * scale, at.y() + source.y() * scale, source.width() * scale, source.height() * scale);
+
+    p.drawImage(target, picture.copy(source).scaled(target.size().toSize().expandedTo(QSize(1, 1)), Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    return(whole);
+}
+
+/*---------------------------------------------------------*\
+| A GIF of any size and speed as a clip of the screen's own |
+| size, with no more frames than it can show, at the best   |
+| quality the service takes. Not on the app's own thread    |
+\*---------------------------------------------------------*/
+QByteArray TrapShackScreens::MakeClip(const QString& file, QSize screen, const Placing& placing, int frame_ms, QString& problem)
+{
+    std::vector<std::chrono::milliseconds> delays;
+    {
+        QImageReader reader(file);
+        while(!stop_making && reader.canRead() && !reader.read().isNull())
+        {
+            delays.emplace_back(reader.nextImageDelay());
+        }
+    }
+
+    const std::vector<aio::KeptFrame> kept = aio::KeepFrames(delays, std::chrono::milliseconds(qMax(frame_ms, 25)));
+    if(kept.empty())
+    {
+        problem = "That GIF can't be read. It may be damaged.";
+        return(QByteArray());
+    }
+
+    for(const int quality : QUALITIES)
+    {
+        std::vector<uint8_t> clip = aio::NewClip();
+        QImageReader         reader(file);
+        size_t               next = 0;
+
+        for(size_t i = 0; i < delays.size() && next < kept.size() && clip.size() <= LARGEST_CLIP && !stop_making; i++)
+        {
+            const QImage image = reader.read();
+            if(image.isNull())
+            {
+                break;
+            }
+            if(kept[next].index != i)
+            {
+                continue;
+            }
+
+            QByteArray jpeg;
+            QBuffer    buffer(&jpeg);
+            buffer.open(QIODevice::WriteOnly);
+            Placed(image, screen, placing).save(&buffer, "JPG", quality);
+            aio::AddToClip(clip, (const uint8_t*)jpeg.constData(), (size_t)jpeg.size(), kept[next].delay);
+            next++;
+
+            const int percent = (int)(next * 100 / kept.size());
+            QMetaObject::invokeMethod(this, [this, percent]() { if(preparing >= 0 && preparing != percent) { preparing = percent; emit preparingChanged(); } }, Qt::QueuedConnection);
+        }
+
+        if(stop_making || (next == kept.size() && clip.size() <= LARGEST_CLIP))
+        {
+            return(QByteArray((const char*)clip.data(), (qsizetype)clip.size()));
+        }
+    }
+
+    problem = "That GIF is too long for a screen. Use a shorter part of it.";
+    return(QByteArray());
+}
+
+void TrapShackScreens::Supersede(const QString& key, bool behind_layout)
+{
+    if(preparing_for == key && preparing_behind == behind_layout)
+    {
+        preparing_for.clear();
+        stop_making = true;
+    }
+}
+
+void TrapShackScreens::SendAnimation(const QString& key, const Chosen& pick)
+{
+    if(maker.joinable())
+    {
+        maker.join();
+    }
+
+    const QJsonObject cooler = Cooler(key);
+    const QSize       screen = SizeOf(cooler);
+    const int         apart  = cooler.value("screen").toObject().value("frame_ms").toInt();
+
+    stop_making      = false;
+    preparing_for    = key;
+    preparing_behind = pick.behind;
+    preparing        = 0;
+    emit preparingChanged();
+
+    maker = std::thread([this, key, pick, screen, apart]()
+    {
+        QString          problem;
+        const QByteArray clip = MakeClip(pick.file, screen, pick.placing, apart, problem);
+
+        QMetaObject::invokeMethod(this, [this, key, pick, clip, problem]()
+        {
+            const bool wanted = !preparing_for.isEmpty();
+
+            preparing_for.clear();
+            preparing = -1;
+            emit preparingChanged();
+
+            if(!wanted)
+            {
+                return;
+            }
+            if(!problem.isEmpty())
+            {
+                emit toast(problem);
+                return;
+            }
+            Queue(QJsonObject { { "cmd", pick.behind ? "behind" : "gif" }, { "key", key }, { "data", QString::fromLatin1(clip.toBase64()) } });
+        }, Qt::QueuedConnection);
+    });
 }
 
 void TrapShackScreens::forget(const QString& key)
@@ -570,38 +788,42 @@ void TrapShackScreens::forget(const QString& key)
 
 void TrapShackScreens::send(const QString& key)
 {
-    if(!chosen.contains(key))
+    const QSize screen = SizeOf(Cooler(key));
+    if(!chosen.contains(key) || screen.isEmpty() || (chosen[key].gif && preparing >= 0))
     {
         return;
     }
 
-    const Chosen& pick = chosen[key];
+    Supersede(key, chosen[key].behind);
+
+    const Chosen pick  = chosen.take(key);
+    const QImage first = Placed(pick.first, screen, pick.placing);
+
+    if(pick.behind)
+    {
+        behind[key] = first;
+        asked_behind.insert(key);
+    }
 
     if(pick.gif)
     {
-        QFile file(pick.file);
-        if(!file.open(QIODevice::ReadOnly) || file.size() > LARGEST_GIF)
-        {
-            emit toast("Couldn't read that GIF.");
-            return;
-        }
-        Queue(QJsonObject { { "cmd", "gif" }, { "key", key }, { "fit", pick.fit }, { "data", QString::fromLatin1(file.readAll().toBase64()) } });
+        SendAnimation(key, pick);
+    }
+    else if(pick.behind)
+    {
+        QByteArray png;
+        QBuffer    buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        first.save(&buffer, "PNG");
+        Queue(QJsonObject { { "cmd", "behind" }, { "key", key }, { "data", QString::fromLatin1(png.toBase64()) } });
     }
     else
     {
-        aio::ScreenSpec           spec   = Spec(Cooler(key));
-        std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(pick.first), spec, pick.fit == "contain" ? aio::Fit::Contain : aio::Fit::Cover);
-        if(!fitted)
-        {
-            return;
-        }
-
-        QByteArray rgba((const char*)fitted->rgba.data(), (int)fitted->rgba.size());
-        Queue(QJsonObject { { "cmd", "picture" }, { "key", key }, { "width", spec.width }, { "height", spec.height },
-                            { "rgba", QString::fromLatin1(rgba.toBase64()) } });
+        const aio::Frame frame = TrapShackScreenFaces::ToFrame(first);
+        const QByteArray rgba((const char*)frame.rgba.data(), (qsizetype)frame.rgba.size());
+        Queue(QJsonObject { { "cmd", "picture" }, { "key", key }, { "width", frame.width }, { "height", frame.height }, { "rgba", QString::fromLatin1(rgba.toBase64()) } });
     }
 
-    chosen.remove(key);
     revision++;
     emit previewChanged();
 }
@@ -621,10 +843,8 @@ QImage TrapShackScreens::Preview(const QString& id)
             return(QImage());
         }
 
-        const Chosen&             pick   = chosen[parts[1]];
-        std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(pick.first), Spec(cooler),
-                                                            pick.fit == "contain" ? aio::Fit::Contain : aio::Fit::Cover);
-        return(fitted ? TrapShackScreenFaces::Shown(*fitted) : QImage());
+        const Chosen& pick = chosen[parts[1]];
+        return(TrapShackScreenFaces::Shown(TrapShackScreenFaces::ToFrame(Placed(pick.first, SizeOf(cooler), pick.placing))));
     }
 
     if(parts.size() >= 2 && parts[0] == "shown")
