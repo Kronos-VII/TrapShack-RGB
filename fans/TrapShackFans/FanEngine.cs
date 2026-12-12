@@ -848,8 +848,15 @@ namespace TrapShackFans
             lock(engine.sync) { engine.liquidTemp = double.NaN; }
             run(60, 50, 40);
             check(a.Fan.Software && a.Fan.Applied > 0, $"with no liquid reading it follows the CPU and graphics card instead (got {a.Fan.Applied:0}%)");
-            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"max\"}}"));
+
+            // Your own curve drawn for the liquid (29-42 degrees): with no liquid reading the
+            // CPU's 50 degrees must not be read on that scale, which would mean full speed
             engine.Apply(cmd("{\"preset\":\"custom\"}"));
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"mode\":\"curve\",\"source\":\"liquid\",\"curve\":[[29,30],[34,45],[38,70],[42,100]]}}"));
+            run(60, 50, 40);
+            check(a.Fan.Software && a.Fan.Applied > 0 && a.Fan.Applied < 80,
+                  $"a liquid curve with no liquid reading falls back to the CPU and graphics card presets, not full speed (got {a.Fan.Applied:0}%)");
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"mode\":\"preset\",\"source\":\"max\"}}"));
 
             // Identify: full speed at once so it can be spotted, then back to normal
             // (this fan was left with the motherboard above, so "normal" is the BIOS)
@@ -1014,13 +1021,15 @@ namespace TrapShackFans
         {
             string source = SourceFor(fan, s);
 
-            // No liquid reading (cooler unplugged or busy): CPU and graphics card instead
-            if(source == "liquid" && double.IsNaN(liquidTemp))
+            // No liquid reading (cooler unplugged or busy): CPU and graphics card instead.
+            // A curve drawn for the liquid is on the liquid's scale, so the presets step in
+            bool noLiquid = source == "liquid" && double.IsNaN(liquidTemp);
+            if(noLiquid)
             {
                 source = "max";
             }
 
-            if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2)
+            if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2 && !noLiquid)
             {
                 double temp = source == "liquid" ? liquidTemp
                             : source == "gpu" ? gpuControl
