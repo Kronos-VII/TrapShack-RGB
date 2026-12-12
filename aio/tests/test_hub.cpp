@@ -923,6 +923,24 @@ TEST(hub_a_screen_that_keeps_failing_is_tried_less_often)
     CHECK(rig.platform.bulk->writes.size() > 5 && rig.platform.bulk->writes.size() < 25);
 }
 
+TEST(hub_a_new_choice_is_tried_at_once)
+{
+    Rig rig;
+    rig.On();
+    rig.platform.bulk->works = false;
+    Ask(rig.hub, Picture());
+    for(int i = 0; i < 100; i++)
+    {
+        rig.Second();
+    }
+    CHECK(rig.platform.hid->shown == 0);
+
+    rig.platform.bulk->works = true;
+    Ask(rig.hub, Picture());
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 1);
+}
+
 TEST(hub_survives_badly_formed_messages)
 {
     Rig rig;

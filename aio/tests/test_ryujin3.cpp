@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <chrono>
+#include <future>
+#include <thread>
+
 #include "aio/guarded.h"
 #include "aio/ryujin3.h"
 #include "check.h"
@@ -209,7 +213,56 @@ TEST(ryujin_a_failed_frame_restarts_from_a_clean_mode_switch)
     rig.bulk.works = true;
     rig.hid.writes.clear();
     CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
-    CHECK(rig.hid.Count(0x51) == 1);
+    CHECK(rig.hid.item[0] == 0x20);
+}
+
+TEST(ryujin_a_screen_stuck_in_live_mode_is_brought_back)
+{
+    // Left that way by a program that ended in the middle of a frame
+    Rig rig;
+    rig.hid.item   = kLive;
+    rig.hid.jammed = true;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+
+    // Or stuck while it runs
+    rig.hid.jammed = true;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Failed);
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+    CHECK(rig.hid.item[0] == 0x20);
+}
+
+TEST(ryujin_speeds_wait_for_the_frame_on_its_way)
+{
+    Rig rig;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+
+    std::future<Status> speeds;
+    int                 during = -1;
+    rig.bulk.during_write = [&]
+    {
+        speeds = std::async(std::launch::async, [&] { return rig.device.SetSpeeds(60, {40}); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        during = rig.hid.Count(0x1A);
+    };
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+
+    CHECK(during == 0);
+    CHECK(speeds.get() == Status::Ok);
+    CHECK(rig.hid.Count(0x1A) == 1 && rig.hid.writes.back() == SetDuties(60, 40));
+}
+
+TEST(ryujin_speeds_never_wait_long_for_a_stuck_screen)
+{
+    Rig rig;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+
+    rig.bulk.during_write = [&]
+    {
+        CHECK(std::async(std::launch::async, [&] { return rig.device.SetSpeeds(60, {40}); }).get() == Status::Ok);
+        CHECK(rig.hid.Count(0x1A) == 1);
+    };
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+    CHECK(rig.hid.Count(0x1A) == 1);
 }
 
 TEST(ryujin_its_own_display_is_whatever_it_showed_before)
