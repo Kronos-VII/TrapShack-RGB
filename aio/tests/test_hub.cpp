@@ -221,6 +221,9 @@ TEST(hub_offers_no_fans_until_control_is_switched_on)
     CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
     CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
 
+    /* Its switch is the one on the Screens page, not the one for case fans */
+    CHECK(channels[0].own_switch && channels[1].own_switch);
+
     /* Both carry the liquid temperature, so fans can follow it */
     const json reading = First(rig.hub)["reading"];
     CHECK(reading["coolant"].is_number() && channels[0].liquid_celsius && channels[1].liquid_celsius);

@@ -321,6 +321,8 @@ QVariantList TrapShackBridge::Fans() const
         item["cardAuto"] = fan.value("card_auto").toBool();
         item["driven"]   = fan.value("software").toBool();
         item["mode"]     = fan.value("mode").toString();
+        item["preset"]   = fan.value("preset").toString();
+        item["ownSwitch"] = fan.value("own_switch").toBool();
         item["source"]   = fan.value("source").toString();
         item["fixed"]    = fan.value("fixed").toDouble(50);
 
@@ -995,6 +997,19 @@ void TrapShackBridge::pollFans()                        { window->FansPage()->Po
 void TrapShackBridge::openDevice(int index)
 {
     window->OpenDeviceAt(index);
+}
+
+void TrapShackBridge::setCoolerPreset(const QString& cooler, const QString& preset)
+{
+    for(const QVariant& entry : Fans())
+    {
+        const QString id = entry.toMap().value("id").toString();
+        if(id.startsWith(cooler + ":"))
+        {
+            window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
+        }
+    }
+    pollFans();
 }
 
 void TrapShackBridge::setFansEnabled(bool on)

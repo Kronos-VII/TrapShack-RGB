@@ -24,6 +24,7 @@ namespace TrapShackFans
         public string Own  = null;                  // fixed | curve while a preset borrows the fan
         public string Source = null;                // cpu | gpu | max, null = automatic
         public double Fixed = 50;
+        public string Preset = null;                // quiet | balanced | performance for this one alone, null = the one for all
         public List<double[]> Curve = null;         // [[temp, percent], ...]
 
         // Learned from the fan itself as it runs (kept between restarts)
@@ -39,6 +40,8 @@ namespace TrapShackFans
         public bool     External;           // fans the TrapShack service drives (Lian Li wireless)
         public double   ExternalRpm = -1, ExternalPercent = -1, ExternalMin;
         public bool     ExternalPump;
+        public bool     OfCooler;           // the pump or a fan of an AIO
+        public bool     OwnSwitch;          // the user switched its device on itself: runs with fan control off too
         public ISensor  ControlSensor;
         public ISensor  Rpm;
         public string   HardwareName;
@@ -89,8 +92,19 @@ namespace TrapShackFans
         // How fast fans speed up and slow down (% per second), per preset.
         // Up is quick enough to stay ahead of heat; down is slow so the
         // change in sound is never noticed and fans don't hunt
-        double StepUp   { get { return preset == "quiet" ? 5.0 : preset == "performance" ? 15.0 : 8.0; } }
-        double StepDown { get { return preset == "quiet" ? 1.5 : preset == "performance" ? 3.0 : 2.0; } }
+        double StepUp(Fan fan)
+        {
+            if(IsPump(fan, SettingsFor(fan))) return PumpStepUp;
+            string key = PresetOf(fan);
+            return key == "quiet" ? 5.0 : key == "performance" ? 15.0 : 8.0;
+        }
+
+        double StepDown(Fan fan)
+        {
+            if(IsPump(fan, SettingsFor(fan))) return PumpStepDown;
+            string key = PresetOf(fan);
+            return key == "quiet" ? 1.5 : key == "performance" ? 3.0 : 2.0;
+        }
 
         // Cooling has to pass this many degrees before fans slow down, so a
         // temperature sitting right on a step of the curve can't make them
@@ -125,11 +139,19 @@ namespace TrapShackFans
             { "performance", new[] { new[] { 28.0, 40.0 }, new[] { 32.0, 60.0 }, new[] { 36.0, 85.0 }, new[] { 40.0, 100.0 } } },
         };
 
-        // Pumps run steady (a pump that keeps changing speed is noisier, not quieter)
+        // Pumps. What wears one out is heat, running dry and changing speed all
+        // day, so each preset is one steady speed: enough flow for any load,
+        // and well short of full, which cools no better and only adds noise
+        // and wear. More flow comes in steps once the liquid is warm or the
+        // CPU is close to its limit, and every change is a slow one
         static readonly Dictionary<string, double> PumpLevels = new Dictionary<string, double>
         {
-            { "quiet", 60.0 }, { "balanced", 75.0 }, { "performance", 100.0 }, { "custom", 75.0 },
+            { "quiet", 55.0 }, { "balanced", 70.0 }, { "performance", 85.0 },
         };
+        const double PumpStepUp       = 3.0;    // % a second
+        const double PumpStepDown     = 1.0;
+        const double PumpLevelStep    = 5.0;    // % : between two speeds above the preset's
+        const double LiquidHysteresis = 1.0;    // degrees, and the liquid has no spikes to smooth
 
         static bool IsPreset(string name) { return CpuPresets.ContainsKey(name); }
 
@@ -165,10 +187,11 @@ namespace TrapShackFans
 
         double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
         double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
-        double  liquidTemp = double.NaN;                             // an AIO's liquid, from the service (already slow and steady)
+        double  liquidTemp = double.NaN, liquidControl = double.NaN; // an AIO's liquid, from the service
         double  clock;                                               // seconds of control time
         readonly Queue<KeyValuePair<double, double>> cpuWindow = new Queue<KeyValuePair<double, double>>();
         readonly Queue<KeyValuePair<double, double>> gpuWindow = new Queue<KeyValuePair<double, double>>();
+        readonly Queue<KeyValuePair<double, double>> liquidWindow = new Queue<KeyValuePair<double, double>>();
         DateTime lastWall = DateTime.MinValue;
         string  cpuName = "", gpuName = "";
         bool    released;
@@ -545,8 +568,10 @@ namespace TrapShackFans
 
             cpuWindow.Clear();
             gpuWindow.Clear();
-            cpuControl = double.NaN;
-            gpuControl = double.NaN;
+            liquidWindow.Clear();
+            cpuControl    = double.NaN;
+            gpuControl    = double.NaN;
+            liquidControl = double.NaN;
             lastTick   = DateTime.MinValue;
         }
 
@@ -562,8 +587,9 @@ namespace TrapShackFans
             lastTick = now;
             clock   += dt;
 
-            cpuControl = Settle(cpuWindow, cpuControl, cpuTemp, dt);
-            gpuControl = Settle(gpuWindow, gpuControl, gpuTemp, dt);
+            cpuControl    = Settle(cpuWindow, cpuControl, cpuTemp, dt, Hysteresis);
+            gpuControl    = Settle(gpuWindow, gpuControl, gpuTemp, dt, Hysteresis);
+            liquidControl = Settle(liquidWindow, liquidControl, liquidTemp, dt, LiquidHysteresis);
 
             bool critical = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical);
 
@@ -722,7 +748,7 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"preset\":\"quiet\"}"));
             run(30, 50, 40);
             check(Math.Abs(a.Fan.Applied - 27.5) < 1.5, $"quiet, CPU 50 C: case fans near 27.5% (got {a.Fan.Applied:0.0})");
-            check(Math.Abs(pump.Fan.Applied - 60) < 0.5, $"pump steady at 60% on quiet (got {pump.Fan.Applied:0.0})");
+            check(Math.Abs(pump.Fan.Applied - 55) < 0.5, $"pump steady at 55% on quiet (got {pump.Fan.Applied:0.0})");
             check(st.Fan.Applied >= 30 && st.Rpm() > 0, $"a fan that stalls below 30% learns a higher minimum (got {st.Fan.Applied:0.0}%)");
 
             // Noise smoothing: a short CPU spike (a game or app opening) is ignored...
@@ -938,12 +964,129 @@ namespace TrapShackFans
             File.WriteAllText(config, "{ \"enabled\": tr");
             check(new FanEngine(config, log).preset == "performance", "a damaged settings file falls back to its backup");
 
+            SelfTestCooler(log, check);
+
             check(Program.SelfTestPipe(engine, log), "a program that connects and says nothing can't block the others");
 
             cleanup();
 
             Console.WriteLine(failures == 0 ? "All fan control self-tests passed" : $"{failures} self-test(s) failed");
             return failures == 0 ? 0 : 1;
+        }
+
+        //--------------------------------------------------------------------//
+        // An AIO the service drives: its pump and block fan, radiator fans   //
+        // on the CPU header and one case fan                                 //
+        //--------------------------------------------------------------------//
+        static void SelfTestCooler(Log log, Action<bool, string> check)
+        {
+            string config = Path.Combine(Path.GetTempPath(), "trapshack-fans-selftest-" + Guid.NewGuid().ToString("N") + ".json");
+            var    engine = new FanEngine(config, log) { opened = true, testSeconds = 1.0 };
+            engine.bridge.Offline = true;
+
+            Func<string, JsonObject> cmd = text => JsonNode.Parse(text) as JsonObject;
+
+            // As the service lists them; a cooler's own carry its liquid temperature
+            Action<double> list = liquid =>
+            {
+                string reading = double.IsNaN(liquid) ? "" : ",\"liquid\":" + liquid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var    listed  = (JsonArray)JsonNode.Parse(
+                    "[{\"id\":\"aio:pump\",\"name\":\"Pump\",\"rpm\":2400,\"min\":20,\"pump\":true,\"own_switch\":true" + reading + "},"
+                  + "{\"id\":\"aio:fan\",\"name\":\"Block fan\",\"rpm\":1500,\"min\":30,\"own_switch\":true" + reading + "},"
+                  + "{\"id\":\"hub:pump\",\"name\":\"Other pump\",\"rpm\":2400,\"min\":20,\"pump\":true" + reading + "},"
+                  + "{\"id\":\"rad\",\"name\":\"CPU Fan\",\"rpm\":900},{\"id\":\"case\",\"name\":\"System Fan 1\",\"rpm\":900}]");
+                engine.RefreshExternal(listed);
+            };
+            list(30);
+            Func<string, Fan> fan = id => engine.fans.First(f => f.Id == id);
+
+            double biggestRise = 0, biggestDrop = 0;
+            int    pumpChanges = 0;
+            Action<int, double, double> run = (seconds, cpu, liquid) =>
+            {
+                for(int i = 0; i < seconds; i++)
+                {
+                    lock(engine.sync)
+                    {
+                        double before = fan("aio:pump").Applied;
+                        list(liquid);
+                        engine.cpuTemp = cpu;
+                        engine.gpuTemp = 40;
+                        engine.Step();
+                        engine.pendingSets.Clear();
+                        engine.pendingReleases.Clear();
+
+                        double change = before < 0 ? 0 : fan("aio:pump").Applied - before;
+                        biggestRise = Math.Max(biggestRise, change);
+                        biggestDrop = Math.Max(biggestDrop, -change);
+                        if(change != 0) pumpChanges++;
+                    }
+                }
+            };
+            Action watchPump = () => { biggestRise = 0; biggestDrop = 0; pumpChanges = 0; };
+
+            // Its switch on the Screens page is what hands it over, not the one for case fans
+            run(30, 50, 30);
+            check(fan("aio:pump").Applied == 70 && fan("aio:fan").Software, $"a cooler switched on runs on Balanced with fan control off (pump {fan("aio:pump").Applied:0}%)");
+            check(!fan("case").Software && !fan("rad").Software && !fan("hub:pump").Software, "and nothing else is touched");
+
+            // Its own preset, whatever the case fans are on
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            foreach(string id in new[] { "aio:pump", "aio:fan" }) engine.Apply(cmd("{\"fan\":{\"id\":\"" + id + "\",\"preset\":\"quiet\"}}"));
+            run(60, 50, 30);
+            check(fan("aio:pump").Applied == 55 && fan("aio:fan").Applied < 33, $"a cooler on Quiet (pump {fan("aio:pump").Applied:0}%, block fan {fan("aio:fan").Applied:0}%)");
+            check(engine.preset == "balanced" && fan("case").Applied > 34, "leaves the case fans on Balanced");
+            engine.SaveConfig();
+            check(new FanEngine(config, log).settings["aio:pump"].Preset == "quiet", "a cooler's own preset is kept after a restart");
+            engine.Apply(cmd("{\"preset\":\"performance\"}"));
+            run(60, 50, 30);
+            check(fan("aio:pump").Applied == 85, $"a preset for everything takes the cooler along (pump {fan("aio:pump").Applied:0}%)");
+            engine.Apply(cmd("{\"preset\":\"balanced\"}"));
+            run(60, 50, 30);
+
+            // Wear and noise: an hour of gaming with a busy CPU and warming liquid
+            watchPump();
+            for(int minute = 0; minute < 60; minute++)
+            {
+                double liquid = 30 + Math.Min(8.0, minute * 0.4);
+                run(20, 82, liquid);
+                run(20, 62, liquid + 0.3);
+                run(20, 74, liquid - 0.2);
+            }
+            check(pumpChanges == 0, $"the pump holds one speed through an hour of gaming ({pumpChanges} changes)");
+            check(fan("aio:fan").Applied > 60 && fan("rad").Applied > 60, $"the radiator and block fans speed up with the liquid ({fan("rad").Applied:0}% / {fan("aio:fan").Applied:0}%)");
+
+            // Liquid past 40 degrees: more flow, in gentle steps, and back the same way
+            run(60, 74, 45);
+            check(fan("aio:pump").Applied == 100, $"hot liquid brings the pump to full (got {fan("aio:pump").Applied:0}%)");
+            run(120, 50, 32);
+            check(fan("aio:pump").Applied == 70, $"and it comes back down (got {fan("aio:pump").Applied:0}%)");
+            check(biggestRise <= 3.01 && biggestDrop <= 1.01, $"the pump never jumps (up {biggestRise:0.0}%, down {biggestDrop:0.0}% a second)");
+
+            // A liquid temperature sitting on a step doesn't make the pump hunt
+            run(60, 50, 41);
+            watchPump();
+            for(int i = 0; i < 120; i++) run(1, 50, i % 4 < 2 ? 41.3 : 40.7);
+            check(pumpChanges <= 5, $"a wobbling liquid temperature keeps the pump steady ({pumpChanges} changes)");
+
+            // A CPU close to its limit is cooled hard even while the liquid is cool
+            run(60, 50, 30);
+            run(60, 93, 30);
+            check(fan("rad").Applied > 75 && fan("aio:pump").Applied > 85, $"a very hot CPU speeds everything up (radiator {fan("rad").Applied:0}%, pump {fan("aio:pump").Applied:0}%)");
+
+            // No liquid reading: the CPU leads
+            run(90, 50, double.NaN);
+            double idle = fan("rad").Applied;
+            run(60, 80, double.NaN);
+            check(fan("rad").Applied > idle + 20 && fan("aio:pump").Applied == 70, $"without a liquid reading the radiator follows the CPU ({idle:0}% -> {fan("rad").Applied:0}%)");
+
+            // A curve drawn while it followed the liquid stays on the liquid's scale
+            run(60, 50, 30);
+            engine.Apply(cmd("{\"fan\":{\"id\":\"rad\",\"mode\":\"curve\",\"curve\":[[29,30],[34,45],[38,70],[42,100]]}}"));
+            run(60, 60, 30);
+            check(fan("rad").Applied < 40, $"a curve drawn for the liquid is read for the liquid (got {fan("rad").Applied:0}%)");
+
+            foreach(string leftover in new[] { config, config + ".bak" }) File.Delete(leftover);
         }
 
         //--------------------------------------------------------------------//
@@ -959,7 +1102,8 @@ namespace TrapShackFans
                 return 100.0;
             }
 
-            if(!enabled || s.Mode == "auto")
+            // A cooler on the Screens page has its own switch
+            if((!enabled && !fan.OwnSwitch) || s.Mode == "auto")
             {
                 return double.NaN;
             }
@@ -975,7 +1119,7 @@ namespace TrapShackFans
 
             double target;
 
-            if(critical || preset == "full")
+            if(critical || PresetOf(fan) == "full")
             {
                 target = 100.0;
             }
@@ -985,10 +1129,7 @@ namespace TrapShackFans
             }
             else if(IsPump(fan, s) && s.Mode != "curve")
             {
-                // Steady pump, stepping up only when the CPU runs really hot
-                double level = PumpLevels.TryGetValue(preset, out double l) ? l : 75.0;
-                double cpu   = double.IsNaN(cpuControl) ? 0 : cpuControl;
-                target = Math.Max(level, Evaluate(new[] { new[] { 80.0, level }, new[] { 90.0, 100.0 } }, cpu));
+                target = PumpPercent(fan);
             }
             else
             {
@@ -1007,14 +1148,48 @@ namespace TrapShackFans
             return target;
         }
 
+        //--------------------------------------------------------------------//
+        // The preset a fan runs on: its own, or the one for everything. With //
+        // fan control off only a switched-on cooler asks: it gets Balanced   //
+        //--------------------------------------------------------------------//
+        string PresetOf(Fan fan)
+        {
+            return SettingsFor(fan).Preset ?? (enabled ? preset : "balanced");
+        }
+
+        // Fans without a curve of their own run on Balanced under Custom
+        string CurveKey(Fan fan)
+        {
+            string key = PresetOf(fan);
+            return IsPreset(key) ? key : "balanced";
+        }
+
+        double PumpPercent(Fan fan)
+        {
+            double level = PumpLevels[CurveKey(fan)];
+            double cpu   = double.IsNaN(cpuControl) ? 0 : cpuControl;
+
+            // The liquid says when more flow helps. A CPU that jumps about says
+            // little while the liquid is cool, so then only near its limit
+            double wanted = double.IsNaN(liquidControl)
+                          ? Evaluate(new[] { new[] { 80.0, level }, new[] { 90.0, 100.0 } }, cpu)
+                          : Math.Max(Evaluate(new[] { new[] { 40.0, level }, new[] { 45.0, 100.0 } }, liquidControl),
+                                     Evaluate(new[] { new[] { 88.0, level }, new[] { 95.0, 100.0 } }, cpu));
+
+            return Math.Ceiling(wanted / PumpLevelStep - 0.01) * PumpLevelStep;
+        }
+
         string SourceFor(Fan fan, FanSettings s)
         {
             if(s.Source != null) return s.Source;
             if(fan.IsGpu)        return "gpu";
 
-            // A CPU cooler follows the CPU; case fans clear heat from both
-            string name = ((s.Name ?? "") + " " + (fan.AutoName ?? "")).ToLowerInvariant();
-            return (name.Contains("cpu") || name.Contains("pump")) ? "cpu" : "max";
+            // Case fans clear heat from everything. A CPU cooler follows the CPU,
+            // or the liquid once an AIO reports it: that is what its radiator
+            // cools, and it never jumps. An own curve stays on the scale it was drawn for
+            string name   = ((s.Name ?? "") + " " + (fan.AutoName ?? "")).ToLowerInvariant();
+            bool   cooler = fan.OfCooler || name.Contains("cpu") || name.Contains("pump") || name.Contains("aio") || name.Contains("radiator");
+            return !cooler ? "max" : (s.Mode != "curve" && !double.IsNaN(liquidTemp)) ? "liquid" : "cpu";
         }
 
         double CurvePercent(Fan fan, FanSettings s)
@@ -1023,7 +1198,7 @@ namespace TrapShackFans
 
             // No liquid reading (cooler unplugged or busy): CPU and graphics card instead.
             // A curve drawn for the liquid is on the liquid's scale, so the presets step in
-            bool noLiquid = source == "liquid" && double.IsNaN(liquidTemp);
+            bool noLiquid = source == "liquid" && double.IsNaN(liquidControl);
             if(noLiquid)
             {
                 source = "max";
@@ -1031,20 +1206,22 @@ namespace TrapShackFans
 
             if(s.Mode == "curve" && s.Curve != null && s.Curve.Count >= 2 && !noLiquid)
             {
-                double temp = source == "liquid" ? liquidTemp
+                double temp = source == "liquid" ? liquidControl
                             : source == "gpu" ? gpuControl
                             : source == "cpu" ? cpuControl
                             : double.IsNaN(cpuControl) ? cpuControl : MaxOf(cpuControl, gpuControl);
                 return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
             }
 
-            string key = IsPreset(preset) ? preset : "balanced";
+            string key = CurveKey(fan);
             double cpu = double.IsNaN(cpuControl) ? double.NaN : Evaluate(CpuPresets[key], cpuControl);
             double gpu = double.IsNaN(gpuControl) ? double.NaN : Evaluate(GpuPresets[key], gpuControl);
 
             switch(source)
             {
-                case "liquid": return Evaluate(LiquidPresets[key], liquidTemp);
+                // Cool liquid and a CPU near its limit: cool hard all the same
+                case "liquid": return MaxOf(Evaluate(LiquidPresets[key], liquidControl),
+                                            double.IsNaN(cpuControl) ? double.NaN : Evaluate(new[] { new[] { 85.0, 0.0 }, new[] { 95.0, 100.0 } }, cpuControl));
                 case "gpu": return gpu;
                 case "cpu": return cpu;
                 // Each heat source on its own scale. Never on the graphics card
@@ -1117,7 +1294,7 @@ namespace TrapShackFans
 
                 // The leader follows the preset at the normal gentle pace
                 double lead = leader.SyncPercent;
-                lead = (cap > lead) ? Math.Min(cap, lead + StepUp * dt) : Math.Max(cap, lead - StepDown * dt);
+                lead = (cap > lead) ? Math.Min(cap, lead + StepUp(leader) * dt) : Math.Max(cap, lead - StepDown(leader) * dt);
                 leader.SyncPercent    = lead;
                 leader.SyncLagSeconds = 0;
 
@@ -1137,7 +1314,7 @@ namespace TrapShackFans
                         if(Math.Abs(error) > deadband)
                         {
                             double step = error / Math.Max(target, 300.0) * Math.Max(fan.SyncPercent, 10.0) * 0.5;
-                            step = Math.Max(-StepDown * 2 * dt, Math.Min(StepUp * dt, step));
+                            step = Math.Max(-StepDown(fan) * 2 * dt, Math.Min(StepUp(fan) * dt, step));
                             fan.SyncPercent = fan.SyncPercent + step;
                         }
 
@@ -1263,17 +1440,18 @@ namespace TrapShackFans
             }
             else if(target > fan.Applied)
             {
-                next = Math.Min(target, fan.Applied + StepUp * dt);
+                next = Math.Min(target, fan.Applied + StepUp(fan) * dt);
             }
-            else if(fan.Applied - target < HoldBand && SettingsFor(fan).Mode != "fixed")
+            else if(fan.Applied - target < HoldBand && SettingsFor(fan).Mode != "fixed" && !IsPump(fan, SettingsFor(fan)))
             {
                 // A tiny drop isn't worth the change in sound (automatic
-                // speeds only: a speed the user typed in is met exactly)
+                // speeds only: a speed the user typed in is met exactly, and so
+                // is a pump's, which already moves in steps)
                 next = fan.Applied;
             }
             else
             {
-                next = Math.Max(target, fan.Applied - StepDown * dt);
+                next = Math.Max(target, fan.Applied - StepDown(fan) * dt);
             }
 
             if(fan.External)
@@ -1401,6 +1579,8 @@ namespace TrapShackFans
                 fan.ExternalPercent = Number(o, "percent", -1);
                 fan.ExternalMin     = Number(o, "min", 0);
                 fan.ExternalPump    = o["pump"] is JsonValue p && p.TryGetValue(out bool pump) && pump;
+                fan.OfCooler        = fan.OfCooler || o.ContainsKey("liquid");    // also while a reading is missing
+                fan.OwnSwitch       = o["own_switch"] is JsonValue w && w.TryGetValue(out bool own) && own;
             }
 
             int removed = fans.RemoveAll(f => f.External && !present.Contains(f.Id));
@@ -1475,7 +1655,7 @@ namespace TrapShackFans
             }
         }
 
-        double Settle(Queue<KeyValuePair<double, double>> window, double control, double measured, double dt)
+        double Settle(Queue<KeyValuePair<double, double>> window, double control, double measured, double dt, double hysteresis)
         {
             if(double.IsNaN(measured))
             {
@@ -1503,7 +1683,7 @@ namespace TrapShackFans
             }
 
             // Cooling: only once it has dropped past the hysteresis, then eased
-            double floor = measured + Hysteresis;
+            double floor = measured + hysteresis;
             if(floor >= control)
             {
                 return control;
@@ -1622,8 +1802,10 @@ namespace TrapShackFans
                         ["software"] = fan.Software,
                         ["ever_spun"]= fan.External || fan.EverSpun,
                         ["mode"]     = s.Mode,
+                        ["preset"]   = PresetOf(fan) == "full" ? "full" : CurveKey(fan),
                         ["source"]   = SourceFor(fan, s),
                         ["pump"]     = IsPump(fan, s),
+                        ["own_switch"] = fan.OwnSwitch,
                         ["card_auto"]= fan.IsGpu && s.Mode == "preset",
                         ["synced"]   = !double.IsNaN(fan.SyncTargetRpm),
                         ["target_rpm"] = double.IsNaN(fan.SyncTargetRpm) ? -1 : Math.Round(fan.SyncTargetRpm),
@@ -1684,6 +1866,8 @@ namespace TrapShackFans
                     // a fan's own setting; Custom gives that back
                     foreach(FanSettings s in settings.Values)
                     {
+                        if(name != "custom") s.Preset = null;
+
                         if(name == "custom")
                         {
                             if(s.Own != null && s.Mode == "preset") s.Mode = s.Own;
@@ -1713,6 +1897,12 @@ namespace TrapShackFans
 
                     if(f["mode"] is JsonValue m && m.TryGetValue(out string mode) && (mode == "preset" || mode == "fixed" || mode == "curve" || mode == "auto"))
                     {
+                        // An own curve is for what the fan follows now
+                        if(mode == "curve" && s.Source == null && fans.FirstOrDefault(x => x.Id == id) is Fan drawn)
+                        {
+                            s.Source = SourceFor(drawn, s);
+                        }
+
                         s.Mode = mode;
                         s.Own  = null;
 
@@ -1720,6 +1910,13 @@ namespace TrapShackFans
                         {
                             preset = "custom";
                         }
+                    }
+
+                    if(f["preset"] is JsonValue pr && pr.TryGetValue(out string alone) && IsPreset(alone))
+                    {
+                        s.Preset = alone;
+                        s.Mode   = "preset";
+                        s.Own    = null;
                     }
 
                     if(f["source"] is JsonValue src && src.TryGetValue(out string source) && (source == "cpu" || source == "gpu" || source == "max" || source == "liquid"))
@@ -1799,6 +1996,7 @@ namespace TrapShackFans
                         if(f["name"]   is JsonValue n  && n.TryGetValue(out string fanName)) s.Name   = fanName;
                         if(f["mode"]   is JsonValue m  && m.TryGetValue(out string mode))    s.Mode   = mode;
                         if(f["own"]    is JsonValue o  && o.TryGetValue(out string own) && (own == "fixed" || own == "curve")) s.Own = own;
+                        if(f["preset"] is JsonValue pr && pr.TryGetValue(out string alone) && IsPreset(alone)) s.Preset = alone;
                         if(f["source"] is JsonValue sr && sr.TryGetValue(out string source)) s.Source = source;
                         if(f["fixed"]  is JsonValue fx && fx.TryGetValue(out double value))  s.Fixed  = value;
                         if(f["curve"]  is JsonArray c) s.Curve = ParseCurve(c);
@@ -1846,6 +2044,7 @@ namespace TrapShackFans
                         ["name"]   = s.Name,
                         ["mode"]   = s.Mode,
                         ["own"]    = s.Own,
+                        ["preset"] = s.Preset,
                         ["source"] = s.Source,
                         ["fixed"]  = s.Fixed,
                         ["curve"]  = curve,

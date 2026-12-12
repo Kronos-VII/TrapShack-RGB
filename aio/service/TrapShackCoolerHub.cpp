@@ -1067,6 +1067,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             pump.percent     = (cooler.reading && cooler.reading->pump_percent) ? (int)*cooler.reading->pump_percent : -1;
             pump.min_percent = spec.pump_floor_percent;
             pump.pump        = true;
+            pump.own_switch  = true;
             pump.liquid_celsius = cooler.Coolant();
             channels.push_back(pump);
         }
@@ -1080,6 +1081,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             fan.rpm         = (channel == 0 && cooler.reading && cooler.reading->fan_rpm) ? *cooler.reading->fan_rpm : -1;
             fan.percent     = (channel == 0 && cooler.reading && cooler.reading->fan_percent) ? (int)*cooler.reading->fan_percent : -1;
             fan.min_percent = spec.fan_floor_percent;
+            fan.own_switch  = true;
             fan.liquid_celsius = cooler.Coolant();
             channels.push_back(fan);
         }

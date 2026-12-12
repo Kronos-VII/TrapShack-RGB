@@ -222,6 +222,7 @@ public:
     Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
+    Q_INVOKABLE void    setCoolerPreset(const QString& cooler, const QString& preset);   /* its pump and fans only */
     Q_INVOKABLE void    setFanSync(bool on);
     Q_INVOKABLE void    identifyFan(const QString& id);
     Q_INVOKABLE void    healthRun();

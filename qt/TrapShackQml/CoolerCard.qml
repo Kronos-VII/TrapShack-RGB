@@ -30,6 +30,11 @@ Card {
                                    : "Windows wouldn't let TrapShack open it"
     readonly property real previewScale: 0.75
 
+    /* Its pump as Fan Control runs it, and the preset the pump and block fan share */
+    readonly property var own: app.fans.filter(function(f) { return f.id.indexOf(cooler.key + ":") === 0 })
+    readonly property var pump: own.find(function(f) { return f.pump }) || null
+    readonly property string coolerPreset: !pump ? "" : own.every(function(f) { return f.mode === "preset" && f.preset === pump.preset }) ? pump.preset : "own"
+
     implicitHeight: col.implicitHeight + 44
 
     function megabytes(n) { return (n / 1048576).toFixed(n < 1048576 ? 2 : 1) + " MB" }
@@ -140,17 +145,29 @@ Card {
             }
         }
 
+        /* How it runs: the pump and block fan together */
         RowLayout {
             visible: card.ready && card.controlled
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 14
+            Segmented {
+                enabled: card.pump !== null
+                opacity: enabled ? 1 : 0.5
+                options: [ { text: "Quiet", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" } ]
+                current: card.coolerPreset
+                onPicked: (v) => app.setCoolerPreset(card.cooler.key, v)
+            }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
-                text: "The pump and block fan are on the Fans page, where your preset or your own curve drives them. The pump never drops below "
-                      + card.cooler.pump_floor + "%, the fan never below " + card.cooler.fan_floor + "%."
+                text: !card.pump ? "Waiting for Fan Control to pick this cooler up."
+                    : card.coolerPreset === "quiet" ? "The slowest steady pump that still cools everything, and a near silent block fan."
+                    : card.coolerPreset === "balanced" ? "A steady pump with flow to spare. The fan follows the liquid."
+                    : card.coolerPreset === "performance" ? "More flow and an earlier fan for long, heavy loads. Short of full speed, which only adds noise and wear."
+                    : card.coolerPreset === "full" ? "Full speed, like the rest of your fans. Pick a preset to give the cooler its own."
+                    : "Your own settings from the Fans page. Pick a preset to replace them."
                 color: theme.text2; font.family: theme.body; font.pixelSize: 13
             }
-            Btn { text: "Open Fan Control"; implicitHeight: 34; onClicked: root.go("fans") }
+            Btn { text: "Fine-tune"; tip: "Open it on the Fans page"; implicitHeight: 34; onClicked: root.go("fans") }
         }
 
         /* The screen */

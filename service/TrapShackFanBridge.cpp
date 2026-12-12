@@ -71,6 +71,7 @@ namespace
                     { "percent",  channel.percent },
                     { "min",      channel.min_percent },
                     { "pump",     channel.pump },
+                    { "own_switch", channel.own_switch },
                 };
                 if(channel.liquid_celsius)
                 {
