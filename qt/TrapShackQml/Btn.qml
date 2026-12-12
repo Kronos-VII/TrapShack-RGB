@@ -1,16 +1,30 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic
 
 Rectangle {
     id: btn
     property string text
     property string icon: ""
     property string variant: "secondary"   // primary | secondary | ghost | danger
+    property string tip: ""                 // shown on hover; also the name read out for icon-only buttons
+    readonly property bool hovered: mouse.containsMouse
     signal clicked()
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: btn.clicked()
+    Keys.onReturnPressed: btn.clicked()
+    Keys.onEnterPressed: btn.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: btn.text !== "" ? btn.text : btn.tip
+    Accessible.onPressAction: btn.clicked()
+
+    Tip { visible: btn.tip !== "" && mouse.containsMouse; text: btn.tip; delay: 400 }
 
     readonly property bool bright: (0.2126 * theme.accent.r + 0.7152 * theme.accent.g + 0.0722 * theme.accent.b) > 0.6
     readonly property color ink: variant === "primary" ? (bright ? "#0A0A0E" : "#FFFFFF")
-                               : variant === "danger"  ? "#F87171"
+                               : variant === "danger"  ? theme.bad
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
 
@@ -50,6 +64,8 @@ Rectangle {
             font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
         }
     }
+
+    FocusRing { round: btn.radius }
 
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
 }

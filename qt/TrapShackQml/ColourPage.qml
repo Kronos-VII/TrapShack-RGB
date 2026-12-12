@@ -287,7 +287,7 @@ ScrollPage {
                             Icon { path: modelData.included ? icons.check : icons.device(modelData.kind); size: 14; stroke: 2.2; color: modelData.included ? theme.accent : theme.text2 }
                             Text { text: modelData.name; color: modelData.included ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: app.setTarget(modelData.key, !modelData.included) }
+                        Clickable { name: modelData.name; round: 17; anchors.fill: parent; onClicked: app.setTarget(modelData.key, !modelData.included) }
                     }
                 }
             }

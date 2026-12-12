@@ -1,5 +1,6 @@
 // The cooler hub inside the service, driven end to end with fake coolers.
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -172,6 +173,11 @@ struct Rig
         platform.hid->replies[kRequestStatus] = Reply(kReplyStatus, {{5, whole}, {7, 0xEC}, {8, 0x04}, {10, 0x66}, {11, 0x03}});
     }
 
+    void PumpStopped()
+    {
+        platform.hid->replies[kRequestStatus] = Reply(kReplyStatus, {{5, 30}, {7, 0}, {8, 0}, {10, 0x66}, {11, 0x03}});
+    }
+
     void Second()
     {
         platform.Advance(std::chrono::seconds(1));
@@ -211,6 +217,12 @@ TEST(hub_offers_no_fans_until_control_is_switched_on)
     CHECK(channels[0].rpm == 1260 && channels[0].percent == 30);
     CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
     CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
+
+    /* Both carry the liquid temperature, so fans can follow it */
+    const json reading = First(rig.hub)["reading"];
+    CHECK(reading["coolant"].is_number() && channels[0].liquid_celsius && channels[1].liquid_celsius);
+    CHECK(std::fabs(*channels[0].liquid_celsius - reading["coolant"].get<float>()) < 0.06f);
+    CHECK(channels[1].liquid_celsius == channels[0].liquid_celsius);
 }
 
 TEST(hub_registers_with_fan_control)
@@ -730,4 +742,22 @@ TEST(base64_decodes_and_rejects_bad_text)
     CHECK(!DecodeBase64("TW=u").has_value());
     CHECK(!DecodeBase64("TQ==TWFu").has_value());
     CHECK(!DecodeBase64("TW!u").has_value());
+}
+
+TEST(hub_warns_when_the_pump_stops_and_when_the_liquid_runs_hot)
+{
+    Rig rig;
+    CHECK(First(rig.hub)["alert"] == "");
+
+    rig.PumpStopped();
+    for(int second = 0; second < 12; second++) rig.Second();
+    CHECK(First(rig.hub)["alert"] == "pump_stopped");
+
+    rig.Coolant(30);
+    rig.Second();
+    CHECK(First(rig.hub)["alert"] == "");
+
+    rig.Coolant(58);
+    for(int second = 0; second < 32; second++) rig.Second();
+    CHECK(First(rig.hub)["alert"] == "liquid_hot");
 }

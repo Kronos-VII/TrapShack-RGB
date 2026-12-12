@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "aio/driver.h"
 #include "aio/types.h"
 
 namespace aio
@@ -49,6 +50,35 @@ struct CoolingLevels
 bool PlausibleCoolant(float celsius);
 
 CoolingLevels HandBackLevels(std::optional<float> coolant_celsius, const CoolingSpec& spec);
+
+// Warnings worth interrupting for, from the cooler's own readings. Each must
+// last a while first, so a blip as the pump starts never raises one, and each
+// clears the moment the reading is healthy again.
+//   A pump reading 0 rpm for 10 s has stopped: the CPU is barely cooled.
+//   Liquid at 55 C or more for 30 s: past what these loops are run at.
+enum class CoolingAlert
+{
+    None,
+    PumpStopped,
+    LiquidHot,
+};
+
+class CoolingWatch
+{
+public:
+    static constexpr std::chrono::seconds kPumpStoppedFor{10};
+    static constexpr std::chrono::seconds kLiquidHotFor{30};
+    static constexpr float                kHotLiquidCelsius = 55.0f;
+
+    void         Feed(const CoolingReading& reading, Clock::time_point now);
+    void         Clear();
+    CoolingAlert Alert() const { return alert_; }
+
+private:
+    std::optional<Clock::time_point> stopped_since_;
+    std::optional<Clock::time_point> hot_since_;
+    CoolingAlert                     alert_ = CoolingAlert::None;
+};
 
 // Flash writes are the one thing that can leave a device stuck, so they need
 // a fresh user confirmation each time and are never retried automatically.

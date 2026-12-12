@@ -85,8 +85,10 @@ public:
     bool                            ModernUi() const    { return(quick != nullptr); }
     class QQuickWidget*             QuickView() const   { return(quick); }
     QString                         ModernUiErrors() const { return(modern_errors); }
+    qint64                          BuildMs() const        { return(build_ms); }
     QStringList                     InterfaceWarnings() const { return(interface_warnings); }
     class TrapShackBridge*          Bridge() const         { return(bridge); }
+    class TrapShackScreens*         Screens() const        { return(screens); }
     void                            ShowClassicPage(const QString& page);   /* "" hides it */
     void                            SetClassicArea(const QRectF& area);
     void                            HealthRun(bool second);
@@ -130,6 +132,8 @@ public:
 
     void                            ApplyProfile(const std::string& name);
     bool                            SaveCurrentAsProfile(const std::string& name, QString* error);
+    bool                            RenameProfile(const std::string& old_name, const std::string& name, QString* error);
+    static QVariantMap              SavedLook(const std::string& name);
     void                            DeleteProfile(const std::string& name);
     std::vector<std::string>        UserProfiles();
     std::string                     ActiveProfile();
@@ -268,6 +272,7 @@ private:
     int                             fan_misses          = 0;
     QStringList                     missing_seen;
     QElapsedTimer                   started;
+    qint64                          build_ms            = 0;
     void                            SetStartupProfile(const std::string& name);
     void                            RestartApplication(bool service_handoff);
     void                            TrimMemory();

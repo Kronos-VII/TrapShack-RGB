@@ -18,6 +18,7 @@
 #include "TrapShackWindow.h"
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
+#include "TrapShackNames.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -147,6 +148,72 @@ void TrapShackSmokeTest::ScrollDown(const QString& name)
     }
 }
 
+/*---------------------------------------------------------*\
+| The main pages, in the order of the top bar               |
+\*---------------------------------------------------------*/
+namespace
+{
+    const struct { int page; const char* name; } pages[] =
+    {
+        { TrapShackWindow::PAGE_HOME,     "home"     },
+        { TrapShackWindow::PAGE_LIGHTING, "lighting" },
+        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
+        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
+        { TrapShackWindow::PAGE_FANS,     "fans"     },
+        { TrapShackWindow::PAGE_PROFILES, "profiles" },
+        { TrapShackWindow::PAGE_SETTINGS, "settings" },
+    };
+}
+
+/*---------------------------------------------------------*\
+| TRAPSHACK_SMOKE_SIZES=900x620,3840x2160,...: every page,  |
+| the screens page and a device's page at each size. Sizes  |
+| are real screen pixels, so with display scaling the       |
+| window is smaller in the app's own units, as on a PC.     |
+\*---------------------------------------------------------*/
+void TrapShackSmokeTest::EverySize(const QString& list)
+{
+    const qreal ratio = window->devicePixelRatioF();
+
+    for(const QString& entry : list.split(',', Qt::SkipEmptyParts))
+    {
+        QStringList parts  = entry.trimmed().split('x');
+        int         width  = (parts.size() == 2) ? parts[0].toInt() : 0;
+        int         height = (parts.size() == 2) ? parts[1].toInt() : 0;
+
+        Step("size " + entry, width > 0 && height > 0);
+        if(width <= 0 || height <= 0)
+        {
+            continue;
+        }
+
+        window->resize(qRound(width / ratio), qRound(height / ratio));
+        Settle(600);
+
+        QString tag = QString("%1x%2").arg(width).arg(height);
+        for(const auto& p : pages)
+        {
+            window->NavigateTo(p.page);
+            Shot(window, QString("%1-%2").arg(tag, p.name));
+        }
+
+        window->NavigateTo(TrapShackWindow::PAGE_FANS);
+        ScrollDown("fansPage");
+        Shot(window, tag + "-fans-bottom");
+
+        emit window->Bridge()->pageRequested("screens");
+        Settle(800);
+        Shot(window, tag + "-screens");
+
+        window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
+        if(window->OpenDeviceAt(0))
+        {
+            Shot(window, tag + "-device");
+            window->DevicesPage()->ShowList();
+        }
+    }
+}
+
 void TrapShackSmokeTest::Run()
 {
     /*-----------------------------------------------------*\
@@ -179,6 +246,24 @@ void TrapShackSmokeTest::Run()
     Step("detection finished", !window->IsDetecting());
     Step("devices found", !devices.empty(), QString("%1 devices").arg(devices.size()));
     Step("new interface loaded", window->ModernUi(), window->ModernUiErrors());
+    Step("window built in under 5 seconds", window->BuildMs() < 5000, QString("%1 ms").arg(window->BuildMs()));
+
+    /*-----------------------------------------------------*\
+    | Every page at every screen size, then stop. These     |
+    | runs reuse the first run's settings, so the one-time  |
+    | note is already gone or simply closed here            |
+    \*-----------------------------------------------------*/
+    if(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_SIZES"))
+    {
+        if(QObject* note = InterfaceItem("peripheralsNote"))
+        {
+            QMetaObject::invokeMethod(note, "close");
+            Settle(300);
+        }
+        EverySize(qEnvironmentVariable("TRAPSHACK_SMOKE_SIZES"));
+        Finish(failures == 0 ? 0 : 1);
+        return;
+    }
 
     /*-----------------------------------------------------*\
     | The one-time note about keyboards and mice            |
@@ -197,21 +282,33 @@ void TrapShackSmokeTest::Run()
     /*-----------------------------------------------------*\
     | Every page                                            |
     \*-----------------------------------------------------*/
-    const struct { int page; const char* name; } pages[] =
-    {
-        { TrapShackWindow::PAGE_HOME,     "home"     },
-        { TrapShackWindow::PAGE_LIGHTING, "lighting" },
-        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
-        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
-        { TrapShackWindow::PAGE_FANS,     "fans"     },
-        { TrapShackWindow::PAGE_PROFILES, "profiles" },
-        { TrapShackWindow::PAGE_SETTINGS, "settings" },
-    };
-
     for(const auto& p : pages)
     {
         window->NavigateTo(p.page);
         Shot(window, QString("page-%1").arg(p.name));
+    }
+
+    /* The diagnostics report: fans and devices in, the user folder out */
+    {
+        QString report_text = window->Bridge()->DiagnosticsText();
+        Step("diagnostics report", report_text.startsWith("TrapShack RGB") && report_text.contains("Fans: on") && report_text.contains("Devices ("));
+        Step("diagnostics report hides the user folder", !report_text.contains(QDir::homePath(), Qt::CaseInsensitive)
+                                                       && !report_text.contains(QDir::toNativeSeparators(QDir::homePath()), Qt::CaseInsensitive));
+    }
+
+    /* Fan order: a fan moves among fans only, and the order is kept */
+    {
+        TrapShackBridge* bridge = window->Bridge();
+        auto first = [bridge]() { QVariantList fans = bridge->Fans(); return(fans.isEmpty() ? QString() : fans[0].toMap().value("id").toString()); };
+        QString top = first();
+        bridge->moveFan(top, -1);
+        Step("the top fan can't move further up", first() == top);
+        QVariantList fans = bridge->Fans();
+        QString second = fans.size() > 1 ? fans[1].toMap().value("id").toString() : QString();
+        bridge->moveFan(second, -1);
+        Step("move a fan up", !second.isEmpty() && first() == second, first());
+        bridge->moveFan(second, 1);
+        Step("move it back down", first() == top, first());
     }
 
     /* Coolers and screens (sample coolers: no service in a screenshot run) */
@@ -248,6 +345,24 @@ void TrapShackSmokeTest::Run()
         Settle(600);
     }
 
+    /* "Match the app to my lighting": your colour becomes the accent, one too dark to read does not */
+    {
+        TrapShackLightingPage* lighting = window->LightingPage();
+        const bool             followed = TrapShackLightingPage::AccentFollowsLighting();
+        const QColor           original = TrapShackTheme::Get()->Accent();
+        lighting->SetAccentFollowsLighting(true);
+        lighting->ApplyEffectId(EFFECT_STATIC);
+        lighting->ApplyQuickColor(QColor(0, 200, 255));
+        Settle(400);
+        Step("matching the lighting takes its colour", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
+        lighting->ApplyQuickColor(QColor(20, 10, 40));
+        Settle(400);
+        Step("a colour too dark to read keeps the last accent", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
+        lighting->SetAccentFollowsLighting(followed);
+        TrapShackTheme::Get()->SetAccent(original);
+        Settle(400);
+    }
+
     /* Home again at a small window size: nothing may overlap or clip */
     {
         QSize full = window->size();
@@ -269,6 +384,23 @@ void TrapShackSmokeTest::Run()
         QSize full = window->size();
         qputenv("TRAPSHACK_FAKE_CONFLICTS", "1");
         window->Bridge()->refreshConflicts();
+
+        /* Ignore is remembered, and undone */
+        auto ignored = [this](const QString& id)
+        {
+            for(const QVariant& item : window->Bridge()->Conflicts())
+            {
+                if(item.toMap().value("id").toString() == id) return(item.toMap().value("ignored").toBool());
+            }
+            return(false);
+        };
+        Step("other RGB apps are listed", window->Bridge()->Conflicts().size() == 4, QString::number(window->Bridge()->Conflicts().size()));
+        window->Bridge()->ignoreConflict("icue", true);
+        window->Bridge()->refreshConflicts();
+        Step("Ignore is remembered", ignored("icue") && !ignored("lconnect"));
+        window->Bridge()->ignoreConflict("icue", false);
+        window->Bridge()->refreshConflicts();
+        Step("Watch again undoes it", !ignored("icue"));
 
         const QSize sizes[] = { QSize(900, 620), QSize(1280, 700) };
         for(const QSize& size : sizes)
@@ -333,9 +465,12 @@ void TrapShackSmokeTest::Run()
     Shot(window, "page-settings-apps");
     if(window->Bridge() != nullptr)
     {
-        emit window->Bridge()->settingsSectionRequested("about");
-        Settle(300);
-        Shot(window, "page-settings-about");
+        for(const char* section : { "startup", "lighting", "fans", "coolers", "devices", "about" })
+        {
+            emit window->Bridge()->settingsSectionRequested(section);
+            Settle(300);
+            Shot(window, QString("page-settings-%1").arg(section));
+        }
         emit window->Bridge()->settingsSectionRequested("appearance");
 
         /* The first-run welcome, then a toast */
@@ -357,6 +492,17 @@ void TrapShackSmokeTest::Run()
     if(opened)
     {
         Shot(window, "page-device-detail");
+
+        /* Rename: your name sticks, an empty one brings the device's own back */
+        RGBController* controller = window->DevicesPage()->OpenController();
+        if(controller != nullptr)
+        {
+            window->Bridge()->renameDevice("  Desk strip  ");
+            Step("rename a device", TrapShackNames::Name(controller) == "Desk strip" && TrapShackNames::HasCustomName(controller), TrapShackNames::Name(controller));
+            window->Bridge()->renameDevice("");
+            Step("an empty name brings its own name back", TrapShackNames::Name(controller) == TrapShackNames::OriginalName(controller) && !TrapShackNames::HasCustomName(controller), TrapShackNames::Name(controller));
+        }
+
         window->DevicesPage()->ShowAdvancedFromApp();
         Settle(400);
         Shot(window, "panel-advanced");
@@ -419,6 +565,23 @@ void TrapShackSmokeTest::Run()
     Step("sync off", !lighting->SyncEnabled());
 
     /*-----------------------------------------------------*\
+    | The power button: off, then back to the same look     |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app      = window->Bridge();
+        const int        effect   = app->Effect();
+        const QColor     colour   = app->Color();
+        const int        level    = app->Brightness();
+        app->power();
+        Settle(400);
+        Step("the power button turns the lights off", !app->IsOn());
+        app->power();
+        Settle(400);
+        Step("and back on to the same look", app->IsOn() && app->Effect() == effect && app->Color() == colour && app->Brightness() == level,
+             QString("effect %1 -> %2, brightness %3 -> %4").arg(effect).arg(app->Effect()).arg(level).arg(app->Brightness()));
+    }
+
+    /*-----------------------------------------------------*\
     | Profiles                                              |
     \*-----------------------------------------------------*/
     QString error;
@@ -430,20 +593,34 @@ void TrapShackSmokeTest::Run()
         window->ApplyProfile("Smoke Test");
         Settle(500);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
+
+        /* The Look remembers the screen of the cooler that is switched on, and only that one */
+        QVariantList looked = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
+        Step("a Look remembers each cooler screen", looked.size() == 1
+             && looked[0].toMap().value("mode").toString() == "face" && looked[0].toMap().value("face").toString() == "temps",
+             QString::number(looked.size()));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
-        window->DeleteProfile("Smoke Test");
-        Settle(300);
 
-        bool gone = true;
-        for(const std::string& name : window->UserProfiles())
+        auto exists = [this](const std::string& wanted)
         {
-            if(name == "Smoke Test")
+            for(const std::string& name : window->UserProfiles())
             {
-                gone = false;
+                if(name == wanted) return(true);
             }
-        }
-        Step("delete profile", gone);
+            return(false);
+        };
+
+        /* Rename: the new name is there and still starts up, the old one is gone */
+        bool renamed = window->RenameProfile("Smoke Test", "Smoke Test Renamed", &error);
+        Settle(500);
+        Step("rename profile", renamed && exists("Smoke Test Renamed") && !exists("Smoke Test"), error);
+        Step("renamed profile stays the startup look", window->StartupProfile() == "Smoke Test Renamed", QString::fromStdString(window->StartupProfile()));
+        Step("rename refuses an empty name", !window->RenameProfile("Smoke Test Renamed", "  ", &error) && !error.isEmpty());
+
+        window->DeleteProfile("Smoke Test Renamed");
+        Settle(300);
+        Step("delete profile", !exists("Smoke Test Renamed"));
     }
 
     /*-----------------------------------------------------*\

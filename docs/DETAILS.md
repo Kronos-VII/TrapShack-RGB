@@ -5,7 +5,7 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 ## What you get
 
 - **One-click lighting.** A colour wheel and pure LED-true quick colours that apply to every device at once, with a live preview of exactly what you picked.
-- **Sixteen effects on their own tab.** Effects in your colour (Static, Breathing, Flash, Heartbeat, Wave, Comet, Scanner, Starlight) and scenes with their own colours (Color Cycle, Rainbow, Aurora, Fire, Ocean, Neon, Sunset, Galaxy).
+- **Seventeen effects on their own tab.** Effects in your colour (Static, Breathing, Flash, Heartbeat, Wave, Comet, Scanner, Starlight) and scenes with their own colours (Colour Cycle, Rainbow, Aurora, Fire, Ocean, Neon, Sunset, Galaxy, Dark Matter).
 - **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU. When a device doesn't have an effect built in, the background service draws it for that device so everything matches (Settings → Lighting can turn this off).
 - **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
 - **Finds devices on its own.** Coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.
@@ -52,7 +52,7 @@ Temperatures and fans are read through [LibreHardwareMonitor](https://github.com
 
 - **Late devices at boot.** The background service remembers which devices you normally have. If some aren't ready when Windows starts (the SMBus driver, USB hubs or the network still waking up), it looks again after about 20 and 60 seconds and lights them up.
 - **One bad driver can't take everything down.** If a device's driver crashes twice in a row, or freezes, it is skipped from then on and the Devices page tells you which one, with a Try again button. If one freezes inside the background service, the service restarts itself without it.
-- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If another brand's lighting service (ASUS Aura, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB) is fighting over hardware you actually have, it says so and can turn it off for you (manual start, put back if you uninstall). Armoury Crate itself is left alone, so ASUS AIO screens like the Ryujin III keep working. It also warns when HWiNFO can cause flicker.
+- **Motherboard and RAM lighting problems explained.** If the PawnIO driver is missing, the app offers to install it. If another brand's lighting service (ASUS Aura, MSI Center, RGB Fusion, Polychrome, iCUE or SignalRGB) is fighting over hardware you actually have, it says so and can turn it off for you (manual start, put back if you uninstall). Armoury Crate's services are only ever stopped, never set to start by hand, and the Screens page can pause Armoury Crate while TrapShack runs a Ryujin cooler. It also warns when HWiNFO can cause flicker.
 - **New devices every month.** `upstream/` pulls new device support from upstream OpenRGB, rebrands it and merges it. GitHub does this automatically each month and opens a pull request with a fresh installer to try. See [upstream/README.md](../upstream/README.md).
 
 ## Built to stay out of the way
@@ -92,6 +92,7 @@ Double-click the numbered scripts in the project folder:
 | **4 - Download latest installer.bat** | Downloads the newest finished installer and offers to install it. |
 | **5 - Get new device support.bat** | Optional. GitHub already does this monthly. Pulls new devices from upstream right now. |
 | **6 - Build on this PC.bat** | Optional. Builds everything locally (needs the tools below). |
+| **8 - Test my cooler.bat** | Looks at your cooler and screen and changes nothing. Saves `cooler-test.txt` and copies it, ready to paste into a message. |
 
 The first build takes about 20 to 30 minutes. Every push after that builds a fresh installer.
 

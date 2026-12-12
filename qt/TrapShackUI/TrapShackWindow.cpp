@@ -50,6 +50,7 @@
 #include "LogManager.h"
 #include "ProfileManager.h"
 #include "ResourceManager.h"
+#include "NetworkClient.h"
 #include "SettingsManager.h"
 
 #include <QApplication>
@@ -421,6 +422,9 @@ void TrapShackWindow::RegisterSettingsSchemas()
 \*---------------------------------------------------------*/
 void TrapShackWindow::BuildInterface()
 {
+    QElapsedTimer building;
+    building.start();
+
     TrapShackAmbient* central = new TrapShackAmbient(this);
     QHBoxLayout*      layout  = new QHBoxLayout(central);
     ambient = central;
@@ -488,6 +492,10 @@ void TrapShackWindow::BuildInterface()
         page_stack->setParent(central);
         page_stack->hide();
     }
+
+    /* How long the window took to build: in the log, and checked by the app test */
+    build_ms = building.elapsed();
+    LOG_INFO("[TrapShack] Window ready in %lld ms", (long long)build_ms);
 }
 
 bool TrapShackWindow::BuildModernUi(QWidget* host)
@@ -518,6 +526,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     view->rootContext()->setContextProperty("screens", screens);
     view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
     connect(screens, &TrapShackScreens::toast, bridge, &TrapShackBridge::toast);
+    connect(screens, &TrapShackScreens::changed, this, [this]() { UpdateHealth(); });
 
     /* Interface warnings (bad bindings and the like) go to the log, and the
        CI run lists them so they get fixed */
@@ -770,6 +779,11 @@ void TrapShackWindow::HealthDismiss()
 static QString LookKey(const std::string& profile_name)
 {
     return(QString("looks/%1").arg(QString::fromLatin1(QByteArray::fromStdString(profile_name).toHex())));
+}
+
+QVariantMap TrapShackWindow::SavedLook(const std::string& name)
+{
+    return(TrapShackTheme::Settings()->value(LookKey(name)).toMap());
 }
 
 static QString BrandMarkup()
@@ -2098,31 +2112,48 @@ void TrapShackWindow::ApplyProfile(const std::string& name)
         lighting_page->RestoreLook(look);
     }
 
+    if(screens != nullptr && look.contains("screens"))
+    {
+        screens->RestoreLook(look.value("screens").toList());
+    }
+
     SetStartupProfile(name);
 
     emit ProfilesChanged();
     emit BootLightingSaved();
 }
 
-bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+/*---------------------------------------------------------*\
+| Why a look can't have this name ("" when it can)          |
+\*---------------------------------------------------------*/
+static QString LookNameProblem(const QString& name)
 {
-    QString name = QString::fromStdString(raw_name).trimmed();
-
     if(name.isEmpty())
     {
-        if(error) *error = "Give your look a name first.";
-        return(false);
+        return("Give your look a name first.");
     }
 
     if(name.length() > 48)
     {
-        if(error) *error = "Keep the name under 48 characters.";
-        return(false);
+        return("Keep the name under 48 characters.");
     }
 
-    if(IsBootProfile(name.toStdString()))
+    if(TrapShackWindow::IsBootProfile(name.toStdString()))
     {
-        if(error) *error = "That name is reserved, pick another one.";
+        return("That name is reserved, pick another one.");
+    }
+
+    return(QString());
+}
+
+bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+{
+    QString name    = QString::fromStdString(raw_name).trimmed();
+    QString problem = LookNameProblem(name);
+
+    if(!problem.isEmpty())
+    {
+        if(error) *error = problem;
         return(false);
     }
 
@@ -2140,9 +2171,90 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         return(false);
     }
 
-    TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), lighting_page->ExportLook());
+    QVariantMap look = lighting_page->ExportLook();
+    if(screens != nullptr)
+    {
+        look["screens"] = screens->ForLook();
+    }
+    TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
 
+    return(true);
+}
+
+/*---------------------------------------------------------*\
+| Rename: the look is copied under its new name (in the     |
+| background service when the app is connected to it), its  |
+| lighting-page state and "at startup" follow it, then the  |
+| old name goes                                             |
+\*---------------------------------------------------------*/
+bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::string& raw_name, QString* error)
+{
+    QString         name            = QString::fromStdString(raw_name).trimmed();
+    QString         problem         = LookNameProblem(name);
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(!problem.isEmpty())
+    {
+        if(error) *error = problem;
+        return(false);
+    }
+
+    if(name.toStdString() == old_name)
+    {
+        return(true);
+    }
+
+    for(const std::string& existing : UserProfiles())
+    {
+        if(QString::fromStdString(existing).compare(name, Qt::CaseInsensitive) == 0
+        && existing != old_name)
+        {
+            if(error) *error = QString("You already have a look called %1.").arg(QString::fromStdString(existing));
+            return(false);
+        }
+    }
+
+    nlohmann::json profile = (profile_manager != nullptr) ? profile_manager->ReadProfileJSON(old_name) : nlohmann::json();
+
+    if(!profile.is_object() || !profile.contains("controllers"))
+    {
+        if(error) *error = "That look couldn't be read, so it wasn't renamed.";
+        return(false);
+    }
+
+    profile["profile_name"] = name.toStdString();
+
+    NetworkClient* client = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
+
+    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    {
+        client->ProfileManager_UploadProfile(profile.dump());
+    }
+    else if(!profile_manager->SaveProfileFromJSON(profile))
+    {
+        if(error) *error = "The renamed look couldn't be saved.";
+        return(false);
+    }
+
+    bool     was_startup = (StartupProfile() == old_name);
+    QVariant look        = TrapShackTheme::Settings()->value(LookKey(old_name));
+
+    if(look.isValid())
+    {
+        TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
+    }
+
+    if(was_startup)
+    {
+        SetStartupProfile(name.toStdString());
+    }
+
+    profile_manager->DeleteProfile(old_name);
+    TrapShackTheme::Settings()->remove(LookKey(old_name));
+    TrapShackTheme::Settings()->sync();
+
+    emit ProfilesChanged();
     return(true);
 }
 
@@ -2310,6 +2422,12 @@ QWidget* TrapShackWindow::BuildHealthBanner()
         }
 #endif
 
+        /* Cooler alerts arrive with the next answer */
+        if(screens != nullptr)
+        {
+            screens->refresh();
+        }
+
         UpdateHealth(true);
     });
 
@@ -2391,6 +2509,30 @@ void TrapShackWindow::UpdateHealth(bool tick)
     | 0. An update being downloaded                         |
     \*-----------------------------------------------------*/
     (void)update_progress;
+
+    /*-----------------------------------------------------*\
+    | 0. A cooler's pump stopped or its liquid runs hot:    |
+    |    the one thing here that can hurt the PC            |
+    \*-----------------------------------------------------*/
+    if(screens != nullptr)
+    {
+        for(const QVariant& entry : screens->Coolers())
+        {
+            const QVariantMap cooler = entry.toMap();
+            const QString     alert  = cooler.value("alert").toString();
+            const QString     name   = cooler.value("name").toString();
+
+            if(id.isEmpty() && (alert == "pump_stopped" || alert == "liquid_hot"))
+            {
+                id     = "cooling";
+                text   = (alert == "pump_stopped")
+                       ? QString("%1's pump has stopped, so your CPU is barely cooled. Save your work and check the pump's cable.").arg(name)
+                       : QString("%1's liquid is running hot. Check its radiator fans are spinning and nothing blocks the air.").arg(name);
+                action = "Open Screens & Coolers";
+                run    = [this]() { if(bridge) emit bridge->pageRequested("screens"); };
+            }
+        }
+    }
 
     /*-----------------------------------------------------*\
     | 1. Devices that stopped responding (missing on two    |

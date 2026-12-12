@@ -4,6 +4,15 @@ import QtQuick.Layouts
 /* A fan in the list: spinning, its speed, and how it's run */
 Rectangle {
     id: row
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: row.clicked()
+    Keys.onReturnPressed: row.clicked()
+    Keys.onEnterPressed: row.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: row.fan ? row.fan.name : ""
+    Accessible.onPressAction: row.clicked()
     property var fan
     property bool selected: false
     signal clicked()
@@ -58,4 +67,5 @@ Rectangle {
         }
     }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.clicked() }
+    FocusRing { round: 18 }
 }

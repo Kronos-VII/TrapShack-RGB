@@ -81,7 +81,7 @@ The installer spots other RGB apps that are running (L-Connect 3, iCUE, SignalRG
 <details>
 <summary><b>Can I keep Armoury Crate, iCUE or L-Connect?</b></summary>
 <br>
-Two apps driving the same lights will fight. TrapShack RGB tells you when one is running and which of your devices it affects. If you need one (for example Armoury Crate for an ASUS cooler's screen), choose Ignore in Settings → Other RGB apps and it won't be flagged again.
+Two apps driving the same lights will fight. TrapShack RGB tells you when one is running and which of your devices it affects. If you want to keep one, choose Ignore in Settings → Other RGB apps and it won't be flagged again. For an ASUS Ryujin cooler you don't need Armoury Crate: TrapShack runs its pump, fans and screen, and pauses Armoury Crate only while it does (Screens page).
 </details>
 
 <details>

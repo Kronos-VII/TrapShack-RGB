@@ -74,7 +74,7 @@ public:
     | Preset curves (temperature C, fan %), shared with the |
     | rows so a custom curve starts from the preset         |
     \*-----------------------------------------------------*/
-    static QVector<QPointF>     PresetCurve(const QString& preset);
+    static QVector<QPointF>     PresetCurve(const QString& preset, const QString& source = QString("cpu"));
 
     void                        SendFan(const QString& id, const QJsonObject& changes);
     void                        Identify(const QString& id);

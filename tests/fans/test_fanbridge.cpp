@@ -24,7 +24,7 @@ void HID_API_CALL hid_close(hid_device*){}
 int fails=0; void expect(bool c,const char*m){printf("%s %s\n",c?"PASS":"FAIL",m); if(!c)fails++;}
 struct FakeController : TrapShackFanProvider {
   std::map<std::string,int> speed; std::map<std::string,int> released;
-  std::vector<TrapShackFanChannel> FanChannels() override { TrapShackFanChannel c; c.id="fake:1:0"; c.name="Fan 1"; c.hardware="Fake Commander"; c.rpm=900; c.percent=speed.count("fake:1:0")?speed["fake:1:0"]:-1; c.min_percent=25; TrapShackFanChannel p=c; p.id="fake:1:1"; p.name="Pump"; p.pump=true; return {c,p}; }
+  std::vector<TrapShackFanChannel> FanChannels() override { TrapShackFanChannel c; c.id="fake:1:0"; c.name="Fan 1"; c.hardware="Fake Commander"; c.rpm=900; c.percent=speed.count("fake:1:0")?speed["fake:1:0"]:-1; c.min_percent=25; TrapShackFanChannel p=c; p.id="fake:1:1"; p.name="Pump"; p.pump=true; p.liquid_celsius=33.5f; return {c,p}; }
   void SetFanPercent(const std::string& id, unsigned int pct) override { if(id.rfind("fake:",0)==0) speed[id]=(int)pct; }
   void ReleaseFan(const std::string& id) override { if(id.rfind("fake:",0)==0) released[id]++; }
 };
@@ -80,6 +80,7 @@ int main(){
   FakeController fake; TrapShackFanRegistry::Register(&fake);
   auto list=nlohmann::json::parse(TrapShackFanBridge::Handle("{\"cmd\":\"list\"}"));
   expect(list["fans"].size()==2 && list["fans"][1]["pump"]==true && list["fans"][0]["min"]==25,"bridge lists driver fans with pump flag and minimum");
+  expect(list["fans"][1]["liquid"]==33.5 && !list["fans"][0].contains("liquid"),"bridge sends an AIO's liquid temperature, and nothing for a fan without one");
   TrapShackFanBridge::Handle("{\"cmd\":\"set\",\"id\":\"fake:1:0\",\"percent\":42}");
   expect(fake.speed["fake:1:0"]==42,"set reaches the right driver");
   TrapShackFanBridge::Handle("{\"cmd\":\"set\",\"id\":\"fake:1:0\",\"percent\":250}");

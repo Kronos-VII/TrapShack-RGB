@@ -14,6 +14,7 @@
 #include <QDesktopServices>
 #include "TrapShackConflicts.h"
 #include "TrapShackDiagnostics.h"
+#include "TrapShackScreens.h"
 #include "TrapShackWindow.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackFansPage.h"
@@ -24,6 +25,8 @@
 #include "TrapShackNames.h"
 #include "TrapShackPeripherals.h"
 #include "TrapShackTheme.h"
+
+#include <algorithm>
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
@@ -308,6 +311,7 @@ QVariantList TrapShackBridge::Fans() const
         QVariantMap item;
         item["id"]       = fan.value("id").toString();
         item["name"]     = fan.value("name").toString();
+        item["autoName"] = fan.value("auto_name").toString();
         item["hardware"] = fan.value("hardware").toString();
         item["rpm"]      = fan.value("rpm").toDouble(-1);
         item["hasRpm"]   = fan.value("has_rpm").toBool(true);
@@ -330,7 +334,59 @@ QVariantList TrapShackBridge::Fans() const
         list.append(item);
     }
 
+    /*-----------------------------------------------------*\
+    | In the order you put them in (new fans at the end)    |
+    \*-----------------------------------------------------*/
+    QStringList order = TrapShackTheme::Settings()->value("fans/order").toStringList();
+    auto        place = [&order](const QVariant& fan)
+    {
+        int at = order.indexOf(fan.toMap().value("id").toString());
+        return(at < 0 ? order.size() : at);
+    };
+    std::stable_sort(list.begin(), list.end(), [&place](const QVariant& a, const QVariant& b) { return(place(a) < place(b)); });
+
     return(list);
+}
+
+/*---------------------------------------------------------*\
+| Move a fan one place up (-1) or down (+1) among its own   |
+| kind: pumps with pumps, fans with fans                    |
+\*---------------------------------------------------------*/
+void TrapShackBridge::moveFan(const QString& id, int step)
+{
+    QVariantList fans = Fans();
+    QStringList  order;
+    int          from = -1;
+
+    for(const QVariant& fan : fans)
+    {
+        if(fan.toMap().value("id").toString() == id) from = order.size();
+        order.append(fan.toMap().value("id").toString());
+    }
+
+    if(from < 0 || (step != -1 && step != 1))
+    {
+        return;
+    }
+
+    bool pump = fans[from].toMap().value("pump").toBool();
+    for(int to = from + step; to >= 0 && to < order.size(); to += step)
+    {
+        if(fans[to].toMap().value("pump").toBool() == pump)
+        {
+            order.swapItemsAt(from, to);
+            TrapShackTheme::Settings()->setValue("fans/order", order);
+            emit fansChanged();
+            return;
+        }
+    }
+}
+
+void TrapShackBridge::renameFan(const QString& id, const QString& name)
+{
+    QJsonObject changes;
+    changes["name"] = name.trimmed().left(40);     /* empty: back to its own name */
+    window->FansPage()->SendFanFromApp(id, changes);
 }
 
 QString TrapShackBridge::FanPreset() const   { return(window->FansPage()->LastStatus().value("preset").toString("balanced")); }
@@ -351,6 +407,12 @@ double TrapShackBridge::CpuTemp() const
 double TrapShackBridge::GpuTemp() const
 {
     QJsonValue v = window->FansPage()->LastStatus().value("gpu");
+    return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
+}
+
+double TrapShackBridge::LiquidTemp() const
+{
+    QJsonValue v = window->FansPage()->LastStatus().value("liquid");
     return(v.isNull() || v.isUndefined() ? -1.0 : v.toDouble(-1.0));
 }
 
@@ -407,6 +469,17 @@ QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfil
 void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast(QString("Look applied to %1 devices").arg(window->Controllers().size())); }
 void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
+
+QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
+{
+    QString error;
+    if(window->RenameProfile(old_name.toStdString(), name.toStdString(), &error))
+    {
+        emit toast(QString("Renamed to %1").arg(name.trimmed()));
+        return(QString());
+    }
+    return(error);
+}
 
 QString TrapShackBridge::saveProfile(const QString& name)
 {
@@ -729,6 +802,27 @@ void TrapShackBridge::collectDiagnostics()
     }
 }
 
+void TrapShackBridge::copyDiagnostics()
+{
+    QGuiApplication::clipboard()->setText(DiagnosticsText());
+    emit toast("Copied. Paste it into your message");
+}
+
+QString TrapShackBridge::DiagnosticsText() const
+{
+    TrapShackDiagnostics::Facts facts;
+    QString version = TrapShackUpdater::CurrentVersion();
+
+    facts.version = (version == "0") ? QString("development build") : version;
+    facts.service = window->IsServiceMode() ? QString("running, app connected to it")
+                  : (window->ServiceSupported() && window->ServiceInstalled()) ? QString("installed, not running")
+                  : QString("off");
+    facts.fans    = window->FansPage()->LastStatus();
+    facts.coolers = window->Screens() ? window->Screens()->Coolers() : QVariantList();
+    facts.devices = window->Controllers();
+    return(TrapShackDiagnostics::Summary(facts));
+}
+
 void TrapShackBridge::openAdvanced(const QString& which)
 {
     int page = (which == "engine") ? TrapShackWindow::ADVANCED_ENGINE
@@ -919,27 +1013,10 @@ void TrapShackBridge::setFanSync(bool on)
     window->FansPage()->SendCommand(command);
 }
 
-void TrapShackBridge::setFanSource(const QString& id, const QString& source)
-{
-    QJsonObject changes;
-
-    if(source == "bios")
-    {
-        changes["mode"] = QString("auto");
-    }
-    else
-    {
-        changes["mode"]   = QString("preset");
-        changes["source"] = source;
-    }
-
-    window->FansPage()->SendFanFromApp(id, changes);
-}
-
-QVariantList TrapShackBridge::presetCurve(const QString& key) const
+QVariantList TrapShackBridge::presetCurve(const QString& key, const QString& source) const
 {
     QVariantList list;
-    for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key))
+    for(const QPointF& point : TrapShackFansPage::PresetCurve((key == "custom" || key == "full") ? QString("balanced") : key, source))
     {
         list.append(QVariantMap({ { "t", point.x() }, { "p", point.y() } }));
     }

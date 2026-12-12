@@ -3,6 +3,7 @@ import QtQuick.Layouts
 
 ScrollPage {
     id: page
+    objectName: "fansPage"
     property string selId: ""
     readonly property var selected: {
         for(var i = 0; i < app.fans.length; i++) if(app.fans[i].id === selId) return app.fans[i]
@@ -10,29 +11,25 @@ ScrollPage {
     }
     /* Live summary of the preset: average speed, duty and where the curve sits now */
     readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu })
+    readonly property var pumps: app.fans.filter(function(f) { return f.pump })
+    readonly property var fansOnly: app.fans.filter(function(f) { return !f.pump })
     readonly property int avgRpm: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].rpm > 0) { t += caseFans[i].rpm; n++ } return n ? Math.round(t / n) : 0 }
     readonly property int avgDuty: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { t += caseFans[i].percent; n++ } return n ? Math.round(t / n) : -1 }
-    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset) : []
+    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset, "cpu") : []
     function curveAt(points, t) {
         if(points.length === 0) return -1
         if(t <= points[0].t) return points[0].p
         for(var i = 1; i < points.length; i++) if(t <= points[i].t) { var a = points[i - 1], b = points[i]; return a.p + (b.p - a.p) * (t - a.t) / Math.max(1, b.t - a.t) }
         return points[points.length - 1].p
     }
-    readonly property var sourceOptions: [
-        { text: "Follow CPU",     value: "cpu" },
-        { text: "Follow GPU",     value: "gpu" },
-        { text: "Hottest of both", value: "max" },
-        { text: "Motherboard (BIOS)", value: "bios" }
-    ]
 
     PageHeader {
         title: "Fan Control"
-        subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the NVIDIA driver on presets."
+        subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the card on presets."
                                   : "Fan control is off: your motherboard is in charge."
         actions: [
             Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 },
-            Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
+            Toggle { name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
         ]
     }
 
@@ -166,7 +163,7 @@ ScrollPage {
                 }
                 RowLayout {
                     spacing: 14
-                    Toggle { checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
+                    Toggle { name: "Match fan speeds"; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
                     Text { text: "Match fan speeds"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                     Text { text: "slows faster fans to the slowest"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                     Item { Layout.fillWidth: true }
@@ -205,19 +202,32 @@ ScrollPage {
 
     /* Fans: pick one on the left, shape it on the right */
     RowLayout {
+        id: split
         Layout.fillWidth: true
         visible: app.fans.length > 0
         spacing: 16
 
         ColumnLayout {
             Layout.fillWidth: false
-            Layout.preferredWidth: 360
-            Layout.maximumWidth: 360
+            Layout.preferredWidth: split.width < 1000 ? 300 : 360
+            Layout.maximumWidth: Layout.preferredWidth
             Layout.alignment: Qt.AlignTop
             spacing: 8
-            Overline { text: "YOUR FANS"; Layout.bottomMargin: 4 }
+            /* Pumps first, on their own: they keep the liquid moving
+               and never drop below a safe speed */
+            Overline { visible: page.pumps.length > 0; text: page.pumps.length === 1 ? "PUMP" : "PUMPS"; Layout.bottomMargin: 4 }
             Repeater {
-                model: app.fans
+                model: page.pumps
+                FanRow {
+                    Layout.fillWidth: true
+                    fan: modelData
+                    selected: page.selected && page.selected.id === modelData.id
+                    onClicked: page.selId = modelData.id
+                }
+            }
+            Overline { text: "YOUR FANS"; Layout.topMargin: page.pumps.length > 0 ? 14 : 0; Layout.bottomMargin: 4 }
+            Repeater {
+                model: page.fansOnly
                 FanRow {
                     Layout.fillWidth: true
                     fan: modelData

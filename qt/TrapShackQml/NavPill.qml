@@ -13,11 +13,22 @@ Rectangle {
     property bool compact: false
     readonly property bool active: root.page === page || root.page.indexOf(page + "-") === 0
 
+    /* Keyboard and screen readers: Tab reaches it, Space or Enter opens it */
+    activeFocusOnTab: true
+    Keys.onSpacePressed: root.go(pill.page)
+    Keys.onReturnPressed: root.go(pill.page)
+    Accessible.role: Accessible.PageTab
+    Accessible.name: pill.label
+    Accessible.selected: pill.active
+    Accessible.onPressAction: root.go(pill.page)
+
     implicitHeight: 38
     implicitWidth: row.implicitWidth + 30
     radius: 19
     color: active ? "#F2F2F5" : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
     Behavior on color { ColorAnimation { duration: 160 } }
+    scale: m.pressed ? 0.97 : 1.0
+    Behavior on scale { NumberAnimation { duration: 90 } }
 
     RowLayout {
         id: row
@@ -47,8 +58,9 @@ Rectangle {
         color: theme.accent
     }
 
+    FocusRing { round: pill.radius }
+
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(pill.page) }
-    ToolTip.visible: pill.compact && !pill.active && m.containsMouse
-    ToolTip.text: pill.label
-    ToolTip.delay: 300
+    property int shortcut: 0                /* Ctrl+number for this tab */
+    Tip { visible: m.containsMouse && !pill.active; text: pill.label + (pill.shortcut > 0 ? "  (Ctrl+" + pill.shortcut + ")" : ""); delay: 300 }
 }

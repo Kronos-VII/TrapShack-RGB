@@ -130,6 +130,32 @@ jobs:
           }
           Get-Content (Join-Path $out "report.txt")
 
+      - name: Screenshot every page at every screen size and display scaling
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $cfg = Get-ChildItem $env:RUNNER_TEMP -Directory | Where-Object { Test-Path (Join-Path $_.FullName "TrapShackRGB.json") } | Select-Object -First 1
+          $env:TRAPSHACK_SMOKE_SIZES = "900x620,1280x700,1680x1000,2560x1440,3840x2160"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_QUICK_BACKEND = "software"
+          $env:QT_QPA_FONTDIR = Join-Path $env:WINDIR "Fonts"
+          $env:QT_QPA_PLATFORM_PLUGIN_PATH = Join-Path $env:QT_ROOT_DIR "plugins\platforms"
+          $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and ($_ -notmatch '\\Qt\\') }) -join ';'
+          $exe = Get-ChildItem "dist" -Recurse -Filter "TrapShack RGB.exe" | Select-Object -First 1
+          $failed = $false
+          foreach ($scale in @("1", "1.5", "2")) {
+            $out = Join-Path $env:GITHUB_WORKSPACE "smoke-output\sizes-at-$($scale.Replace('.', ''))x"
+            New-Item -ItemType Directory -Force -Path $out | Out-Null
+            $env:TRAPSHACK_SMOKE_TEST = $out
+            $env:QT_SCALE_FACTOR = $scale
+            $p = Start-Process -FilePath $exe.FullName -ArgumentList @("--config", "`"$($cfg.FullName)`"", "--noautoconnect") -PassThru
+            if (-not $p.WaitForExit(450000)) { $p.Kill() }
+            Write-Host "---- display scaling $scale ----"
+            Get-Content (Join-Path $out "report.txt") -ErrorAction SilentlyContinue | Select-String -NotMatch "^PASS screenshot"
+            if (-not (Select-String -Quiet -Path (Join-Path $out "report.txt") -Pattern "RESULT PASS" -ErrorAction SilentlyContinue)) { $failed = $true }
+          }
+          if ($failed) { throw "A page failed at some screen size: see the reports above" }
+
       - name: Check the title bar on a real desktop
         continue-on-error: true
         shell: pwsh

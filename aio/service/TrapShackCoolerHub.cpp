@@ -137,6 +137,7 @@ struct CoolerHub::Cooler
     Clock::time_point                   next_read;
     unsigned int                        misses          = 0;
     std::optional<CoolingReading>       reading;
+    CoolingWatch                        watch;          /* a stopped pump or hot liquid */
 
     Channel                             pump            = Channel::Untouched;
     std::vector<Channel>                fans;
@@ -378,6 +379,7 @@ void CoolerHub::Lose(Cooler& cooler)
     cooler.answered = false;
     cooler.firmware.reset();
     cooler.reading.reset();
+    cooler.watch.Clear();
     cooler.policy.SetFirmware(std::nullopt);
 }
 
@@ -445,6 +447,7 @@ void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
         cooler.reading = reading;
         cooler.misses  = 0;
         cooler.lost    = false;
+        cooler.watch.Feed(*reading, now);
     }
     else if(++cooler.misses >= MISSES_BEFORE_DISTRUST)
     {
@@ -750,6 +753,8 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "face",      cooler.face },
                 { "accent",    cooler.accent },
                 { "fit",       cooler.fit },
+                { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
+                             : cooler.watch.Alert() == CoolingAlert::LiquidHot   ? "liquid_hot" : "" },
             };
 
             if(cooler.model.screen)
@@ -995,6 +1000,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             pump.percent     = (cooler.reading && cooler.reading->pump_percent) ? (int)*cooler.reading->pump_percent : -1;
             pump.min_percent = spec.pump_floor_percent;
             pump.pump        = true;
+            pump.liquid_celsius = cooler.Coolant();
             channels.push_back(pump);
         }
 
@@ -1007,6 +1013,7 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
             fan.rpm         = (channel == 0 && cooler.reading && cooler.reading->fan_rpm) ? *cooler.reading->fan_rpm : -1;
             fan.percent     = (channel == 0 && cooler.reading && cooler.reading->fan_percent) ? (int)*cooler.reading->fan_percent : -1;
             fan.min_percent = spec.fan_floor_percent;
+            fan.liquid_celsius = cooler.Coolant();
             channels.push_back(fan);
         }
     }

@@ -54,13 +54,13 @@ Item {
                 id: navRow
                 anchors.centerIn: parent
                 spacing: 2
-                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home" }
-                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects" }
-                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour" }
-                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks" }
-                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans" }
-                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens" }
+                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home"; shortcut: 1 }
+                NavPill { compact: bar.compact; label: "Effects"; icon: icons.effects; page: "effects"; shortcut: 2 }
+                NavPill { compact: bar.compact; label: "Colour";  icon: icons.colour;  page: "colour"; shortcut: 3 }
+                NavPill { compact: bar.compact; label: "Looks";   icon: icons.looks;   page: "looks"; shortcut: 4 }
+                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 5; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+                NavPill { compact: bar.compact; label: "Fans";    icon: icons.fan;     page: "fans"; shortcut: 6 }
+                NavPill { compact: bar.compact; label: "Screens"; icon: icons.screen;  page: "screens"; shortcut: 7 }
             }
         }
 
@@ -71,7 +71,8 @@ Item {
             id: pill
             readonly property bool problem: app.healthText !== ""
             implicitHeight: 30
-            implicitWidth: pillRow.implicitWidth + 24
+            /* Wide enough for every label, so the tabs never shift when it changes */
+            implicitWidth: Math.max(pillRow.implicitWidth + 24, 112)
             radius: 15
             color: pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045)
             border.color: problem ? Qt.rgba(0.98, 0.75, 0.14, 0.35) : theme.line
@@ -83,9 +84,9 @@ Item {
                 spacing: 8
                 Rectangle {
                     width: 7; height: 7; radius: 3.5
-                    color: pill.problem ? "#FBBF24" : theme.accent
+                    color: pill.problem ? theme.warn : theme.good
                     SequentialAnimation on opacity {
-                        loops: Animation.Infinite; running: pill.problem
+                        loops: Animation.Infinite; running: pill.problem && Qt.application.state === Qt.ApplicationActive
                         NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
                         NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
                     }
@@ -114,7 +115,7 @@ Item {
                         Rectangle {
                             width: 30; height: 30; radius: 9
                             color: Qt.rgba(0.98, 0.75, 0.14, 0.12)
-                            Icon { anchors.centerIn: parent; path: icons.alert; size: 15; stroke: 2; color: "#FBBF24" }
+                            Icon { anchors.centerIn: parent; path: icons.alert; size: 15; stroke: 2; color: theme.warn }
                         }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                     }
@@ -137,7 +138,7 @@ Item {
             border.color: theme.tint(0.35)
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
-            MouseArea { id: um; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.showUpdate() }
+            Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
         }
 
         Rectangle {
@@ -147,10 +148,8 @@ Item {
             color: active ? "#F2F2F5" : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
             border.color: active ? "transparent" : theme.line
             Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? "#0B0B0F" : theme.text2 }
-            MouseArea { id: sm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("settings") }
-            ToolTip.visible: sm.containsMouse
-            ToolTip.text: "Settings"
-            ToolTip.delay: 400
+            Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
+            Tip { visible: sm.containsMouse; text: "Settings (Ctrl+,)"; delay: 400 }
         }
 
     }

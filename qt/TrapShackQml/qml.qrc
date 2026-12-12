@@ -2,6 +2,9 @@
     <qresource prefix="/qml">
         <file>AccentSlider.qml</file>
         <file>Btn.qml</file>
+        <file>Tip.qml</file>
+        <file>Clickable.qml</file>
+        <file>FocusRing.qml</file>
         <file>Card.qml</file>
         <file>Chip.qml</file>
         <file>ColorDot.qml</file>

@@ -42,7 +42,7 @@ ScrollPage {
                 Icon { path: "M15 6l-6 6 6 6"; size: 14; stroke: 2.2; color: theme.text }
                 Text { text: "All devices"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
             }
-            MouseArea { id: bm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go("devices") }
+            Clickable { name: "Back to devices"; round: 10; id: bm; anchors.fill: parent; onClicked: root.go("devices") }
         }
         Item { Layout.fillWidth: true }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
@@ -85,7 +85,7 @@ ScrollPage {
                             text: "Follow main look"
                             color: fl.containsMouse ? theme.text : theme.accent
                             font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold
-                            MouseArea { id: fl; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { page.painting = false; app.followMainLook() } }
+                            Clickable { name: "Follow the main look"; round: 8; id: fl; anchors.fill: parent; anchors.margins: -4; onClicked: { page.painting = false; app.followMainLook() } }
                         }
                     }
                 }
@@ -113,7 +113,7 @@ ScrollPage {
                     Layout.fillWidth: true
                     Overline { text: page.painting ? "PAINT" : "LIVE"; Layout.fillWidth: true }
                     Rectangle { width: 7; height: 7; radius: 3.5; color: theme.accent
-                        SequentialAnimation on opacity { loops: Animation.Infinite; running: true
+                        SequentialAnimation on opacity { loops: Animation.Infinite; running: root.inFront
                             NumberAnimation { to: 0.3; duration: 900 } NumberAnimation { to: 1; duration: 900 } } }
                     Text { visible: !page.painting; text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                     Segmented {
@@ -137,14 +137,14 @@ ScrollPage {
                             color: modelData
                             border.width: Qt.colorEqual(page.brush, modelData) ? 2 : 1
                             border.color: Qt.colorEqual(page.brush, modelData) ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.14)
-                            MouseArea { anchors.fill: parent; anchors.margins: -2; cursorShape: Qt.PointingHandCursor; onClicked: page.brush = modelData }
+                            Clickable { name: "Paint with " + modelData; round: 12; anchors.fill: parent; anchors.margins: -2; onClicked: page.brush = modelData }
                         }
                     }
                     Rectangle {
                         width: 24; height: 24; radius: 12; color: "#0C0C11"; border.color: Qt.rgba(1, 1, 1, 0.2)
                         Icon { anchors.centerIn: parent; path: icons.power; size: 12; color: theme.text2 }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.brush = "#000000" }
-                        ToolTip.visible: offTip.containsMouse; ToolTip.text: "Off (paint lights dark)"; ToolTip.delay: 300
+                        Clickable { name: "Paint lights off"; round: 12; anchors.fill: parent; onClicked: page.brush = "#000000" }
+                        Tip { visible: offTip.containsMouse; text: "Off (paint lights dark)"; delay: 300 }
                         MouseArea { id: offTip; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     }
                     Btn { text: "Fill all"; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
@@ -162,7 +162,7 @@ ScrollPage {
                             GradientStop { position: 0.5; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.10) }
                             GradientStop { position: 1.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
                         }
-                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering
+                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering && root.inFront
                             NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
                     }
                     readonly property bool dark: (page.average.r + page.average.g + page.average.b) < 0.08
@@ -233,10 +233,8 @@ ScrollPage {
                                 Text { text: modelData.name; color: parent.parent.sel ? "#0B0B0F" : theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
                                 Rectangle { visible: modelData.flash; width: 6; height: 6; radius: 3; color: parent.parent.sel ? "#0B0B0F" : theme.accent }
                             }
-                            MouseArea { id: mm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.setDeviceMode(modelData.index) }
-                            ToolTip.visible: modelData.flash && mm.containsMouse
-                            ToolTip.text: "Saved on the device itself, so it stays on with the PC off"
-                            ToolTip.delay: 300
+                            Clickable { name: modelData.name; round: 17; id: mm; anchors.fill: parent; onClicked: app.setDeviceMode(modelData.index) }
+                            Tip { visible: modelData.flash && mm.containsMouse; text: "Saved on the device itself, so it stays on with the PC off"; delay: 300 }
                         }
                     }
                 }
@@ -269,7 +267,7 @@ ScrollPage {
                                 scale: qm.containsMouse ? 1.1 : 1
                                 Behavior on scale { NumberAnimation { duration: 100 } }
                             }
-                            MouseArea { id: qm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.setDeviceColor(modelData.color) }
+                            Clickable { name: "Colour " + modelData.color; round: 12; id: qm; anchors.fill: parent; onClicked: app.setDeviceColor(modelData.color) }
                         }
                     }
                 }
@@ -280,7 +278,7 @@ ScrollPage {
                     spacing: 2
                     RowLayout { Layout.fillWidth: true
                         Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.brightness || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold } }
+                        Text { text: (page.d.brightness || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: page.d.brightness || 0; onMoved2: (v) => app.setDeviceBrightness(v) }
                 }
                 ColumnLayout {
@@ -289,7 +287,7 @@ ScrollPage {
                     spacing: 2
                     RowLayout { Layout.fillWidth: true
                         Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.speed || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold } }
+                        Text { text: (page.d.speed || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
                     AccentSlider { Layout.fillWidth: true; value: page.d.speed || 0; onMoved2: (v) => app.setDeviceSpeed(v) }
                 }
 

@@ -4,6 +4,15 @@ import QtQuick.Layouts
 /* A clean device box: accent-tinted icon box, name, type */
 Rectangle {
     id: tile
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: app.openDevice(tile.device.index)
+    Keys.onReturnPressed: app.openDevice(tile.device.index)
+    Keys.onEnterPressed: app.openDevice(tile.device.index)
+    Accessible.role: Accessible.Button
+    Accessible.name: tile.device ? tile.device.name : ""
+    Accessible.onPressAction: app.openDevice(tile.device.index)
     property var device
     property bool compact: false
     implicitHeight: compact ? 76 : 96
@@ -47,4 +56,5 @@ Rectangle {
         Icon { visible: !tile.compact; path: "M9 6l6 6-6 6"; size: 16; stroke: 2; color: mouse.containsMouse ? theme.accent : theme.muted }
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(tile.device.index) }
+    FocusRing { round: 18 }
 }

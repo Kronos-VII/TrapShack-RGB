@@ -5,6 +5,15 @@ import QtQuick.Layouts
    The card that's playing gets a fine accent edge and a "Playing" tag */
 Rectangle {
     id: card
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: card.clicked()
+    Keys.onReturnPressed: card.clicked()
+    Keys.onEnterPressed: card.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: card.title
+    Accessible.onPressAction: card.clicked()
     property int effect
     property color tint
     property int brightness: 100
@@ -68,4 +77,5 @@ Rectangle {
         }
     }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.clicked() }
+    FocusRing { round: 22 }
 }

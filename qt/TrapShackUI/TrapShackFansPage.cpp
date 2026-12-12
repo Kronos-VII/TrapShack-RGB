@@ -337,6 +337,7 @@ public:
         source_combo->addItem("Follows the CPU temperature", "cpu");
         source_combo->addItem("Follows the GPU temperature", "gpu");
         source_combo->addItem("Follows whichever is hotter", "max");
+        source_combo->addItem("Follows the cooler's liquid", "liquid");
 
         mode_combo = new QComboBox(details);
         mode_combo->addItem("Use the preset", "preset");
@@ -430,7 +431,7 @@ public:
         ShowModeControls("preset");
     }
 
-    void Update(const QJsonObject& fan, const QString& preset, bool enabled, double cpu, double gpu)
+    void Update(const QJsonObject& fan, const QString& preset, bool enabled, double cpu, double gpu, double liquid)
     {
         QString name    = fan.value("name").toString();
         QString mode    = fan.value("mode").toString("preset");
@@ -441,7 +442,8 @@ public:
 
         name_label->setText(name);
 
-        QString follows = (source == "gpu") ? QString("GPU") : ((source == "max") ? QString("hottest of CPU and GPU") : QString("CPU"));
+        QString follows = (source == "gpu") ? QString("GPU") : (source == "max") ? QString("hottest of CPU and GPU")
+                        : (source == "liquid") ? QString("cooler's liquid") : QString("CPU");
         QString how;
 
         if(!enabled || mode == "auto")
@@ -502,12 +504,12 @@ public:
 
         if(points.size() < 2)
         {
-            points = TrapShackFansPage::PresetCurve((preset == "custom" || preset == "full") ? QString("balanced") : preset);
+            points = TrapShackFansPage::PresetCurve((preset == "custom" || preset == "full") ? QString("balanced") : preset, source);
         }
 
         curve->SetPoints(points);
 
-        double temp = (source == "gpu") ? gpu : ((source == "max") ? qMax(cpu, gpu) : cpu);
+        double temp = (source == "gpu") ? gpu : (source == "max") ? qMax(cpu, gpu) : (source == "liquid" && liquid >= 0) ? liquid : cpu;
         curve->SetLive(temp, percent);
 
         ShowModeControls(mode);
@@ -626,11 +628,18 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     connect(&poll_timer, &QTimer::timeout, this, &TrapShackFansPage::onPoll);
 }
 
-QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key)
+QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key, const QString& source)
 {
     /*-----------------------------------------------------*\
-    | Same CPU curves as the fan engine                     |
+    | Same liquid and CPU curves as the fan engine          |
     \*-----------------------------------------------------*/
+    if(source == "liquid")
+    {
+        if(key == "quiet")       return(QVector<QPointF>{ QPointF(30, 25), QPointF(35, 35), QPointF(39, 55), QPointF(43, 100) });
+        if(key == "performance") return(QVector<QPointF>{ QPointF(28, 40), QPointF(32, 60), QPointF(36, 85), QPointF(40, 100) });
+        return(QVector<QPointF>{ QPointF(29, 30), QPointF(34, 45), QPointF(38, 70), QPointF(42, 100) });
+    }
+
     if(key == "quiet")
     {
         return(QVector<QPointF>{ QPointF(40, 25), QPointF(60, 30), QPointF(70, 40), QPointF(80, 60), QPointF(90, 100) });
@@ -865,7 +874,7 @@ void TrapShackFansPage::onPoll()
 
         QJsonObject status;
         status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
-        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0;
+        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["liquid"] = 31.4;
         status["cpu_name"] = "AMD Ryzen 7 9800X3D"; status["gpu_name"] = "NVIDIA GeForce RTX 5080";
         status["fans"] = fans;
         onReply(status);
@@ -1102,6 +1111,7 @@ void TrapShackFansPage::onReply(QJsonObject status)
     \*-----------------------------------------------------*/
     cpu_temp = status.value("cpu").isNull() ? -1.0 : status.value("cpu").toDouble(-1.0);
     gpu_temp = status.value("gpu").isNull() ? -1.0 : status.value("gpu").toDouble(-1.0);
+    double liquid_temp = status.value("liquid").toDouble(-1.0);
 
     home_preset  = status.value("preset").toString("balanced");
     home_enabled = status.value("enabled").toBool(true);
@@ -1164,7 +1174,7 @@ void TrapShackFansPage::onReply(QJsonObject status)
 
         if(visible && !row->IsBusy())
         {
-            row->Update(fan, preset, enabled, cpu_temp, gpu_temp);
+            row->Update(fan, preset, enabled, cpu_temp, gpu_temp, liquid_temp);
         }
     }
 

@@ -23,7 +23,7 @@ Card {
         property var entry
         title: entry.name
         text: entry.type + (entry.on ? " · TrapShack controls its lights" : entry.found ? " · Plugged in, left alone" : "")
-        Toggle { checked: entry.on; onToggled: (on) => app.setPeripheral(entry.name, on) }
+        Toggle { name: entry.name; checked: entry.on; onToggled: (on) => app.setPeripheral(entry.name, on) }
     }
 
     ColumnLayout {

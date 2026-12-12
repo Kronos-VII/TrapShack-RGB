@@ -8,6 +8,7 @@
 #include "TrapShackScreens.h"
 #include "TrapShackScreenFaces.h"
 #include "TrapShackSmokeTest.h"
+#include "TrapShackTheme.h"
 
 #include <QFile>
 #include <QFileDialog>
@@ -219,6 +220,54 @@ void TrapShackScreens::showBuiltIn(const QString& key)
 void TrapShackScreens::showFace(const QString& key, const QString& face, const QColor& colour)
 {
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
+}
+
+QVariantList TrapShackScreens::ForLook() const
+{
+    QVariantList saved;
+
+    for(const QVariant& entry : coolers)
+    {
+        const QVariantMap cooler = entry.toMap();
+        const QString     mode   = cooler.value("mode").toString();
+
+        if(cooler.value("control").toBool() && (mode == "builtin" || mode == "face"))
+        {
+            saved.append(QVariantMap { { "key", cooler.value("key") }, { "mode", mode }, { "face", cooler.value("face") } });
+        }
+    }
+
+    return(saved);
+}
+
+void TrapShackScreens::RestoreLook(const QVariantList& saved)
+{
+    for(const QVariant& entry : saved)
+    {
+        const QVariantMap screen = entry.toMap();
+        const QString     key    = screen.value("key").toString();
+
+        /* Only a cooler that is here and switched on */
+        bool here = false;
+        for(const QVariant& cooler : coolers)
+        {
+            here = here || (cooler.toMap().value("key").toString() == key && cooler.toMap().value("control").toBool());
+        }
+
+        if(!here)
+        {
+            continue;
+        }
+
+        if(screen.value("mode").toString() == "builtin")
+        {
+            showBuiltIn(key);
+        }
+        else
+        {
+            showFace(key, screen.value("face").toString(), accent.isValid() ? accent : TrapShackTheme::DefaultAccent());
+        }
+    }
 }
 
 void TrapShackScreens::followAccent(const QColor& colour)

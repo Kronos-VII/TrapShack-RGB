@@ -35,7 +35,7 @@ static std::vector<TrapShackEffect> BuildEffects()
                         true,  true,  EFFECT_BREATHING,
                         { "Flashing", "Flash", "Blink", "Blinking", "Strobe", "Strobing", "Double Flashing", "Double Flash" } });
 
-    effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Color Cycle",
+    effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Colour Cycle",
                         "Every device smoothly cycles through all colours.",
                         false, true,  EFFECT_STATIC,
                         { "Spectrum Cycle", "Color Cycle", "Colour Cycle", "Spectrum", "Color Shift", "Cycle", "Neon", "Rainbow Cycle", "Color Morph" },

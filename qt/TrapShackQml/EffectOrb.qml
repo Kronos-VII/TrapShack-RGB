@@ -4,6 +4,15 @@ import QtQuick
    everywhere in the app. A white ring marks the one that's playing */
 Item {
     id: orb
+
+    /* Keyboard: Tab reaches it, Space or Enter presses it */
+    activeFocusOnTab: visible && enabled
+    Keys.onSpacePressed: orb.clicked()
+    Keys.onReturnPressed: orb.clicked()
+    Keys.onEnterPressed: orb.clicked()
+    Accessible.role: Accessible.Button
+    Accessible.name: orb.label
+    Accessible.onPressAction: orb.clicked()
     property int    effect: 0
     property color  tint: app.usesColor ? app.color : theme.accent
     property string label: ""
@@ -47,4 +56,5 @@ Item {
         font.family: theme.body; font.pixelSize: 12; font.weight: orb.active ? Font.DemiBold : Font.Medium
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: orb.clicked() }
+    FocusRing { round: orb.width / 2 }
 }

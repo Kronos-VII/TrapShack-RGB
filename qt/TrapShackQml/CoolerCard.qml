@@ -58,10 +58,11 @@ Card {
                     Text { text: card.cooler.name; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 420 }
                     Chip { text: card.verified ? "Verified" : "Experimental"; accent: card.verified }
                 }
-                Text { Layout.fillWidth: true; text: card.status; color: card.ready ? theme.text2 : "#FBBF24"; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+                Text { Layout.fillWidth: true; text: card.status; color: card.ready ? theme.text2 : theme.warn; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
             }
             Text { text: "Control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
             Toggle {
+                name: "Control " + card.cooler.name
                 checked: card.controlled
                 opacity: card.ready || card.controlled ? 1 : 0.4
                 enabled: card.ready || card.controlled
@@ -81,7 +82,7 @@ Card {
                 id: noteRow
                 anchors.fill: parent; anchors.margins: 14
                 spacing: 12
-                Icon { path: icons.alert; size: 18; color: "#FBBF24"; Layout.alignment: Qt.AlignTop }
+                Icon { path: icons.alert; size: 18; color: theme.warn; Layout.alignment: Qt.AlignTop }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: card.armouryRunning ? "Armoury Crate is running and is in the way of this cooler. Pause it and let TrapShack run the cooler instead: it comes back when you switch control off."
@@ -107,7 +108,7 @@ Card {
                     color: theme.text2; font.family: theme.body; font.pixelSize: 12
                 }
             }
-            Toggle { checked: card.cooler.pause_armoury === true; onToggled: (on) => card.pauseArmoury(on) }
+            Toggle { name: "Pause Armoury Crate while TrapShack runs this cooler"; checked: card.cooler.pause_armoury === true; onToggled: (on) => card.pauseArmoury(on) }
         }
 
         /* Readings */
@@ -118,8 +119,8 @@ Card {
             Repeater {
                 model: [
                     { k: "Liquid",    v: card.r.coolant !== undefined && card.r.coolant !== null ? card.r.coolant.toFixed(1) + "°C" : "—", d: "" },
-                    { k: "Pump",      v: card.number(card.r.pump_rpm, " rpm"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
-                    { k: "Block fan", v: card.number(card.r.fan_rpm, " rpm"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
+                    { k: "Pump",      v: card.number(card.r.pump_rpm, " RPM"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
+                    { k: "Block fan", v: card.number(card.r.fan_rpm, " RPM"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
                 ]
                 Rectangle {
                     Layout.fillWidth: true
@@ -132,7 +133,7 @@ Card {
                         RowLayout {
                             spacing: 8
                             Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
                         }
                     }
                 }
@@ -236,7 +237,7 @@ Card {
                             color: on ? theme.tint(0.16) : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
                             border.color: on ? theme.tint(0.5) : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-                            MouseArea { id: faceMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
+                            Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: screens.showFace(card.cooler.key, modelData.id, app.accent) }
                         }
                     }
                 }
@@ -267,7 +268,7 @@ Card {
                             Rectangle {
                                 height: parent.height; radius: 3
                                 width: card.pick ? parent.width * Math.min(1, Math.max(0.02, card.pick.bytes / card.pick.limit)) : 0
-                                color: card.pick && card.pick.bytes / card.pick.limit > 0.85 ? "#FBBF24" : theme.accent
+                                color: card.pick && card.pick.bytes / card.pick.limit > 0.85 ? theme.warn : theme.accent
                             }
                         }
                         Text { text: card.pick ? card.megabytes(card.pick.bytes) + " of " + card.megabytes(card.pick.limit) : ""; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }

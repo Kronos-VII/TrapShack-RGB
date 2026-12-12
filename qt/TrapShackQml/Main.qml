@@ -41,8 +41,10 @@ Item {
     }
 
     function updateClassicArea() {
+        /* Lines older pages up with the new ones, the same width cap included */
         var pos = contentArea.mapToItem(root, 0, 0)
-        app.setClassicArea(pos.x + 20, pos.y, contentArea.width - 40, contentArea.height)   /* lines older pages up with the new ones */
+        var w = Math.min(contentArea.width - 40, root.pageMax + 72)
+        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height - root.dockInset)
     }
 
     /*---------------------------------------------------*\
@@ -78,7 +80,11 @@ Item {
         readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
         readonly property color text:    "#F2F2F5"
         readonly property color text2:   "#9C9CA8"
-        readonly property color muted:   "#666673"
+        readonly property color muted:   "#7C7C8A"    /* 4.5:1 on the cards: small text stays readable */
+        /* Status colours: fine, needs a look, problem */
+        readonly property color good:    "#4ADE80"
+        readonly property color warn:    "#FBBF24"
+        readonly property color bad:     "#F87171"
         readonly property color card:    Qt.rgba(0.065, 0.065, 0.085, 0.66)
         readonly property color cardHi:  Qt.rgba(0.09, 0.09, 0.115, 0.76)
         readonly property color line:    Qt.rgba(1, 1, 1, 0.08)
@@ -139,6 +145,7 @@ Item {
         readonly property string close:    "M6 6l12 12M18 6L6 18"
         readonly property string panel:    "M4 5h16v14H4zM9 5v14"
         readonly property string save:     "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
+        readonly property string edit:     "M4 20h4L19 9l-4-4L4 16zM14 6l4 4"
         readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
         readonly property string check:    "M5 12l5 5 9-10"
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
@@ -183,11 +190,21 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
+    /* Pages run to the bottom of the window and scroll under the dock;
+       each ends this far up, so the last card always clears it */
+    readonly property real dockInset: dock.height + dock.anchors.bottomMargin + 18
+
+    /* On very wide windows pages stop growing at this width and sit in
+       the middle, so cards keep their shape instead of stretching */
+    readonly property real pageMax: 1760
+
+    /* Endless motion (pulses, glows) runs only while the app is in front */
+    readonly property bool inFront: Qt.application.state === Qt.ApplicationActive || app.demo
+
     Item {
         id: contentArea
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: titleBar.bottom; anchors.bottom: dock.top
-        anchors.bottomMargin: 12
+        anchors.top: titleBar.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
         onHeightChanged: root.updateClassicArea()
@@ -207,6 +224,17 @@ Item {
             id: pageIn
             NumberAnimation { target: pageLoader; property: "opacity"; from: 0; to: 1; duration: 220; easing.type: Easing.OutCubic }
             NumberAnimation { target: pageShift; property: "y"; from: 10; to: 0; duration: 260; easing.type: Easing.OutCubic }
+        }
+    }
+
+    /* Pages fade out softly behind the dock instead of stopping in a line */
+    Rectangle {
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: root.dockInset + 36
+        gradient: Gradient {
+            GradientStop { position: 0.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0) }
+            GradientStop { position: 0.45; color: Qt.rgba(0.031, 0.031, 0.043, 0.72) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0.92) }
         }
     }
 
@@ -276,13 +304,14 @@ Item {
         function onPageRequested(p) { root.page = p; root.updateClassicArea() }
     }
 
-    /* Ctrl+1..7 jump between pages */
+    /* Ctrl+1..7 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
     Repeater {
         model: ["home", "effects", "colour", "looks", "devices", "fans", "screens"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
         }
     }
+    Shortcut { sequence: "Ctrl+,"; onActivated: root.go("settings") }
 
     /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */
     Timer {

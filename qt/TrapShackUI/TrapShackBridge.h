@@ -64,6 +64,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    fanSync     READ FanSync     NOTIFY fansChanged)
     Q_PROPERTY(double  cpuTemp     READ CpuTemp     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuTemp     READ GpuTemp     NOTIFY fansChanged)
+    Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
@@ -129,11 +130,13 @@ public:
     bool            Demo() const            { return(qEnvironmentVariableIsSet("TRAPSHACK_DEMO")); }
 
     QVariantList    Fans() const;
+    QString         DiagnosticsText() const;    /* what "Copy diagnostics" copies */
     QString         FanPreset() const;
     bool            FansEnabled() const;
     bool            FanSync() const;
     double          CpuTemp() const;
     double          GpuTemp() const;
+    double          LiquidTemp() const;
     QString         CpuName() const;
     QString         GpuName() const;
     QString         FansProblem() const;
@@ -172,6 +175,7 @@ public:
     Q_INVOKABLE void    resetAccent();
     Q_INVOKABLE void    checkUpdates();
     Q_INVOKABLE void    collectDiagnostics();
+    Q_INVOKABLE void    copyDiagnostics();
     Q_INVOKABLE void    openAdvanced(const QString& which);
     Q_INVOKABLE void    refreshConflicts();
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);
@@ -181,11 +185,13 @@ public:
     Q_INVOKABLE void    finishWelcome(bool service, const QString& fans);
 
     /* Fans: a mode, curve, fixed speed or temperature source for one fan */
-    Q_INVOKABLE QVariantList presetCurve(const QString& key) const;
+    Q_INVOKABLE QVariantList presetCurve(const QString& key, const QString& source) const;
     Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode, const QVariantList& curve);
     Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve);
     Q_INVOKABLE void    setFanFixed(const QString& id, int percent);
     Q_INVOKABLE void    setFanFollow(const QString& id, const QString& source);
+    Q_INVOKABLE void    renameFan(const QString& id, const QString& name);
+    Q_INVOKABLE void    moveFan(const QString& id, int step);       /* -1 up, +1 down */
     Q_INVOKABLE void    setDeviceMode(int mode);
     Q_INVOKABLE void    setDeviceColor(const QColor& color);
     Q_INVOKABLE void    setDeviceBrightness(int value);
@@ -205,6 +211,7 @@ public:
     Q_INVOKABLE void    applyQuickLook(int index);
     Q_INVOKABLE void    applyProfile(const QString& name);
     Q_INVOKABLE QString saveProfile(const QString& name);     /* "" when saved, else why not */
+    Q_INVOKABLE QString renameProfile(const QString& old_name, const QString& name);   /* "" when renamed, else why not */
     Q_INVOKABLE void    deleteProfile(const QString& name);
     Q_INVOKABLE void    setTarget(const QString& key, bool included);
     Q_INVOKABLE QColor  hsv(qreal h, qreal s, qreal v) const { return(QColor::fromHsvF(qBound(0.0, h, 1.0) >= 1.0 ? 0.0 : qBound(0.0, h, 1.0), qBound(0.0, s, 1.0), qBound(0.0, v, 1.0))); }
@@ -216,7 +223,6 @@ public:
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
     Q_INVOKABLE void    setFanSync(bool on);
-    Q_INVOKABLE void    setFanSource(const QString& id, const QString& source);
     Q_INVOKABLE void    identifyFan(const QString& id);
     Q_INVOKABLE void    healthRun();
     Q_INVOKABLE void    healthRunSecond();
