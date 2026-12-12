@@ -21,7 +21,9 @@ constexpr int    kSmallest     = 5;        // percent of the shorter side
 
 constexpr std::array<const char*, 12> kKinds{"cpu", "gpu", "cpu_load", "gpu_load", "cpu_temp", "gpu_temp",
                                              "coolant", "pump", "fan", "time", "date", "text"};
-constexpr std::array<const char*, 2>  kStyles{"number", "ring"};
+constexpr std::array<const char*, 4>  kStyles{"number", "plain", "ring", "bar"};
+constexpr std::array<const char*, 3>  kBacks{"glow", "colour", "black"};
+constexpr std::array<const char*, 2>  kFonts{"modern", "clean"};
 
 template <size_t N>
 bool OneOf(const json& value, const std::array<const char*, N>& known)
@@ -73,6 +75,10 @@ std::optional<std::string> CleanLayout(const std::string& text)
     {
         return std::nullopt;
     }
+    if(layout.contains("back") && !OneOf(layout["back"], kBacks))
+    {
+        return std::nullopt;
+    }
 
     json widgets = json::array();
     for(const json& widget : layout["widgets"])
@@ -84,14 +90,14 @@ std::optional<std::string> CleanLayout(const std::string& text)
 
         const auto has = [&](const char* name) { return widget.contains(name); };
         if(!has("kind") || !OneOf(widget["kind"], kKinds) || !has("x") || !Between(widget["x"], 0, 1000) || !has("y") || !Between(widget["y"], 0, 1000)
-           || !has("size") || !Between(widget["size"], kSmallest, 100) || (has("style") && !OneOf(widget["style"], kStyles))
+           || !has("size") || !Between(widget["size"], kSmallest, 100) || (has("style") && !OneOf(widget["style"], kStyles)) || (has("font") && !OneOf(widget["font"], kFonts))
            || (has("colour") && !IsColour(widget["colour"])) || (has("text") && !IsText(widget["text"])))
         {
             return std::nullopt;
         }
 
         json kept = json::object();
-        for(const char* name : {"kind", "style", "x", "y", "size", "colour", "text"})
+        for(const char* name : {"kind", "style", "font", "x", "y", "size", "colour", "text"})
         {
             if(has(name))
             {
@@ -100,7 +106,12 @@ std::optional<std::string> CleanLayout(const std::string& text)
         }
         widgets.push_back(std::move(kept));
     }
-    return json{{"widgets", std::move(widgets)}}.dump();
+    json clean{{"widgets", std::move(widgets)}};
+    if(layout.contains("back"))
+    {
+        clean["back"] = layout["back"];
+    }
+    return clean.dump();
 }
 
 double Margin(double width, double height)

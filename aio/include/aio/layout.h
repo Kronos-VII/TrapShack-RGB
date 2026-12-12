@@ -10,7 +10,7 @@
 namespace aio
 {
 
-// A layout as JSON, {"widgets":[{"kind","style","x","y","size","colour","text"}]}.
+// A layout as JSON, {"back","widgets":[{"kind","style","font","x","y","size","colour","text"}]}.
 // x and y are the widget's centre in thousandths of the screen, size its height
 // in percent of the screen's shorter side. Returns it with only the known fields,
 // or nothing if anything in it is unknown or out of range.
