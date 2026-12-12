@@ -177,9 +177,11 @@ TEST(hub_opens_a_turzx_again_after_it_stopped_taking_pictures)
     CHECK(closed);
     CHECK(rig.Screen()["screen_taken"] == false);
 
-    rig.platform.glass.works = true;
+    rig.platform.glass.works    = true;
+    rig.platform.glass.pictures = 0;
     rig.Run(10);
     CHECK(rig.Screen()["state"] == "ready");
+    rig.Wait(1);        // it may have lost power: what was up goes up again, once
 }
 
 TEST(hub_sends_the_app_a_small_copy_of_a_big_screen)

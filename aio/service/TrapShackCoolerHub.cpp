@@ -259,6 +259,16 @@ struct CoolerHub::Cooler
         return(fitted);
     }
 
+    /* What is up is sent again, unless something newer is on its way */
+    void ShowAgain()
+    {
+        picture_new = picture.has_value();
+        if(PlaysLive() && !pending)
+        {
+            pending = shown;
+        }
+    }
+
     /* Another program keeps putting its own on the screen */
     bool ScreenTaken(Clock::time_point now)
     {
@@ -481,7 +491,7 @@ void CoolerHub::Open(Cooler& cooler)
     cooler.next_identify   = now;
     cooler.screen_retry_at = now;
     cooler.screen_failures = 0;
-    cooler.picture_new     = cooler.picture.has_value();
+    cooler.ShowAgain();
     cooler.cooling.Forget();
     cooler.policy.SetFirmware(std::nullopt);
 }
@@ -1107,12 +1117,7 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->fahrenheit = command.value("fahrenheit", cooler->fahrenheit);
         cooler->clock12    = command.value("clock12", cooler->clock12);
 
-        /* What is up goes up again, unless something newer is on its way */
-        cooler->picture_new = cooler->picture.has_value();
-        if(cooler->PlaysLive() && !cooler->pending)
-        {
-            cooler->pending = cooler->shown;
-        }
+        cooler->ShowAgain();
         Save();
         return("{\"ok\":true}");
     }
