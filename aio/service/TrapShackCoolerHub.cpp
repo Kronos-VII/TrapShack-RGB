@@ -299,6 +299,14 @@ struct CoolerHub::Cooler
         fans.assign(fans.size(), to);
     }
 
+    /* What the user just asked for is tried at once, however often the screen refused before */
+    void Choose(const char* new_mode)
+    {
+        mode            = new_mode;
+        screen_failures = 0;
+        screen_retry_at = {};
+    }
+
     std::optional<float> Coolant() const
     {
         return(reading ? reading->coolant_celsius : std::nullopt);
@@ -1041,7 +1049,7 @@ std::string CoolerHub::Answer(const std::string& request)
 
     if(cmd == "builtin")
     {
-        cooler->mode = "builtin";
+        cooler->Choose("builtin");
         cooler->pending.reset();
         Save();
         return("{\"ok\":true}");
@@ -1079,7 +1087,7 @@ std::string CoolerHub::Answer(const std::string& request)
 
         cooler->picture     = std::move(frame);
         cooler->picture_new = true;
-        cooler->mode        = "picture";
+        cooler->Choose("picture");
         Save();
         return("{\"ok\":true}");
     }
@@ -1103,7 +1111,7 @@ std::string CoolerHub::Answer(const std::string& request)
             cooler->layout = *layout;
         }
 
-        cooler->mode   = "face";
+        cooler->Choose("face");
         cooler->face   = face;
         cooler->accent = accent;
         cooler->pending.reset();
@@ -1129,7 +1137,7 @@ std::string CoolerHub::Answer(const std::string& request)
             return(Error("could not save the GIF"));
         }
 
-        cooler->mode = "gif";
+        cooler->Choose("gif");
         cooler->fit  = fit;
         cooler->gif_version++;
         cooler->pending.reset();

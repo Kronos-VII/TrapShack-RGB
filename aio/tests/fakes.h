@@ -37,6 +37,7 @@ public:
     std::vector<uint8_t>                   late;                  // a receipt that arrives just ahead of the next answer
     std::array<uint8_t, 3>                 item{0x14, 0, 0};      // what its screen shows: kind, type, slot
     int                                    shown = 0;             // frames that reached the glass
+    bool                                   jammed = false;        // stuck in the middle of a frame
 
     bool Write(const std::vector<uint8_t>& report) override
     {
@@ -73,6 +74,10 @@ public:
 
     void Drain() override { pending.clear(); }
 
+    // Takes pixels: not while it still waits for the rest of a frame that went
+    // wrong. Seen on the 360: asking for live mode again does not end that
+    bool Listens() const { return !(jammed && item[0] == 0x20); }
+
     // A whole frame arrived on the bulk interface
     void Take()
     {
@@ -105,6 +110,7 @@ public:
     // Another program puts something else on its screen
     void SwitchTo(std::array<uint8_t, 3> to)
     {
+        jammed     = jammed && to[0] == 0x20;
         item       = to;
         announced_ = false;
         started_   = false;
@@ -177,11 +183,12 @@ public:
         {
             run();
         }
-        if(works)
+        if(!works || !cooler.Listens())
         {
-            cooler.Take();
+            return false;
         }
-        return works;
+        cooler.Take();
+        return true;
     }
 
     std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds) override { return std::nullopt; }
