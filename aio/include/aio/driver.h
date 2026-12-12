@@ -68,4 +68,18 @@ public:
     virtual std::optional<CoolingReading> Read() = 0;
 };
 
+// Everything one device can do. A screen without a pump leaves the cooling as it is.
+class HidChannel;
+class BulkChannel;
+
+class Driver : public FirmwareReader, public ScreenDriver, public CoolingDriver
+{
+public:
+    // Plugged in or opened again; null while it is not connected
+    virtual void Attach(HidChannel* hid, BulkChannel* bulk) = 0;
+
+    Status                        SetSpeeds(unsigned, const std::vector<unsigned>&) override { return Status::Refused; }
+    std::optional<CoolingReading> Read() override { return std::nullopt; }
+};
+
 } // namespace aio

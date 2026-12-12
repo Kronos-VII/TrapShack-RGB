@@ -8,7 +8,7 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 |---|---|
 | `include/aio`, `src` | The core, with no dependencies. Device models, the driver interfaces, the guarded wrappers that hold every safety rule, image fitting, and the Ryujin III protocol and driver |
 | `service` | `TrapShackCoolerHub`: runs inside the background service and is the only owner of each cooler. `TrapShackCoolers` (Windows) finds the coolers, serves the app over `\\.\pipe\TrapShackCoolers`, and starts the screen player only when a screen needs it |
-| `windows` | The real transports: HID through hidapi, and the screen's WinUSB bulk pipe (adapted from killryujin, MIT) |
+| `windows` | The real transports: HID through hidapi, and the screens' WinUSB bulk pipes (adapted from killryujin, MIT). JPEG pictures, made by Windows |
 | `faces` | Live faces drawn with QPainter, and `TrapShackRGB.exe --screen-player`, the small process that draws faces and plays GIFs |
 | `ui` | What the app's Screens page talks to, plus the previews it shows |
 | `tests` | Exact-byte tests against fake coolers, run with the address and undefined-behaviour sanitizers (`tests/run_tests.sh`) |
@@ -19,7 +19,8 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 - Experimental devices accept no writes until the user switches on control of that device on the Screens page.
 - The pump never goes below its floor (20 %), and the fan in the block never below the speed it reliably spins at (30 %).
 - A cooler TrapShack never wrote to is never touched when control ends. One it did drive is handed back to a level set by the liquid temperature: pump 60 % and fan 35 % up to 35 °C, rising to 100 % at 45 °C, and pump 100 % / fan 60 % without a reading. The level follows the liquid while the service runs. When the service stops, it uses the liquid temperature plus 5 °C, and the next start carries on from there if the cooler still runs at that level. With control off, a cooler another program sets is let go of.
-- Frames that come faster than a screen takes them are dropped before any work is done on them. A screen is fed its last frame again every 100 ms so the firmware does not fall back to its own clip.
+- Frames that come faster than a screen takes them are dropped before any work is done on them. A screen keeps its last frame by itself; once a second the service asks the Ryujin whether it still does, and sends it again only if not.
+- A screen that only one program can have open (the Turzx) is opened only while its switch is on, and closed when it goes off. A slow screen is sent to from a thread of its own.
 - Flash writes (not used yet) need a fresh confirmation, valid for 30 s and used once. They are never retried, and a failure locks flash until the user unlocks it.
 
 ## Devices
@@ -30,21 +31,27 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 | ASUS ROG Ryujin III Extreme | `0B05:1BCB` | Experimental |
 | ASUS ROG Ryujin III 360 | `0B05:1AA2` | Experimental |
 | ASUS ROG Ryujin III EVA | `0B05:1ADE` | Experimental |
+| Turzx 8.8" screen (hardware revision 1.x) | `1CBE:0088` | Experimental |
 
-**Nothing here has run on real hardware yet.** Every test so far uses fake coolers.
+**What has run on real hardware:** one Ryujin III 360 (firmware AURJ2-S750-0108): readings, pump and fan speeds, and how its live screen takes frames. Everything after that (presets, GIF timing, turning, brightness) and the whole Turzx driver have only run against fake devices.
 
 What the Ryujin III driver does: reads liquid temperature, pump and fan speed and duty; sets pump and fan duty; shows live frames (pictures, faces, GIFs) on the 320 x 240 screen; and switches back to the built-in display. Storing a GIF in the cooler's own flash is not done. It is the one operation known to wedge the cooler ("flash slot not ready", fixed only by a 30 s power drain), so it waits until the live screen has been checked on real hardware.
 
-Protocol sources: [killryujin](https://github.com/kuroame-dev/killryujin) (MIT) for the screen and the WinUSB pipe, and the status and duty layout documented by [liquidctl](https://github.com/liquidctl/liquidctl) (GPL-3.0, facts only, no code).
+What a screen can do, on any device: live faces (system temperatures, CPU, graphics card, liquid and pump, clock) in °C or °F with a 12 or 24 hour clock, pictures, and GIFs up to 16 MB at their own speed. It can be turned in quarter turns and dimmed to 20 %; both are done to the picture, as the Ryujin's own backlight command ends live mode.
+
+What the Turzx driver does: wraps each command in DES-CBC and sends frames as JPEG, at most twelve a second, each under 1 MB. It writes nothing to the screen's storage or saved settings. The screen has no command that brings its own display back, so it goes black when switched off here. Its faces show the liquid, pump and fan of the cooler next to it.
+
+Protocol sources: [killryujin](https://github.com/kuroame-dev/killryujin) (MIT) for the screen and the WinUSB pipe, and the status and duty layout documented by [liquidctl](https://github.com/liquidctl/liquidctl) (GPL-3.0, facts only, no code). The Turzx commands are documented by [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) (GPL-3.0, facts only, no code).
 
 ## Still to check on real hardware
 
 1. The cooler answers while Armoury Crate is paused, the readings match Armoury Crate's, and Armoury Crate comes back when control is switched off.
 2. The pump and the block fan follow Fan Control, and the 20 % and 30 % floors are sensible.
-3. A picture stays on the screen. If it flickers back to the ROG clip between frames, the 100 ms keep-alive is too slow.
-4. Live faces update every second, and GIFs play smoothly.
+3. A picture stays on the screen for minutes.
+4. Live faces update every second, GIFs play smoothly, and turning and brightness do what they say.
 5. Switching control off puts the screen back to its own display, and leaves the pump at the hand-back level.
 6. Restarting the service brings the chosen picture or face back by itself.
+7. The Turzx shows a face the right way up at 90°, plays a GIF, keeps a picture up without being sent it again, goes black when switched off, and its own app can use it then.
 
 Only after these pass does a model move from Experimental to Verified.
 

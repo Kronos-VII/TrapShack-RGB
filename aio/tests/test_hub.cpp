@@ -45,6 +45,9 @@ public:
 
     bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds timeout) override { return real->Write(data, timeout); }
 
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds timeout) override { return real->Read(timeout); }
+    std::string                         Product() override { return real->Product(); }
+
 private:
     std::shared_ptr<FakeBulk> real;
 };
@@ -85,6 +88,7 @@ public:
         return ports;
     }
 
+    std::vector<uint8_t> Jpeg(const Frame&, int) override { return {}; }
     void              Pause(std::chrono::milliseconds) override {}
     Clock::time_point Now() override { return now; }
 

@@ -16,7 +16,7 @@
 namespace aio::ryujin3
 {
 
-class Device : public FirmwareReader, public ScreenDriver, public CoolingDriver
+class Device : public Driver
 {
 public:
     // bulk is null when the panel's bulk interface could not be opened: frames
@@ -25,7 +25,7 @@ public:
     Device(HidChannel* hid, BulkChannel* bulk);
 
     // The cooler was plugged in or opened again; null while it is not connected
-    void Attach(HidChannel* hid, BulkChannel* bulk);
+    void Attach(HidChannel* hid, BulkChannel* bulk) override;
 
     std::optional<std::string> ReadFirmware() override;
 

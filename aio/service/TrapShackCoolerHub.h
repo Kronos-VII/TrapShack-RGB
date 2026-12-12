@@ -48,7 +48,7 @@ struct Candidate
 
 struct Ports
 {
-    std::unique_ptr<HidChannel>  hid;
+    std::unique_ptr<HidChannel>  hid;       /* null: a screen that has none */
     std::unique_ptr<BulkChannel> bulk;      /* null: the screen's bulk interface could not be opened */
 };
 
@@ -58,7 +58,8 @@ public:
     virtual                         ~Platform() = default;
 
     virtual std::vector<Candidate>  Scan(const Registry& known) = 0;
-    virtual std::optional<Ports>    Open(const Candidate& candidate) = 0;   /* nothing: the HID interface would not open */
+    virtual std::optional<Ports>    Open(const Candidate& candidate) = 0;   /* nothing: what it is run through would not open */
+    virtual std::vector<uint8_t>    Jpeg(const Frame& frame, int quality) = 0;  /* called from any thread */
     virtual void                    Pause(std::chrono::milliseconds time) = 0;
     virtual Clock::time_point       Now() = 0;
 };
@@ -118,6 +119,7 @@ private:
     void                                Open(Cooler& cooler);
     void                                Restore(Cooler& cooler);
     void                                Lose(Cooler& cooler);
+    void                                Release(Cooler& cooler, std::unique_lock<std::mutex>& lock);
     void                                Identify(Cooler& cooler, Clock::time_point now);
     void                                ReadCooler(Cooler& cooler, Clock::time_point now);
     void                                Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock);

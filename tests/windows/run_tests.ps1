@@ -29,6 +29,11 @@ Invoke-Compiler "test_armoury" @("/I$root\aio\windows", "/I$root\aio\service", "
 & "$out\test_armoury.exe"
 if ($LASTEXITCODE -ne 0) { throw "The Armoury Crate tests failed" }
 
+Invoke-Compiler "test_jpeg" @("/I$root\aio\windows", "/I$root\aio\include", "$root\tests\windows\test_jpeg.cpp", "$root\aio\windows\WindowsJpeg.cpp",
+                              "$root\aio\src\frame.cpp", "windowscodecs.lib", "ole32.lib")
+& "$out\test_jpeg.exe"
+if ($LASTEXITCODE -ne 0) { throw "The JPEG tests failed" }
+
 Invoke-Compiler "test_player" @("/I$root\aio\service", "/I$root\aio\include", "$root\tests\windows\test_player.cpp",
                                 "$root\aio\service\TrapShackPlayerProcess.cpp", "$root\aio\src\frame.cpp")
 

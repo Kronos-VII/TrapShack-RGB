@@ -53,6 +53,12 @@ struct CoolingSpec
     uint8_t fan_floor_percent  = 0; // nor a fan below the speed it reliably spins at
 };
 
+enum class DriverKind
+{
+    Ryujin3,
+    Turzx
+};
+
 struct DeviceModel
 {
     std::string                name;
@@ -62,6 +68,8 @@ struct DeviceModel
     std::optional<CoolingSpec> cooling;
     std::string                firmware_prefix;   // nothing is written until the device reports a firmware starting with this
     int                        hid_interface = -1;  // the USB interface that carries its HID reports; -1 when it has only one
+    DriverKind                 driver = DriverKind::Ryujin3;
+    unsigned                   turn   = 0;          // how its screen usually sits, in degrees clockwise
 };
 
 enum class Status

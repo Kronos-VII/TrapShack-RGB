@@ -45,7 +45,7 @@ namespace
         return(spec);
     }
 
-    /* Screenshot runs have no service: two sample coolers */
+    /* Screenshot runs have no service: two sample coolers and a screen */
     QVariantList SampleCoolers()
     {
         QJsonObject screen { { "width", 320 }, { "height", 240 }, { "round", false }, { "available", true } };
@@ -64,7 +64,15 @@ namespace
             { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "screen", screen },
             { "pump_floor", 20 }, { "fan_floor", 30 },
         };
-        return(QVariantList { extreme.toVariantMap(), white.toVariantMap() });
+        QJsonObject turzx
+        {
+            { "key", "1cbe-0088-sample" }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
+            { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
+            { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
+            { "fahrenheit", false }, { "clock12", false },
+            { "screen", QJsonObject { { "width", 480 }, { "height", 1920 }, { "round", false }, { "available", true } } },
+        };
+        return(QVariantList { extreme.toVariantMap(), turzx.toVariantMap(), white.toVariantMap() });
     }
 }
 
@@ -454,6 +462,12 @@ QImage TrapShackScreens::Preview(const QString& id)
         if(cooler.isEmpty())
         {
             return(QImage());
+        }
+
+        /* A screen of its own shows the cooler next to it, as the service does */
+        for(const QVariant& other : coolers)
+        {
+            reading = reading.isEmpty() ? QJsonObject::fromVariantMap(other.toMap()).value("reading").toObject() : reading;
         }
 
         aio::ScreenSpec              spec = Spec(cooler);

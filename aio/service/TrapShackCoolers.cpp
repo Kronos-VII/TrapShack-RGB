@@ -13,6 +13,7 @@
 #include "ArmouryPrograms.h"
 #include "HidapiChannel.h"
 #include "UsbSerial.h"
+#include "WindowsJpeg.h"
 #include "WinUsbBulk.h"
 #include "LogManager.h"
 #include "nlohmann/json.hpp"
@@ -22,6 +23,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <cctype>
+#include <cwchar>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <thread>
@@ -64,29 +67,34 @@ namespace
                         continue;
                     }
 
-                    /* Key: vid-pid-serial, lower case letters and digits only */
                     std::wstring known_serial = aio::UsbSerial(info->path);
                     if(known_serial.empty() && info->serial_number != nullptr)
                     {
                         known_serial = info->serial_number;
                     }
 
-                    std::string serial;
-                    for(const wchar_t* c = known_serial.c_str(); *c != L'\0' && serial.size() < 32; c++)
-                    {
-                        if(*c < 128 && std::isalnum((int)*c))
-                        {
-                            serial.push_back((char)std::tolower((int)*c));
-                        }
-                    }
-
-                    char key[96];
-                    snprintf(key, sizeof(key), "%04x-%04x-%s", info->vendor_id, info->product_id, serial.empty() ? "unit" : serial.c_str());
-
-                    found.push_back({ key, { info->vendor_id, info->product_id }, info->path });
+                    found.push_back({ Key(model->id, known_serial), model->id, info->path });
                 }
 
                 hid_free_enumeration(list);
+            }
+
+            for(const aio::DeviceModel& model : known.Models())
+            {
+                if(model.driver != aio::DriverKind::Turzx)
+                {
+                    continue;
+                }
+
+                for(const std::wstring& name : aio::WinUsbBulk::Find(UsbName(model.id) + L"\\"))
+                {
+                    /* One with a & in it is Windows' own: the device has no serial number */
+                    const std::wstring serial = name.substr(name.rfind(L'\\') + 1);
+                    std::string        place;
+                    std::transform(name.begin(), name.end(), std::back_inserter(place), [](wchar_t c) { return((char)c); });
+
+                    found.push_back({ Key(model.id, serial.find(L'&') == std::wstring::npos ? serial : std::wstring()), model.id, place });
+                }
             }
 
             return(found);
@@ -94,6 +102,18 @@ namespace
 
         std::optional<aio::Ports> Open(const aio::Candidate& candidate) override
         {
+            aio::Ports  ports;
+            std::string reason;
+
+            /* A screen of its own: its place is its Windows name, not a HID path */
+            if(candidate.place.compare(0, 4, "USB\\") == 0)
+            {
+                ports.bulk = aio::WinUsbBulk::Open(std::wstring(candidate.place.begin(), candidate.place.end()), reason);
+
+                Report(candidate.key, ports.bulk ? "opened" : reason);
+                return(ports.bulk ? std::optional<aio::Ports>(std::move(ports)) : std::nullopt);
+            }
+
             hid_device* device = hid_open_path(candidate.place.c_str());
 
             if(device == nullptr)
@@ -102,14 +122,16 @@ namespace
                 return(std::nullopt);
             }
 
-            aio::Ports  ports;
-            std::string reason;
-
             ports.hid  = std::make_unique<aio::HidapiChannel>((hid_device_*)device);
-            ports.bulk = aio::WinUsbBulk::Open(candidate.id.vid, candidate.id.pid, reason);
+            ports.bulk = aio::WinUsbBulk::Open(UsbName(candidate.id) + L"&MI_00", reason);
 
             Report(candidate.key, ports.bulk ? "opened" : "opened, but its screen is not available: " + reason);
             return(ports);
+        }
+
+        std::vector<uint8_t> Jpeg(const aio::Frame& frame, int quality) override
+        {
+            return(aio::WindowsJpeg(frame, quality));
         }
 
         void Pause(std::chrono::milliseconds time) override
@@ -123,6 +145,30 @@ namespace
         }
 
     private:
+        static std::wstring UsbName(aio::UsbId id)
+        {
+            wchar_t name[32];
+            swprintf(name, 32, L"USB\\VID_%04X&PID_%04X", id.vid, id.pid);
+            return(name);
+        }
+
+        /* vid-pid-serial, lower case letters and digits only */
+        static std::string Key(aio::UsbId id, const std::wstring& full_serial)
+        {
+            std::string serial;
+            for(size_t i = 0; i < full_serial.size() && serial.size() < 32; i++)
+            {
+                if(full_serial[i] < 128 && std::isalnum((int)full_serial[i]))
+                {
+                    serial.push_back((char)std::tolower((int)full_serial[i]));
+                }
+            }
+
+            char key[96];
+            snprintf(key, sizeof(key), "%04x-%04x-%s", id.vid, id.pid, serial.empty() ? "unit" : serial.c_str());
+            return(key);
+        }
+
         /*-------------------------------------------------*\
         | Opening is tried again and again: say only what   |
         | changed                                           |

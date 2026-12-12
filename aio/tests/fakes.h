@@ -184,6 +184,9 @@ public:
         return works;
     }
 
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds) override { return std::nullopt; }
+    std::string                         Product() override { return "ROG"; }
+
 private:
     FakeHid& cooler;
 };

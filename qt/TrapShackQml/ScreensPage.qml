@@ -44,7 +44,7 @@ ScrollPage {
         visible: screens.reachable && screens.coolers.length === 0
         icon: icons.cooler
         title: "No cooler or screen found"
-        text: "TrapShack runs the ASUS ROG Ryujin III family today. More coolers and screens are on the way. Plugged one in just now? It shows up within 30 seconds."
+        text: "TrapShack runs the ASUS ROG Ryujin III family and the Turzx 8.8\" screen today. More are on the way. Plugged one in just now? It shows up within 30 seconds."
     }
 
     /* By count, so each card stays put while its readings update */
@@ -69,13 +69,18 @@ ScrollPage {
         id: confirmSheet
         parent: page.parent ? page.parent : page
         panelWidth: 540
-        title: "Let TrapShack control this cooler?"
+        readonly property bool screenOnly: page.confirming !== null && page.confirming.pump_floor === undefined
+        title: screenOnly ? "Let TrapShack run this screen?" : "Let TrapShack control this cooler?"
         subtitle: page.confirming ? page.confirming.name : ""
         onClosed: page.confirming = null
         Connections { target: page; function onConfirmingChanged() { if(page.confirming) confirmSheet.open() } }
 
         Repeater {
-            model: [
+            model: confirmSheet.screenOnly ? [
+                "Support for this screen is Experimental: it was written from published protocol notes and has not been confirmed on real hardware yet.",
+                "Only one app can use it at a time. Close the TURZX app first, also next to the clock.",
+                "Nothing is stored on the screen. Switching off turns it black and frees it for its own app."
+            ] : [
                 "Support for this cooler is Experimental: it was written from published protocol notes and has not been confirmed on real hardware yet.",
                 "The pump never drops below " + (page.confirming ? page.confirming.pump_floor : 20) + "% and the fan in the block never below " + (page.confirming ? page.confirming.fan_floor : 30) + "%.",
                 "Switching off puts the screen back to its own display and leaves the pump and fan at a safe speed for the liquid temperature."
