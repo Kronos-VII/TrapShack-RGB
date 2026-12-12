@@ -38,12 +38,12 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Colour, brightness, effects, quick looks and fans, one click each.</td>
-    <td width="50%"><img src="docs/screenshots/effects.png" alt="Effects"><br><b>Effects.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
+    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Every effect and scene behind one button, with your colour, looks and cooling around it.</td>
+    <td width="50%"><img src="docs/screenshots/lighting.png" alt="Lighting"><br><b>Lighting.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/colour.png" alt="Colour"><br><b>Colour.</b> Any colour, quick picks, recent colours, and which devices follow.</td>
-    <td><img src="docs/screenshots/fans.png" alt="Fan Control"><br><b>Fan Control.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
+    <td><img src="docs/screenshots/screens.png" alt="Screens"><br><b>Screens.</b> Lay out your cooler's or case's screen yourself: drag usage, temperatures, a clock and more into place, with a picture or GIF behind.</td>
+    <td><img src="docs/screenshots/fans.png" alt="Cooling"><br><b>Cooling.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/device.png" alt="A device"><br><b>Any device on its own.</b> Its own effect and colour, a live view of every light, and Paint mode for single LEDs.</td>
