@@ -185,6 +185,7 @@ namespace TrapShackFans
         string  preset  = "balanced";
         Dictionary<string, FanSettings> settings = new Dictionary<string, FanSettings>();
 
+        double  cpuLoad = double.NaN, gpuLoad = double.NaN;          // only shown, never steered by
         double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
         double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
         double  liquidTemp = double.NaN, liquidControl = double.NaN; // an AIO's liquid, from the service
@@ -1618,7 +1619,7 @@ namespace TrapShackFans
                 controllers.Accept(visitor);
             }
 
-            double cpu = double.NaN, gpu = double.NaN;
+            double cpu = double.NaN, gpu = double.NaN, cpuBusy = double.NaN, gpuBusy = double.NaN;
 
             foreach(IHardware hardware in AllHardware())
             {
@@ -1626,12 +1627,20 @@ namespace TrapShackFans
                 {
                     double t = PickTemp(hardware, new[] { "Core (Tctl/Tdie)", "CPU Package", "Package", "Tctl", "Tdie", "Core Max" }, out string name);
                     if(!double.IsNaN(t) && (double.IsNaN(cpu) || t > cpu)) { cpu = t; cpuName = hardware.Name; }
+                    cpuBusy = Busier(cpuBusy, hardware, "CPU Total");
                 }
                 else if(IsGpu(hardware.HardwareType))
                 {
                     double t = PickTemp(hardware, new[] { "GPU Core", "GPU Hot Spot" }, out string name);
                     if(!double.IsNaN(t) && (double.IsNaN(gpu) || t > gpu)) { gpu = t; gpuName = hardware.Name; }
+                    gpuBusy = Busier(gpuBusy, hardware, "GPU Core");
                 }
+            }
+
+            lock(sync)
+            {
+                cpuLoad = cpuBusy;
+                gpuLoad = gpuBusy;
             }
 
             return new KeyValuePair<double, double>(cpu, gpu);
@@ -1689,6 +1698,13 @@ namespace TrapShackFans
                 return control;
             }
             return control - (control - floor) * (1.0 - Math.Exp(-dt / 2.0));
+        }
+
+        // How busy it is, in percent: the busiest one, with two graphics cards
+        static double Busier(double soFar, IHardware hardware, string name)
+        {
+            ISensor load = hardware.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Load && s.Name == name && s.Value.HasValue);
+            return load == null || load.Value.Value <= soFar ? soFar : Math.Min(100.0, load.Value.Value);
         }
 
         static double PickTemp(IHardware hardware, string[] preferred, out string name)
@@ -1832,6 +1848,8 @@ namespace TrapShackFans
                     ["sync_rpm"]  = syncRpm,
                     ["cpu"]       = double.IsNaN(cpuTemp) ? (JsonNode)null : Math.Round(cpuTemp, 1),
                     ["gpu"]       = double.IsNaN(gpuTemp) ? (JsonNode)null : Math.Round(gpuTemp, 1),
+                    ["cpu_load"]  = double.IsNaN(cpuLoad) ? (JsonNode)null : Math.Round(cpuLoad),
+                    ["gpu_load"]  = double.IsNaN(gpuLoad) ? (JsonNode)null : Math.Round(gpuLoad),
                     ["liquid"]    = double.IsNaN(liquidTemp) ? (JsonNode)null : Math.Round(liquidTemp, 1),
                     ["cpu_name"]  = cpuName,
                     ["gpu_name"]  = gpuName,

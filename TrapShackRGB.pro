@@ -87,12 +87,14 @@ INCLUDEPATH +=                                                                  
 
 HEADERS +=                                                                                      \
     aio/include/aio/frame.h                                                                     \
+    aio/include/aio/layout.h                                                                    \
     aio/include/aio/types.h                                                                     \
     aio/faces/TrapShackScreenFaces.h                                                            \
     aio/ui/TrapShackScreens.h                                                                   \
 
 SOURCES +=                                                                                      \
     aio/src/frame.cpp                                                                           \
+    aio/src/layout.cpp                                                                          \
     aio/faces/TrapShackScreenFaces.cpp                                                          \
     aio/ui/TrapShackScreens.cpp                                                                 \
 

@@ -195,21 +195,21 @@ namespace
     std::thread*            keeper      = nullptr;
 
     /*-----------------------------------------------------*\
-    | CPU and graphics card temperatures, for the faces     |
+    | CPU and graphics card readings, for the faces         |
     \*-----------------------------------------------------*/
     aio::Temperatures ReadTemperatures()
     {
         nlohmann::json    status = nlohmann::json::parse(TrapShackFanHost::Transact("{\"cmd\":\"status\"}", TEMPERATURES_MS), nullptr, false);
         aio::Temperatures temperatures;
 
-        if(status.is_object() && status.contains("cpu") && status["cpu"].is_number())
+        auto read = [&status](const char* name)
         {
-            temperatures.cpu = status["cpu"].get<double>();
-        }
-        if(status.is_object() && status.contains("gpu") && status["gpu"].is_number())
-        {
-            temperatures.gpu = status["gpu"].get<double>();
-        }
+            return(status.is_object() && status.contains(name) && status[name].is_number() ? std::optional<double>(status[name].get<double>()) : std::nullopt);
+        };
+        temperatures.cpu      = read("cpu");
+        temperatures.gpu      = read("gpu");
+        temperatures.cpu_load = read("cpu_load");
+        temperatures.gpu_load = read("gpu_load");
         return(temperatures);
     }
 

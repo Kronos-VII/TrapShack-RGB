@@ -71,6 +71,8 @@ struct Temperatures
 {
     std::optional<double> cpu;
     std::optional<double> gpu;
+    std::optional<double> cpu_load = std::nullopt;      /* percent */
+    std::optional<double> gpu_load = std::nullopt;
 };
 
 class CoolerHub : public TrapShackFanProvider

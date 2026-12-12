@@ -7,6 +7,7 @@
 
 #include "TrapShackCoolerHub.h"
 #include "aio/background_screen.h"
+#include "aio/layout.h"
 #include "aio/ryujin3.h"
 #include "aio/turzx.h"
 #include "nlohmann/json.hpp"
@@ -103,6 +104,13 @@ namespace
         return(percent >= DIMMEST && percent <= 100);
     }
 
+    /* What can play behind a layout: a GIF, PNG or JPEG */
+    bool IsPicture(const std::vector<uint8_t>& data)
+    {
+        auto starts = [&data](const char* with, size_t size) { return(data.size() > size && std::memcmp(data.data(), with, size) == 0); };
+        return(starts("GIF8", 4) || starts("\x89PNG", 4) || starts("\xFF\xD8\xFF", 3));
+    }
+
     bool IsFit(const std::string& text)
     {
         return(text == "cover" || text == "contain");
@@ -194,6 +202,9 @@ struct CoolerHub::Cooler
     bool                                fahrenheit      = false;
     bool                                clock12         = false;
     unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
+    std::string                         layout          = "{\"widgets\":[]}";    /* of their own: the face "custom" */
+    bool                                behind          = false;    /* a picture or GIF behind it */
+    unsigned int                        behind_version  = 0;
 
     /* The screen */
     std::optional<Frame>                picture;
@@ -294,6 +305,7 @@ struct CoolerHub::Cooler
 
     std::filesystem::path PicturePath(const std::filesystem::path& where) const { return(where / (candidate.key + ".rgba")); }
     std::filesystem::path GifPath(const std::filesystem::path& where) const     { return(where / (candidate.key + ".gif")); }
+    std::filesystem::path BehindPath(const std::filesystem::path& where) const  { return(where / (candidate.key + ".behind")); }
 };
 
 CoolerHub::CoolerHub(Platform& new_platform, std::filesystem::path new_folder)
@@ -446,6 +458,14 @@ void CoolerHub::Restore(Cooler& cooler)
     if(read("face") && IsName(text, LONGEST_FACE))
     {
         cooler.face = text;
+    }
+    if(settings.contains("layout"))
+    {
+        cooler.layout = CleanLayout(settings["layout"].dump()).value_or(cooler.layout);
+    }
+    if(settings.contains("behind") && settings["behind"].is_boolean())
+    {
+        cooler.behind = settings["behind"].get<bool>();
     }
     if(read("accent") && IsColour(text))
     {
@@ -876,6 +896,8 @@ void CoolerHub::Save()
             { "brightness", cooler->brightness },
             { "fahrenheit", cooler->fahrenheit },
             { "clock12",    cooler->clock12 },
+            { "layout",     json::parse(cooler->layout) },
+            { "behind",     cooler->behind },
         };
 
         const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;
@@ -953,6 +975,8 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "brightness", cooler.brightness },
                 { "fahrenheit", cooler.fahrenheit },
                 { "clock12",   cooler.clock12 },
+                { "layout",    json::parse(cooler.layout) },
+                { "behind",    cooler.behind },
                 { "frame",     cooler.frames },
                 { "screen_taken", cooler.ScreenTaken(platform.Now()) },
                 { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
@@ -1067,6 +1091,15 @@ std::string CoolerHub::Answer(const std::string& request)
         {
             return(Error("unknown face"));
         }
+        if(command.contains("layout"))
+        {
+            const std::optional<std::string> layout = CleanLayout(command["layout"].dump());
+            if(!layout)
+            {
+                return(Error("that layout can't be shown"));
+            }
+            cooler->layout = *layout;
+        }
 
         cooler->mode   = "face";
         cooler->face   = face;
@@ -1098,6 +1131,37 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->fit  = fit;
         cooler->gif_version++;
         cooler->pending.reset();
+        Save();
+        return("{\"ok\":true}");
+    }
+
+    /* Behind a layout: without data it is asked for, empty data takes it away */
+    if(cmd == "behind" && !command.contains("data"))
+    {
+        std::ifstream        file(cooler->BehindPath(folder), std::ios::binary);
+        std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        return(json{ { "ok", cooler->behind && !data.empty() }, { "data", EncodeBase64(data) } }.dump());
+    }
+    if(cmd == "behind")
+    {
+        const std::optional<std::vector<uint8_t>> data = DecodeBase64(command.value("data", std::string()));
+
+        if(!data || data->size() > MAX_GIF_BYTES || (!data->empty() && !IsPicture(*data)))
+        {
+            return(Error("not a picture, or larger than 16 MB"));
+        }
+        if(data->empty())
+        {
+            std::error_code gone;
+            std::filesystem::remove(cooler->BehindPath(folder), gone);
+        }
+        else if(!WriteFile(cooler->BehindPath(folder), (const char*)data->data(), data->size()))
+        {
+            return(Error("could not save the picture"));
+        }
+
+        cooler->behind = !data->empty();
+        cooler->behind_version++;
         Save();
         return("{\"ok\":true}");
     }
@@ -1185,7 +1249,13 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
             { "fit",    cooler.fit },
             { "gif",    cooler.GifPath(folder).u8string() },
             { "gif_version", cooler.gif_version },
+            { "layout", json::parse(cooler.layout) },
+            { "behind_version", cooler.behind_version },
         };
+        if(cooler.behind)
+        {
+            screen["behind"] = cooler.BehindPath(folder).u8string();
+        }
 
         /* A screen of its own shows the cooler next to it */
         const Cooler* source = &cooler;
@@ -1208,6 +1278,8 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
     return(json{
         { "cpu",     temperatures.cpu ? json(*temperatures.cpu) : json() },
         { "gpu",     temperatures.gpu ? json(*temperatures.gpu) : json() },
+        { "cpu_load", temperatures.cpu_load ? json(*temperatures.cpu_load) : json() },
+        { "gpu_load", temperatures.gpu_load ? json(*temperatures.gpu_load) : json() },
         { "screens", screens },
     }.dump());
 }

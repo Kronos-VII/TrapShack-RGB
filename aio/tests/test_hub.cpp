@@ -475,6 +475,64 @@ TEST(hub_live_faces_and_gifs_go_to_the_player)
     CHECK(rig.platform.hid->shown == 1);
 }
 
+TEST(hub_keeps_a_layout_of_your_own)
+{
+    const json layout = {{"widgets", {{{"kind", "gpu_load"}, {"style", "number"}, {"x", 250}, {"y", 500}, {"size", 60}}}}};
+
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", layout}})["ok"] == true);
+
+    Temperatures now;
+    now.cpu_load = 23.0;
+    now.gpu_load = 97.0;
+    json script = json::parse(rig.hub.PlayerScript(now));
+    CHECK(script["cpu_load"] == 23.0 && script["gpu_load"] == 97.0);
+    CHECK(script["screens"][0]["face"] == "custom" && script["screens"][0]["layout"] == layout);
+    CHECK(First(rig.hub)["layout"] == layout);
+
+    // Another face and back: the layout is still there, also after a restart
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "clock"}});
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}});
+    CHECK(First(rig.hub)["layout"] == layout);
+
+    CoolerHub again(rig.platform, rig.folder.path);
+    again.Rescan();
+    CHECK(First(again)["layout"] == layout);
+
+    // A bad one changes nothing
+    CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", {{"widgets", 3}}}})["ok"] == false);
+    CHECK(First(rig.hub)["layout"] == layout);
+}
+
+TEST(hub_plays_a_picture_behind_a_layout)
+{
+    const auto behind = [](const std::string& bytes)
+    {
+        return json{{"cmd", "behind"}, {"key", kKey}, {"data", EncodeBase64(std::vector<uint8_t>(bytes.begin(), bytes.end()))}};
+    };
+
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", {{"widgets", json::array()}}}});
+    CHECK(!json::parse(rig.hub.PlayerScript({}))["screens"][0].contains("behind"));
+
+    CHECK(Ask(rig.hub, behind("MZ not a picture"))["ok"] == false);
+    CHECK(Ask(rig.hub, behind(std::string("\x89PNG\r\n\x1a\n", 8) + "rest"))["ok"] == true);
+    const json script = json::parse(rig.hub.PlayerScript({}))["screens"][0];
+    CHECK(script.contains("behind") && std::filesystem::exists(std::filesystem::u8path(script.value("behind", ""))));
+    CHECK(First(rig.hub)["behind"] == true);
+
+    CHECK(Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}})["data"] == behind(std::string("\x89PNG\r\n\x1a\n", 8) + "rest")["data"]);
+
+    Ask(rig.hub, behind("GIF89a and frames"));       // the player must not keep the older one
+    CHECK(json::parse(rig.hub.PlayerScript({}))["screens"][0]["behind_version"] != script["behind_version"]);
+
+    CHECK(Ask(rig.hub, behind(""))["ok"] == true);
+    CHECK(First(rig.hub)["behind"] == false);
+    CHECK(!json::parse(rig.hub.PlayerScript({}))["screens"][0].contains("behind"));
+}
+
 TEST(hub_the_screen_can_be_turned_and_dimmed)
 {
     Rig rig;
