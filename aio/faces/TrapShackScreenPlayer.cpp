@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QGuiApplication>
 #include <QImageReader>
+#include <QPainter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -138,6 +139,7 @@ namespace
         TrapShackScreenFaces::Values    shown;
         bool                            drawn = false;
         Clock::time_point               next_face;
+        QImage                          widgets;    /* a layout, to go over each frame of what plays behind it */
 
         /* GIF: frames fitted once and kept while they fit the budget, else decoded as they play */
         std::unique_ptr<QBuffer>        file;       /* read whole, so the service can replace the file meanwhile */
@@ -151,9 +153,17 @@ namespace
         aio::FramePacer                 pacer;
         Clock::time_point               retry_gif;
 
+        bool Custom() const { return(settings.value("kind").toString() == "face" && settings.value("face").toString() == "custom"); }
+
+        /* The file that plays, if any: the GIF, or what is behind a layout */
+        QString File() const { return(settings.value("kind").toString() == "gif" ? settings.value("gif").toString() : Custom() ? settings.value("behind").toString() : QString()); }
+
+        /* One picture behind a layout, once loaded: only drawn again with new readings */
+        bool Still() const { return(Custom() && cache_complete && cache.size() == 1); }
+
         Clock::time_point Due(Clock::time_point now) const
         {
-            return(settings.value("kind").toString() == "gif" ? std::max(pacer.Next(now), retry_gif) : next_face);
+            return(File().isEmpty() || Still() ? next_face : std::max(pacer.Next(now), retry_gif));
         }
     };
 
@@ -171,7 +181,7 @@ namespace
         {
             if(!screen.file)
             {
-                QFile gif(screen.settings.value("gif").toString());
+                QFile gif(screen.File());
                 if(!gif.open(QIODevice::ReadOnly))
                 {
                     return(false);
@@ -231,9 +241,46 @@ namespace
         return(true);
     }
 
+    /* Draws the face again if it is due and reads differently now. Over: a layout without its backdrop */
+    bool NewFace(Screen& screen, const TrapShackScreenFaces::Values& values, Clock::time_point now, QImage& image, bool over)
+    {
+        if(now < screen.next_face)
+        {
+            return(false);
+        }
+        screen.next_face = now + FACE_EVERY;
+
+        if(screen.drawn && values == screen.shown)
+        {
+            return(false);
+        }
+        screen.shown = values;
+        screen.drawn = true;
+
+        const QSize  size(screen.spec.width, screen.spec.height);
+        const bool   round = screen.spec.shape == aio::ScreenShape::Circle;
+        const QColor accent(screen.settings.value("accent").toString());
+
+        image = screen.Custom() ? TrapShackScreenFaces::RenderLayout(screen.settings.value("layout").toObject(), size, round, accent, values, over)
+                                : TrapShackScreenFaces::Render(screen.settings.value("face").toString(), size, round, accent, values);
+        return(true);
+    }
+
+    aio::Frame WithWidgets(const aio::Frame& behind, const QImage& widgets)
+    {
+        QImage image = TrapShackScreenFaces::ToImage(behind);
+        QPainter(&image).drawImage(0, 0, widgets);
+        return(TrapShackScreenFaces::ToFrame(image));
+    }
+
     bool Play(Screen& screen, const QString& key, const TrapShackScreenFaces::Values& values, Clock::time_point now)
     {
-        if(screen.settings.value("kind").toString() == "gif")
+        if(screen.Still())
+        {
+            return(!NewFace(screen, values, now, screen.widgets, true) || Send(key, WithWidgets(screen.cache.front().first, screen.widgets)));
+        }
+
+        if(!screen.File().isEmpty())
         {
             if(now < screen.retry_gif || !screen.pacer.Due(now))
             {
@@ -245,28 +292,26 @@ namespace
             if(!NextGifFrame(screen, frame, delay))
             {
                 screen.retry_gif = now + std::chrono::seconds(1);
-                return(true);
+
+                /* Nothing to play behind a layout: the layout still shows */
+                QImage image;
+                return(!screen.Custom() || !NewFace(screen, values, now, image, false) || Send(key, TrapShackScreenFaces::ToFrame(image)));
             }
 
-            return(!screen.pacer.Take(std::chrono::milliseconds(delay), now) || Send(key, frame));
+            if(!screen.pacer.Take(std::chrono::milliseconds(delay), now))
+            {
+                return(true);
+            }
+            if(screen.Custom())
+            {
+                NewFace(screen, values, now, screen.widgets, true);
+                frame = WithWidgets(frame, screen.widgets);
+            }
+            return(Send(key, frame));
         }
 
-        if(now < screen.next_face)
-        {
-            return(true);
-        }
-        screen.next_face = now + FACE_EVERY;
-
-        if(screen.drawn && values == screen.shown)
-        {
-            return(true);
-        }
-
-        QImage image = TrapShackScreenFaces::Render(screen.settings.value("face").toString(), QSize(screen.spec.width, screen.spec.height),
-                                                    screen.spec.shape == aio::ScreenShape::Circle, QColor(screen.settings.value("accent").toString()), values);
-        screen.shown = values;
-        screen.drawn = true;
-        return(Send(key, TrapShackScreenFaces::ToFrame(image)));
+        QImage image;
+        return(!NewFace(screen, values, now, image, false) || Send(key, TrapShackScreenFaces::ToFrame(image)));
     }
 }
 
@@ -282,7 +327,7 @@ int Run(int argc, char* argv[])
 
     std::map<QString, Screen>   screens;
     QByteArray                  applied;
-    double                      cpu = -1.0, gpu = -1.0;
+    double                      cpu = -1.0, gpu = -1.0, cpu_load = -1.0, gpu_load = -1.0;
 
     while(!input_closed)
     {
@@ -303,6 +348,8 @@ int Run(int argc, char* argv[])
 
             cpu = wanted.value("cpu").toDouble(-1.0);
             gpu = wanted.value("gpu").toDouble(-1.0);
+            cpu_load = wanted.value("cpu_load").toDouble(-1.0);
+            gpu_load = wanted.value("gpu_load").toDouble(-1.0);
 
             for(const QJsonValue& entry : wanted.value("screens").toArray())
             {
@@ -315,10 +362,16 @@ int Run(int argc, char* argv[])
                               && old->second.settings.value("kind") == settings.value("kind") && old->second.settings.value("face") == settings.value("face")
                               && old->second.settings.value("accent") == settings.value("accent") && old->second.settings.value("fit") == settings.value("fit")
                               && old->second.settings.value("gif_version") == settings.value("gif_version")
+                              && old->second.settings.value("behind") == settings.value("behind") && old->second.settings.value("behind_version") == settings.value("behind_version")
                               && old->second.settings.value("width") == settings.value("width") && old->second.settings.value("height") == settings.value("height");
                 if(same_look)
                 {
-                    screen = std::move(old->second);
+                    screen       = std::move(old->second);
+                    screen.drawn = screen.drawn && screen.settings.value("layout") == settings.value("layout");
+                    if(!screen.drawn)
+                    {
+                        screen.next_face = now;     /* a widget moved: shown straight away */
+                    }
                 }
 
                 screen.settings               = settings;
@@ -338,6 +391,8 @@ int Run(int argc, char* argv[])
 
             values.cpu      = cpu;
             values.gpu      = gpu;
+            values.cpu_load = cpu_load;
+            values.gpu_load = gpu_load;
             values.coolant  = settings.value("coolant").isDouble() ? settings.value("coolant").toDouble() : -1.0;
             values.pump_rpm = settings.value("pump_rpm").isDouble() ? settings.value("pump_rpm").toInt() : -1;
             values.fan_rpm  = settings.value("fan_rpm").isDouble() ? settings.value("fan_rpm").toInt() : -1;
