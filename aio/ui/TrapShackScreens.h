@@ -46,8 +46,8 @@ public:
 
     /*-----------------------------------------------------*\
     | Previews: "face/<face>/<key>/<accent>/<cpu>/<gpu>/..."|
-    | and "chosen/<key>/..." (the picture or GIF picked but |
-    | not sent yet)                                         |
+    | "chosen/<key>/..." (the picture or GIF picked but not |
+    | sent yet) and "shown/<key>/..." (what is on it now)   |
     \*-----------------------------------------------------*/
     QImage              Preview(const QString& id);
 
@@ -55,6 +55,8 @@ public:
     Q_INVOKABLE void    setControl(const QString& key, bool on);
     Q_INVOKABLE void    pauseArmoury(const QString& key, bool on);
     Q_INVOKABLE void    showBuiltIn(const QString& key);
+    /* How its screen sits and looks: turn (0/90/180/270), brightness (20-100), fahrenheit, clock12 */
+    Q_INVOKABLE void    setScreen(const QString& key, const QVariantMap& changes);
     Q_INVOKABLE void    showFace(const QString& key, const QString& face, const QColor& accent);
 
     /*-----------------------------------------------------*\
@@ -105,6 +107,8 @@ private:
     bool                    reachable   = false;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
+    QMap<QString, QImage>   shown;
+    QMap<QString, int>      shown_frame;        /* which of its frames that is */
     QColor                  accent;
 
     std::mutex              mutex;

@@ -35,11 +35,11 @@ namespace
     const DWORD                 ARMOURY_MS          = 3000;
     const DWORD                 TICK_MS             = 100;
     const ULONGLONG             RESCAN_MS           = 30000;
-    const ULONGLONG             PLAYER_MS           = 1000;
+    const DWORD                 PLAYER_MS           = 1000;
     const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
     const unsigned int          PLAYER_RETRY_MAX_S  = 60;
     const unsigned int          TEMPERATURES_MS     = 500;      /* how long Fan Control has to answer */
-    const size_t                LONGEST_REQUEST     = 16u * 1024u * 1024u;
+    const size_t                LONGEST_REQUEST     = 24u * 1024u * 1024u;      /* a 16 MB GIF as base64 */
 
     /*-----------------------------------------------------*\
     | The real hardware                                     |
@@ -146,6 +146,7 @@ namespace
     std::thread*            worker      = nullptr;
     std::thread*            server      = nullptr;
     std::thread*            armoury     = nullptr;
+    std::thread*            keeper      = nullptr;
 
     /*-----------------------------------------------------*\
     | CPU and graphics card temperatures, for the faces     |
@@ -241,10 +242,8 @@ namespace
 
     void Work()
     {
-        PlayerKeeper player;
-        HANDLE       wakes[2]    = { stop_event, frame_event };
-        ULONGLONG    next_rescan = 0;
-        ULONGLONG    next_player = 0;
+        HANDLE    wakes[2]    = { stop_event, frame_event };
+        ULONGLONG next_rescan = 0;
 
         while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
         {
@@ -257,13 +256,22 @@ namespace
             }
 
             hub->Tick();
-
-            if(now >= next_player)
-            {
-                next_player = now + PLAYER_MS;
-                player.Tend();
-            }
         }
+    }
+
+    /*-----------------------------------------------------*\
+    | On its own: Fan Control can take a moment to answer,  |
+    | and a GIF would stutter every second                  |
+    \*-----------------------------------------------------*/
+    void TendPlayer()
+    {
+        PlayerKeeper player;
+
+        do
+        {
+            player.Tend();
+        }
+        while(WaitForSingleObject(stop_event, PLAYER_MS) != WAIT_OBJECT_0);
     }
 
     /*-----------------------------------------------------*\
@@ -308,6 +316,7 @@ void Start(const std::wstring& config_dir)
     worker      = new std::thread(Work);
     server      = new std::thread(Serve);
     armoury     = new std::thread(TendArmoury);
+    keeper      = new std::thread(TendPlayer);
 }
 
 void Stop()
@@ -325,10 +334,12 @@ void Stop()
 
     server->join();
     armoury->join();
+    keeper->join();
 
     delete worker;
     delete server;
     delete armoury;
+    delete keeper;
     delete hub;
     delete platform;
     CloseHandle(stop_event);
@@ -336,6 +347,7 @@ void Stop()
     worker      = nullptr;
     server      = nullptr;
     armoury     = nullptr;
+    keeper      = nullptr;
     hub         = nullptr;
     platform    = nullptr;
     stop_event  = NULL;

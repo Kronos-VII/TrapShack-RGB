@@ -33,11 +33,13 @@ namespace TrapShackScreenFaces
         int         pump_rpm = -1;
         int         fan_rpm  = -1;
         QDateTime   now;
+        bool        fahrenheit = false;     /* how they are shown; the readings are always Celsius */
+        bool        clock12    = false;
 
         bool        operator==(const Values& other) const;    /* as shown: whole degrees, minutes */
     };
 
-    QStringList     Names();                                    /* "temps", "cooler", "clock" */
+    QStringList     Names();                                    /* "temps", "cpu", "gpu", "cooler", "clock" */
     QString         Title(const QString& face);                 /* what the app calls it */
 
     QImage          Render(const QString& face, QSize size, bool round, QColor accent, const Values& values);

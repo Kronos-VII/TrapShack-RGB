@@ -132,6 +132,47 @@ std::optional<Frame> FitToScreen(const Frame& source, const ScreenSpec& screen, 
     return out;
 }
 
+Frame Turned(const Frame& source, unsigned degrees)
+{
+    if(!source.Valid() || (degrees != 90 && degrees != 180 && degrees != 270))
+    {
+        return source;
+    }
+
+    const bool sideways = degrees != 180;
+    Frame      out(sideways ? source.height : source.width, sideways ? source.width : source.height);
+
+    for(size_t y = 0; y < source.height; y++)
+    {
+        for(size_t x = 0; x < source.width; x++)
+        {
+            const size_t right = source.width - 1 - x;
+            const size_t below = source.height - 1 - y;
+            const size_t to    = degrees == 90  ? Index(out, below, x)
+                               : degrees == 180 ? Index(out, right, below)
+                                                : Index(out, y, right);
+            std::copy_n(&source.rgba[Index(source, x, y)], kChannels, &out.rgba[to]);
+        }
+    }
+    return out;
+}
+
+void Dim(Frame& frame, unsigned percent)
+{
+    if(percent >= 100)
+    {
+        return;
+    }
+
+    for(size_t i = 0; i < frame.rgba.size(); i++)
+    {
+        if(i % kChannels != 3)
+        {
+            frame.rgba[i] = static_cast<uint8_t>(frame.rgba[i] * percent / 100);
+        }
+    }
+}
+
 std::vector<uint8_t> ToBgr888(const Frame& frame)
 {
     std::vector<uint8_t> bgr;

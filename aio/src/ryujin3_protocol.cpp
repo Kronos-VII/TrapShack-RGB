@@ -75,7 +75,7 @@ DeviceModel Model(const char* name, uint16_t pid)
     screen.width              = kLcdWidth;
     screen.height             = kLcdHeight;
     screen.shape              = ScreenShape::Rectangle;
-    screen.min_frame_interval = std::chrono::milliseconds(33);     // 30 a second: it takes one in under 30 ms
+    screen.min_frame_interval = std::chrono::milliseconds(20);     // only a limit: it reports each frame, about 28 ms after it was sent
 
     return {name, {kVendorId, pid}, Support::Experimental, screen, CoolingSpec{1, 1, kPumpFloorPercent, kFanFloorPercent}, kFirmwarePrefix, kHidInterface};
 }

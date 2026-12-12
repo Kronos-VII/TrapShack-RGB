@@ -65,13 +65,15 @@ namespace
         return(celsius >= hot ? HOT : (celsius >= warm ? WARM : accent));
     }
 
-    QString Degrees(double celsius, bool tenths = false)
+    QString Degrees(double celsius, const Values& v, bool tenths = false)
     {
         if(celsius < 0)
         {
             return(QString::fromUtf8("—"));
         }
-        return(tenths ? QString::number(celsius, 'f', 1) + QString::fromUtf8("°") : QString::number((int)std::lround(celsius)) + QString::fromUtf8("°"));
+
+        double shown = v.fahrenheit ? celsius * 9.0 / 5.0 + 32.0 : celsius;
+        return(QString::number(shown, 'f', tenths ? 1 : 0) + QString::fromUtf8("°"));
     }
 
     QString Rpm(int rpm)
@@ -133,13 +135,28 @@ namespace
         {
             QColor color = TempColor(ring.t, accent, 70, 85);
             Ring(p, QPointF(ring.x, y), radius, 9 * unit, ring.t < 0 ? 0 : ring.t / 100.0, color);
-            Text(p, QRectF(ring.x - radius, y - radius * 0.62, radius * 2, radius * 1.1), Degrees(ring.t), Font(Display(), 38 * unit, QFont::Bold), TEXT);
+            Text(p, QRectF(ring.x - radius, y - radius * 0.62, radius * 2, radius * 1.1), Degrees(ring.t, v), Font(Display(), (v.fahrenheit ? 32 : 38) * unit, QFont::Bold), TEXT);
             Text(p, QRectF(ring.x - radius, y + radius * 0.38, radius * 2, radius * 0.5), ring.label, Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
         }
 
         QRectF line(area.left(), area.top() + area.height() * 0.78, area.width(), area.height() * 0.14);
-        QString coolant = v.coolant < 0 ? QString() : QString("LIQUID  ") + Degrees(v.coolant, true);
+        QString coolant = v.coolant < 0 ? QString() : QString("LIQUID  ") + Degrees(v.coolant, v, true);
         Text(p, line, coolant, Font(Body(), 16 * unit, QFont::DemiBold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
+    }
+
+    /*-----------------------------------------------------*\
+    | One temperature as big as the screen allows           |
+    \*-----------------------------------------------------*/
+    void DrawOne(QPainter& p, const QRectF& area, const QColor& accent, const Values& v, const char* label, double celsius)
+    {
+        double  unit   = qMin(area.width(), area.height()) / 240.0;
+        double  radius = 104 * unit;
+        QPointF centre(area.center().x(), area.top() + area.height() / 2 + 8 * unit);
+
+        Ring(p, centre, radius, 13 * unit, celsius < 0 ? 0 : celsius / 100.0, TempColor(celsius, accent, 70, 85));
+        Text(p, QRectF(centre.x() - radius, centre.y() - 60 * unit, radius * 2, 100 * unit), Degrees(celsius, v),
+             Font(Display(), (v.fahrenheit ? 72 : 86) * unit, QFont::Bold), TEXT);
+        Text(p, QRectF(centre.x() - radius, centre.y() + 46 * unit, radius * 2, 30 * unit), label, Font(Body(), 22 * unit, QFont::DemiBold), TEXT2);
     }
 
     /*-----------------------------------------------------*\
@@ -151,8 +168,8 @@ namespace
 
         Text(p, QRectF(area.left(), area.top() + area.height() * 0.08, area.width(), area.height() * 0.12), "LIQUID",
              Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
-        Text(p, QRectF(area.left(), area.top() + area.height() * 0.17, area.width(), area.height() * 0.42), Degrees(v.coolant, true),
-             Font(Display(), 78 * unit, QFont::Bold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
+        Text(p, QRectF(area.left(), area.top() + area.height() * 0.17, area.width(), area.height() * 0.42), Degrees(v.coolant, v, true),
+             Font(Display(), (v.fahrenheit ? 70 : 78) * unit, QFont::Bold), v.coolant < 0 ? TEXT2 : TempColor(v.coolant, accent, 38, 45));
 
         /* A thin bar: 20 C to 50 C */
         QRectF bar(area.left() + area.width() * 0.18, area.top() + area.height() * 0.62, area.width() * 0.64, 5 * unit);
@@ -189,12 +206,12 @@ namespace
         double unit = qMin(area.width() / 320.0, area.height() / 240.0);
         QDateTime now = v.now.isValid() ? v.now : QDateTime::currentDateTime();
 
-        Text(p, QRectF(area.left(), area.top() + area.height() * 0.14, area.width(), area.height() * 0.44), now.toString("HH:mm"),
+        Text(p, QRectF(area.left(), area.top() + area.height() * 0.14, area.width(), area.height() * 0.44), now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0),
              Font(Display(), 84 * unit, QFont::Bold), TEXT);
         Text(p, QRectF(area.left(), area.top() + area.height() * 0.56, area.width(), area.height() * 0.12),
              QLocale(QLocale::English).toString(now.date(), "dddd d MMMM").toUpper(), Font(Body(), 13 * unit, QFont::DemiBold), TEXT2);
 
-        QString cpu = QString("CPU  ") + Degrees(v.cpu);
+        QString cpu = QString("CPU  ") + Degrees(v.cpu, v);
         QFont   chip_font = Font(Body(), 15 * unit, QFont::DemiBold);
         double  chip_w = QFontMetricsF(chip_font).horizontalAdvance(cpu) + 28 * unit;
         QRectF  chip(area.center().x() - chip_w / 2, area.top() + area.height() * 0.74, chip_w, 30 * unit);
@@ -213,19 +230,22 @@ bool Values::operator==(const Values& other) const
 {
     auto same = [](double a, double b) { return((a < 0 && b < 0) || std::lround(a * 10) == std::lround(b * 10)); };
 
-    return(same(cpu, other.cpu) && same(gpu, other.gpu) && same(coolant, other.coolant)
+    return(fahrenheit == other.fahrenheit && clock12 == other.clock12
+        && same(cpu, other.cpu) && same(gpu, other.gpu) && same(coolant, other.coolant)
         && pump_rpm / 10 == other.pump_rpm / 10 && fan_rpm / 10 == other.fan_rpm / 10
         && now.toString("yyyyMMddHHmm") == other.now.toString("yyyyMMddHHmm"));
 }
 
 QStringList Names()
 {
-    return(QStringList { "temps", "cooler", "clock" });
+    return(QStringList { "temps", "cpu", "gpu", "cooler", "clock" });
 }
 
 QString Title(const QString& face)
 {
     if(face == "temps")  return("System temps");
+    if(face == "cpu")    return("CPU");
+    if(face == "gpu")    return("Graphics card");
     if(face == "cooler") return("Liquid and pump");
     if(face == "clock")  return("Clock");
     return(face);
@@ -254,7 +274,11 @@ QImage Render(const QString& face, QSize size, bool round, QColor accent, const 
 
     Backdrop(p, QRectF(0, 0, size.width(), size.height()), accent);
 
-    if(face == "cooler")
+    if(face == "cpu" || face == "gpu")
+    {
+        DrawOne(p, area, accent, values, face == "cpu" ? "CPU" : "GPU", face == "cpu" ? values.cpu : values.gpu);
+    }
+    else if(face == "cooler")
     {
         DrawCooler(p, area, accent, values);
     }

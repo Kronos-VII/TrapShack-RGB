@@ -8,6 +8,7 @@
 #include "TrapShackScreenPlayer.h"
 #include "TrapShackScreenFaces.h"
 #include "TrapShackPlayerProcess.h"
+#include "aio/pacer.h"
 
 #include <QBuffer>
 #include <QFile>
@@ -38,9 +39,7 @@ namespace
 {
     using Clock = std::chrono::steady_clock;
 
-    const std::chrono::milliseconds LOOP(20);
     const std::chrono::milliseconds FACE_EVERY(1000);
-    const std::chrono::milliseconds SHORTEST_GIF_FRAME(40);     /* screens drop anything faster */
     const size_t                    GIF_CACHE_BYTES = 24u * 1024u * 1024u;
 
     /*-----------------------------------------------------*\
@@ -49,6 +48,7 @@ namespace
     std::mutex          script_mutex;
     QByteArray          script;
     std::atomic<bool>   input_closed(false);
+    HANDLE              news = NULL;        /* a new script, or the service went away */
 
     void ReadInput()
     {
@@ -67,11 +67,47 @@ namespace
                 std::lock_guard<std::mutex> lock(script_mutex);
                 script = pending.left(end);
                 pending.remove(0, end + 1);
+                SetEvent(news);
             }
         }
 
         input_closed = true;
+        SetEvent(news);
     }
+
+    /*-----------------------------------------------------*\
+    | Sleeps until the next frame is due, to the millisecond|
+    | where Windows can (10 1803 and later); a plain sleep  |
+    | is up to 16 ms late, which shows in a GIF             |
+    \*-----------------------------------------------------*/
+    class Alarm
+    {
+    public:
+        Alarm() : timer(CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS))
+        {
+            if(timer == NULL)
+            {
+                timer = CreateWaitableTimerExW(NULL, NULL, 0, TIMER_ALL_ACCESS);
+            }
+        }
+        ~Alarm() { CloseHandle(timer); }
+
+        Alarm(const Alarm&)            = delete;
+        Alarm& operator=(const Alarm&) = delete;
+
+        void WaitUntil(Clock::time_point due)
+        {
+            LARGE_INTEGER in;
+            in.QuadPart = -std::max<LONGLONG>(1, std::chrono::duration_cast<std::chrono::microseconds>(due - Clock::now()).count() * 10);
+
+            HANDLE wakes[2] = { news, timer };
+            SetWaitableTimer(timer, &in, 0, NULL, NULL, FALSE);
+            WaitForMultipleObjects(2, wakes, FALSE, INFINITE);
+        }
+
+    private:
+        HANDLE timer;
+    };
 
     bool Send(const QString& key, const aio::Frame& frame)
     {
@@ -112,7 +148,13 @@ namespace
         bool                            cache_full = false;
         size_t                          cache_at = 0;
         unsigned int                    frames_this_pass = 0;
-        Clock::time_point               next_gif;
+        aio::FramePacer                 pacer;
+        Clock::time_point               retry_gif;
+
+        Clock::time_point Due(Clock::time_point now) const
+        {
+            return(settings.value("kind").toString() == "gif" ? std::max(pacer.Next(now), retry_gif) : next_face);
+        }
     };
 
     bool NextGifFrame(Screen& screen, aio::Frame& frame, int& delay)
@@ -193,21 +235,20 @@ namespace
     {
         if(screen.settings.value("kind").toString() == "gif")
         {
-            if(now < screen.next_gif)
+            if(now < screen.retry_gif || !screen.pacer.Due(now))
             {
                 return(true);
             }
 
             aio::Frame frame;
-            int        delay = 100;
+            int        delay = 0;
             if(!NextGifFrame(screen, frame, delay))
             {
-                screen.next_gif = now + std::chrono::seconds(1);
+                screen.retry_gif = now + std::chrono::seconds(1);
                 return(true);
             }
 
-            screen.next_gif = now + std::max(SHORTEST_GIF_FRAME, std::chrono::milliseconds(delay));
-            return(Send(key, frame));
+            return(!screen.pacer.Take(std::chrono::milliseconds(delay), now) || Send(key, frame));
         }
 
         if(now < screen.next_face)
@@ -232,6 +273,9 @@ namespace
 int Run(int argc, char* argv[])
 {
     QGuiApplication app(argc, argv);
+
+    news = CreateEventW(NULL, FALSE, FALSE, NULL);
+    Alarm alarm;
 
     std::thread reader(ReadInput);
     reader.detach();
@@ -270,7 +314,8 @@ int Run(int argc, char* argv[])
                 bool same_look = old != screens.end()
                               && old->second.settings.value("kind") == settings.value("kind") && old->second.settings.value("face") == settings.value("face")
                               && old->second.settings.value("accent") == settings.value("accent") && old->second.settings.value("fit") == settings.value("fit")
-                              && old->second.settings.value("gif_version") == settings.value("gif_version");
+                              && old->second.settings.value("gif_version") == settings.value("gif_version")
+                              && old->second.settings.value("width") == settings.value("width") && old->second.settings.value("height") == settings.value("height");
                 if(same_look)
                 {
                     screen = std::move(old->second);
@@ -297,6 +342,8 @@ int Run(int argc, char* argv[])
             values.pump_rpm = settings.value("pump_rpm").isDouble() ? settings.value("pump_rpm").toInt() : -1;
             values.fan_rpm  = settings.value("fan_rpm").isDouble() ? settings.value("fan_rpm").toInt() : -1;
             values.now      = QDateTime::currentDateTime();
+            values.fahrenheit = settings.value("fahrenheit").toBool();
+            values.clock12    = settings.value("clock12").toBool();
 
             if(!Play(entry.second, entry.first, values, now))
             {
@@ -304,7 +351,13 @@ int Run(int argc, char* argv[])
             }
         }
 
-        std::this_thread::sleep_for(LOOP);
+        /* Nothing to do until the next frame is due, or the service says something new */
+        Clock::time_point next = now + FACE_EVERY;
+        for(const std::pair<const QString, Screen>& entry : screens)
+        {
+            next = std::min(next, entry.second.Due(now));
+        }
+        alarm.WaitUntil(next);
     }
 
     return(0);

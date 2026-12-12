@@ -37,7 +37,8 @@ namespace
     const unsigned int                      MISSES_BEFORE_DISTRUST = 5;
     const unsigned int                      OVERRULED_BEFORE_LETTING_GO = 3;    /* readings in a row with speeds we did not set */
     const float                             CLOSING_MARGIN_C = 5.0f;   /* the loop warms up once nothing drives it */
-    const size_t                            MAX_GIF_BYTES    = 8u * 1024u * 1024u;
+    const size_t                            MAX_GIF_BYTES    = 16u * 1024u * 1024u;
+    const unsigned int                      DIMMEST          = 20;      /* percent: darker looks broken */
     const size_t                            LONGEST_KEY      = 96;
     const size_t                            LONGEST_FACE     = 32;
     const char                              PICTURE_MAGIC[4] = { 'T', 'S', 'P', 'F' };
@@ -86,6 +87,16 @@ namespace
     bool IsMode(const std::string& text)
     {
         return(text == "builtin" || text == "picture" || text == "face" || text == "gif");
+    }
+
+    bool IsTurn(unsigned int degrees)
+    {
+        return(degrees == 0 || degrees == 90 || degrees == 180 || degrees == 270);
+    }
+
+    bool IsBrightness(unsigned int percent)
+    {
+        return(percent >= DIMMEST && percent <= 100);
     }
 
     bool IsFit(const std::string& text)
@@ -156,12 +167,18 @@ struct CoolerHub::Cooler
     std::string                         face            = "temps";
     std::string                         accent          = "#c8102e";
     std::string                         fit             = "cover";
+    unsigned int                        turn            = 0;        /* degrees clockwise: the block can sit any way round */
+    unsigned int                        brightness      = 100;
+    bool                                fahrenheit      = false;
+    bool                                clock12         = false;
     unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
 
     /* The screen */
     std::optional<Frame>                picture;
     bool                                picture_new     = false;
     std::optional<Frame>                pending;
+    std::optional<Frame>                shown;                      /* what is up now, the right way round and at full brightness */
+    unsigned int                        frames          = 0;
     bool                                screen_ours     = false;
     Clock::time_point                   next_look;
     Clock::time_point                   screen_retry_at;
@@ -187,6 +204,29 @@ struct CoolerHub::Cooler
 
     bool PlaysLive() const   { return(mode == "face" || mode == "gif"); }
     bool NeedsPlayer() const { return(ports.bulk != nullptr && control && policy.MayControl() && PlaysLive()); }
+
+    /* The screen as you look at it, with the block turned */
+    ScreenSpec Upright() const
+    {
+        ScreenSpec spec = *model.screen;
+        if(turn % 180 != 0)
+        {
+            std::swap(spec.width, spec.height);
+        }
+        return(spec);
+    }
+
+    /* An upright frame as the panel needs it */
+    std::optional<Frame> ForPanel(const Frame& frame) const
+    {
+        std::optional<Frame> fitted = FitToScreen(frame, Upright(), Fit::Cover);
+        if(fitted)
+        {
+            fitted = Turned(*fitted, turn);
+            Dim(*fitted, brightness);
+        }
+        return(fitted);
+    }
 
     /* Another program keeps putting its own on the screen */
     bool ScreenTaken(Clock::time_point now)
@@ -335,6 +375,22 @@ void CoolerHub::Restore(Cooler& cooler)
     if(settings.contains("pause_armoury") && settings["pause_armoury"].is_boolean())
     {
         cooler.pause_armoury = settings["pause_armoury"].get<bool>();
+    }
+    if(settings.contains("turn") && settings["turn"].is_number_unsigned() && IsTurn(settings["turn"].get<unsigned int>()))
+    {
+        cooler.turn = settings["turn"].get<unsigned int>();
+    }
+    if(settings.contains("brightness") && settings["brightness"].is_number_unsigned() && IsBrightness(settings["brightness"].get<unsigned int>()))
+    {
+        cooler.brightness = settings["brightness"].get<unsigned int>();
+    }
+    if(settings.contains("fahrenheit") && settings["fahrenheit"].is_boolean())
+    {
+        cooler.fahrenheit = settings["fahrenheit"].get<bool>();
+    }
+    if(settings.contains("clock12") && settings["clock12"].is_boolean())
+    {
+        cooler.clock12 = settings["clock12"].get<bool>();
     }
     if(settings.contains("left_pump") && settings["left_pump"].is_number_unsigned()
     && settings.contains("left_fan")  && settings["left_fan"].is_number_unsigned())
@@ -562,6 +618,7 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
 
     if(builtin)
     {
+        cooler.shown.reset();
         if(cooler.screen_ours)
         {
             cooler.screen_ours = (cooler.screen.ShowBuiltIn() != Status::Ok) && cooler.control;
@@ -597,9 +654,11 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     }
 
     /* A panel keeps the last frame up by itself. Only one that lost it gets it again */
+    const std::optional<Frame> panel = next ? cooler.ForPanel(*next) : std::nullopt;
+
     lock.unlock();
     const bool   kept   = !next && cooler.screen.StillShowing();
-    const Status status = next ? cooler.screen.Show(*next, Fit::Cover, now) : (kept ? Status::Ok : cooler.screen.Repeat(now));
+    const Status status = panel ? cooler.screen.Show(*panel, Fit::Cover, now) : (kept ? Status::Ok : cooler.screen.Repeat(now));
     lock.lock();
 
     if(status == Status::Refused)
@@ -620,6 +679,12 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     if(cooler.screen_failures == 0 && ((!next && !kept) || (cooler.screen_ours && status == Status::Failed)))
     {
         cooler.screen_lost.push_back(now);
+    }
+
+    if(next)
+    {
+        cooler.shown = std::move(next);
+        cooler.frames++;
     }
 
     cooler.next_look   = now + LOOK_EVERY;
@@ -747,6 +812,10 @@ void CoolerHub::Save()
             { "face",    cooler->face },
             { "accent",  cooler->accent },
             { "fit",     cooler->fit },
+            { "turn",       cooler->turn },
+            { "brightness", cooler->brightness },
+            { "fahrenheit", cooler->fahrenheit },
+            { "clock12",    cooler->clock12 },
         };
 
         const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;
@@ -819,6 +888,11 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "face",      cooler.face },
                 { "accent",    cooler.accent },
                 { "fit",       cooler.fit },
+                { "turn",      cooler.turn },
+                { "brightness", cooler.brightness },
+                { "fahrenheit", cooler.fahrenheit },
+                { "clock12",   cooler.clock12 },
+                { "frame",     cooler.frames },
                 { "screen_taken", cooler.ScreenTaken(platform.Now()) },
                 { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
                              : cooler.watch.Alert() == CoolingAlert::LiquidHot   ? "liquid_hot" : "" },
@@ -893,7 +967,7 @@ std::string CoolerHub::Answer(const std::string& request)
             return(Error("no screen"));
         }
 
-        const ScreenSpec&                   spec  = *cooler->model.screen;
+        const ScreenSpec                    spec  = cooler->Upright();
         std::optional<std::vector<uint8_t>> rgba  = DecodeBase64(command.value("rgba", std::string()));
         Frame                               frame(spec.width, spec.height);
 
@@ -948,7 +1022,7 @@ std::string CoolerHub::Answer(const std::string& request)
 
         if(!data || data->size() < 6 || data->size() > MAX_GIF_BYTES || std::memcmp(data->data(), "GIF8", 4) != 0)
         {
-            return(Error("not a GIF, or larger than 8 MB"));
+            return(Error("not a GIF, or larger than 16 MB"));
         }
         if(!IsFit(fit))
         {
@@ -965,6 +1039,41 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->pending.reset();
         Save();
         return("{\"ok\":true}");
+    }
+
+    if(cmd == "screen")
+    {
+        const unsigned int turn       = command.value("turn", cooler->turn);
+        const unsigned int brightness = command.value("brightness", cooler->brightness);
+
+        if(!IsTurn(turn) || !IsBrightness(brightness))
+        {
+            return(Error("the screen can't be set like that"));
+        }
+
+        cooler->turn       = turn;
+        cooler->brightness = brightness;
+        cooler->fahrenheit = command.value("fahrenheit", cooler->fahrenheit);
+        cooler->clock12    = command.value("clock12", cooler->clock12);
+
+        /* What is up goes up again, unless something newer is on its way */
+        cooler->picture_new = cooler->picture.has_value();
+        if(cooler->PlaysLive() && !cooler->pending)
+        {
+            cooler->pending = cooler->shown;
+        }
+        Save();
+        return("{\"ok\":true}");
+    }
+
+    if(cmd == "shown")
+    {
+        if(!cooler->shown)
+        {
+            return(Error("nothing of ours is on the screen"));
+        }
+        return(json{ { "ok", true }, { "width", cooler->shown->width }, { "height", cooler->shown->height },
+                     { "rgba", EncodeBase64(cooler->shown->rgba) } }.dump());
     }
 
     return(Error("unknown command"));
@@ -994,11 +1103,14 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
             continue;
         }
 
-        json screen = {
+        const ScreenSpec spec   = cooler.Upright();
+        json             screen = {
             { "key",    cooler.candidate.key },
-            { "width",  cooler.model.screen->width },
-            { "height", cooler.model.screen->height },
-            { "round",  cooler.model.screen->shape == ScreenShape::Circle },
+            { "width",  spec.width },
+            { "height", spec.height },
+            { "round",  spec.shape == ScreenShape::Circle },
+            { "fahrenheit", cooler.fahrenheit },
+            { "clock12", cooler.clock12 },
             { "kind",   cooler.mode },
             { "face",   cooler.face },
             { "accent", cooler.accent },
@@ -1203,6 +1315,26 @@ namespace
         const char* at = (c == '\0') ? nullptr : std::strchr(ALPHABET, c);
         return(at ? (int)(at - ALPHABET) : -1);
     }
+}
+
+std::string EncodeBase64(const std::vector<uint8_t>& data)
+{
+    std::string out;
+    out.reserve((data.size() + 2) / 3 * 4);
+
+    for(size_t i = 0; i < data.size(); i += 3)
+    {
+        const size_t have  = data.size() - i;
+        unsigned int group = (unsigned int)data[i] << 16;
+        group |= (have > 1) ? (unsigned int)data[i + 1] << 8 : 0u;
+        group |= (have > 2) ? (unsigned int)data[i + 2] : 0u;
+
+        out.push_back(ALPHABET[(group >> 18) & 63]);
+        out.push_back(ALPHABET[(group >> 12) & 63]);
+        out.push_back((have > 1) ? ALPHABET[(group >> 6) & 63] : '=');
+        out.push_back((have > 2) ? ALPHABET[group & 63] : '=');
+    }
+    return(out);
 }
 
 std::optional<std::vector<uint8_t>> DecodeBase64(const std::string& text)

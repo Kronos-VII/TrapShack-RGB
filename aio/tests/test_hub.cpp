@@ -116,24 +116,6 @@ json First(CoolerHub& hub)
     return list["coolers"].empty() ? json() : list["coolers"][0];
 }
 
-std::string Base64(const std::vector<uint8_t>& data)
-{
-    static const char* alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string        out;
-    for(size_t i = 0; i < data.size(); i += 3)
-    {
-        unsigned group = static_cast<unsigned>(data[i]) << 16;
-        const size_t have = data.size() - i;
-        if(have > 1) group |= static_cast<unsigned>(data[i + 1]) << 8;
-        if(have > 2) group |= data[i + 2];
-        out += alphabet[(group >> 18) & 63];
-        out += alphabet[(group >> 12) & 63];
-        out += have > 1 ? alphabet[(group >> 6) & 63] : '=';
-        out += have > 2 ? alphabet[group & 63] : '=';
-    }
-    return out;
-}
-
 json Picture(uint16_t width = kLcdWidth, uint16_t height = kLcdHeight)
 {
     std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4, 200);
@@ -141,7 +123,7 @@ json Picture(uint16_t width = kLcdWidth, uint16_t height = kLcdHeight)
     {
         rgba[i] = 255;
     }
-    return {{"cmd", "picture"}, {"key", kKey}, {"width", width}, {"height", height}, {"rgba", Base64(rgba)}};
+    return {{"cmd", "picture"}, {"key", kKey}, {"width", width}, {"height", height}, {"rgba", EncodeBase64(rgba)}};
 }
 
 // A hub that has found the cooler and read it once
@@ -489,6 +471,86 @@ TEST(hub_live_faces_and_gifs_go_to_the_player)
     CHECK(rig.platform.hid->shown == 1);
 }
 
+TEST(hub_the_screen_can_be_turned_and_dimmed)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "#c8102e"}});
+    CHECK(First(rig.hub)["turn"] == 0 && First(rig.hub)["brightness"] == 100);
+
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 90}})["ok"] == true);
+    const json script = json::parse(rig.hub.PlayerScript({}));
+    CHECK(script["screens"][0]["width"] == kLcdHeight && script["screens"][0]["height"] == kLcdWidth);
+
+    // Its top left corner ends up at the top right of the panel
+    Frame upright(kLcdHeight, kLcdWidth);
+    for(size_t i = 3; i < upright.rgba.size(); i += 4) upright.rgba[i] = 255;
+    upright.rgba[0] = 200;
+    rig.hub.PlayerFrame(kKey, upright);
+    rig.hub.Tick();
+    const size_t corner = (kLcdWidth - 1) * 3 + 2;
+    CHECK(rig.platform.hid->shown == 1 && rig.platform.bulk->writes.back()[corner] == 200);
+
+    // Dimmer: the same frame again, without waiting for a new one
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"brightness", 50}})["ok"] == true);
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 2 && rig.platform.bulk->writes.back()[corner] == 100);
+
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 45}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"brightness", 5}})["ok"] == false);
+    CHECK(First(rig.hub)["turn"] == 90 && First(rig.hub)["brightness"] == 50);
+
+    FakePlatform again;
+    CoolerHub    hub(again, rig.folder.path);
+    hub.Rescan();
+    CHECK(First(hub)["turn"] == 90 && First(hub)["brightness"] == 50);
+}
+
+TEST(hub_a_turned_screen_takes_upright_pictures)
+{
+    Rig rig;
+    rig.On();
+    CHECK(rig.Show()["ok"] == true);
+
+    Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"turn", 270}});
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 2);            // the one it had, fitted again
+    CHECK(Ask(rig.hub, Picture())["ok"] == false);
+    CHECK(Ask(rig.hub, Picture(kLcdHeight, kLcdWidth))["ok"] == true);
+    rig.Second();
+    CHECK(rig.platform.hid->shown == 3);
+}
+
+TEST(hub_faces_know_the_units_and_the_clock)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "clock"}, {"accent", "#c8102e"}});
+    CHECK(First(rig.hub)["fahrenheit"] == false && First(rig.hub)["clock12"] == false);
+
+    Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"fahrenheit", true}, {"clock12", true}});
+    const json screen = json::parse(rig.hub.PlayerScript({}))["screens"][0];
+    CHECK(screen["fahrenheit"] == true && screen["clock12"] == true);
+}
+
+TEST(hub_tells_what_is_on_the_screen)
+{
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}})["ok"] == false);
+
+    rig.Show();
+    const json shown = Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}});
+    CHECK(shown["width"] == kLcdWidth && shown["height"] == kLcdHeight);
+    CHECK(shown["rgba"] == Picture()["rgba"]);
+    const int frame = First(rig.hub)["frame"];
+
+    Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
+    rig.hub.Tick();
+    CHECK(Ask(rig.hub, {{"cmd", "shown"}, {"key", kKey}})["ok"] == false);
+    CHECK(First(rig.hub)["frame"] == frame);
+}
+
 TEST(hub_faces_and_gifs_are_checked)
 {
     Rig rig;
@@ -498,12 +560,12 @@ TEST(hub_faces_and_gifs_are_checked)
     CHECK(Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "red"}})["ok"] == false);
 
     const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
-    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}, {"fit", "contain"}})["ok"] == true);
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}, {"fit", "contain"}})["ok"] == true);
     CHECK(std::filesystem::file_size(rig.folder.path / (std::string(kKey) + ".gif")) == gif.size());
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["fit"] == "contain");
 
     const std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5};
-    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(png)}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(png)}})["ok"] == false);
 }
 
 TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
@@ -825,9 +887,9 @@ TEST(hub_a_new_gif_replaces_the_old_one)
     rig.On();
 
     const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
-    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
     const json first = json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"];
-    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", Base64(gif)}});
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"][0]["gif_version"] != first);
 }
 

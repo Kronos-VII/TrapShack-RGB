@@ -137,8 +137,9 @@ private:
 };
 
 /*---------------------------------------------------------*\
-| Pictures travel to the service as base64 text            |
+| Pictures travel between the app and the service as base64 |
 \*---------------------------------------------------------*/
 std::optional<std::vector<uint8_t>> DecodeBase64(const std::string& text);
+std::string                         EncodeBase64(const std::vector<uint8_t>& data);
 
 }

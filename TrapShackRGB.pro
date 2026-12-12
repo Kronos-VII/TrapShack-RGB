@@ -101,6 +101,7 @@ win32:INCLUDEPATH += aio/windows
 win32:HEADERS +=                                                                                \
     aio/include/aio/driver.h                                                                    \
     aio/include/aio/guarded.h                                                                   \
+    aio/include/aio/pacer.h                                                                     \
     aio/include/aio/policy.h                                                                    \
     aio/include/aio/registry.h                                                                  \
     aio/include/aio/ryujin3.h                                                                   \

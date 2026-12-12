@@ -179,8 +179,10 @@ Card {
             Rectangle {
                 id: frame
                 Layout.alignment: Qt.AlignTop
-                readonly property int pw: card.hasScreen ? card.cooler.screen.width : 320
-                readonly property int ph: card.hasScreen ? card.cooler.screen.height : 240
+                /* As you look at it: a screen turned on its side is taller than wide */
+                readonly property bool sideways: card.hasScreen && (card.cooler.turn || 0) % 180 !== 0
+                readonly property int pw: card.hasScreen ? (sideways ? card.cooler.screen.height : card.cooler.screen.width) : 320
+                readonly property int ph: card.hasScreen ? (sideways ? card.cooler.screen.width : card.cooler.screen.height) : 240
                 implicitWidth: Math.round(pw * card.previewScale) + 16
                 implicitHeight: Math.round(ph * card.previewScale) + 16
                 radius: card.hasScreen && card.cooler.screen.round ? width / 2 : 18
@@ -196,11 +198,23 @@ Card {
                     smooth: true
                     source: card.pick ? "image://screens/chosen/" + card.cooler.key + "/" + screens.revision
                           : card.mode === "face" ? "image://screens/face/" + card.cooler.face + "/" + card.cooler.key + "/" + String(app.accent).substring(1)
-                                                   + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + card.tick
+                                                   + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + card.tick + "/" + frame.pw + card.cooler.fahrenheit + card.cooler.clock12
+                          : card.mode === "file" && card.cooler.frame > 0 ? "image://screens/shown/" + card.cooler.key + "/" + screens.revision
                           : ""
                 }
+                /* A GIF about to be sent plays, as it will on the screen */
+                AnimatedImage {
+                    anchors.fill: preview
+                    visible: card.pick !== null && card.pick.gif === true
+                    playing: visible && root.inFront
+                    source: visible ? card.pick.url : ""
+                    clip: true
+                    cache: false
+                    fillMode: fit.fitChoice === "contain" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                    Rectangle { z: -1; anchors.fill: parent; color: "#000000" }
+                }
                 Column {
-                    visible: preview.source == ""
+                    visible: preview.status !== Image.Ready
                     anchors.centerIn: parent
                     spacing: 6
                     Icon { anchors.horizontalCenter: parent.horizontalCenter; path: card.mode === "file" ? icons.check : icons.drop; size: 22; color: theme.text2 }
@@ -259,6 +273,62 @@ Card {
                     }
                 }
 
+                RowLayout {
+                    visible: card.screenUsable && !card.pick && card.mode === "face"
+                    spacing: 10
+                    Segmented {
+                        options: [ { text: "°C", value: false }, { text: "°F", value: true } ]
+                        current: card.cooler.fahrenheit === true
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { fahrenheit: v })
+                    }
+                    Segmented {
+                        visible: card.cooler.face === "clock"
+                        options: [ { text: "24 hour", value: false }, { text: "12 hour", value: true } ]
+                        current: card.cooler.clock12 === true
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { clock12: v })
+                    }
+                }
+
+                /* How the screen sits and how bright it is */
+                GridLayout {
+                    visible: card.screenUsable && !card.pick && card.mode !== "builtin"
+                    Layout.fillWidth: true
+                    columns: 2
+                    columnSpacing: 14; rowSpacing: 10
+                    Text { text: "Turn"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                    Segmented {
+                        options: [ { text: "0°", value: 0 }, { text: "90°", value: 90 }, { text: "180°", value: 180 }, { text: "270°", value: 270 } ]
+                        current: card.cooler.turn || 0
+                        onPicked: (v) => screens.setScreen(card.cooler.key, { turn: v })
+                    }
+                    Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        AccentSlider {
+                            id: light
+                            Layout.fillWidth: true
+                            Layout.maximumWidth: 260
+                            from: 20
+                            Accessible.name: "Screen brightness"
+                            onMoved2: lightSend.restart()
+                            /* Follows the cooler, except while it is being dragged */
+                            Binding on value { when: !light.pressed && !lightSend.running; value: card.cooler.brightness || 100 }
+                        }
+                        Text { text: Math.round(light.value) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                        Timer { id: lightSend; interval: 200; onTriggered: screens.setScreen(card.cooler.key, { brightness: Math.round(light.value) }) }
+                    }
+                }
+
+                /* Another program keeps putting its own on it */
+                Text {
+                    visible: card.screenUsable && card.cooler.screen_taken === true
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: card.cooler.pause_armoury ? "Another program keeps taking this screen. Close other cooler or screen apps."
+                                                    : "Another program keeps taking this screen, most likely Armoury Crate. Pause it with the switch above."
+                    color: theme.warn; font.family: theme.body; font.pixelSize: 12
+                }
+
                 /* A picture or GIF waiting to be sent */
                 ColumnLayout {
                     visible: card.pick !== null
@@ -271,7 +341,7 @@ Card {
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap
-                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed (up to 25 frames a second)."
+                        text: !card.pick ? "" : card.pick.gif ? "GIF, " + card.pick.frames + " frames. Plays from TrapShack, at the GIF's own speed."
                                                              : "Picture. The preview is exactly what the screen will show."
                         color: theme.text2; font.family: theme.body; font.pixelSize: 12
                     }
