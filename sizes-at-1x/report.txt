@@ -1,0 +1,66 @@
+PASS detection finished
+PASS devices found (7 devices)
+PASS new interface loaded
+PASS window built in under 5 seconds (151 ms)
+PASS size 900x620
+PASS screenshot 900x620-home (900x620)
+PASS screenshot 900x620-lighting (900x620)
+PASS screenshot 900x620-effects (900x620)
+PASS screenshot 900x620-devices (900x620)
+PASS screenshot 900x620-fans (900x620)
+PASS screenshot 900x620-profiles (900x620)
+PASS screenshot 900x620-settings (900x620)
+PASS scroll fansPage
+PASS screenshot 900x620-fans-bottom (900x620)
+PASS screenshot 900x620-screens (900x620)
+PASS screenshot 900x620-device (900x620)
+PASS size 1280x700
+PASS screenshot 1280x700-home (1280x700)
+PASS screenshot 1280x700-lighting (1280x700)
+PASS screenshot 1280x700-effects (1280x700)
+PASS screenshot 1280x700-devices (1280x700)
+PASS screenshot 1280x700-fans (1280x700)
+PASS screenshot 1280x700-profiles (1280x700)
+PASS screenshot 1280x700-settings (1280x700)
+PASS scroll fansPage
+PASS screenshot 1280x700-fans-bottom (1280x700)
+PASS screenshot 1280x700-screens (1280x700)
+PASS screenshot 1280x700-device (1280x700)
+PASS size 1680x1000
+PASS screenshot 1680x1000-home (1680x1000)
+PASS screenshot 1680x1000-lighting (1680x1000)
+PASS screenshot 1680x1000-effects (1680x1000)
+PASS screenshot 1680x1000-devices (1680x1000)
+PASS screenshot 1680x1000-fans (1680x1000)
+PASS screenshot 1680x1000-profiles (1680x1000)
+PASS screenshot 1680x1000-settings (1680x1000)
+PASS scroll fansPage
+PASS screenshot 1680x1000-fans-bottom (1680x1000)
+PASS screenshot 1680x1000-screens (1680x1000)
+PASS screenshot 1680x1000-device (1680x1000)
+PASS size 2560x1440
+PASS screenshot 2560x1440-home (2560x1440)
+PASS screenshot 2560x1440-lighting (2560x1440)
+PASS screenshot 2560x1440-effects (2560x1440)
+PASS screenshot 2560x1440-devices (2560x1440)
+PASS screenshot 2560x1440-fans (2560x1440)
+PASS screenshot 2560x1440-profiles (2560x1440)
+PASS screenshot 2560x1440-settings (2560x1440)
+PASS scroll fansPage
+PASS screenshot 2560x1440-fans-bottom (2560x1440)
+PASS screenshot 2560x1440-screens (2560x1440)
+PASS screenshot 2560x1440-device (2560x1440)
+PASS size 3840x2160
+PASS screenshot 3840x2160-home (3840x2160)
+PASS screenshot 3840x2160-lighting (3840x2160)
+PASS screenshot 3840x2160-effects (3840x2160)
+PASS screenshot 3840x2160-devices (3840x2160)
+PASS screenshot 3840x2160-fans (3840x2160)
+PASS screenshot 3840x2160-profiles (3840x2160)
+PASS screenshot 3840x2160-settings (3840x2160)
+PASS scroll fansPage
+PASS screenshot 3840x2160-fans-bottom (3840x2160)
+PASS screenshot 3840x2160-screens (3840x2160)
+PASS screenshot 3840x2160-device (3840x2160)
+INTERFACE WARNINGS 0
+RESULT PASS
