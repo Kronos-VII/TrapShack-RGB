@@ -64,6 +64,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    fanSync     READ FanSync     NOTIFY fansChanged)
     Q_PROPERTY(double  cpuTemp     READ CpuTemp     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuTemp     READ GpuTemp     NOTIFY fansChanged)
+    Q_PROPERTY(double  cpuLoad     READ CpuLoad     NOTIFY fansChanged)
+    Q_PROPERTY(double  gpuLoad     READ GpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
@@ -136,6 +138,8 @@ public:
     bool            FanSync() const;
     double          CpuTemp() const;
     double          GpuTemp() const;
+    double          CpuLoad() const;
+    double          GpuLoad() const;
     double          LiquidTemp() const;
     QString         CpuName() const;
     QString         GpuName() const;

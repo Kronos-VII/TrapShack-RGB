@@ -3,16 +3,16 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* The floating control dock: what's playing, quick colours, brightness, power */
+/* The floating control dock: what's playing, brightness, power */
 Rectangle {
     id: dock
     implicitHeight: 68
     implicitWidth: row.implicitWidth + 30
     radius: 34
-    color: Qt.rgba(0.075, 0.075, 0.095, 0.86)
+    color: Qt.rgba(0.095, 0.095, 0.11, 0.97)
     border.color: Qt.rgba(1, 1, 1, 0.10)
 
-    /* Soft shadow under the dock, warmed by the light that's playing */
+    /* Soft shadow under the dock */
     Rectangle {
         z: -1
         anchors.fill: parent; anchors.margins: -10; anchors.topMargin: 4
@@ -27,27 +27,16 @@ Rectangle {
         anchors.left: parent.left; anchors.leftMargin: 12
         spacing: 16
 
-        EffectFrame {
+        EffectLogo {
             Layout.preferredWidth: 44; Layout.preferredHeight: 44
-            radius: 22
-            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0
-            speed: app.speed; animate: true
+            effect: app.isOn ? app.effect : 7; color: app.color
+            animate: root.inFront && app.isOn
         }
         ColumnLayout {
             spacing: 0
             Layout.preferredWidth: 150
             Text { text: "NOW PLAYING"; color: theme.muted; font.family: theme.body; font.pixelSize: 9; font.weight: Font.Bold; font.letterSpacing: 1.6 }
             Text { Layout.fillWidth: true; text: app.lookTitle; color: theme.text; font.family: theme.display; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
-        }
-
-        Rectangle { width: 1; height: 30; color: Qt.rgba(1, 1, 1, 0.10) }
-
-        Row {
-            spacing: 0
-            Repeater {
-                model: app.quickColors.slice(0, 8)
-                ColorDot { swatch: modelData.color; size: 22 }
-            }
         }
 
         Rectangle { width: 1; height: 30; color: Qt.rgba(1, 1, 1, 0.10) }
@@ -67,7 +56,7 @@ Rectangle {
             Rectangle {
                 anchors.centerIn: parent
                 width: 60; height: 60; radius: 30
-                color: theme.tint(app.isOn ? 0.20 : 0)
+                color: theme.tint(app.isOn ? 0.10 : 0)
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
             /* A ripple goes out when the lights switch */

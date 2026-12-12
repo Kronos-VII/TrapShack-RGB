@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 /* Rounded dropdown in the app style. model: [{ text, value }] */
 ComboBox {
     id: box
+    property real menuWidth: Math.max(width, 170)
     textRole: "text"
     valueRole: "value"
     implicitHeight: 36
@@ -49,7 +50,7 @@ ComboBox {
     }
     popup: Popup {
         y: box.height + 6
-        width: Math.max(box.width, 170)
+        width: box.menuWidth
         padding: 4
         implicitHeight: contentItem.implicitHeight + 8
         contentItem: ListView {

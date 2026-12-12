@@ -9,19 +9,15 @@
         <file>Chip.qml</file>
         <file>ColorDot.qml</file>
         <file>ColorPickerBox.qml</file>
-        <file>ColourPage.qml</file>
         <file>CurveCard.qml</file>
         <file>DeviceIcon.qml</file>
         <file>DevicePage.qml</file>
         <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dock.qml</file>
-        <file>DriftGlow.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectCard.qml</file>
-        <file>EffectFrame.qml</file>
-        <file>EffectOrb.qml</file>
-        <file>EffectsPage.qml</file>
+        <file>EffectPicker.qml</file>
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>
         <file>FansPage.qml</file>
@@ -30,8 +26,10 @@
         <file>GlassSheen.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
+        <file>LayoutEditor.qml</file>
+        <file>LightingPage.qml</file>
         <file>LogoMark.qml</file>
-        <file>LooksPage.qml</file>
+        <file>SavedLooks.qml</file>
         <file>Main.qml</file>
         <file>NavPill.qml</file>
         <file>Overline.qml</file>

@@ -881,7 +881,7 @@ void TrapShackFansPage::onPoll()
 
         QJsonObject status;
         status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
-        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["liquid"] = 31.4;
+        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["cpu_load"] = 23.0; status["gpu_load"] = 97.0; status["liquid"] = 31.4;
         status["cpu_name"] = "AMD Ryzen 7 9800X3D"; status["gpu_name"] = "NVIDIA GeForce RTX 5080";
         status["fans"] = fans;
         onReply(status);

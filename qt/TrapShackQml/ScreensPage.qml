@@ -5,6 +5,7 @@ import QtQuick.Layouts
    lets TrapShack control one, and what its screen shows */
 ScrollPage {
     id: page
+    objectName: "screensPage"
     /* Live face previews redraw once a second */
     property int tick: 0
     /* Pictures and GIFs picked but not sent yet: key -> what screens.choose() said */
@@ -27,8 +28,8 @@ ScrollPage {
     function sendPick(key) { var p = Object.assign({}, picks); delete p[key]; picks = p; screens.send(key) }
 
     PageHeader {
-        title: "Screens & Coolers"
-        subtitle: "AIO pumps, the fans built into them, and their screens. New devices stay read-only until you switch them on."
+        title: "Screens"
+        subtitle: "What the screens on your cooler and in your case show. New devices stay untouched until you switch them on."
     }
 
     EmptyState {

@@ -118,6 +118,28 @@ void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
     Step("screenshot " + name, saved, QString("%1x%2").arg(pixmap.width()).arg(pixmap.height()));
 }
 
+/* By what is drawn inside what: items made by a Repeater have no other parent */
+static QQuickItem* FindItem(QQuickItem* in, const QString& name)
+{
+    if(!in->isVisible())
+    {
+        return(nullptr);
+    }
+    if(in->objectName() == name)
+    {
+        return(in);
+    }
+
+    for(QQuickItem* child : in->childItems())
+    {
+        if(QQuickItem* found = FindItem(child, name))
+        {
+            return(found);
+        }
+    }
+    return(nullptr);
+}
+
 QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
 {
     if(window->QuickView() == nullptr || window->QuickView()->rootObject() == nullptr)
@@ -126,14 +148,7 @@ QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
     }
 
     /* Pages left behind are still there, hidden, until this test is over */
-    for(QQuickItem* item : window->QuickView()->rootObject()->findChildren<QQuickItem*>(name))
-    {
-        if(item->isVisible())
-        {
-            return(item);
-        }
-    }
-    return(nullptr);
+    return(FindItem(window->QuickView()->rootObject(), name));
 }
 
 void TrapShackSmokeTest::ScrollDown(const QString& name)
@@ -157,7 +172,6 @@ namespace
     {
         { TrapShackWindow::PAGE_HOME,     "home"     },
         { TrapShackWindow::PAGE_LIGHTING, "lighting" },
-        { TrapShackWindow::PAGE_EFFECTS,  "effects"  },
         { TrapShackWindow::PAGE_DEVICES,  "devices"  },
         { TrapShackWindow::PAGE_FANS,     "fans"     },
         { TrapShackWindow::PAGE_PROFILES, "profiles" },
@@ -288,6 +302,21 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
+    /* Every effect and scene, behind the button on Home */
+    window->NavigateTo(TrapShackWindow::PAGE_HOME);
+    Settle(400);
+    {
+        QObject* menu = InterfaceItem("effectPicker");
+        Step("effects menu on Home", menu != nullptr);
+        if(menu != nullptr)
+        {
+            QMetaObject::invokeMethod(menu, "toggle");
+            Settle(400);
+            Shot(window, "page-home-effects");
+            QMetaObject::invokeMethod(menu, "toggle");
+        }
+    }
+
     /* The diagnostics report: fans and devices in, the user folder out */
     {
         QString report_text = window->Bridge()->DiagnosticsText();
@@ -316,6 +345,21 @@ void TrapShackSmokeTest::Run()
         emit window->Bridge()->pageRequested("screens");
         Settle(1500);
         Shot(window, "page-screens");
+
+        /* The layout editor, on the sample Turzx */
+        QObject* editor = InterfaceItem("layoutEditor");
+        Step("screen layout editor", editor != nullptr && editor->property("widgets").toList().size() == 3);
+        if(editor != nullptr)
+        {
+            editor->setProperty("chosen", 1);
+            QMetaObject::invokeMethod(editor, "nudge", Q_ARG(QVariant, -20), Q_ARG(QVariant, 0));
+            int moved = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
+            QMetaObject::invokeMethod(editor, "undo");
+            int back  = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
+            Step("move a widget and undo it", moved == 710 && back == 730, QString("%1, %2").arg(moved).arg(back));
+            ScrollDown("screensPage");
+            Shot(window, "page-screens-editor");
+        }
     }
 
     /* Keyboards & mice, at the end of Devices: the ones plugged in, then every brand */
@@ -594,9 +638,9 @@ void TrapShackSmokeTest::Run()
         Settle(500);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
 
-        /* The Look remembers the screen of the cooler that is switched on, and only that one */
+        /* The Look remembers the two screens that are switched on, not the cooler that is off */
         QVariantList looked = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
-        Step("a Look remembers each cooler screen", looked.size() == 1
+        Step("a Look remembers each cooler screen", looked.size() == 2
              && looked[0].toMap().value("mode").toString() == "face" && looked[0].toMap().value("face").toString() == "temps",
              QString::number(looked.size()));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);

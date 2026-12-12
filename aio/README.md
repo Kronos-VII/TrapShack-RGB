@@ -37,7 +37,7 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 
 What the Ryujin III driver does: reads liquid temperature, pump and fan speed and duty; sets pump and fan duty; shows live frames (pictures, faces, GIFs) on the 320 x 240 screen; and switches back to the built-in display. Storing a GIF in the cooler's own flash is not done. It is the one operation known to wedge the cooler ("flash slot not ready", fixed only by a 30 s power drain), so it waits until the live screen has been checked on real hardware.
 
-What a screen can do, on any device: live faces (system temperatures, CPU, graphics card, liquid and pump, clock) in °C or °F with a 12 or 24 hour clock, pictures, and GIFs up to 16 MB at their own speed. It can be turned in quarter turns and dimmed to 20 %; both are done to the picture, as the Ryujin's own backlight command ends live mode.
+What a screen can do, on any device: a layout of your own (usage, temperatures, liquid, pump, fan, clock, date and text, placed where you like, with a picture or GIF behind it if you want one), live faces (system temperatures, CPU, graphics card, liquid and pump, clock) in °C or °F with a 12 or 24 hour clock, pictures, and GIFs up to 16 MB at their own speed. It can be turned in quarter turns and dimmed to 20 %; both are done to the picture, as the Ryujin's own backlight command ends live mode.
 
 What the Turzx driver does: wraps each command in DES-CBC and sends frames as JPEG, at most twelve a second, each under 1 MB. It writes nothing to the screen's storage or saved settings. The screen has no command that brings its own display back, so it goes black when switched off here. Its faces show the liquid, pump and fan of the cooler next to it.
 
@@ -51,7 +51,8 @@ Protocol sources: [killryujin](https://github.com/kuroame-dev/killryujin) (MIT) 
 4. Live faces update every second, GIFs play smoothly, and turning and brightness do what they say.
 5. Switching control off puts the screen back to its own display, and leaves the pump at the hand-back level.
 6. Restarting the service brings the chosen picture or face back by itself.
-7. The Turzx shows a face the right way up at 90°, plays a GIF, keeps a picture up without being sent it again, goes black when switched off, and its own app can use it then.
+7. A layout of your own shows the same on the screen as in the app, also with a GIF behind it, and follows a change within a second.
+8. The Turzx shows a face the right way up at 90°, plays a GIF, keeps a picture up without being sent it again, goes black when switched off, and its own app can use it then.
 
 Only after these pass does a model move from Experimental to Verified.
 

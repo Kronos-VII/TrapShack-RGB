@@ -6,7 +6,8 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "effects", "colour", "looks", "devices", "fans", "screens", "devices-detail", "settings"]
+    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "devices-detail", "settings"]
+    property string lightingView: "effects"     /* the Lighting page shows "effects" or "looks" */
 
     /* Scanning shows only when it matters: nothing found yet, or a rescan
        you asked for, and only once it has taken longer than a moment.
@@ -39,6 +40,8 @@ Item {
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
         updateClassicArea()
     }
+
+    function openLighting(view) { lightingView = view; go("lighting") }
 
     function updateClassicArea() {
         /* Lines older pages up with the new ones, the same width cap included */
@@ -85,12 +88,12 @@ Item {
         readonly property color good:    "#4ADE80"
         readonly property color warn:    "#FBBF24"
         readonly property color bad:     "#F87171"
-        readonly property color card:    Qt.rgba(0.065, 0.065, 0.085, 0.66)
-        readonly property color cardHi:  Qt.rgba(0.09, 0.09, 0.115, 0.76)
-        readonly property color line:    Qt.rgba(1, 1, 1, 0.08)
+        readonly property color card:    "#151518"
+        readonly property color cardHi:  "#1B1B1F"
+        readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
         readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
-        readonly property color panel:   Qt.rgba(0.065, 0.065, 0.085, 0.78)
+        readonly property color panel:   "#151518"
         readonly property string display: "Outfit"
         readonly property string body:    "Inter"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
@@ -163,26 +166,6 @@ Item {
 
     Ambient { anchors.fill: parent; glow: app.isOn ? theme.accent : Qt.rgba(0.35, 0.35, 0.43, 0.43) }
 
-    /* Two soft lights drift slowly behind everything: the app feels alive
-       even when the lighting is a still colour. Off when the CPU draws */
-    Item {
-        anchors.fill: parent
-        visible: !app.softwareRendering
-        DriftGlow { size: Math.max(root.width, root.height) * 0.75; tint: theme.accent; strength: theme.cycling ? 0.08 : 0.07; fromX: root.width * 0.55; toX: root.width * 0.75; fromY: -size * 0.45; toY: -size * 0.25; duration: 26000 }
-        DriftGlow { size: Math.max(root.width, root.height) * 0.6;  tint: theme.cycling ? theme.flow((theme.phase + 0.33) % 1) : theme.soft; strength: theme.cycling ? 0.07 : 0.045; fromX: -size * 0.3; toX: root.width * 0.1; fromY: root.height * 0.55; toY: root.height * 0.75; duration: 34000 }
-        /* With a flowing scene (Rainbow, Aurora, Galaxy…) a third light
-           joins in, so the colours wash across the app like fans lighting
-           up the wall behind a PC */
-        DriftGlow {
-            visible: theme.cycling
-            opacity: theme.cycling ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 900 } }
-            size: Math.max(root.width, root.height) * 0.65
-            tint: theme.flow((theme.phase + 0.66) % 1); strength: 0.065
-            fromX: root.width * 0.15; toX: root.width * 0.45; fromY: -size * 0.35; toY: root.height * 0.05; duration: 30000
-        }
-    }
-
     /* Header: brand, the navigation capsule, status and window buttons.
        Its empty parts drag the window */
     TitleBar {
@@ -232,9 +215,9 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: root.dockInset + 36
         gradient: Gradient {
-            GradientStop { position: 0.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.031, 0.031, 0.043, 0.72) }
-            GradientStop { position: 1.0;  color: Qt.rgba(0.031, 0.031, 0.043, 0.92) }
+            GradientStop { position: 0.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0) }
+            GradientStop { position: 0.45; color: Qt.rgba(0.051, 0.051, 0.063, 0.72) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0.92) }
         }
     }
 
@@ -254,69 +237,37 @@ Item {
         z: 50
     }
 
-    /* Underglow: the live effect runs along the window's bottom edge,
-       with a soft haze of the colour rising from it */
-    Rectangle {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 70
-        opacity: app.isOn ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 250 } }
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0) }
-            GradientStop { position: 1.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.10) }
-        }
-    }
-    /* A pulse of the new light whenever the effect or colour changes */
-    Rectangle {
-        id: pulse
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 140
-        opacity: 0
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0) }
-            GradientStop { position: 1.0; color: Qt.rgba(app.color.r, app.color.g, app.color.b, 0.22) }
-        }
-        SequentialAnimation {
-            id: pulseAnim
-            NumberAnimation { target: pulse; property: "opacity"; to: 1; duration: 140; easing.type: Easing.OutCubic }
-            NumberAnimation { target: pulse; property: "opacity"; to: 0; duration: 900; easing.type: Easing.InOutSine }
-        }
-        property string last: ""
-        Connections {
-            target: app
-            function onLookChanged() {
-                var key = app.effect + "/" + app.color
-                if(pulse.last !== "" && key !== pulse.last && app.isOn) pulseAnim.restart()
-                pulse.last = key
-            }
-        }
-        Component.onCompleted: last = app.effect + "/" + app.color
-    }
+    /* The live effect, as a fine line along the window's bottom edge */
     EffectPreview {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 2 + pulse.opacity * 3
+        height: 2
         effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
         animate: Qt.application.state === Qt.ApplicationActive || app.demo
     }
 
     Connections {
         target: app
-        function onPageRequested(p) { root.page = p; root.updateClassicArea() }
+        function onPageRequested(p) {
+            /* The app asks for the parts of Lighting by their own names */
+            if(p === "looks" || p === "effects" || p === "colour") { root.lightingView = p === "looks" ? "looks" : "effects"; p = "lighting" }
+            root.page = p
+            root.updateClassicArea()
+        }
     }
 
-    /* Ctrl+1..7 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
+    /* Ctrl+1..5 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
     Repeater {
-        model: ["home", "effects", "colour", "looks", "devices", "fans", "screens"]
+        model: ["home", "lighting", "devices", "fans", "screens"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: root.go(modelData) }
         }
     }
     Shortcut { sequence: "Ctrl+,"; onActivated: root.go("settings") }
 
-    /* Live fan and temperature readings: quick on Fan Control, gentle elsewhere */
+    /* Live fan and temperature readings: quick where they are watched, gentle elsewhere */
     Timer {
         readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
-        interval: root.page === "fans" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
+        interval: root.page === "fans" || root.page === "screens" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true

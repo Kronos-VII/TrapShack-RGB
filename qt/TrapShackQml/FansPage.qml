@@ -24,7 +24,7 @@ ScrollPage {
     }
 
     PageHeader {
-        title: "Fan Control"
+        title: "Cooling"
         subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the card on presets."
                                   : "Fan control is off: your motherboard is in charge."
         actions: [

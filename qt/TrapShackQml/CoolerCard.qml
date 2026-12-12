@@ -41,6 +41,12 @@ Card {
     readonly property bool bar: panelWidth > 2 * panelHeight
     readonly property real previewScale: Math.min(0.75, (bar ? Math.max(200, col.width - 16) : 400) / panelWidth, 420 / panelHeight)
 
+    /* The user's own layout is edited on the preview itself */
+    readonly property bool editing: screenUsable && !pick && mode === "face" && cooler.face === "custom"
+    readonly property string faceSource: "image://screens/face/" + cooler.face + "/" + cooler.key + "/" + String(app.accent).substring(1)
+                                         + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
+                                         + "/" + tick + "/" + panelWidth + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
+
     /* Its pump as Fan Control runs it, and the preset the pump and block fan share */
     readonly property var own: app.fans.filter(function(f) { return f.id.indexOf(cooler.key + ":") === 0 })
     readonly property var pump: own.find(function(f) { return f.pump }) || null
@@ -175,10 +181,22 @@ Card {
                     : card.coolerPreset === "balanced" ? "A steady pump with flow to spare. The fan follows the liquid."
                     : card.coolerPreset === "performance" ? "More flow and an earlier fan for long, heavy loads. Short of full speed, which only adds noise and wear."
                     : card.coolerPreset === "full" ? "Full speed, like the rest of your fans. Pick a preset to give the cooler its own."
-                    : "Your own settings from the Fans page. Pick a preset to replace them."
+                    : "Your own settings from the Cooling page. Pick a preset to replace them."
                 color: theme.text2; font.family: theme.body; font.pixelSize: 13
             }
-            Btn { text: "Fine-tune"; tip: "Open it on the Fans page"; implicitHeight: 34; onClicked: root.go("fans") }
+            Btn { text: "Fine-tune"; tip: "Open it on the Cooling page"; implicitHeight: 34; onClicked: root.go("fans") }
+        }
+
+        Loader {
+            Layout.fillWidth: true
+            visible: active
+            active: card.editing
+            sourceComponent: LayoutEditor {
+                cooler: card.cooler
+                source: card.faceSource
+                screenWidth: card.panelWidth; screenHeight: card.panelHeight
+                zoom: card.bar ? Math.min(0.55, card.previewScale) : Math.min(1.5, (col.width - 16) / card.panelWidth, 480 / card.panelHeight)
+            }
         }
 
         /* The screen */
@@ -190,6 +208,7 @@ Card {
 
             Rectangle {
                 id: frame
+                visible: !card.editing
                 Layout.alignment: Qt.AlignTop
                 implicitWidth: Math.round(card.panelWidth * card.previewScale) + 16
                 implicitHeight: Math.round(card.panelHeight * card.previewScale) + 16
@@ -205,8 +224,7 @@ Card {
                     cache: false
                     smooth: true
                     source: card.pick ? "image://screens/chosen/" + card.cooler.key + "/" + screens.revision
-                          : card.mode === "face" ? "image://screens/face/" + card.cooler.face + "/" + card.cooler.key + "/" + String(app.accent).substring(1)
-                                                   + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + card.tick + "/" + card.panelWidth + card.cooler.fahrenheit + card.cooler.clock12
+                          : card.mode === "face" ? card.faceSource
                           : card.mode === "file" && card.cooler.frame > 0 ? "image://screens/shown/" + card.cooler.key + "/" + screens.revision
                           : ""
                 }

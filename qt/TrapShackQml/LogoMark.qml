@@ -26,7 +26,6 @@ Item {
         x: (256 - 367.5 / 2) * mark.k
         y: (202 - 367.5 / 2) * mark.k
         width: 367.5 * mark.k; height: width
-        ring: true; orb: false
         gap: 60; inner: 0.796; inset: 0.10
         glow: mark.width >= 48 && app.isOn
         effect: mark.flowing ? app.effect : 0

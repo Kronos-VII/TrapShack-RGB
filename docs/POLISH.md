@@ -65,11 +65,11 @@ service has its own copy under `service_config` next to the program).
 | `health/known_devices`, `health/fans_enabled` | none | memory for the "isn't responding" banner |
 | `service/update_asked_for` | none | memory so the service-update question is asked once per build |
 | `window/geometry` | centred | remembered window place |
-| `lighting/*` (effect, colour, brightness, speed, sync, fill_in, excluded, recent, last_effect) | Static red, full brightness | Lighting/Effects pages |
+| `lighting/*` (effect, colour, brightness, speed, sync, fill_in, excluded, recent, last_effect) | Static red, full brightness | Home and the Lighting page |
 | `looks/<name in hex>` | none | the Lighting-page state stored with each Look |
 | `names/<device>` | none | device rename |
 | `TrapShackRGB.json` → `Detectors`, `ProfileManager`, `LianLiWireless`, `TrapShackDevices`, `TrapShackHealth`, `TrapShackPeripherals*` | all detectors on except keyboards & mice | Devices page and Keyboards & mice |
-| `fans.json` (Fan Control) | no preset until you pick one | Fans page |
+| `fans.json` (Fan Control) | no preset until you pick one | Cooling page |
 | `coolers/coolers.json` | control off, built-in screen, Armoury pause on | Screens page |
 
 Nothing stored is unused. Two pieces of code were unused (rule 1): the
