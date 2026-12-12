@@ -332,7 +332,8 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         if(accent.isValid() && cooler.value("control").toBool() && cooler.value("mode").toString() == "face"
         && QColor(cooler.value("accent").toString()) != accent)
         {
-            showFace(cooler.value("key").toString(), cooler.value("face").toString(), accent);
+            /* Not a new choice: a GIF being made for it still goes on */
+            Queue(QJsonObject { { "cmd", "face" }, { "key", cooler.value("key").toString() }, { "face", cooler.value("face").toString() }, { "accent", accent.name(QColor::HexRgb) } });
         }
     }
 }
@@ -365,6 +366,7 @@ void TrapShackScreens::pauseArmoury(const QString& key, bool on)
 
 void TrapShackScreens::showBuiltIn(const QString& key)
 {
+    Supersede(key, false);
     Queue(QJsonObject { { "cmd", "builtin" }, { "key", key } });
 }
 
@@ -406,6 +408,7 @@ void TrapShackScreens::keepLayout(const QString& key) const
 
 void TrapShackScreens::showLayout(const QString& key, const QColor& colour)
 {
+    Supersede(key, false);
     keepLayout(key);
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", "custom" }, { "layout", QJsonObject::fromVariantMap(layout(key)) }, { "accent", colour.name(QColor::HexRgb) } });
 }
@@ -456,6 +459,7 @@ QVariantMap TrapShackScreens::place(const QString& key, const QVariantMap& widge
 
 void TrapShackScreens::removeBehind(const QString& key)
 {
+    Supersede(key, true);
     behind.remove(key);
     revision++;
     emit previewChanged();
@@ -472,6 +476,7 @@ void TrapShackScreens::setScreen(const QString& key, const QVariantMap& changes)
 
 void TrapShackScreens::showFace(const QString& key, const QString& face, const QColor& colour)
 {
+    Supersede(key, false);
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
 }
 
@@ -721,13 +726,17 @@ QByteArray TrapShackScreens::MakeClip(const QString& file, QSize screen, const P
     return(QByteArray());
 }
 
+void TrapShackScreens::Supersede(const QString& key, bool behind_layout)
+{
+    if(preparing_for == key && preparing_behind == behind_layout)
+    {
+        preparing_for.clear();
+        stop_making = true;
+    }
+}
+
 void TrapShackScreens::SendAnimation(const QString& key, const Chosen& pick)
 {
-    if(preparing >= 0)
-    {
-        emit toast("Still getting the last one ready.");
-        return;
-    }
     if(maker.joinable())
     {
         maker.join();
@@ -737,7 +746,10 @@ void TrapShackScreens::SendAnimation(const QString& key, const Chosen& pick)
     const QSize       screen = SizeOf(cooler);
     const int         apart  = cooler.value("screen").toObject().value("frame_ms").toInt();
 
-    preparing = 0;
+    stop_making      = false;
+    preparing_for    = key;
+    preparing_behind = pick.behind;
+    preparing        = 0;
     emit preparingChanged();
 
     maker = std::thread([this, key, pick, screen, apart]()
@@ -747,9 +759,16 @@ void TrapShackScreens::SendAnimation(const QString& key, const Chosen& pick)
 
         QMetaObject::invokeMethod(this, [this, key, pick, clip, problem]()
         {
+            const bool wanted = !preparing_for.isEmpty();
+
+            preparing_for.clear();
             preparing = -1;
             emit preparingChanged();
 
+            if(!wanted)
+            {
+                return;
+            }
             if(!problem.isEmpty())
             {
                 emit toast(problem);
@@ -770,10 +789,12 @@ void TrapShackScreens::forget(const QString& key)
 void TrapShackScreens::send(const QString& key)
 {
     const QSize screen = SizeOf(Cooler(key));
-    if(!chosen.contains(key) || screen.isEmpty())
+    if(!chosen.contains(key) || screen.isEmpty() || (chosen[key].gif && preparing >= 0))
     {
         return;
     }
+
+    Supersede(key, chosen[key].behind);
 
     const Chosen pick  = chosen.take(key);
     const QImage first = Placed(pick.first, screen, pick.placing);

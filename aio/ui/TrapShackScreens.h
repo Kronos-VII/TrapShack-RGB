@@ -145,6 +145,7 @@ private:
     static QImage       Placed(const QImage& picture, QSize screen, const Placing& placing);
     QByteArray          MakeClip(const QString& file, QSize screen, const Placing& placing, int frame_ms, QString& problem);
     void                SendAnimation(const QString& key, const Chosen& pick);
+    void                Supersede(const QString& key, bool behind_layout);   /* something newer was chosen: the GIF being made for it is dropped */
     bool                Has(bool cools) const;
 
     void                Queue(const QJsonObject& command);
@@ -170,6 +171,8 @@ private:
     std::thread             maker;              /* makes a GIF ready, one at a time */
     std::atomic<bool>       stop_making { false };
     int                     preparing   = -1;
+    QString                 preparing_for;      /* the screen it is for; empty: no longer wanted */
+    bool                    preparing_behind = false;
     bool                    list_queued = false;
     std::thread             worker;
 };

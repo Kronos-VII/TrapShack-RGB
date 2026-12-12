@@ -445,7 +445,7 @@ Card {
                     }
                     RowLayout {
                         spacing: 10
-                        Btn { text: card.pick && card.pick.behind ? "Use as background" : "Show on screen"; variant: "primary"; enabled: card.screenUsable || (card.pick !== null && card.pick.behind === true); opacity: enabled ? 1 : 0.45; onClicked: { if(!card.pick.behind) { card.want = "file"; card.wantFace = "" } card.sendPick() } }
+                        Btn { text: card.pick && card.pick.behind ? "Use as background" : "Show on screen"; variant: "primary"; enabled: card.pick !== null && (card.screenUsable || card.pick.behind === true) && !(card.pick.gif && screens.preparing >= 0); opacity: enabled ? 1 : 0.45; onClicked: { if(!card.pick.behind) { card.want = "file"; card.wantFace = "" } card.sendPick() } }
                         Btn { text: "Choose another"; onClicked: card.chooseFile(screens.browse(), card.pick.behind) }
                         Btn { text: "Cancel"; variant: "ghost"; onClicked: card.dropPick() }
                     }
