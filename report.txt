@@ -1,0 +1,112 @@
+PASS detection finished
+PASS devices found (6 devices)
+PASS new interface loaded
+PASS window built in under 5 seconds (187 ms)
+PASS note about keyboards and mice
+PASS screenshot note-keyboards (1200x790)
+PASS screenshot page-home (1200x790)
+PASS screenshot page-lighting (1200x790)
+PASS screenshot page-effects (1200x790)
+PASS screenshot page-devices (1200x790)
+PASS screenshot page-fans (1200x790)
+PASS screenshot page-profiles (1200x790)
+PASS screenshot page-settings (1200x790)
+PASS diagnostics report
+PASS diagnostics report hides the user folder
+PASS the top fan can't move further up
+PASS move a fan up (s2)
+PASS move it back down (s1)
+PASS screenshot page-screens (1200x790)
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards (1200x790)
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards-brands (1200x790)
+PASS screenshot accent-home (1200x790)
+PASS screenshot accent-fans (1200x790)
+PASS screenshot accent-devices (1200x790)
+PASS matching the lighting takes its colour (#00c8ff)
+PASS a colour too dark to read keeps the last accent (#00c8ff)
+PASS screenshot page-home-small (1200x760)
+PASS screenshot page-home-later (1200x790)
+PASS other RGB apps are listed (4)
+PASS Ignore is remembered
+PASS Watch again undoes it
+PASS screenshot small-900x620-home (900x620)
+PASS screenshot small-900x620-lighting (900x620)
+PASS screenshot small-900x620-effects (900x620)
+PASS screenshot small-900x620-devices (900x620)
+PASS screenshot small-900x620-fans (900x620)
+PASS screenshot small-900x620-profiles (900x620)
+PASS screenshot small-900x620-settings (900x620)
+PASS scroll devicesPage
+PASS screenshot small-900x620-devices-keyboards (900x620)
+PASS screenshot small-900x620-welcome-notes (900x620)
+PASS screenshot small-900x620-welcome-look (900x620)
+PASS screenshot small-1280x700-home (1280x700)
+PASS screenshot small-1280x700-lighting (1280x700)
+PASS screenshot small-1280x700-effects (1280x700)
+PASS screenshot small-1280x700-devices (1280x700)
+PASS screenshot small-1280x700-fans (1280x700)
+PASS screenshot small-1280x700-profiles (1280x700)
+PASS screenshot small-1280x700-settings (1280x700)
+PASS scroll devicesPage
+PASS screenshot small-1280x700-devices-keyboards (1280x700)
+PASS screenshot small-1280x700-welcome-notes (1280x700)
+PASS screenshot small-1280x700-welcome-look (1280x700)
+PASS screenshot dialog-update (560x439)
+PASS screenshot page-settings-apps (1200x790)
+PASS screenshot page-settings-startup (1200x790)
+PASS screenshot page-settings-lighting (1200x790)
+PASS screenshot page-settings-fans (1200x790)
+PASS screenshot page-settings-coolers (1200x790)
+PASS screenshot page-settings-devices (1200x790)
+PASS screenshot page-settings-about (1200x790)
+PASS screenshot welcome (1200x790)
+PASS screenshot toast (1200x790)
+PASS open a device page
+PASS screenshot page-device-detail (1200x790)
+PASS rename a device (Desk strip)
+PASS an empty name brings its own name back (Debug Motherboard)
+PASS screenshot panel-advanced (1200x790)
+PASS effect Static (6 devices)
+PASS effect Breathing (6 devices)
+PASS effect Flash (6 devices)
+PASS effect Colour Cycle (6 devices)
+PASS effect Rainbow (6 devices)
+PASS effect Comet (6 devices)
+PASS effect Starlight (6 devices)
+PASS effect Off (6 devices)
+PASS effect Heartbeat (6 devices)
+PASS effect Wave (6 devices)
+PASS effect Scanner (6 devices)
+PASS effect Aurora (6 devices)
+PASS effect Fire (6 devices)
+PASS effect Ocean (6 devices)
+PASS effect Neon (6 devices)
+PASS effect Sunset (6 devices)
+PASS effect Galaxy (6 devices)
+PASS effect Dark Matter (6 devices)
+PASS quick colours applied
+PASS screenshot lighting-applied (1200x790)
+PASS screenshot lighting-rainbow (1200x790)
+PASS screenshot effects-rainbow (1200x790)
+PASS screenshot effects-aurora (1200x790)
+PASS screenshot lighting-aurora (1200x790)
+PASS sync on
+PASS sync off
+PASS the power button turns the lights off
+PASS and back on to the same look (effect 11 -> 11, brightness 100 -> 100)
+PASS save profile
+PASS apply profile (Smoke Test)
+PASS a Look remembers each cooler screen (1)
+PASS screenshot page-profiles-saved (1200x790)
+PASS rename profile
+PASS renamed profile stays the startup look (Smoke Test Renamed)
+PASS rename refuses an empty name
+PASS delete profile
+PASS screenshot dialog-wireless-pairing (560x500)
+PASS screenshot dialog-smart-lights (560x520)
+PASS rescan (6 devices)
+PASS screenshot page-devices-after-rescan (1200x790)
+INTERFACE WARNINGS 0
+RESULT PASS
