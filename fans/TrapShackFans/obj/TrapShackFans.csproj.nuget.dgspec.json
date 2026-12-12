@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj": {}
+    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\TrapShackFans.csproj": {}
   },
   "projects": {
-    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj": {
+    "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\TrapShackFans.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj",
+        "projectUniqueName": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\TrapShackFans.csproj",
         "projectName": "TrapShackFans",
-        "projectPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj",
+        "projectPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\TrapShackFans.csproj",
         "packagesPath": "C:\\Users\\jaide\\.nuget\\packages\\",
-        "outputPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\obj\\",
+        "outputPath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\jaide\\AppData\\Roaming\\NuGet\\NuGet.Config"

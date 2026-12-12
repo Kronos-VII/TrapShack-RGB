@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "kXBMmNcfBDQ=",
+  "dgSpecHash": "6oAUU+lYwP8=",
   "success": true,
-  "projectFilePath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\.claude\\worktrees\\trapshack-rgb-setup-9ace4c\\fans\\TrapShackFans\\TrapShackFans.csproj",
+  "projectFilePath": "E:\\Js Stuff\\Js Apps\\TrapShack-RGB\\fans\\TrapShackFans\\TrapShackFans.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\jaide\\.nuget\\packages\\blacksharp.core\\1.0.7\\blacksharp.core.1.0.7.nupkg.sha512",
     "C:\\Users\\jaide\\.nuget\\packages\\diskinfotoolkit\\1.1.2\\diskinfotoolkit.1.1.2.nupkg.sha512",
