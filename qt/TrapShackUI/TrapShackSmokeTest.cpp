@@ -357,7 +357,13 @@ void TrapShackSmokeTest::Run()
             QMetaObject::invokeMethod(editor, "undo");
             int back  = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
             Step("move a widget and undo it", moved == 710 && back == 730, QString("%1, %2").arg(moved).arg(back));
-            ScrollDown("screensPage");
+
+            /* The card it is in, at the top of the window */
+            if(QObject* page = InterfaceItem("screensPage"))
+            {
+                QQuickItem* content = page->property("contentItem").value<QQuickItem*>();
+                page->setProperty("contentY", qobject_cast<QQuickItem*>(editor)->mapToItem(content, QPointF(0, 0)).y() - 120);
+            }
             Shot(window, "page-screens-editor");
         }
     }
