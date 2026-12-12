@@ -34,7 +34,6 @@ namespace
 {
     const DWORD                 ARMOURY_MS          = 3000;
     const DWORD                 TICK_MS             = 100;
-    const DWORD                 SHOWING_TICK_MS     = 30;       /* a screen is fed steadily */
     const ULONGLONG             RESCAN_MS           = 30000;
     const ULONGLONG             PLAYER_MS           = 1000;
     const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
@@ -247,7 +246,7 @@ namespace
         ULONGLONG    next_rescan = 0;
         ULONGLONG    next_player = 0;
 
-        while(WaitForMultipleObjects(2, wakes, FALSE, hub->Showing() ? SHOWING_TICK_MS : TICK_MS) != WAIT_OBJECT_0)
+        while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
         {
             ULONGLONG now = GetTickCount64();
 

@@ -20,6 +20,7 @@ public:
 
     Status PushFrame(const Frame& frame) override { pushes++; last_red = frame.rgba[0]; return Status::Ok; }
     Status ShowBuiltIn() override { built_in++; return Status::Ok; }
+    bool   StillShowing() override { return true; }
 };
 
 class FakeFlash : public FlashWriter

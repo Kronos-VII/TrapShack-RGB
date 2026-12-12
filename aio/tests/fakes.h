@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
+#include <array>
 #include <deque>
 #include <functional>
 #include <initializer_list>
@@ -20,7 +21,11 @@ using namespace aio;
 using namespace aio::ryujin3;
 
 // Pretends to be the cooler: remembers every report written, and answers a
-// request with the reply registered for it.
+// request with the reply registered for it. Its screen does what a Ryujin III
+// 360 was measured to do (AURJ2-S750-0108, December 2026): a frame is shown
+// only in live mode and once its size was announced, the size is refused until
+// the cooler has seen a first frame, every shown frame is reported, and the
+// wake command (5C 10) ends live mode a few frames later.
 class FakeHid : public HidChannel
 {
 public:
@@ -29,7 +34,9 @@ public:
     std::deque<std::vector<uint8_t>>       pending;
 
     int                                    failing_writes = 0;    // how many more it will not take
-    std::chrono::milliseconds              waited{0};             // the longest all its reads could have taken
+    std::vector<uint8_t>                   late;                  // a receipt that arrives just ahead of the next answer
+    std::array<uint8_t, 3>                 item{0x14, 0, 0};      // what its screen shows: kind, type, slot
+    int                                    shown = 0;             // frames that reached the glass
 
     bool Write(const std::vector<uint8_t>& report) override
     {
@@ -40,17 +47,21 @@ public:
         }
 
         writes.push_back(report);
+        Display(report);
         const auto reply = replies.find(report[1]);
         if(reply != replies.end())
         {
+            if(!late.empty() && report[1] == kRequestDuty)
+            {
+                pending.push_back(std::exchange(late, {}));
+            }
             pending.push_back(reply->second);
         }
         return true;
     }
 
-    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds timeout) override
+    std::optional<std::vector<uint8_t>> Read(std::chrono::milliseconds) override
     {
-        waited += timeout;
         if(pending.empty())
         {
             return std::nullopt;
@@ -62,6 +73,35 @@ public:
 
     void Drain() override { pending.clear(); }
 
+    // A whole frame arrived on the bulk interface
+    void Take()
+    {
+        if(item[0] != 0x20)
+        {
+            return;
+        }
+
+        started_ = true;
+        if(announced_)
+        {
+            announced_ = false;
+            shown++;
+            pending.push_back({0xEE, 0x20, 0x00});
+        }
+        if(frames_left_ > 0 && --frames_left_ == 0)
+        {
+            SwitchTo({0x14, 0, 0});
+        }
+    }
+
+    // Another program puts something else on its screen
+    void SwitchTo(std::array<uint8_t, 3> to)
+    {
+        item       = to;
+        announced_ = false;
+        started_   = false;
+    }
+
     int Count(uint8_t command) const
     {
         int n = 0;
@@ -71,11 +111,46 @@ public:
         }
         return n;
     }
+
+private:
+    void Display(const std::vector<uint8_t>& report)
+    {
+        switch(report[1])
+        {
+            case 0x5C:
+                frames_left_ = 7;
+                pending.push_back({0xEC, 0x5C, 0x00});
+                break;
+
+            case 0x51:
+                SwitchTo({report[2], report[3], report[4]});
+                pending.push_back({0xEC, 0x51, 0x00});
+                break;
+
+            case 0x7F:
+                announced_ = item[0] == 0x20 && started_;
+                pending.push_back({0xEC, 0x7F, static_cast<uint8_t>(announced_ ? 0x00 : 0x02), 0x00, 0x84, 0x03});
+                break;
+
+            case 0xD0:
+                pending.push_back({0xEC, 0x50, 0x00, 0x01, 0x30, item[0], item[1], item[2], 0x01});
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    bool announced_   = false;
+    bool started_     = false;
+    int  frames_left_ = 0;
 };
 
 class FakeBulk : public BulkChannel
 {
 public:
+    explicit FakeBulk(FakeHid& new_cooler) : cooler(new_cooler) {}
+
     bool                              works = true;
     std::function<void()>             during_write;
     std::vector<std::vector<uint8_t>> writes;
@@ -87,8 +162,15 @@ public:
         {
             during_write();
         }
+        if(works)
+        {
+            cooler.Take();
+        }
         return works;
     }
+
+private:
+    FakeHid& cooler;
 };
 
 inline std::vector<uint8_t> Reply(uint8_t header, std::initializer_list<std::pair<size_t, uint8_t>> bytes)
@@ -124,7 +206,7 @@ inline std::vector<uint8_t> Padded(std::initializer_list<uint8_t> head)
 inline void AnswerEverything(FakeHid& hid, const std::string& firmware = "AURJ3-S5F9-0104")
 {
     hid.replies[kRequestFirmware] = FirmwareReply(firmware);
-    hid.replies[kRequestDuty]     = Reply(kReplyDuty, {{4, 30}, {5, 40}});
+    hid.replies[kRequestDuty]     = Reply(kReplyDuty, {{3, 1}, {4, 30}, {5, 40}});
     hid.replies[kRequestStatus]   = Reply(kReplyStatus, {{5, 29}, {6, 3}, {7, 0xEC}, {8, 0x04}, {10, 0x66}, {11, 0x03}});
 }
 

@@ -9,15 +9,16 @@ namespace aio::ryujin3
 namespace
 {
 
-constexpr uint8_t kPrefix = 0xEC;
+constexpr uint8_t kPrefix      = 0xEC;
+constexpr uint8_t kEventPrefix = 0xEE;
 
 constexpr uint8_t kCommandSetDuties = 0x1A;
-constexpr uint8_t kCommandSwitch    = 0x51;
-constexpr uint8_t kCommandDisplay   = 0x5C;
-constexpr uint8_t kCommandFlush     = 0x7F;
+constexpr uint8_t kCommandShowItem  = 0x51;
+constexpr uint8_t kCommandAnnounce  = 0x7F;
 
 constexpr uint8_t kDutyChannel = 1;
-constexpr uint8_t kDisplayWake = 0x10;
+constexpr uint8_t kToScreen    = 0x03;  // announced bytes go to the glass, not to storage
+constexpr uint8_t kAccepted    = 0x00;
 
 constexpr size_t kFirmwareStart  = 3;
 constexpr size_t kFirmwareLength = 15;
@@ -26,6 +27,9 @@ constexpr size_t kPumpSpeed      = 7;
 constexpr size_t kFanSpeed       = 10;
 constexpr size_t kPumpDuty       = 4;
 constexpr size_t kFanDuty        = 5;
+constexpr size_t kDutyChannelAt  = 3;
+constexpr size_t kAnnounceResult = 2;
+constexpr size_t kItem           = 5;
 
 // Quiet at idle, and well above the 800 rpm a pump spins at 0 % (documented
 // by liquidctl), so a bad curve cannot starve the loop.
@@ -71,7 +75,7 @@ DeviceModel Model(const char* name, uint16_t pid)
     screen.width              = kLcdWidth;
     screen.height             = kLcdHeight;
     screen.shape              = ScreenShape::Rectangle;
-    screen.min_frame_interval = std::chrono::milliseconds(40);     // faster frames make the firmware fall back to its own clip
+    screen.min_frame_interval = std::chrono::milliseconds(33);     // 30 a second: it takes one in under 30 ms
 
     return {name, {kVendorId, pid}, Support::Experimental, screen, CoolingSpec{1, 1, kPumpFloorPercent, kFanFloorPercent}, kFirmwarePrefix, kHidInterface};
 }
@@ -88,19 +92,14 @@ std::vector<uint8_t> SetDuties(uint8_t pump_percent, uint8_t fan_percent)
     return Command(kCommandSetDuties, {kDutyChannel, pump_percent, fan_percent});
 }
 
-std::vector<uint8_t> SwitchMode(uint8_t mode)
+std::vector<uint8_t> ShowItem(const ScreenItem& item)
 {
-    return Command(kCommandSwitch, {mode});
+    return Command(kCommandShowItem, {item[0], item[1], item[2]});
 }
 
-std::vector<uint8_t> Wake()
+std::vector<uint8_t> AnnounceFrame()
 {
-    return Command(kCommandDisplay, {kDisplayWake});
-}
-
-std::vector<uint8_t> FlushFramebuffer()
-{
-    return Command(kCommandFlush, {0x03, 0x00, 0x84, 0x03});
+    return Command(kCommandAnnounce, {kToScreen, kFrameBytes & 0xFF, (kFrameBytes >> 8) & 0xFF, (kFrameBytes >> 16) & 0xFF});
 }
 
 std::optional<Sensors> DecodeStatus(const std::vector<uint8_t>& report)
@@ -119,7 +118,8 @@ std::optional<Sensors> DecodeStatus(const std::vector<uint8_t>& report)
 
 std::optional<Duties> DecodeDuties(const std::vector<uint8_t>& report)
 {
-    if(!IsReply(report, kReplyDuty, kFanDuty + 1))
+    // The receipt for setting the speeds has the same header, without a channel
+    if(!IsReply(report, kReplyDuty, kFanDuty + 1) || report[kDutyChannelAt] != kDutyChannel)
     {
         return std::nullopt;
     }
@@ -141,6 +141,37 @@ std::optional<std::string> DecodeFirmware(const std::vector<uint8_t>& report)
     }
 
     return firmware;
+}
+
+std::optional<ScreenItem> DecodeItem(const std::vector<uint8_t>& report)
+{
+    if(!IsReply(report, kReplyItem, kItem + 3))
+    {
+        return std::nullopt;
+    }
+
+    return ScreenItem{report[kItem], report[kItem + 1], report[kItem + 2]};
+}
+
+std::optional<bool> DecodeShowItem(const std::vector<uint8_t>& report)
+{
+    return IsReply(report, kReplyShowItem, 2) ? std::optional<bool>(true) : std::nullopt;
+}
+
+std::optional<bool> DecodeAnnounce(const std::vector<uint8_t>& report)
+{
+    if(!IsReply(report, kReplyAnnounce, kAnnounceResult + 1))
+    {
+        return std::nullopt;
+    }
+
+    return report[kAnnounceResult] == kAccepted;
+}
+
+std::optional<bool> DecodeFrameShown(const std::vector<uint8_t>& report)
+{
+    const bool shown = report.size() >= 2 && report[0] == kEventPrefix && report[1] == kFrameShown;
+    return shown ? std::optional<bool>(true) : std::nullopt;
 }
 
 void RegisterModels(Registry& registry)

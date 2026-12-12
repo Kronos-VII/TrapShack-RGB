@@ -76,7 +76,7 @@ public:
         ports.hid = std::make_unique<SharedHid>(hid);
         if(with_bulk)
         {
-            bulk       = std::make_shared<FakeBulk>();
+            bulk       = std::make_shared<FakeBulk>(*hid);
             ports.bulk = std::make_unique<SharedBulk>(bulk);
         }
         return ports;
@@ -284,33 +284,32 @@ TEST(hub_switching_control_off_hands_back_and_restores_the_screen)
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":fan", 80);
     CHECK(rig.Show()["ok"] == true);
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
     Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
     rig.hub.Tick();
     CHECK(rig.platform.hid->Count(0x1A) == 2);                     // driven, then handed back
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(rig.hub.FanChannels().empty());
 
     rig.Second();
-    CHECK(rig.platform.bulk->writes.size() == 1);                  // the screen is left alone
+    CHECK(rig.platform.hid->shown == 1);                           // the screen is left alone
 }
 
-TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
+TEST(hub_picture_is_sent_once_and_comes_back_after_a_restart)
 {
     Rig rig;
     rig.On();
     CHECK(rig.Show()["ok"] == true);
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
-    rig.platform.Advance(std::chrono::milliseconds(50));
-    rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
-
-    // Ten times a second: any slower and the cooler goes back to its own animation
-    rig.platform.Advance(std::chrono::milliseconds(50));
-    rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 2);
+    // The cooler keeps it up by itself
+    for(int second = 0; second < 60; second++)
+    {
+        rig.Second();
+    }
+    CHECK(rig.platform.hid->shown == 1 && rig.platform.hid->item[0] == 0x20);
+    CHECK(First(rig.hub)["screen_taken"] == false);
 
     // The service starts again: the same picture goes straight back up
     FakePlatform again;
@@ -318,22 +317,48 @@ TEST(hub_picture_is_kept_alive_and_comes_back_after_a_restart)
     hub.Rescan();
     hub.Tick();
     CHECK(First(hub)["mode"] == "picture" && First(hub)["control"] == true);
-    CHECK(again.bulk->writes.size() == 1);
+    CHECK(again.hid->shown == 1);
     CHECK(again.bulk->writes[0][0] == 200);
 }
 
-TEST(hub_a_cooler_that_does_not_answer_never_holds_up_its_picture)
+TEST(hub_takes_its_screen_back_and_says_when_another_program_keeps_taking_it)
 {
     Rig rig;
     rig.On();
     rig.Show();
-    rig.platform.hid->replies.clear();
-    rig.platform.hid->pending.clear();
 
-    rig.platform.Advance(std::chrono::seconds(2));
-    rig.platform.hid->waited = std::chrono::milliseconds(0);
+    for(int time = 1; time <= 3; time++)
+    {
+        CHECK(First(rig.hub)["screen_taken"] == false);
+        rig.platform.hid->SwitchTo({0x14, 0, 0});
+        rig.Second();
+        CHECK(rig.platform.hid->item[0] == 0x20 && rig.platform.hid->shown == 1 + time);
+    }
+    CHECK(First(rig.hub)["screen_taken"] == true);
+
+    for(int second = 0; second < 62; second++)
+    {
+        rig.Second();
+    }
+    CHECK(First(rig.hub)["screen_taken"] == false);     // it stopped
+}
+
+TEST(hub_a_frame_that_does_not_make_it_is_sent_again_at_once)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+
+    rig.platform.bulk->works = false;
+    rig.platform.Advance(std::chrono::milliseconds(100));
+    Ask(rig.hub, Picture());
     rig.hub.Tick();
-    CHECK(rig.platform.hid->waited <= CoolerHub::KEEP_ALIVE);
+    CHECK(rig.platform.hid->shown == 1);
+
+    rig.platform.bulk->works = true;
+    rig.platform.Advance(std::chrono::milliseconds(500));
+    rig.hub.Tick();
+    CHECK(rig.platform.hid->shown == 2);
 }
 
 TEST(hub_pauses_armoury_crate_only_while_it_controls)
@@ -356,16 +381,6 @@ TEST(hub_pauses_armoury_crate_only_while_it_controls)
 
     rig.hub.Handle(json{ { "cmd", "control" }, { "key", kKey }, { "on", false } }.dump());
     CHECK(!rig.hub.ArmouryPaused());
-}
-
-TEST(hub_knows_when_a_screen_needs_feeding)
-{
-    Rig rig;
-    CHECK(!rig.hub.Showing());
-    rig.On();
-    CHECK(!rig.hub.Showing());      // still the cooler's own animation
-    rig.Show();
-    CHECK(rig.hub.Showing());
 }
 
 TEST(hub_refuses_pictures_that_do_not_fit_the_screen)
@@ -391,7 +406,7 @@ TEST(hub_a_picture_waits_for_control)
     CHECK(rig.platform.bulk->writes.empty());        // but not shown: control is off
 
     rig.On();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 }
 
 TEST(hub_a_cooler_that_stops_answering_gets_no_writes)
@@ -456,16 +471,16 @@ TEST(hub_live_faces_and_gifs_go_to_the_player)
     Frame frame(kLcdWidth, kLcdHeight);
     rig.hub.PlayerFrame(kKey, frame);
     rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 
     Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
     rig.hub.Tick();
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(json::parse(rig.hub.PlayerScript({50.0, std::nullopt}))["screens"].empty());
 
     rig.hub.PlayerFrame(kKey, frame);                // a late frame is ignored
     rig.hub.Tick();
-    CHECK(rig.platform.bulk->writes.size() == 1);
+    CHECK(rig.platform.hid->shown == 1);
 }
 
 TEST(hub_faces_and_gifs_are_checked)
@@ -495,7 +510,7 @@ TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
     rig.hub.Close();
     // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %, and the fan 40 + 4.3 / 10 * 60 = 66 %
     CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 66));
-    CHECK(rig.platform.hid->writes.back() == SwitchMode(kModeBuiltIn));
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(First(rig.hub).is_null());
 }
 
@@ -646,7 +661,7 @@ TEST(hub_a_stuck_screen_does_not_hold_up_the_fans)
 
     std::promise<void> stuck;
     std::promise<void> let_go;
-    rig.platform.bulk->during_write = [&] { stuck.set_value(); let_go.get_future().wait(); };
+    rig.platform.bulk->during_write = [&] { rig.platform.bulk->during_write = nullptr; stuck.set_value(); let_go.get_future().wait(); };
 
     std::thread worker([&] { rig.hub.Tick(); });
     stuck.get_future().wait();

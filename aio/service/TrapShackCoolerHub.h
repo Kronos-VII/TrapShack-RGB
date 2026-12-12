@@ -86,7 +86,7 @@ public:
     | called from any thread, and never waits for a screen. |
     \*-----------------------------------------------------*/
     void                                Rescan();   /* coolers plugged in or out */
-    void                                Tick();     /* readings, steady screen feed, retries: call every 100 ms */
+    void                                Tick();     /* readings, screens, retries: call every 100 ms */
     void                                Close();    /* hand everything back before the service stops */
 
     std::string                         Handle(const std::string& request);
@@ -110,17 +110,6 @@ public:
     | Is Armoury Crate to keep away from a cooler of ours?  |
     \*-----------------------------------------------------*/
     bool                                ArmouryPaused();
-
-    /*-----------------------------------------------------*\
-    | Is any screen showing something of ours?              |
-    \*-----------------------------------------------------*/
-    bool                                Showing();
-
-    /*-----------------------------------------------------*\
-    | The steadiest a screen is fed when nothing changes,   |
-    | so the firmware never falls back to its own clip      |
-    \*-----------------------------------------------------*/
-    static constexpr std::chrono::milliseconds KEEP_ALIVE{100};
 
 private:
     struct Cooler;

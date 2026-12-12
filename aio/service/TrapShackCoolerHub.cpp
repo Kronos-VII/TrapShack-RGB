@@ -13,6 +13,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -26,8 +27,11 @@ namespace
 {
     const std::chrono::seconds              READ_EVERY(1);
     const std::chrono::seconds              IDENTIFY_EVERY(5);
-    const std::chrono::seconds              SCREEN_RETRY(5);    /* after a frame the panel did not take, then longer each time */
-    const std::chrono::seconds              SCREEN_RETRY_LONGEST(60);
+    const std::chrono::seconds              LOOK_EVERY(1);      /* is the screen still showing ours? */
+    const std::chrono::milliseconds         SCREEN_RETRY(500);  /* after a frame the panel did not take, then twice as long each time */
+    const std::chrono::milliseconds         SCREEN_RETRY_LONGEST(60000);
+    const std::chrono::seconds              TAKEN_WITHIN(60);   /* losing the screen this often in this long is another program */
+    const size_t                            TAKEN_TIMES      = 3;
     const int                               CLOSING_TRIES    = 3;
     const std::chrono::milliseconds         CLOSING_PAUSE(100);
     const unsigned int                      MISSES_BEFORE_DISTRUST = 5;
@@ -156,13 +160,14 @@ struct CoolerHub::Cooler
     bool                                picture_new     = false;
     std::optional<Frame>                pending;
     bool                                screen_ours     = false;
-    Clock::time_point                   last_feed;
+    Clock::time_point                   next_look;
     Clock::time_point                   screen_retry_at;
     unsigned int                        screen_failures = 0;
+    std::deque<Clock::time_point>       screen_lost;    /* when it was found gone, lately */
 
-    Cooler(const Candidate& new_candidate, const DeviceModel& new_model, ryujin3::Device::Pause pause)
+    Cooler(const Candidate& new_candidate, const DeviceModel& new_model)
         : candidate(new_candidate), model(new_model), policy(new_model.support, new_model.firmware_prefix),
-          device(nullptr, nullptr, std::move(pause)), cooling(model, device, policy), screen(model, device, policy)
+          device(nullptr, nullptr), cooling(model, device, policy), screen(model, device, policy)
     {
         if(model.cooling)
         {
@@ -179,6 +184,16 @@ struct CoolerHub::Cooler
 
     bool PlaysLive() const   { return(mode == "face" || mode == "gif"); }
     bool NeedsPlayer() const { return(ports.bulk != nullptr && control && policy.MayControl() && PlaysLive()); }
+
+    /* Another program keeps putting its own on the screen */
+    bool ScreenTaken(Clock::time_point now)
+    {
+        while(!screen_lost.empty() && now - screen_lost.front() > TAKEN_WITHIN)
+        {
+            screen_lost.pop_front();
+        }
+        return(control && screen_lost.size() >= TAKEN_TIMES);
+    }
 
     std::optional<float> Coolant() const
     {
@@ -263,7 +278,7 @@ void CoolerHub::Rescan()
 
         if(cooler == nullptr)
         {
-            coolers.push_back(std::make_unique<Cooler>(candidate, *model, [this](std::chrono::milliseconds time) { platform.Pause(time); }));
+            coolers.push_back(std::make_unique<Cooler>(candidate, *model));
             cooler = coolers.back().get();
             Restore(*cooler);
         }
@@ -524,13 +539,15 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
         next = std::move(cooler.pending);
         cooler.pending.reset();
     }
-    else if(!cooler.screen.Showing() || now - cooler.last_feed < KEEP_ALIVE)
+    else if(!cooler.screen.Showing() || now < cooler.next_look)
     {
         return;
     }
 
+    /* A panel keeps the last frame up by itself. Only one that lost it gets it again */
     lock.unlock();
-    Status status = next ? cooler.screen.Show(*next, Fit::Cover, now) : cooler.screen.Repeat(now);
+    const bool   kept   = !next && cooler.screen.StillShowing();
+    const Status status = next ? cooler.screen.Show(*next, Fit::Cover, now) : (kept ? Status::Ok : cooler.screen.Repeat(now));
     lock.lock();
 
     if(status == Status::Refused)
@@ -547,7 +564,13 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
         return;
     }
 
-    cooler.last_feed   = now;
+    /* It was fine until now */
+    if(cooler.screen_failures == 0 && ((!next && !kept) || (cooler.screen_ours && status == Status::Failed)))
+    {
+        cooler.screen_lost.push_back(now);
+    }
+
+    cooler.next_look   = now + LOOK_EVERY;
     cooler.screen_ours = true;
 
     if(status == Status::Ok)
@@ -556,8 +579,9 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     }
     else
     {
+        cooler.next_look       = now;
+        cooler.screen_retry_at = platform.Now() + std::min(SCREEN_RETRY * (1 << std::min(cooler.screen_failures, 7u)), SCREEN_RETRY_LONGEST);
         cooler.screen_failures++;
-        cooler.screen_retry_at = platform.Now() + std::min(SCREEN_RETRY * cooler.screen_failures, SCREEN_RETRY_LONGEST);
     }
 }
 
@@ -568,20 +592,6 @@ bool CoolerHub::ArmouryPaused()
     for(const std::unique_ptr<Cooler>& cooler : coolers)
     {
         if(cooler->control && cooler->pause_armoury)
-        {
-            return(true);
-        }
-    }
-    return(false);
-}
-
-bool CoolerHub::Showing()
-{
-    std::lock_guard<std::mutex> lock(mutex);
-
-    for(const std::unique_ptr<Cooler>& cooler : coolers)
-    {
-        if(cooler->Connected() && cooler->control && cooler->mode != "builtin")
         {
             return(true);
         }
@@ -734,9 +744,9 @@ std::string CoolerHub::Answer(const std::string& request)
     {
         json list = json::array();
 
-        for(const std::unique_ptr<Cooler>& entry : coolers)
+        for(std::unique_ptr<Cooler>& entry : coolers)
         {
-            const Cooler& cooler = *entry;
+            Cooler&       cooler = *entry;
             const char*   state  = !cooler.Connected() ? (cooler.lost ? "no_answer" : "no_access")
                                  : cooler.policy.FirmwareTrusted() ? "ready"
                                  : cooler.answered ? "unknown_firmware" : "no_answer";
@@ -753,6 +763,7 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "face",      cooler.face },
                 { "accent",    cooler.accent },
                 { "fit",       cooler.fit },
+                { "screen_taken", cooler.ScreenTaken(platform.Now()) },
                 { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
                              : cooler.watch.Alert() == CoolingAlert::LiquidHot   ? "liquid_hot" : "" },
             };

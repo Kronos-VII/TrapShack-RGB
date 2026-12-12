@@ -32,6 +32,10 @@ public:
 
     virtual Status PushFrame(const Frame& fitted) = 0;
     virtual Status ShowBuiltIn() = 0;   // return the panel to its own built-in display
+
+    // False once something else took the panel since the last frame. True
+    // when the device does not say.
+    virtual bool   StillShowing() = 0;
 };
 
 // Only for devices whose flash storage is supported. A driver that cannot do

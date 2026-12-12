@@ -24,8 +24,8 @@ Frame Panel()
 struct Rig
 {
     FakeHid     hid;
-    FakeBulk    bulk;
-    Device      device{&hid, &bulk, [](std::chrono::milliseconds) {}};
+    FakeBulk    bulk{hid};
+    Device      device{&hid, &bulk};
 
     Rig() { AnswerEverything(hid); }
 };
@@ -35,9 +35,9 @@ struct Rig
 TEST(ryujin_commands_are_65_byte_reports_with_exact_bytes)
 {
     CHECK(SetDuties(30, 40) == Padded({0xEC, 0x1A, 0x01, 30, 40}));
-    CHECK(SwitchMode(kModeFramebuffer) == Padded({0xEC, 0x51, 0x20}));
-    CHECK(Wake() == Padded({0xEC, 0x5C, 0x10}));
-    CHECK(FlushFramebuffer() == Padded({0xEC, 0x7F, 0x03, 0x00, 0x84, 0x03}));
+    CHECK(ShowItem(kLive) == Padded({0xEC, 0x51, 0x20}));
+    CHECK(ShowItem({0x10, 0x01, 0x05}) == Padded({0xEC, 0x51, 0x10, 0x01, 0x05}));
+    CHECK(AnnounceFrame() == Padded({0xEC, 0x7F, 0x03, 0x00, 0x84, 0x03}));
     CHECK(Request(kRequestStatus) == Padded({0xEC, 0x99}));
 }
 
@@ -60,8 +60,20 @@ TEST(ryujin_replies_that_do_not_match_are_rejected)
     wrong_prefix[0] = 0xAA;
     CHECK(!DecodeStatus(wrong_prefix).has_value());
 
-    const auto duties = DecodeDuties(Reply(kReplyDuty, {{4, 30}, {5, 40}}));
+    const auto duties = DecodeDuties(Reply(kReplyDuty, {{3, 1}, {4, 30}, {5, 40}}));
     CHECK(duties.has_value() && duties->pump_percent == 30 && duties->fan_percent == 40);
+
+    // The receipt for setting speeds has the same header, and no speeds in it
+    CHECK(!DecodeDuties(Reply(kReplyDuty, {})).has_value());
+}
+
+TEST(ryujin_the_receipt_for_setting_speeds_is_never_read_as_zero_percent)
+{
+    Rig rig;
+    rig.hid.late = Reply(kReplyDuty, {});
+
+    const auto reading = rig.device.Read();
+    CHECK(reading.has_value() && reading->pump_percent == 30u && reading->fan_percent == 40u);
 }
 
 TEST(ryujin_firmware_is_asked_for_and_decoded)
@@ -76,8 +88,8 @@ TEST(ryujin_firmware_is_asked_for_and_decoded)
 TEST(ryujin_a_silent_device_reports_no_firmware)
 {
     FakeHid  hid;
-    FakeBulk bulk;
-    Device   device(&hid, &bulk, [](std::chrono::milliseconds) {});
+    FakeBulk bulk(hid);
+    Device   device(&hid, &bulk);
 
     CHECK(!device.ReadFirmware().has_value());
 }
@@ -128,38 +140,51 @@ TEST(ryujin_read_still_reports_speeds_when_the_duty_reply_is_missing)
     CHECK(!reading->pump_percent.has_value());
 }
 
-TEST(ryujin_first_frame_wakes_the_panel_enters_framebuffer_then_flushes)
+TEST(ryujin_a_picture_stays_up_for_as_long_as_frames_come)
 {
     Rig rig;
 
-    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
-
-    CHECK(rig.hid.writes.size() == 3);
-    CHECK(rig.hid.writes[0] == Wake());
-    CHECK(rig.hid.writes[1] == SwitchMode(kModeFramebuffer));
-    CHECK(rig.hid.writes[2] == FlushFramebuffer());
-    CHECK(rig.bulk.writes.size() == 1);
-    CHECK(rig.bulk.writes[0].size() == kFrameBytes);
-}
-
-TEST(ryujin_later_frames_skip_the_mode_switch_until_it_is_due_again)
-{
-    Rig rig;
-
-    for(int i = 0; i < 13; i++)
+    for(int i = 0; i < 100; i++)
     {
         CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
     }
 
-    CHECK(rig.hid.Count(0x51) == 2);    // at the start, then once more at frame 13
-    CHECK(rig.hid.Count(0x5C) == 1);
-    CHECK(rig.hid.Count(0x7F) == 13);
+    CHECK(rig.hid.shown == 100);            // every one of them reached the glass
+    CHECK(rig.hid.item[0] == 0x20);         // and the cooler never went back to its own animation
+    CHECK(rig.hid.Count(0x51) == 1);        // switching again would blank the screen
+    CHECK(rig.hid.Count(0x5C) == 0);
+    CHECK(rig.bulk.writes.back().size() == kFrameBytes);
+}
+
+TEST(ryujin_a_frame_the_cooler_does_not_take_is_a_failure)
+{
+    Rig rig;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+
+    rig.hid.SwitchTo({0x14, 0, 0});
+    CHECK(rig.device.PushFrame(Panel()) == Status::Failed);
+
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);     // and the next one starts live mode again
+    CHECK(rig.hid.shown == 2 && rig.hid.item[0] == 0x20);
+}
+
+TEST(ryujin_knows_when_another_program_took_its_screen)
+{
+    Rig rig;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+    CHECK(rig.device.StillShowing());
+
+    rig.hid.SwitchTo({0x10, 0x01, 0x04});
+    CHECK(!rig.device.StillShowing());
+
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);     // taken back in one go
+    CHECK(rig.hid.shown == 2);
 }
 
 TEST(ryujin_without_the_bulk_interface_frames_are_refused)
 {
     FakeHid hid;
-    Device  device(&hid, nullptr, [](std::chrono::milliseconds) {});
+    Device  device(&hid, nullptr);
 
     CHECK(device.PushFrame(Panel()) == Status::Refused);
     CHECK(hid.writes.empty());
@@ -184,16 +209,30 @@ TEST(ryujin_a_failed_frame_restarts_from_a_clean_mode_switch)
     rig.bulk.works = true;
     rig.hid.writes.clear();
     CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
-    CHECK(rig.hid.writes[0] == Wake());
+    CHECK(rig.hid.Count(0x51) == 1);
 }
 
-TEST(ryujin_built_in_display_is_one_mode_switch)
+TEST(ryujin_its_own_display_is_whatever_it_showed_before)
 {
     Rig rig;
+    rig.hid.item = {0x10, 0x01, 0x05};      // a GIF the user stored in the cooler
 
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
     CHECK(rig.device.ShowBuiltIn() == Status::Ok);
-    CHECK(rig.hid.writes.size() == 1);
-    CHECK(rig.hid.writes[0] == SwitchMode(kModeBuiltIn));
+    CHECK(rig.hid.writes.back() == ShowItem({0x10, 0x01, 0x05}));
+}
+
+TEST(ryujin_its_own_display_is_the_rog_clip_when_nothing_else_is_known)
+{
+    Rig rig;
+    CHECK(rig.device.ShowBuiltIn() == Status::Ok);
+    CHECK(rig.hid.writes.size() == 1 && rig.hid.writes[0] == ShowItem(kRogClip));
+
+    // Left in live mode by a program that ended badly: not something to go back to
+    rig.hid.item = kLive;
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+    CHECK(rig.device.ShowBuiltIn() == Status::Ok);
+    CHECK(rig.hid.writes.back() == ShowItem(kRogClip));
 }
 
 TEST(ryujin_all_four_models_are_registered_as_experimental)
@@ -237,7 +276,7 @@ TEST(ryujin_through_the_guard_firmware_floors_and_pacing_apply)
 
     CHECK(screen.Show(Panel(), Fit::Cover, kNow) == Status::Ok);
     CHECK(screen.Show(Panel(), Fit::Cover, kNow + std::chrono::milliseconds(5)) == Status::Refused);
-    CHECK(rig.bulk.writes.size() == 1);
+    CHECK(rig.hid.shown == 1);
 }
 
 TEST(ryujin_a_cooler_with_unknown_firmware_is_never_written)

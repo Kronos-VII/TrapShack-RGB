@@ -23,10 +23,11 @@ public:
 
     // Frames that come sooner than the panel's minimum interval are dropped
     // (Refused) before any work is done on them. The last frame shown is
-    // kept, so Repeat() can send it again for panels that need a steady feed.
+    // kept, so Repeat() can put it back once something else took the panel.
     Status Show(const Frame& image, Fit fit, Clock::time_point now);
     Status Repeat(Clock::time_point now);
     bool   Showing() const { return current_.has_value(); }
+    bool   StillShowing()  { return current_ && driver_.StillShowing(); }
 
     Status Store(const std::vector<Frame>& images, Fit fit, std::chrono::milliseconds frame_time, Clock::time_point now);
     Status ShowBuiltIn();   // the recovery path: allowed whenever the device may be controlled
