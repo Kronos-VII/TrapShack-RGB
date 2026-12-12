@@ -882,7 +882,7 @@ TEST(hub_a_stuck_screen_does_not_hold_up_the_fans)
 
     std::promise<void> stuck;
     std::promise<void> let_go;
-    rig.platform.bulk->during_write = [&] { rig.platform.bulk->during_write = nullptr; stuck.set_value(); let_go.get_future().wait(); };
+    rig.platform.bulk->during_write = [&] { stuck.set_value(); let_go.get_future().wait(); };
 
     std::thread worker([&] { rig.hub.Tick(); });
     stuck.get_future().wait();

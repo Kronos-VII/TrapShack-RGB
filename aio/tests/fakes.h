@@ -167,15 +167,15 @@ public:
     explicit FakeBulk(FakeHid& new_cooler) : cooler(new_cooler) {}
 
     bool                              works = true;
-    std::function<void()>             during_write;
+    std::function<void()>             during_write;    // runs once, at the next write
     std::vector<std::vector<uint8_t>> writes;
 
     bool Write(const std::vector<uint8_t>& data, std::chrono::milliseconds) override
     {
         writes.push_back(data);
-        if(during_write)
+        if(const auto run = std::exchange(during_write, nullptr))
         {
-            during_write();
+            run();
         }
         if(works)
         {
