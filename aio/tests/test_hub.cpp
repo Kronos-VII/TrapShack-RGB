@@ -9,6 +9,7 @@
 #include <string>
 #include <thread>
 
+#include "aio/clip.h"
 #include "TrapShackCoolerHub.h"
 #include "check.h"
 #include "fakes.h"
@@ -628,6 +629,14 @@ TEST(hub_faces_and_gifs_are_checked)
 
     const std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 1, 2, 3, 4, 5};
     CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(png)}})["ok"] == false);
+
+    std::vector<uint8_t> clip = NewClip();
+    AddToClip(clip, png.data(), png.size(), std::chrono::milliseconds(40));
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(clip)}})["ok"] == true);
+    CHECK(Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}, {"data", EncodeBase64(clip)}})["ok"] == true);
+    CHECK(Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}})["data"] == EncodeBase64(png));
+    clip.pop_back();
+    CHECK(Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(clip)}})["ok"] == false);
 }
 
 TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
