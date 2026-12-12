@@ -14,7 +14,10 @@ ColumnLayout {
     property real screenHeight: 480
     property real zoom: 0.5
 
+    signal browseBehind()
+
     property var widgets: []
+    property string back: "glow"
     property int chosen: -1
     property var past: []                   /* undo */
     property real guideX: -1
@@ -24,22 +27,28 @@ ColumnLayout {
 
     spacing: 16
 
+    /* Liquid, pump and cooler fan only where something reads them */
+    readonly property var kinds: screens.widgetKinds.filter(function(k) { return screens.cooling || ["coolant", "pump", "fan"].indexOf(k.kind) < 0 })
+    readonly property var backs: [ { text: "Soft glow", value: "glow" }, { text: "Your colour", value: "colour" }, { text: "Black", value: "black" } ]
+
     function kindOf(name) { return screens.widgetKinds.find(function(k) { return k.kind === name }) || ({ title: "", ring: false }) }
 
     Component.onCompleted: {
-        var saved = cooler.layout ? cooler.layout.widgets : []
-        widgets = saved.length > 0 ? saved : screens.templates(cooler.key)[0].widgets
-        if(saved.length > 0) screens.drawLayout(cooler.key, widgets); else send()
+        var was = screens.layout(cooler.key)
+        if(was.widgets && was.widgets.length > 0) { widgets = was.widgets; back = was.back || "glow" }
+        else { start(screens.templates(cooler.key)[0]); send() }
     }
+    Component.onDestruction: screens.keepLayout(cooler.key)
 
-    /* Straight into the preview; to the screen once it settles */
-    function send() { screens.drawLayout(cooler.key, widgets); settle.restart() }
-    Timer { id: settle; interval: 350; onTriggered: screens.showLayout(editor.cooler.key, editor.widgets, app.accent) }
+    /* Into the preview; the screen gets it with "Show on screen" */
+    function send() { screens.drawLayout(cooler.key, { widgets: widgets, back: back }) }
+    function start(template) { chosen = -1; widgets = template.widgets; back = template.back }
 
-    function remember() { past = past.concat([widgets]).slice(-50) }
+    function remember() { past = past.concat([{ widgets: widgets, back: back }]).slice(-50) }
     function undo() {
         if(past.length === 0) return
-        widgets = past[past.length - 1]
+        widgets = past[past.length - 1].widgets
+        back = past[past.length - 1].back
         past = past.slice(0, -1)
         if(chosen >= widgets.length) chosen = -1
         send()
@@ -47,6 +56,12 @@ ColumnLayout {
     function put(widget) { widgets = widgets.map(function(w, i) { return i === chosen ? widget : w }); send() }
     function set(changes) { if(one) put(Object.assign({}, one, changes)) }
     function change(changes) { if(one) { remember(); set(changes) } }
+    /* Its text: a label, or the words themselves. Empty: the usual label */
+    function write(words) {
+        var widget = Object.assign({}, one)
+        if(words === "") delete widget.text; else widget.text = words
+        put(widget)
+    }
     function paint(colour) {
         if(!one) return
         remember()
@@ -55,8 +70,16 @@ ColumnLayout {
         put(widget)
     }
     function add(kind) {
+        if(widgets.length >= 24) return
         remember()
         widgets = widgets.concat([{ kind: kind, style: "number", x: 500, y: 500, size: kind === "date" ? 12 : kindOf(kind).ring ? 40 : 24 }])
+        chosen = widgets.length - 1
+        send()
+    }
+    function copy() {
+        if(!one || widgets.length >= 24) return
+        remember()
+        widgets = widgets.concat([Object.assign({}, one, { x: Math.min(1000, one.x + 30), y: Math.min(1000, one.y + 60) })])
         chosen = widgets.length - 1
         send()
     }
@@ -164,11 +187,11 @@ ColumnLayout {
         Dropdown {
             implicitWidth: 170
             menuWidth: 260
-            model: screens.widgetKinds.map(function(k) { return { text: k.title, value: k.kind } })
+            model: editor.kinds.map(function(k) { return { text: k.title, value: k.kind } })
             currentIndex: -1
             displayText: "Add a widget"
             Accessible.name: "Add a widget"
-            onActivated: (i) => { editor.add(screens.widgetKinds[i].kind); currentIndex = -1 }
+            onActivated: (i) => { editor.add(editor.kinds[i].kind); currentIndex = -1 }
         }
         Dropdown {
             implicitWidth: 150
@@ -176,10 +199,18 @@ ColumnLayout {
             currentIndex: -1
             displayText: "Start from"
             Accessible.name: "Start from a ready-made layout"
-            onActivated: (i) => { editor.remember(); editor.chosen = -1; editor.widgets = screens.templates(editor.cooler.key)[i].widgets; editor.send(); currentIndex = -1 }
+            onActivated: (i) => { editor.remember(); editor.start(screens.templates(editor.cooler.key)[i]); editor.send(); currentIndex = -1 }
         }
-        Btn { implicitHeight: 36; text: editor.cooler.behind ? "Change background" : "Picture or GIF behind"; onClicked: { var f = screens.browse(); if(f) screens.setBehind(editor.cooler.key, f) } }
-        Btn { implicitHeight: 36; visible: editor.cooler.behind === true; text: "Remove background"; variant: "ghost"; onClicked: screens.setBehind(editor.cooler.key, "") }
+        Dropdown {
+            visible: !editor.cooler.behind
+            implicitWidth: 150
+            model: editor.backs
+            currentIndex: editor.backs.findIndex(function(b) { return b.value === editor.back })
+            Accessible.name: "Background"
+            onActivated: (i) => { editor.remember(); editor.back = editor.backs[i].value; editor.send() }
+        }
+        Btn { implicitHeight: 36; text: editor.cooler.behind ? "Change background" : "Picture or GIF behind"; onClicked: editor.browseBehind() }
+        Btn { implicitHeight: 36; visible: editor.cooler.behind === true; text: "Remove background"; variant: "ghost"; onClicked: screens.removeBehind(editor.cooler.key) }
         Btn { implicitHeight: 36; text: "Undo"; variant: "ghost"; enabled: editor.past.length > 0; opacity: enabled ? 1 : 0.4; onClicked: editor.undo() }
     }
 
@@ -224,20 +255,27 @@ ColumnLayout {
                 Text { Layout.fillWidth: true; text: editor.one ? editor.kindOf(editor.one.kind).title : ""; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Segmented {
                     visible: editor.one !== null && editor.kindOf(editor.one.kind).ring
-                    options: [ { text: "Number", value: "number" }, { text: "Ring", value: "ring" } ]
+                    options: [ { text: "Number", value: "number" }, { text: "No label", value: "plain" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" } ]
                     current: editor.one ? editor.one.style : ""
                     onPicked: (v) => editor.change({ style: v })
                 }
+                Segmented {
+                    visible: editor.one !== null && editor.one.kind !== "date"
+                    options: [ { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
+                    current: editor.one ? editor.one.font || "modern" : ""
+                    onPicked: (v) => editor.change({ font: v })
+                }
+                Btn { text: "Copy"; variant: "ghost"; implicitHeight: 36; onClicked: editor.copy() }
                 Btn { icon: icons.trash; tip: "Remove"; variant: "ghost"; implicitHeight: 36; onClicked: editor.remove() }
             }
             TextField {
                 id: words
-                visible: editor.one !== null && editor.one.kind === "text"
+                visible: editor.one !== null && editor.one.kind !== "time" && editor.one.kind !== "date" && editor.one.style !== "plain"
                 Layout.fillWidth: true
                 Layout.maximumWidth: 360
                 implicitHeight: 36
                 maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
-                placeholderText: "Your text"; placeholderTextColor: theme.muted
+                placeholderText: editor.one && editor.one.kind === "text" ? "Your text" : "Your own label"; placeholderTextColor: theme.muted
                 color: theme.text; font.family: theme.body; font.pixelSize: 14
                 leftPadding: 12
                 selectByMouse: true
@@ -245,7 +283,7 @@ ColumnLayout {
                 background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.045); border.color: words.activeFocus ? theme.tint(0.55) : theme.line }
                 Binding on text { when: !words.activeFocus; value: editor.one && editor.one.text ? editor.one.text : "" }
                 onActiveFocusChanged: if(activeFocus) editor.remember()
-                onTextEdited: editor.set({ text: text })
+                onTextEdited: editor.write(text)
             }
             RowLayout {
                 Layout.fillWidth: true

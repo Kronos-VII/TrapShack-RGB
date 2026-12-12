@@ -18,9 +18,9 @@ ScrollPage {
     Connections { target: app; function onLookChanged() { screens.followAccent(app.accent) } }
     Timer { interval: Qt.application.state === Qt.ApplicationActive ? 1000 : 5000; repeat: true; running: true; onTriggered: { page.tick++; screens.refresh() } }
 
-    function pickFile(key, file) {
+    function pickFile(key, file, behind) {
         if(!file) return
-        var info = screens.choose(key, file)
+        var info = screens.choose(key, file, behind)
         if(!info.ok) { app.toast(info.error); return }
         var p = Object.assign({}, picks); p[key] = info; picks = p
     }
@@ -29,7 +29,9 @@ ScrollPage {
 
     PageHeader {
         title: "Screens"
-        subtitle: "What the screens on your cooler and in your case show. New devices stay untouched until you switch them on."
+        subtitle: screens.cooling && screens.monitor ? "Your cooler, its screen and the screen in your case. Set things up in the preview, then show them."
+                : screens.monitor ? "What the screen in your case shows. Set it up in the preview, then show it."
+                : "Your cooler and its screen. Set things up in the preview, then show them."
     }
 
     EmptyState {
@@ -59,7 +61,7 @@ ScrollPage {
             armouryRunning: page.armouryRunning
             onAskControl: page.confirming = cooler
             onPauseArmoury: (on) => screens.pauseArmoury(cooler.key, on)
-            onChooseFile: (file) => page.pickFile(cooler.key, file)
+            onChooseFile: (file, behind) => page.pickFile(cooler.key, file, behind)
             onSendPick: page.sendPick(cooler.key)
             onDropPick: page.dropPick(cooler.key)
         }
