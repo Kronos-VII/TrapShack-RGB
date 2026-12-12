@@ -94,6 +94,14 @@ public:
         }
     }
 
+    // What its pump and fan run at, set by us or by another program
+    void RunAt(uint8_t pump_percent, uint8_t fan_percent)
+    {
+        std::vector<uint8_t>& duties = replies[kRequestDuty];
+        duties[4] = pump_percent;
+        duties[5] = fan_percent;
+    }
+
     // Another program puts something else on its screen
     void SwitchTo(std::array<uint8_t, 3> to)
     {
@@ -134,6 +142,13 @@ private:
 
             case 0xD0:
                 pending.push_back({0xEC, 0x50, 0x00, 0x01, 0x30, item[0], item[1], item[2], 0x01});
+                break;
+
+            case 0x1A:
+                if(replies.count(kRequestDuty) != 0)
+                {
+                    RunAt(report[3], report[4]);
+                }
                 break;
 
             default:

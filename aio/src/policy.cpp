@@ -9,12 +9,12 @@ namespace aio
 namespace
 {
 
-constexpr float    kCoolCelsius      = 30.0f;  // at or below: the quiet levels
-constexpr float    kHotCelsius       = 40.0f;  // at or above: full speed
+constexpr float    kCoolCelsius      = 35.0f;  // at or below: the quiet levels
+constexpr float    kHotCelsius       = 45.0f;  // at or above: full speed
 constexpr float    kColdestCelsius   = 1.0f;   // readings outside these are a broken sensor
 constexpr float    kHottestCelsius   = 99.0f;
 constexpr unsigned kQuietPumpPercent = 60;
-constexpr unsigned kQuietFanPercent  = 40;
+constexpr unsigned kQuietFanPercent  = 35;
 constexpr unsigned kBlindPumpPercent = 100;    // no coolant reading
 constexpr unsigned kBlindFanPercent  = 60;
 

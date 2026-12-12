@@ -35,6 +35,7 @@ namespace
     const int                               CLOSING_TRIES    = 3;
     const std::chrono::milliseconds         CLOSING_PAUSE(100);
     const unsigned int                      MISSES_BEFORE_DISTRUST = 5;
+    const unsigned int                      OVERRULED_BEFORE_LETTING_GO = 3;    /* readings in a row with speeds we did not set */
     const float                             CLOSING_MARGIN_C = 5.0f;   /* the loop warms up once nothing drives it */
     const size_t                            MAX_GIF_BYTES    = 8u * 1024u * 1024u;
     const size_t                            LONGEST_KEY      = 96;
@@ -145,6 +146,8 @@ struct CoolerHub::Cooler
 
     Channel                             pump            = Channel::Untouched;
     std::vector<Channel>                fans;
+    std::optional<CoolingLevels>        left;           /* what the last run left it at, until it has been looked at */
+    unsigned int                        overruled       = 0;
 
     /* What the user chose */
     bool                                control         = false;
@@ -193,6 +196,14 @@ struct CoolerHub::Cooler
             screen_lost.pop_front();
         }
         return(control && screen_lost.size() >= TAKEN_TIMES);
+    }
+
+    bool Held() const { return(pump != Channel::Untouched); }       /* channels are taken over together */
+
+    void SetChannels(Channel to)
+    {
+        pump = to;
+        fans.assign(fans.size(), to);
     }
 
     std::optional<float> Coolant() const
@@ -324,6 +335,11 @@ void CoolerHub::Restore(Cooler& cooler)
     if(settings.contains("pause_armoury") && settings["pause_armoury"].is_boolean())
     {
         cooler.pause_armoury = settings["pause_armoury"].get<bool>();
+    }
+    if(settings.contains("left_pump") && settings["left_pump"].is_number_unsigned()
+    && settings.contains("left_fan")  && settings["left_fan"].is_number_unsigned())
+    {
+        cooler.left = CoolingLevels{ settings["left_pump"].get<unsigned int>(), settings["left_fan"].get<unsigned int>() };
     }
     if(read("mode") && IsMode(text))
     {
@@ -463,6 +479,7 @@ void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
         cooler.misses  = 0;
         cooler.lost    = false;
         cooler.watch.Feed(*reading, now);
+        WatchSpeeds(cooler);
     }
     else if(++cooler.misses >= MISSES_BEFORE_DISTRUST)
     {
@@ -471,6 +488,41 @@ void CoolerHub::ReadCooler(Cooler& cooler, Clock::time_point now)
     }
 
     HandBack(cooler, cooler.Coolant());
+}
+
+/*---------------------------------------------------------*\
+| Does it run at the speeds we set? While the user has      |
+| control on here, ours go back up. With control off, a     |
+| cooler another program set is that program's. One still   |
+| at what the last run left it at comes back to a calm      |
+| level instead of staying there for good.                  |
+\*---------------------------------------------------------*/
+void CoolerHub::WatchSpeeds(Cooler& cooler)
+{
+    if(cooler.left && !cooler.Held())
+    {
+        cooler.cooling.Resume(*cooler.left);
+
+        if(cooler.cooling.RunsAsSent(*cooler.reading)) cooler.SetChannels(Channel::HandedBack);
+        else                                           cooler.cooling.LetGo();
+    }
+    cooler.left.reset();
+
+    if(!cooler.Held() || cooler.cooling.RunsAsSent(*cooler.reading))
+    {
+        cooler.overruled = 0;
+    }
+    else if(cooler.control)
+    {
+        cooler.cooling.Forget();
+    }
+    else if(++cooler.overruled >= OVERRULED_BEFORE_LETTING_GO)
+    {
+        cooler.cooling.LetGo();
+        cooler.SetChannels(Channel::Untouched);
+        cooler.overruled = 0;
+        Save();
+    }
 }
 
 bool CoolerHub::HandBack(Cooler& cooler, std::optional<float> coolant)
@@ -609,13 +661,9 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
     if(!on)
     {
         /* Pump and fans to their safe level; the next Tick gives the screen back */
-        if(cooler.pump == Channel::Driven)
+        if(cooler.Held())
         {
-            cooler.pump = Channel::HandedBack;
-        }
-        for(Channel& fan : cooler.fans)
-        {
-            fan = (fan == Channel::Driven) ? Channel::HandedBack : fan;
+            cooler.SetChannels(Channel::HandedBack);
         }
 
         HandBack(cooler, cooler.Coolant());
@@ -645,10 +693,9 @@ void CoolerHub::Close()
             *coolant += CLOSING_MARGIN_C;
         }
 
-        cooler.pump = (cooler.pump == Channel::Untouched) ? Channel::Untouched : Channel::HandedBack;
-        for(Channel& fan : cooler.fans)
+        if(cooler.Held())
         {
-            fan = (fan == Channel::Untouched) ? Channel::Untouched : Channel::HandedBack;
+            cooler.SetChannels(Channel::HandedBack);
         }
 
         /* Nothing looks after it from here on, so be sure */
@@ -663,6 +710,7 @@ void CoolerHub::Close()
         }
     }
 
+    Save();
     coolers.clear();
 }
 
@@ -692,14 +740,22 @@ void CoolerHub::Save()
 {
     for(const std::unique_ptr<Cooler>& cooler : coolers)
     {
-        saved[cooler->candidate.key] = json{
+        json settings = {
             { "control", cooler->control },
             { "pause_armoury", cooler->pause_armoury },
             { "mode",    cooler->mode },
             { "face",    cooler->face },
             { "accent",  cooler->accent },
             { "fit",     cooler->fit },
-        }.dump();
+        };
+
+        const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;
+        if(left)
+        {
+            settings["left_pump"] = left->pump_percent;
+            settings["left_fan"]  = left->fan_percent;
+        }
+        saved[cooler->candidate.key] = settings.dump();
     }
 
     json all = json::object();
@@ -1094,10 +1150,9 @@ void CoolerHub::SetFanPercent(const std::string& id, unsigned int percent)
     | Setting one takes the whole cooler over, so the ones  |
     | nobody drives follow the coolant from here on         |
     \*-----------------------------------------------------*/
-    cooler->pump = (cooler->pump == Channel::Untouched) ? Channel::HandedBack : cooler->pump;
-    for(Channel& fan : cooler->fans)
+    if(!cooler->Held())
     {
-        fan = (fan == Channel::Untouched) ? Channel::HandedBack : fan;
+        cooler->SetChannels(Channel::HandedBack);
     }
 
     (pump ? cooler->pump : cooler->fans[channel]) = Channel::Driven;

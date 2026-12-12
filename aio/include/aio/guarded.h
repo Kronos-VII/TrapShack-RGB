@@ -63,8 +63,20 @@ public:
     Status HandBackPump(std::optional<float> coolant_celsius);
     Status HandBackFan(unsigned channel, std::optional<float> coolant_celsius);
 
-    // The cooler was connected again: it may have forgotten its speeds
+    // The cooler was connected again, or runs at something else: the speeds
+    // are sent again, even unchanged ones
     void   Forget() { sent_ = false; }
+
+    // A restarted program carries on with a cooler it left at these levels
+    void          Resume(const CoolingLevels& left);
+    CoolingLevels Levels() const { return {pump_, fans_.empty() ? 0 : fans_[0]}; }
+
+    // Another program runs this cooler now: nothing more is sent to it
+    void   LetGo();
+
+    // Does the cooler report the speeds it was last sent? Give or take the
+    // one percent it rounds by; a speed it does not report counts as right.
+    bool   RunsAsSent(const CoolingReading& reading) const;
 
     // Only from a device with trusted firmware; an impossible coolant
     // temperature counts as no reading

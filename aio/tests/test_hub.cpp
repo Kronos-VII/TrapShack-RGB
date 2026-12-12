@@ -60,6 +60,8 @@ public:
     std::shared_ptr<FakeBulk> bulk;
     int                    opens = 0;
     bool                   openable = true;
+    uint8_t                pump_duty = 30;      // what the cooler runs at when it is opened
+    uint8_t                fan_duty  = 40;
 
     std::vector<Candidate> Scan(const Registry&) override { return present; }
 
@@ -73,6 +75,7 @@ public:
         Ports ports;
         hid = std::make_shared<FakeHid>();
         AnswerEverything(*hid, firmware);
+        hid->RunAt(pump_duty, fan_duty);
         ports.hid = std::make_unique<SharedHid>(hid);
         if(with_bulk)
         {
@@ -241,10 +244,10 @@ TEST(hub_fan_control_drives_then_hands_back_following_the_coolant)
     rig.On();
 
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 10);
-    CHECK(rig.platform.hid->writes.back() == SetDuties(20, 40));   // the pump floor
+    CHECK(rig.platform.hid->writes.back() == SetDuties(20, 35));   // the pump floor
 
     rig.hub.ReleaseFan(std::string(kKey) + ":pump");
-    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 40));   // 29.3 C: the quiet level
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 35));   // 29.3 C: the quiet level
 
     rig.Coolant(45);
     rig.Second();
@@ -506,10 +509,12 @@ TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
     rig.On();
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
     rig.Show();
+    rig.Coolant(38);
+    rig.Second();
 
     rig.hub.Close();
-    // 29.3 C plus the 5 C margin: 60 + 4.3 / 10 * 40 = 77 %, and the fan 40 + 4.3 / 10 * 60 = 66 %
-    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(77, 66));
+    // 38 C plus the 5 C margin: 60 + 8 / 10 * 40 = 92 %, and the fan 35 + 8 / 10 * 65 = 87 %
+    CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(92, 87));
     CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(First(rig.hub).is_null());
 }
@@ -650,7 +655,96 @@ TEST(hub_closing_tries_again_when_the_cooler_does_not_take_it)
     rig.hub.SetFanPercent(std::string(kKey) + ":pump", 50);
     rig.platform.hid->failing_writes = 2;
     rig.hub.Close();
-    CHECK(rig.platform.hid->writes.back() == SetDuties(77, 66));
+    CHECK(rig.platform.hid->writes.back() == SetDuties(60, 35));
+}
+
+TEST(hub_a_cooler_left_loud_comes_back_down_after_a_restart)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.Coolant(38);
+    rig.Second();
+    rig.hub.Close();
+
+    // Cool again and still at the cautious speeds it was left with
+    FakePlatform again;
+    again.pump_duty = 92;
+    again.fan_duty  = 87;
+    CoolerHub hub(again, rig.folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["control"] == false);
+    CHECK(again.hid->Count(0x1A) > 0 && again.hid->writes.back() == SetDuties(60, 35));
+}
+
+TEST(hub_a_cooler_something_else_set_meanwhile_is_left_alone_after_a_restart)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.hub.Close();
+
+    FakePlatform again;
+    again.pump_duty = 45;
+    again.fan_duty  = 50;
+    CoolerHub hub(again, rig.folder.path);
+    hub.Rescan();
+    for(int second = 0; second < 5; second++)
+    {
+        hub.Tick();
+        again.Advance(std::chrono::seconds(1));
+    }
+    CHECK(again.hid->Count(0x1A) == 0);
+}
+
+TEST(hub_lets_go_once_another_program_sets_the_speeds)
+{
+    Rig rig;
+    rig.On();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    Ask(rig.hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    rig.Second();
+
+    // One odd reading is not another program
+    rig.platform.hid->RunAt(45, 50);
+    rig.Second();
+    rig.platform.hid->RunAt(60, 35);
+    rig.Second();
+    rig.Coolant(40);
+    rig.Second();
+    CHECK(rig.platform.hid->writes.back() == SetDuties(80, 68));
+
+    const int before = rig.platform.hid->Count(0x1A);
+    rig.platform.hid->RunAt(45, 50);
+    for(int second = 0; second < 5; second++)
+    {
+        rig.Second();
+    }
+    rig.Coolant(45);
+    rig.Second();
+    rig.hub.Close();
+    CHECK(rig.platform.hid->Count(0x1A) == before);
+}
+
+TEST(hub_the_same_speed_is_sent_once_and_put_back_when_it_was_changed)
+{
+    Rig rig;
+    rig.On();
+    for(int second = 0; second < 10; second++)
+    {
+        rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+        rig.hub.SetFanPercent(std::string(kKey) + ":fan", 40);
+        rig.Second();
+    }
+    CHECK(rig.platform.hid->Count(0x1A) == 2);
+
+    rig.platform.hid->RunAt(20, 20);
+    rig.Second();
+    rig.hub.SetFanPercent(std::string(kKey) + ":pump", 70);
+    CHECK(rig.platform.hid->writes.back() == SetDuties(70, 40));
 }
 
 TEST(hub_a_stuck_screen_does_not_hold_up_the_fans)

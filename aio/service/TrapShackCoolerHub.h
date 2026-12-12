@@ -122,6 +122,7 @@ private:
     void                                ReadCooler(Cooler& cooler, Clock::time_point now);
     void                                Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock);
     std::string                         Answer(const std::string& request);
+    void                                WatchSpeeds(Cooler& cooler);
     bool                                HandBack(Cooler& cooler, std::optional<float> coolant);
     void                                SetControl(Cooler& cooler, bool on);
     void                                Load();
