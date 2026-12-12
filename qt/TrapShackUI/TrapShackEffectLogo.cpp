@@ -1,0 +1,425 @@
+/*---------------------------------------------------------*\
+| TrapShackEffectLogo.cpp                                   |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#include "TrapShackEffectLogo.h"
+#include "TrapShackGlowPreview.h"
+#include "TrapShackLighting.h"
+
+#include <QConicalGradient>
+#include <QLinearGradient>
+#include <QPainter>
+#include <QPainterPath>
+#include <QRadialGradient>
+
+#include <cmath>
+
+namespace
+{
+    const double PI   = 3.14159265358979;
+    const double THIN = 0.13;                   /* every line, in units of the symbol's radius */
+
+    struct Pair { QColor from; QColor to; };
+
+    QColor Faded(QColor c, double alpha)
+    {
+        c.setAlphaF((float)qBound(0.0, alpha, 1.0));
+        return(c);
+    }
+
+    /* The two colours a symbol runs between: a scene's own, or yours and a lighter one */
+    Pair Colours(int effect, const QColor& color)
+    {
+        switch(effect)
+        {
+            case EFFECT_SPECTRUM:       return(Pair { QColor("#FF5C7A"), QColor("#4CC9F0") });
+            case EFFECT_RAINBOW:        return(Pair { QColor("#FF6B6B"), QColor("#7C83FF") });
+            case EFFECT_AURORA:         return(Pair { QColor("#4ADE9C"), QColor("#8B7BFF") });
+            case EFFECT_FIRE:           return(Pair { QColor("#FFC24B"), QColor("#FF4D2E") });
+            case EFFECT_OCEAN:          return(Pair { QColor("#5EEAD4"), QColor("#2F80ED") });
+            case EFFECT_NEON:           return(Pair { QColor("#FF4FD8"), QColor("#35D6FF") });
+            case EFFECT_SUNSET:         return(Pair { QColor("#FFC36A"), QColor("#FF4F81") });
+            case EFFECT_GALAXY:         return(Pair { QColor("#C9B8FF"), QColor("#5B6CFF") });
+            case EFFECT_DARK_MATTER:    return(Pair { QColor("#E0B3FF"), QColor("#7A3CFF") });
+            case EFFECT_OFF:            return(Pair { QColor("#9C9CA8"), QColor("#6E6E7A") });
+            default:
+            {
+                /* Deep colours are lifted, so they still read on the dark tile */
+                float  h, s, l;
+                color.getHslF(&h, &s, &l);
+                QColor base  = QColor::fromHslF(qMax(0.0f, h), s, qBound(0.52f, l, 0.92f));
+                QColor light = QColor::fromHslF(qMax(0.0f, h), s, qMin(0.97f, qMax(0.52f, l) + 0.20f));
+                return(Pair { light, base });
+            }
+        }
+    }
+
+    QPainterPath Star(QPointF c, double r)
+    {
+        QPainterPath star;
+        star.moveTo(c.x(), c.y() - r);
+        for(int i = 1; i <= 4; i++)
+        {
+            double a = -PI / 2 + i * PI / 2;
+            star.quadTo(c + QPointF(std::cos(a - PI / 4), std::sin(a - PI / 4)) * r * 0.16, c + QPointF(std::cos(a), std::sin(a)) * r);
+        }
+        return(star);
+    }
+
+    QPainterPath SineLine(double y, double height, double phase)
+    {
+        QPainterPath line;
+        for(int i = 0; i <= 40; i++)
+        {
+            double  x = -1.0 + i / 20.0;
+            QPointF at(x, y + std::sin(x * PI * 1.25 + phase) * height);
+            if(i == 0) line.moveTo(at); else line.lineTo(at);
+        }
+        return(line);
+    }
+}
+
+TrapShackEffectLogoItem::TrapShackEffectLogoItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+{
+    setAntialiasing(true);
+    timer.setInterval(33);
+    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
+    connect(this, &TrapShackEffectLogoItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(this, &QQuickItem::visibleChanged,       this, [this]() { UpdateTimer(); });
+}
+
+void TrapShackEffectLogoItem::UpdateTimer()
+{
+    const bool moving = animate && isVisible() && TrapShackGlowPreview::IsAnimated(effect);
+
+    if(moving && !timer.isActive())       timer.start();
+    else if(!moving && timer.isActive())  timer.stop();
+}
+
+void TrapShackEffectLogoItem::paint(QPainter* painter)
+{
+    Draw(painter, QRectF(0, 0, width(), height()), effect, color, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0);
+}
+
+void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, double t)
+{
+    const double side = qMin(area.width(), area.height());
+    const QRectF tile(area.center().x() - side / 2 + 0.5, area.center().y() - side / 2 + 0.5, side - 1, side - 1);
+    const Pair   c    = Colours(effect, color);
+
+    p->save();
+    p->setRenderHint(QPainter::Antialiasing);
+
+    /*-----------------------------------------------------*\
+    | The tile: near black, a breath of the colour in it    |
+    \*-----------------------------------------------------*/
+    QPainterPath shape;
+    shape.addRoundedRect(tile, side * 0.28, side * 0.28);
+    p->fillPath(shape, QColor(22, 22, 26));
+
+    QRadialGradient breath(tile.center() + QPointF(0, side * 0.1), side * 0.62);
+    breath.setColorAt(0.0, Faded(c.to, 0.26));
+    breath.setColorAt(1.0, Faded(c.to, 0.05));
+    p->fillPath(shape, breath);
+    p->setPen(QPen(QColor(255, 255, 255, 20), 1.0));
+    p->drawPath(shape);
+
+    /*-----------------------------------------------------*\
+    | The symbol, in units of its radius from here on       |
+    \*-----------------------------------------------------*/
+    p->translate(tile.center());
+    p->scale(side * 0.29, side * 0.29);
+    p->setPen(Qt::NoPen);
+
+    QLinearGradient ink(QPointF(-0.8, -1), QPointF(0.8, 1));
+    ink.setColorAt(0.0, c.from);
+    ink.setColorAt(1.0, c.to);
+
+    auto line = [&](const QPainterPath& path, const QBrush& brush, double width = THIN)
+    {
+        p->strokePath(path, QPen(brush, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    };
+    auto disc = [&](QPointF at, double r, const QBrush& brush)
+    {
+        p->setBrush(brush);
+        p->drawEllipse(at, r, r);
+    };
+    auto circle = [](QPointF at, double r) { QPainterPath path; path.addEllipse(at, r, r); return(path); };
+
+    switch(effect)
+    {
+        case EFFECT_BREATHING:
+        {
+            const double swell = t > 0 ? 0.5 - 0.5 * std::cos(t * 1.8) : 0.5;
+            disc(QPointF(0, 0), 0.30 + 0.10 * swell, ink);
+            line(circle(QPointF(0, 0), 0.62), Faded(c.to, 0.40 + 0.45 * swell));
+            line(circle(QPointF(0, 0), 0.95), Faded(c.to, 0.12 + 0.28 * swell));
+            break;
+        }
+
+        case EFFECT_FLASH:
+        {
+            const bool   lit = t <= 0 || std::fmod(t, 1.1) < 0.7;
+            QPainterPath bolt;
+            bolt.moveTo(0.20, -1.0); bolt.lineTo(-0.62, 0.16); bolt.lineTo(-0.06, 0.16);
+            bolt.lineTo(-0.20, 1.0); bolt.lineTo(0.62, -0.20); bolt.lineTo(0.06, -0.20);
+            bolt.closeSubpath();
+            p->setOpacity(lit ? 1.0 : 0.35);
+            p->fillPath(bolt, ink);
+            line(bolt, ink, 0.10);
+            break;
+        }
+
+        case EFFECT_SPECTRUM:
+        {
+            /* A full turn of colour, with the one playing now on it */
+            QConicalGradient wheel(QPointF(0, 0), 90.0);
+            for(int i = 0; i <= 12; i++)
+            {
+                wheel.setColorAt(i / 12.0, QColor::fromHslF((float)((i % 12) / 12.0), 0.85f, 0.64f));
+            }
+            line(circle(QPointF(0, 0), 0.80), wheel, 0.24);
+            const double turn = t * 0.12 - std::floor(t * 0.12);
+            disc(QPointF(0, 0), 0.30, QColor::fromHslF((float)turn, 0.85f, 0.66f));
+            break;
+        }
+
+        case EFFECT_RAINBOW:
+        {
+            const double hues[] = { 0.985, 0.11, 0.42, 0.62 };
+            for(int i = 0; i < 4; i++)
+            {
+                const double r   = 1.0 - i * 0.235;
+                const double hue = std::fmod(hues[i] + t * 0.08, 1.0);
+                QPainterPath arc;
+                arc.arcMoveTo(QRectF(-r, 0.45 - r, r * 2, r * 2), 180);
+                arc.arcTo(QRectF(-r, 0.45 - r, r * 2, r * 2), 180, -180);
+                line(arc, QColor::fromHslF((float)hue, 0.88f, 0.66f), 0.15);
+            }
+            break;
+        }
+
+        case EFFECT_COMET:
+        {
+            const double drift = t > 0 ? std::sin(t * 2.2) * 0.07 : 0.0;
+            p->translate(drift, -drift);
+            for(int i = -1; i <= 1; i++)
+            {
+                const double  reach = i == 0 ? 1.50 : 1.02;
+                const QPointF start = QPointF(0.40, -0.40) + QPointF(0.24, 0.24) * i;
+                const QPointF end   = start + QPointF(-reach, reach) * 0.92;
+                QLinearGradient tail(start, end);
+                tail.setColorAt(0.0, c.from);
+                tail.setColorAt(1.0, Faded(c.to, 0.0));
+                QPainterPath path(start);
+                path.lineTo(end);
+                line(path, tail);
+            }
+            disc(QPointF(0.48, -0.48), 0.40, ink);
+            break;
+        }
+
+        case EFFECT_STARLIGHT:
+        {
+            auto twinkle = [t](double offset) { return(t > 0 ? 0.65 + 0.35 * std::sin(t * 2.6 + offset) : 1.0); };
+            p->setOpacity(twinkle(0.0)); p->fillPath(Star(QPointF(-0.18, 0.12), 0.86), ink);
+            p->setOpacity(twinkle(2.1)); p->fillPath(Star(QPointF(0.66, -0.62), 0.40), ink);
+            p->setOpacity(twinkle(4.2)); p->fillPath(Star(QPointF(0.70, 0.72), 0.28), ink);
+            break;
+        }
+
+        case EFFECT_HEARTBEAT:
+        {
+            const double beat = t > 0 ? std::pow(qMax(0.0, std::sin(t * 4.2)), 6.0) * 0.10 : 0.0;
+            p->scale(1.0 + beat, 1.0 + beat);
+            QPainterPath heart(QPointF(0, 0.88));
+            heart.cubicTo(-0.55, 0.45, -1.0, 0.10, -1.0, -0.34);
+            heart.cubicTo(-1.0, -0.95, -0.22, -1.02, 0.0, -0.44);
+            heart.cubicTo(0.22, -1.02, 1.0, -0.95, 1.0, -0.34);
+            heart.cubicTo(1.0, 0.10, 0.55, 0.45, 0, 0.88);
+            p->fillPath(heart, Faded(c.to, 0.16));
+            line(heart, ink);
+            QPainterPath pulse(QPointF(-0.60, -0.02));
+            pulse.lineTo(-0.28, -0.02); pulse.lineTo(-0.10, -0.36); pulse.lineTo(0.12, 0.34); pulse.lineTo(0.28, -0.02); pulse.lineTo(0.60, -0.02);
+            line(pulse, ink, 0.11);
+            break;
+        }
+
+        case EFFECT_WAVE:
+            for(int i = 0; i < 3; i++)
+            {
+                p->setOpacity(1.0 - i * 0.30);
+                line(SineLine(-0.52 + i * 0.52, 0.20, t * 2.0 + i * 0.5), ink);
+            }
+            break;
+
+        case EFFECT_SCANNER:
+        {
+            const double at = t > 0 ? std::sin(t * 2.2) * 2.0 : 0.0;
+            for(int i = -2; i <= 2; i++)
+            {
+                const double near = qMax(0.0, 1.0 - std::fabs(i - at) * 0.42);
+                const double half = 0.30 + 0.62 * near;
+                QPainterPath bar(QPointF(i * 0.42, -half));
+                bar.lineTo(i * 0.42, half);
+                line(bar, Faded(near > 0.8 ? c.from : c.to, 0.22 + 0.78 * near), 0.17);
+            }
+            break;
+        }
+
+        case EFFECT_AURORA:
+            for(int i = 0; i < 3; i++)
+            {
+                const double x    = -0.72 + i * 0.56;
+                const double sway = std::sin(t * 1.1 + i * 1.4) * 0.10;
+                const double top  = -0.92 + std::fabs(i - 1) * 0.26;
+                QLinearGradient curtain(QPointF(0, top), QPointF(0, 0.95));
+                curtain.setColorAt(0.0, Faded(c.to, 0.10));
+                curtain.setColorAt(0.5, c.to);
+                curtain.setColorAt(1.0, c.from);
+                QPainterPath fold(QPointF(x + 0.16, top));
+                fold.cubicTo(x - 0.30 + sway, top + 0.60, x + 0.62 + sway, 0.30, x + 0.10, 0.92);
+                line(fold, curtain, 0.25);
+            }
+            break;
+
+        case EFFECT_FIRE:
+        {
+            const double lick = std::sin(t * 5.0) * 0.06;
+            QPainterPath flame(QPointF(0.06 + lick, -1.05));
+            flame.cubicTo(0.16, -0.52, 0.76, -0.30, 0.76, 0.30);
+            flame.cubicTo(0.76, 0.78, 0.42, 1.02, 0.0, 1.02);
+            flame.cubicTo(-0.44, 1.02, -0.76, 0.76, -0.76, 0.30);
+            flame.cubicTo(-0.76, -0.02, -0.56, -0.26, -0.42, -0.42);
+            flame.cubicTo(-0.36, -0.20, -0.26, -0.10, -0.12, -0.08);
+            flame.cubicTo(-0.26, -0.48, -0.16, -0.86, 0.06 + lick, -1.05);
+            QLinearGradient heat(QPointF(0, -1), QPointF(0, 1));
+            heat.setColorAt(0.0, c.to);
+            heat.setColorAt(1.0, QColor("#FF8A3D"));
+            p->fillPath(flame, heat);
+            QPainterPath core(QPointF(0.04, 0.06 - lick));
+            core.cubicTo(0.10, 0.34, 0.38, 0.40, 0.38, 0.66);
+            core.cubicTo(0.38, 0.90, 0.20, 1.02, 0.0, 1.02);
+            core.cubicTo(-0.22, 1.02, -0.36, 0.88, -0.36, 0.66);
+            core.cubicTo(-0.36, 0.42, -0.08, 0.34, 0.04, 0.06 - lick);
+            p->fillPath(core, c.from);
+            break;
+        }
+
+        case EFFECT_OCEAN:
+        {
+            /* The sea in a porthole */
+            p->save();
+            p->setClipPath(circle(QPointF(0, 0), 0.96));
+            for(int i = 0; i < 3; i++)
+            {
+                QPainterPath sea = SineLine(-0.20 + i * 0.40, 0.11, t * (1.5 - i * 0.3) + i * 1.5);
+                sea.lineTo(1, 1); sea.lineTo(-1, 1); sea.closeSubpath();
+                const double k = i / 2.0;
+                p->fillPath(sea, QColor::fromRgbF((float)(c.from.redF()   + (c.to.redF()   - c.from.redF())   * k),
+                                                  (float)(c.from.greenF() + (c.to.greenF() - c.from.greenF()) * k),
+                                                  (float)(c.from.blueF()  + (c.to.blueF()  - c.from.blueF())  * k), 0.85f));
+            }
+            p->restore();
+            line(circle(QPointF(0, 0), 0.96), ink, 0.10);
+            break;
+        }
+
+        case EFFECT_NEON:
+        {
+            /* Two bent tubes, glow and all */
+            const double hum = t > 0 ? 0.85 + 0.15 * std::sin(t * 7.0) : 1.0;
+            QPainterPath triangle(QPointF(0, -0.92));
+            triangle.lineTo(0.94, 0.72); triangle.lineTo(-0.94, 0.72); triangle.closeSubpath();
+            const QPainterPath ring = circle(QPointF(0, 0.14), 0.50);
+            p->setOpacity(hum);
+            line(triangle, Faded(c.from, 0.22), 0.34);
+            line(ring,     Faded(c.to, 0.22),   0.34);
+            line(triangle, c.from, 0.12);
+            line(ring,     c.to,   0.12);
+            break;
+        }
+
+        case EFFECT_SUNSET:
+        {
+            const double sink = t > 0 ? std::sin(t * 0.9) * 0.05 : 0.0;
+            QLinearGradient sun(QPointF(0, -0.9), QPointF(0, 0.8));
+            sun.setColorAt(0.0, c.from);
+            sun.setColorAt(1.0, c.to);
+
+            /* Cut a hundred times larger: path arithmetic flattens curves to steps of its own size */
+            QPainterPath cut = circle(QPointF(0, sink * 100), 94);
+            for(int i = 0; i < 4; i++)
+            {
+                QPainterPath slit;
+                slit.addRect(QRectF(-110, 6 + i * 24, 220, 6 + i * 3));
+                cut = cut.subtracted(slit);
+            }
+            p->fillPath(QTransform::fromScale(0.01, 0.01).map(cut), sun);
+            break;
+        }
+
+        case EFFECT_GALAXY:
+        {
+            p->rotate(-24 + t * 14);
+            p->scale(1.0, 0.82);
+            for(int arm = 0; arm < 2; arm++)
+            {
+                QPainterPath spiral;
+                for(int i = 0; i <= 44; i++)
+                {
+                    const double k = i / 44.0;
+                    const double a = k * PI * 1.45 + arm * PI;
+                    const double r = 0.16 + k * 0.90;
+                    const QPointF at(std::cos(a) * r, std::sin(a) * r);
+                    if(i == 0) spiral.moveTo(at); else spiral.lineTo(at);
+                }
+                QRadialGradient fade(QPointF(0, 0), 1.1);
+                fade.setColorAt(0.0, c.from);
+                fade.setColorAt(1.0, Faded(c.to, 0.45));
+                line(spiral, fade, 0.15);
+            }
+            disc(QPointF(0, 0), 0.24, QColor("#F4EEFF"));
+            disc(QPointF(0.50, -0.92), 0.07, Faded(c.from, 0.9));
+            disc(QPointF(-0.58, 0.94), 0.06, Faded(c.from, 0.7));
+            break;
+        }
+
+        case EFFECT_DARK_MATTER:
+        {
+            /* A black hole: the ring behind it, the hole, the ring in front */
+            p->rotate(-20 + std::sin(t * 0.8) * 5.0);
+            const QRectF disk(-1.06, -0.32, 2.12, 0.64);
+            QPainterPath back, front;
+            back.arcMoveTo(disk, 0);    back.arcTo(disk, 0, 180);
+            front.arcMoveTo(disk, 180); front.arcTo(disk, 180, 180);
+            line(back, Faded(c.to, 0.75));
+            disc(QPointF(0, 0), 0.58, QColor(8, 6, 14));
+            line(circle(QPointF(0, 0), 0.58), ink, 0.08);
+            line(front, ink, 0.15);
+            break;
+        }
+
+        case EFFECT_OFF:
+        {
+            QPainterPath arc;
+            arc.arcMoveTo(QRectF(-0.85, -0.75, 1.7, 1.7), 55);
+            arc.arcTo(QRectF(-0.85, -0.75, 1.7, 1.7), 55, -290);
+            arc.moveTo(0, -0.95);
+            arc.lineTo(0, -0.05);
+            line(arc, ink);
+            break;
+        }
+
+        default:
+            /* Static, and any effect added later: one steady light */
+            disc(QPointF(0, 0), 0.52, ink);
+            line(circle(QPointF(0, 0), 0.92), Faded(c.to, 0.45), 0.10);
+            break;
+    }
+
+    p->restore();
+}
