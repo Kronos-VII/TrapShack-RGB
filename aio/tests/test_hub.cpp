@@ -1,5 +1,6 @@
 // The cooler hub inside the service, driven end to end with fake coolers.
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -66,6 +67,7 @@ public:
     bool                   openable = true;
     uint8_t                pump_duty = 30;      // what the cooler runs at when it is opened
     uint8_t                fan_duty  = 40;
+    std::array<uint8_t, 3> item{0x14, 0, 0};    // and what its screen shows
 
     std::vector<Candidate> Scan(const Registry&) override { return present; }
 
@@ -80,6 +82,7 @@ public:
         hid = std::make_shared<FakeHid>();
         AnswerEverything(*hid, firmware);
         hid->RunAt(pump_duty, fan_duty);
+        hid->item = item;
         ports.hid = std::make_unique<SharedHid>(hid);
         if(with_bulk)
         {
@@ -653,6 +656,65 @@ TEST(hub_closing_hands_back_with_a_margin_and_restores_the_screen)
     CHECK(rig.platform.hid->writes[rig.platform.hid->writes.size() - 2] == SetDuties(92, 87));
     CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
     CHECK(First(rig.hub).is_null());
+}
+
+TEST(hub_the_screen_goes_off_with_the_pc_and_comes_back)
+{
+    Folder folder;
+    {
+        FakePlatform platform;
+        platform.item = {0x10, 0x01, 0x05};     // a GIF the user stored in the cooler
+        CoolerHub hub(platform, folder.path);
+        hub.Rescan();
+        hub.Tick();
+        Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+        hub.Tick();
+        hub.Close(true);
+        CHECK(platform.hid->item[0] == 0x00);
+    }
+
+    // The PC starts again
+    FakePlatform platform;
+    platform.item = {0, 0, 0};
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(platform.hid->item == (std::array<uint8_t, 3>{0x10, 0x01, 0x05}));
+
+    // Only once: from here on it is the user's again
+    platform.hid->SwitchTo({0, 0, 0});
+    hub.Tick();
+    CHECK(platform.hid->item[0] == 0x00);
+}
+
+TEST(hub_the_screen_goes_off_for_sleep_and_comes_back)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+    rig.hub.Sleep();
+    CHECK(rig.platform.hid->item[0] == 0x00);
+
+    rig.Second();
+    CHECK(rig.platform.hid->item[0] == 0x20 && rig.platform.hid->shown == 2);
+}
+
+TEST(hub_the_screen_stays_on_when_asked_to_or_not_ours)
+{
+    Rig rig;
+    rig.hub.Sleep();                            // control is off: nothing is sent
+    CHECK(rig.platform.hid->Count(0x51) == 0);
+
+    rig.On();
+    CHECK(First(rig.hub)["off_with_pc"] == true);
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"off_with_pc", false}})["ok"] == true);
+    CHECK(First(rig.hub)["off_with_pc"] == false);
+    rig.hub.Sleep();
+    CHECK(rig.platform.hid->Count(0x51) == 0);
+
+    rig.Show();
+    rig.hub.Close(true);
+    CHECK(rig.platform.hid->writes.back() == ShowItem(kRogClip));
 }
 
 TEST(hub_without_the_bulk_interface_still_runs_the_pump)

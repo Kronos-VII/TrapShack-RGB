@@ -105,7 +105,7 @@ namespace
             { "key", "0b05-1bcb-sample" }, { "name", "ASUS ROG Ryujin III Extreme" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "AURJ3-S5F9-0104" }, { "control", true }, { "pause_armoury", true }, { "mode", "face" },
             { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 0 }, { "brightness", 100 },
-            { "fahrenheit", false }, { "clock12", false }, { "screen", screen }, { "pump_floor", 20 }, { "fan_floor", 30 },
+            { "fahrenheit", false }, { "clock12", false }, { "off_with_pc", true }, { "screen", screen }, { "pump_floor", 20 }, { "fan_floor", 30 },
             { "reading", QJsonObject { { "coolant", 31.4 }, { "pump_rpm", 2290 }, { "fan_rpm", 1240 }, { "pump_percent", 55 }, { "fan_percent", 30 } } },
         };
         QJsonObject white
@@ -120,7 +120,7 @@ namespace
             { "key", "1cbe-0088-sample" }, { "behind", false }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
             { "face", "custom" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
-            { "fahrenheit", false }, { "clock12", false },
+            { "fahrenheit", false }, { "clock12", false }, { "off_with_pc", true },
             { "screen", QJsonObject { { "width", 480 }, { "height", 1920 }, { "round", false }, { "available", true } } },
         };
         return(QVariantList { extreme.toVariantMap(), turzx.toVariantMap(), white.toVariantMap() });

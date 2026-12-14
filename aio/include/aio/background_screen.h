@@ -27,6 +27,7 @@ public:
     std::optional<std::string> ReadFirmware() override;
     Status                     PushFrame(const Frame& fitted) override;
     Status                     ShowBuiltIn() override;
+    Status                     SwitchOff() override;
     bool                       StillShowing() override;     // the last frame it finished went through
 
 private:

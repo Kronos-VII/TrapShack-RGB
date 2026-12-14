@@ -69,7 +69,7 @@ public:
     Q_INVOKABLE void    setControl(const QString& key, bool on);
     Q_INVOKABLE void    pauseArmoury(const QString& key, bool on);
     Q_INVOKABLE void    showBuiltIn(const QString& key);
-    /* How its screen sits and looks: turn (0/90/180/270), brightness (20-100), fahrenheit, clock12 */
+    /* How its screen sits and looks: turn (0/90/180/270), brightness (20-100), fahrenheit, clock12, off_with_pc */
     Q_INVOKABLE void    setScreen(const QString& key, const QVariantMap& changes);
     Q_INVOKABLE void    showFace(const QString& key, const QString& face, const QColor& accent);
 

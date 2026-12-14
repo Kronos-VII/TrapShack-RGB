@@ -202,6 +202,7 @@ struct CoolerHub::Cooler
     unsigned int                        brightness      = 100;
     bool                                fahrenheit      = false;
     bool                                clock12         = false;
+    bool                                off_with_pc     = true;     /* the screen goes dark when the PC is shut down or sleeps */
     unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
     std::string                         layout          = "{\"widgets\":[]}";    /* of their own: the face "custom" */
     bool                                behind          = false;    /* a picture or GIF behind it */
@@ -214,6 +215,7 @@ struct CoolerHub::Cooler
     std::optional<Frame>                shown;                      /* what is up now, the right way round and at full brightness */
     unsigned int                        frames          = 0;
     bool                                screen_ours     = false;
+    bool                                dark            = false;    /* switched off with the PC, and not back on yet */
     Clock::time_point                   next_look;
     Clock::time_point                   screen_retry_at;
     unsigned int                        screen_failures = 0;
@@ -454,6 +456,20 @@ void CoolerHub::Restore(Cooler& cooler)
     if(settings.contains("clock12") && settings["clock12"].is_boolean())
     {
         cooler.clock12 = settings["clock12"].get<bool>();
+    }
+    if(settings.contains("off_with_pc") && settings["off_with_pc"].is_boolean())
+    {
+        cooler.off_with_pc = settings["off_with_pc"].get<bool>();
+    }
+    if(settings.contains("own_display") && settings["own_display"].is_array())
+    {
+        std::vector<uint8_t> own;
+        for(const json& value : settings["own_display"])
+        {
+            own.push_back(value.is_number_unsigned() && value.get<unsigned int>() <= 255 ? (uint8_t)value.get<unsigned int>() : (uint8_t)0);
+        }
+        cooler.device->SetOwnDisplay(own);
+        cooler.dark = true;
     }
     if(settings.contains("left_pump") && settings["left_pump"].is_number_unsigned()
     && settings.contains("left_fan")  && settings["left_fan"].is_number_unsigned())
@@ -700,7 +716,7 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     Clock::time_point now     = platform.Now();
     const bool        builtin = !cooler.control || (cooler.mode == "builtin");
 
-    if(cooler.control)
+    if(cooler.control || cooler.dark)
     {
         cooler.policy.SetExperimentalOptIn(true);
     }
@@ -708,6 +724,11 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     if(builtin)
     {
         cooler.shown.reset();
+        if(cooler.dark && cooler.screen.ShowBuiltIn() == Status::Ok)
+        {
+            cooler.dark = false;
+            Save();
+        }
         if(cooler.screen_ours)
         {
             cooler.screen_ours = (cooler.screen.ShowBuiltIn() != Status::Ok) && cooler.control;
@@ -782,6 +803,11 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     if(status == Status::Ok)
     {
         cooler.screen_failures = 0;
+        if(cooler.dark)
+        {
+            cooler.dark = false;
+            Save();
+        }
     }
     else
     {
@@ -828,7 +854,37 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
     Save();
 }
 
-void CoolerHub::Close()
+bool CoolerHub::SwitchOff(Cooler& cooler)
+{
+    if(!cooler.control || !cooler.off_with_pc || !cooler.Connected() || cooler.screen.SwitchOff() != Status::Ok)
+    {
+        return(false);
+    }
+
+    cooler.screen_ours = false;
+    cooler.dark        = true;
+    cooler.ShowAgain();
+    return(true);
+}
+
+void CoolerHub::Sleep()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    bool                        any = false;
+
+    for(std::unique_ptr<Cooler>& cooler : coolers)
+    {
+        any = SwitchOff(*cooler) || any;
+    }
+
+    /* Should the PC not wake up again but start afresh */
+    if(any)
+    {
+        Save();
+    }
+}
+
+void CoolerHub::Close(bool pc_off)
 {
     std::lock_guard<std::mutex> lock(mutex);
 
@@ -858,7 +914,7 @@ void CoolerHub::Close()
             platform.Pause(CLOSING_PAUSE);
         }
 
-        if(cooler.screen_ours)
+        if(!(pc_off && SwitchOff(cooler)) && cooler.screen_ours)
         {
             cooler.screen.ShowBuiltIn();
         }
@@ -907,7 +963,13 @@ void CoolerHub::Save()
             { "clock12",    cooler->clock12 },
             { "layout",     json::parse(cooler->layout) },
             { "behind",     cooler->behind },
+            { "off_with_pc", cooler->off_with_pc },
         };
+
+        if(cooler->dark)
+        {
+            settings["own_display"] = cooler->device->OwnDisplay();
+        }
 
         const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;
         if(left)
@@ -986,6 +1048,7 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "clock12",   cooler.clock12 },
                 { "layout",    json::parse(cooler.layout) },
                 { "behind",    cooler.behind },
+                { "off_with_pc", cooler.off_with_pc },
                 { "frame",     cooler.frames },
                 { "screen_taken", cooler.ScreenTaken(platform.Now()) },
                 { "alert",     cooler.watch.Alert() == CoolingAlert::PumpStopped ? "pump_stopped"
@@ -1196,6 +1259,7 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->brightness = brightness;
         cooler->fahrenheit = command.value("fahrenheit", cooler->fahrenheit);
         cooler->clock12    = command.value("clock12", cooler->clock12);
+        cooler->off_with_pc = command.value("off_with_pc", cooler->off_with_pc);
 
         cooler->ShowAgain();
         Save();

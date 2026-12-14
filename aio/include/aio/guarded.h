@@ -31,6 +31,7 @@ public:
 
     Status Store(const std::vector<Frame>& images, Fit fit, std::chrono::milliseconds frame_time, Clock::time_point now);
     Status ShowBuiltIn();   // the recovery path: allowed whenever the device may be controlled
+    Status SwitchOff();
 
 private:
     bool   MayShow(Clock::time_point now) const;
