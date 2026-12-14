@@ -401,6 +401,19 @@ Card {
                     }
                 }
 
+                RowLayout {
+                    visible: card.hasScreen && card.controlled && !card.pick
+                    Layout.fillWidth: true
+                    spacing: 14
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 3
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn the screen off with the PC"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "When you shut down or the PC sleeps. It comes back on with the PC."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                    }
+                    Toggle { name: "Turn the screen off with the PC"; checked: card.cooler.off_with_pc === true; onToggled: (on) => screens.setScreen(card.cooler.key, { off_with_pc: on }) }
+                }
+
                 /* Another program keeps putting its own on it */
                 Text {
                     visible: card.screenUsable && card.cooler.screen_taken === true

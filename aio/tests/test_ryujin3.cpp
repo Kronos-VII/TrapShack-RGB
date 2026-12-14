@@ -288,6 +288,37 @@ TEST(ryujin_its_own_display_is_the_rog_clip_when_nothing_else_is_known)
     CHECK(rig.hid.writes.back() == ShowItem(kRogClip));
 }
 
+TEST(ryujin_switched_off_it_still_knows_its_own_display)
+{
+    const std::vector<uint8_t> stored{0x10, 0x01, 0x05};
+    {
+        Rig rig;
+        rig.hid.item = {0x10, 0x01, 0x05};
+        CHECK(rig.device.SwitchOff() == Status::Ok);
+        CHECK(rig.hid.item[0] == 0x00 && rig.hid.writes.back() == Padded({0xEC, 0x51}));
+        CHECK(rig.device.OwnDisplay() == stored);
+
+        CHECK(rig.device.PushFrame(Panel()) == Status::Ok);     // and back on
+        CHECK(rig.device.SwitchOff() == Status::Ok);
+        CHECK(rig.device.OwnDisplay() == stored);
+    }
+
+    // After the PC was off: the program starts afresh, with a dark screen
+    Rig rig;
+    rig.hid.item = {0, 0, 0};
+    rig.device.SetOwnDisplay(stored);
+    CHECK(rig.device.PushFrame(Panel()) == Status::Ok);
+    CHECK(rig.device.ShowBuiltIn() == Status::Ok);
+    CHECK(rig.hid.writes.back() == ShowItem({0x10, 0x01, 0x05}));
+
+    // Never something that is not a display of its own
+    for(const std::vector<uint8_t>& bad : {std::vector<uint8_t>{}, {0x10}, {0, 0, 0}, {0x20, 0, 0}, {1, 2, 3, 4}})
+    {
+        rig.device.SetOwnDisplay(bad);
+        CHECK(rig.device.OwnDisplay() == stored);
+    }
+}
+
 TEST(ryujin_all_four_models_are_registered_as_experimental)
 {
     Registry registry;

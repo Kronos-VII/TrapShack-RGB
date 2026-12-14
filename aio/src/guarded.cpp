@@ -99,6 +99,17 @@ Status GuardedScreen::ShowBuiltIn()
     return driver_.ShowBuiltIn();
 }
 
+Status GuardedScreen::SwitchOff()
+{
+    if(!spec_ || !policy_.MayControl())
+    {
+        return Status::Refused;
+    }
+
+    current_.reset();
+    return driver_.SwitchOff();
+}
+
 GuardedCooling::GuardedCooling(const DeviceModel& model, CoolingDriver& driver, const WritePolicy& policy)
     : spec_(model.cooling), driver_(driver), policy_(policy)
 {

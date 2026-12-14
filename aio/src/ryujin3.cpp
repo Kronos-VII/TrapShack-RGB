@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "aio/ryujin3.h"
 
+#include <algorithm>
+
 namespace aio::ryujin3
 {
 namespace
@@ -113,28 +115,38 @@ Status Device::PushFrame(const Frame& fitted)
     return live_ ? Status::Ok : Status::Failed;
 }
 
-bool Device::GoLive(const Report& pixels)
+bool Device::Switch(const ScreenItem& item)
+{
+    Drain();
+    return Send(ShowItem(item)) == Status::Ok && Await(DecodeShowItem, kFrameSilences).has_value();
+}
+
+bool Device::Remember()
 {
     const std::optional<ScreenItem> item = Ask(kRequestItem, DecodeItem);
-    if(item && *item != kLive)
+    if(!item || *item == kLive)
+    {
+        return false;
+    }
+
+    if(*item != kOff)
     {
         before_ = *item;
     }
-    else
+    return true;
+}
+
+bool Device::GoLive(const Report& pixels)
+{
+    // Still live from a frame that went wrong, here or in a program that ended
+    // badly: it takes no more pixels, and asking for live mode again starts
+    // nothing. Its own display in between does
+    if(!Remember() && !Switch(before_))
     {
-        // Still live from a frame that went wrong, here or in a program that
-        // ended badly: it takes no more pixels, and asking for live mode again
-        // starts nothing. Its own display in between does
-        Drain();
-        if(Send(ShowItem(before_)) != Status::Ok || !Await(DecodeShowItem, kFrameSilences))
-        {
-            return false;
-        }
+        return false;
     }
 
-    Drain();
-    return Send(ShowItem(kLive)) == Status::Ok
-        && Await(DecodeShowItem, kFrameSilences)
+    return Switch(kLive)
         && bulk_->Write(pixels, kBulkTimeout)       // starts the transfer, and is not shown
         && Announce();
 }
@@ -164,6 +176,29 @@ Status Device::ShowBuiltIn()
 {
     live_ = false;
     return Send(ShowItem(before_));
+}
+
+Status Device::SwitchOff()
+{
+    if(!live_)
+    {
+        Remember();
+    }
+    live_ = false;
+    return Switch(kOff) ? Status::Ok : Status::Failed;
+}
+
+void Device::SetOwnDisplay(const std::vector<uint8_t>& display)
+{
+    ScreenItem item = kOff;
+    if(display.size() == item.size())
+    {
+        std::copy(display.begin(), display.end(), item.begin());
+    }
+    if(item[0] != kOff[0] && item[0] != kLive[0])
+    {
+        before_ = item;
+    }
 }
 
 Status Device::SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents)

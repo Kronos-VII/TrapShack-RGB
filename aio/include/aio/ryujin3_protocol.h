@@ -55,6 +55,7 @@ constexpr uint8_t kFrameShown      = 0x20;
 using ScreenItem = std::array<uint8_t, 3>;
 
 constexpr ScreenItem kLive{0x20, 0, 0};     // frames pushed over USB bulk
+constexpr ScreenItem kOff{0, 0, 0};         // dark (MODE_OFF in killryujin)
 constexpr ScreenItem kRogClip{0x14, 0, 0};  // the cooler's own animation
 
 std::vector<uint8_t> Request(uint8_t request);

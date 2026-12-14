@@ -46,6 +46,7 @@ public:
 
     Status PushFrame(const Frame& fitted) override;
     Status ShowBuiltIn() override;      // black: no command brings its own display back
+    Status SwitchOff() override { return ShowBuiltIn(); }
     bool   StillShowing() override { return true; }     // it has no way to say
 
 private:

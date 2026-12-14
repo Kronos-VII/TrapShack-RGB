@@ -54,6 +54,7 @@ static SERVICE_STATUS        service_status;
 
 static bool                  started_as_service;
 static volatile bool         service_stop_requested;
+static std::atomic<bool>     service_pc_off(false);          /* Windows shuts down, not only the service */
 static std::mutex            service_stop_mutex;
 static std::condition_variable service_stop_cv;
 static bool                  have_console;
@@ -369,6 +370,7 @@ static void ServiceOnPowerEvent(DWORD event_type)
     switch(event_type)
     {
         case PBT_APMSUSPEND:
+            TrapShackCoolers::Suspend();
             {
                 ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
 
@@ -380,6 +382,7 @@ static void ServiceOnPowerEvent(DWORD event_type)
             break;
 
         case PBT_APMRESUMEAUTOMATIC:
+            TrapShackCoolers::Resume();
             if(!service_resume_running.exchange(true))
             {
                 std::thread resume_thread(ServiceResumeThreadFunction);
@@ -426,6 +429,7 @@ static DWORD WINAPI ServiceControlHandler(DWORD dwControl, DWORD dwEventType, LP
 
         case SERVICE_CONTROL_STOP:
         case SERVICE_CONTROL_PRESHUTDOWN:
+            service_pc_off = (dwControl == SERVICE_CONTROL_PRESHUTDOWN);
             ReportServiceStatus(SERVICE_STOP_PENDING, NO_ERROR, 10000);
             service_stop_requested = true;
             service_stop_cv.notify_one();
@@ -1014,7 +1018,7 @@ static int common_main(int argc, char* argv[])
             \*---------------------------------------------*/
             TrapShackFanHost::Stop();
             TrapShackFanBridge::Stop();
-            TrapShackCoolers::Stop();
+            TrapShackCoolers::Stop(service_pc_off);
         }
     }
 

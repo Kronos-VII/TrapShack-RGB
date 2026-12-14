@@ -85,12 +85,13 @@ public:
     ~CoolerHub() override;
 
     /*-----------------------------------------------------*\
-    | One thread calls these three. Everything else may be  |
+    | One thread calls these four. Everything else may be   |
     | called from any thread, and never waits for a screen. |
     \*-----------------------------------------------------*/
     void                                Rescan();   /* coolers plugged in or out */
     void                                Tick();     /* readings, screens, retries: call every 100 ms */
-    void                                Close();    /* hand everything back before the service stops */
+    void                                Sleep();    /* the PC goes to sleep: screens off. The next Tick brings them back */
+    void                                Close(bool pc_off = false);     /* hand everything back before the service stops */
 
     std::string                         Handle(const std::string& request);
 
@@ -128,6 +129,7 @@ private:
     std::string                         Answer(const std::string& request);
     void                                WatchSpeeds(Cooler& cooler);
     bool                                HandBack(Cooler& cooler, std::optional<float> coolant);
+    bool                                SwitchOff(Cooler& cooler);
     void                                SetControl(Cooler& cooler, bool on);
     void                                Load();
     void                                Save();

@@ -16,10 +16,12 @@ class FakeScreen : public ScreenDriver
 public:
     int     pushes   = 0;
     int     built_in = 0;
+    int     off      = 0;
     uint8_t last_red = 0;
 
     Status PushFrame(const Frame& frame) override { pushes++; last_red = frame.rgba[0]; return Status::Ok; }
     Status ShowBuiltIn() override { built_in++; return Status::Ok; }
+    Status SwitchOff() override { off++; return Status::Ok; }
     bool   StillShowing() override { return true; }
 };
 

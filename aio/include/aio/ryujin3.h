@@ -33,10 +33,14 @@ public:
 
     Status PushFrame(const Frame& fitted) override;
     Status ShowBuiltIn() override;
+    Status SwitchOff() override;
     bool   StillShowing() override;
 
     Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) override;
     std::optional<CoolingReading> Read() override;
+
+    std::vector<uint8_t> OwnDisplay() const override { return {before_.begin(), before_.end()}; }
+    void                 SetOwnDisplay(const std::vector<uint8_t>& display) override;
 
 private:
     using Report = std::vector<uint8_t>;
@@ -49,6 +53,8 @@ private:
 
     void   Drain();
     Status Send(const Report& report);
+    bool   Switch(const ScreenItem& item);      // and wait until it did
+    bool   Remember();                          // what it shows, if that is a display of its own; false: in live mode, or no answer
     bool   GoLive(const Report& pixels);
     bool   PushLive(const Report& pixels);
     bool   Announce();

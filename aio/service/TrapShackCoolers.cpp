@@ -27,6 +27,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -39,6 +40,8 @@ namespace
     const DWORD                 TICK_MS             = 100;
     const ULONGLONG             RESCAN_MS           = 30000;
     const DWORD                 PLAYER_MS           = 1000;
+    const DWORD                 SUSPEND_MS          = 2000;
+    const DWORD                 ASLEEP_MS           = 30000;    /* awake this long without being told so: carry on */
     const unsigned int          PLAYER_RETRY_S      = 5;        /* longer each time it fails */
     const unsigned int          PLAYER_RETRY_MAX_S  = 60;
     const unsigned int          TEMPERATURES_MS     = 500;      /* how long Fan Control has to answer */
@@ -189,6 +192,10 @@ namespace
     aio::CoolerHub*         hub         = nullptr;
     HANDLE                  stop_event  = NULL;
     HANDLE                  frame_event = NULL;     /* the player drew something */
+    HANDLE                  sleep_event = NULL;
+    HANDLE                  slept_event = NULL;
+    HANDLE                  wake_event  = NULL;
+    std::mutex              running;                /* Windows reports sleep on a thread of its own */
     std::thread*            worker      = nullptr;
     std::thread*            server      = nullptr;
     std::thread*            armoury     = nullptr;
@@ -288,11 +295,23 @@ namespace
 
     void Work()
     {
-        HANDLE    wakes[2]    = { stop_event, frame_event };
+        HANDLE    wakes[3]    = { stop_event, sleep_event, frame_event };
+        HANDLE    morning[2]  = { stop_event, wake_event };
         ULONGLONG next_rescan = 0;
+        DWORD     why;
 
-        while(WaitForMultipleObjects(2, wakes, FALSE, TICK_MS) != WAIT_OBJECT_0)
+        while((why = WaitForMultipleObjects(3, wakes, FALSE, TICK_MS)) != WAIT_OBJECT_0)
         {
+            if(why == WAIT_OBJECT_0 + 1)
+            {
+                hub->Sleep();
+                SetEvent(slept_event);
+                if(WaitForMultipleObjects(2, morning, FALSE, ASLEEP_MS) == WAIT_OBJECT_0)
+                {
+                    return;
+                }
+            }
+
             ULONGLONG now = GetTickCount64();
 
             if(now >= next_rescan)
@@ -350,6 +369,8 @@ namespace
 
 void Start(const std::wstring& config_dir)
 {
+    std::lock_guard<std::mutex> lock(running);
+
     if(worker != nullptr)
     {
         return;
@@ -357,6 +378,9 @@ void Start(const std::wstring& config_dir)
 
     stop_event  = CreateEventW(NULL, TRUE, FALSE, NULL);
     frame_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    sleep_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    slept_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+    wake_event  = CreateEventW(NULL, FALSE, FALSE, NULL);
     platform    = new WindowsPlatform();
     hub         = new aio::CoolerHub(*platform, std::filesystem::path(config_dir) / L"coolers");
     worker      = new std::thread(Work);
@@ -365,8 +389,33 @@ void Start(const std::wstring& config_dir)
     keeper      = new std::thread(TendPlayer);
 }
 
-void Stop()
+void Suspend()
 {
+    std::lock_guard<std::mutex> lock(running);
+
+    if(worker != nullptr)
+    {
+        ResetEvent(wake_event);
+        ResetEvent(slept_event);
+        SetEvent(sleep_event);
+        WaitForSingleObject(slept_event, SUSPEND_MS);
+    }
+}
+
+void Resume()
+{
+    std::lock_guard<std::mutex> lock(running);
+
+    if(worker != nullptr)
+    {
+        SetEvent(wake_event);
+    }
+}
+
+void Stop(bool pc_off)
+{
+    std::lock_guard<std::mutex> lock(running);
+
     if(worker == nullptr)
     {
         return;
@@ -376,7 +425,7 @@ void Stop()
     worker->join();
 
     /* Pumps and fans to their safe level, screens to their own display. First: nothing may hold this up */
-    hub->Close();
+    hub->Close(pc_off);
 
     server->join();
     armoury->join();
@@ -390,6 +439,9 @@ void Stop()
     delete platform;
     CloseHandle(stop_event);
     CloseHandle(frame_event);
+    CloseHandle(sleep_event);
+    CloseHandle(slept_event);
+    CloseHandle(wake_event);
     worker      = nullptr;
     server      = nullptr;
     armoury     = nullptr;
@@ -398,6 +450,9 @@ void Stop()
     platform    = nullptr;
     stop_event  = NULL;
     frame_event = NULL;
+    sleep_event = NULL;
+    slept_event = NULL;
+    wake_event  = NULL;
 }
 
 std::string Transact(const std::string& request, unsigned int timeout_ms)

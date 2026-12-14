@@ -32,6 +32,7 @@ public:
 
     virtual Status PushFrame(const Frame& fitted) = 0;
     virtual Status ShowBuiltIn() = 0;   // return the panel to its own built-in display
+    virtual Status SwitchOff() = 0;     // dark, until the next frame or ShowBuiltIn
 
     // False once something else took the panel since the last frame. True
     // when the device does not say.
@@ -77,6 +78,11 @@ class Driver : public FirmwareReader, public ScreenDriver, public CoolingDriver
 public:
     // Plugged in or opened again; null while it is not connected
     virtual void Attach(HidChannel* hid, BulkChannel* bulk) = 0;
+
+    // Which built-in display it goes back to, to be kept while the PC is off.
+    // Only the driver knows what is in it; empty: it has no choice of them
+    virtual std::vector<uint8_t> OwnDisplay() const { return {}; }
+    virtual void                 SetOwnDisplay(const std::vector<uint8_t>&) {}
 
     Status                        SetSpeeds(unsigned, const std::vector<unsigned>&) override { return Status::Refused; }
     std::optional<CoolingReading> Read() override { return std::nullopt; }

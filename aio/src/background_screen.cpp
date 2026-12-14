@@ -50,6 +50,11 @@ Status BackgroundScreen::ShowBuiltIn()
     return Give([](Driver& screen) { return screen.ShowBuiltIn(); });
 }
 
+Status BackgroundScreen::SwitchOff()
+{
+    return Give([](Driver& screen) { return screen.SwitchOff(); });
+}
+
 bool BackgroundScreen::StillShowing()
 {
     std::lock_guard<std::mutex> lock(mutex_);
