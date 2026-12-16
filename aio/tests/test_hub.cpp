@@ -699,6 +699,20 @@ TEST(hub_the_screen_goes_off_for_sleep_and_comes_back)
     CHECK(rig.platform.hid->item[0] == 0x20 && rig.platform.hid->shown == 2);
 }
 
+TEST(hub_the_screen_goes_off_when_the_cooler_misses_it_once)
+{
+    Rig rig;
+    rig.On();
+    rig.Show();
+    rig.platform.hid->failing_writes = 1;
+    CHECK(rig.hub.Sleep());
+    CHECK(rig.platform.hid->item[0] == 0x00);
+
+    rig.Second();
+    rig.platform.hid->failing_writes = 1000;    // and says so when it never takes it
+    CHECK(!rig.hub.Sleep());
+}
+
 TEST(hub_the_screen_stays_on_when_asked_to_or_not_ours)
 {
     Rig rig;

@@ -21,6 +21,7 @@
 #include <hidapi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cctype>
 #include <cwchar>
@@ -191,6 +192,7 @@ namespace
     WindowsPlatform*        platform    = nullptr;
     aio::CoolerHub*         hub         = nullptr;
     HANDLE                  stop_event  = NULL;
+    std::atomic<bool>       pc_stops(false);        /* set before stop_event: Windows shuts down */
     HANDLE                  frame_event = NULL;     /* the player drew something */
     HANDLE                  sleep_event = NULL;
     HANDLE                  slept_event = NULL;
@@ -200,6 +202,18 @@ namespace
     std::thread*            server      = nullptr;
     std::thread*            armoury     = nullptr;
     std::thread*            keeper      = nullptr;
+
+    void LogScreensOff(bool all_off)
+    {
+        if(all_off)
+        {
+            LOG_INFO("[TrapShack Coolers] The PC goes off: screens that go with it are off");
+        }
+        else
+        {
+            LOG_WARNING("[TrapShack Coolers] The PC goes off: a screen did not take the command to go with it");
+        }
+    }
 
     /*-----------------------------------------------------*\
     | CPU and graphics card readings, for the faces         |
@@ -304,7 +318,7 @@ namespace
         {
             if(why == WAIT_OBJECT_0 + 1)
             {
-                hub->Sleep();
+                LogScreensOff(hub->Sleep());
                 SetEvent(slept_event);
                 if(WaitForMultipleObjects(2, morning, FALSE, ASLEEP_MS) == WAIT_OBJECT_0)
                 {
@@ -352,8 +366,13 @@ namespace
             pause.Tend(hub->ArmouryPaused());
         }
 
-        /* TrapShack stops: Armoury Crate may run the cooler again */
-        pause.Tend(false);
+        /* TrapShack stops: Armoury Crate may run the cooler again. Not while */
+        /* the PC shuts down: it would come up and find a screen to light.    */
+        /* It starts with Windows by itself                                   */
+        if(!pc_stops)
+        {
+            pause.Tend(false);
+        }
     }
 
     /*-----------------------------------------------------*\
@@ -421,11 +440,16 @@ void Stop(bool pc_off)
         return;
     }
 
+    pc_stops = pc_off;
     SetEvent(stop_event);
     worker->join();
 
     /* Pumps and fans to their safe level, screens to their own display. First: nothing may hold this up */
-    hub->Close(pc_off);
+    const bool screens_off = hub->Close(pc_off);
+    if(pc_off)
+    {
+        LogScreensOff(screens_off);
+    }
 
     server->join();
     armoury->join();
