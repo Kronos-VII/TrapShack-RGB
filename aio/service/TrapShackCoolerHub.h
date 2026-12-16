@@ -90,8 +90,9 @@ public:
     \*-----------------------------------------------------*/
     void                                Rescan();   /* coolers plugged in or out */
     void                                Tick();     /* readings, screens, retries: call every 100 ms */
-    void                                Sleep();    /* the PC goes to sleep: screens off. The next Tick brings them back */
-    void                                Close(bool pc_off = false);     /* hand everything back before the service stops */
+    /* Both are false when a screen that should be off did not take it */
+    bool                                Sleep();    /* the PC goes to sleep: screens off. The next Tick brings them back */
+    bool                                Close(bool pc_off = false);     /* hand everything back before the service stops */
 
     std::string                         Handle(const std::string& request);
 

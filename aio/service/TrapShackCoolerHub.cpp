@@ -283,6 +283,12 @@ struct CoolerHub::Cooler
         }
     }
 
+    /* Its screen is switched off with the PC */
+    bool GoesOff() const
+    {
+        return(control && off_with_pc && model.screen && Connected());
+    }
+
     /* Another program keeps putting its own on the screen */
     bool ScreenTaken(Clock::time_point now)
     {
@@ -856,9 +862,14 @@ void CoolerHub::SetControl(Cooler& cooler, bool on)
 
 bool CoolerHub::SwitchOff(Cooler& cooler)
 {
-    if(!cooler.control || !cooler.off_with_pc || !cooler.Connected() || cooler.screen.SwitchOff() != Status::Ok)
+    /* A cooler busy with a frame can miss it, and there is no later */
+    for(int attempt = 1; cooler.screen.SwitchOff() != Status::Ok; attempt++)
     {
-        return(false);
+        if(attempt == CLOSING_TRIES)
+        {
+            return(false);
+        }
+        platform.Pause(CLOSING_PAUSE);
     }
 
     cooler.screen_ours = false;
@@ -867,26 +878,28 @@ bool CoolerHub::SwitchOff(Cooler& cooler)
     return(true);
 }
 
-void CoolerHub::Sleep()
+bool CoolerHub::Sleep()
 {
     std::lock_guard<std::mutex> lock(mutex);
-    bool                        any = false;
+    bool                        all_off = true;
 
     for(std::unique_ptr<Cooler>& cooler : coolers)
     {
-        any = SwitchOff(*cooler) || any;
+        if(cooler->GoesOff())
+        {
+            all_off = SwitchOff(*cooler) && all_off;
+        }
     }
 
     /* Should the PC not wake up again but start afresh */
-    if(any)
-    {
-        Save();
-    }
+    Save();
+    return(all_off);
 }
 
-void CoolerHub::Close(bool pc_off)
+bool CoolerHub::Close(bool pc_off)
 {
     std::lock_guard<std::mutex> lock(mutex);
+    bool                        all_off = true;
 
     for(std::unique_ptr<Cooler>& entry : coolers)
     {
@@ -914,7 +927,11 @@ void CoolerHub::Close(bool pc_off)
             platform.Pause(CLOSING_PAUSE);
         }
 
-        if(!(pc_off && SwitchOff(cooler)) && cooler.screen_ours)
+        if(pc_off && cooler.GoesOff())
+        {
+            all_off = SwitchOff(cooler) && all_off;
+        }
+        if(cooler.screen_ours)
         {
             cooler.screen.ShowBuiltIn();
         }
@@ -922,6 +939,7 @@ void CoolerHub::Close(bool pc_off)
 
     Save();
     coolers.clear();
+    return(all_off);
 }
 
 /*---------------------------------------------------------*\
