@@ -83,7 +83,12 @@ Status Device::Send(const Report& report)
 
 std::optional<std::string> Device::ReadFirmware()
 {
-    return Ask(kRequestFirmware, DecodeFirmware);
+    const std::optional<std::string> firmware = Ask(kRequestFirmware, DecodeFirmware);
+    if(firmware)
+    {
+        layout_ = LayoutOf(*firmware);
+    }
+    return firmware;
 }
 
 Status Device::PushFrame(const Frame& fitted)
@@ -185,7 +190,72 @@ Status Device::SwitchOff()
         Remember();
     }
     live_ = false;
-    return Switch(kOff) ? Status::Ok : Status::Failed;
+
+    const bool stays_dark = Keep(kStandbyOff);
+    return Switch(kOff) && stays_dark ? Status::Ok : Status::Failed;
+}
+
+Status Device::RestoreStandby()
+{
+    if(!standby_)
+    {
+        return Status::Ok;
+    }
+
+    live_ = false;      // the next frame starts from the mode switch again
+    if(!Keep(*standby_))
+    {
+        return Status::Failed;
+    }
+    standby_.reset();
+    return Status::Ok;
+}
+
+bool Device::Keep(const Standby& standby)
+{
+    const std::optional<Report> display = layout_ ? Ask(kRequestDisplay, DecodeDisplay) : std::nullopt;
+    if(!display)
+    {
+        return false;
+    }
+
+    const Standby now = DecodeStandby(*display, *layout_);
+    if(now == standby)
+    {
+        return true;
+    }
+
+    const std::optional<Report> set = SetStandby(*display, *layout_, standby);
+    if(!set || Send(*set) != Status::Ok || !Await(DecodeDisplaySet, kFrameSilences))
+    {
+        return false;
+    }
+
+    const std::optional<Report> kept = Ask(kRequestDisplay, DecodeDisplay);
+    if(!kept || !(DecodeStandby(*kept, *layout_) == standby))
+    {
+        return false;
+    }
+
+    if(standby == kStandbyOff)
+    {
+        standby_ = now;
+    }
+    return true;
+}
+
+std::vector<uint8_t> Device::OwnStandby() const
+{
+    return standby_ ? std::vector<uint8_t>{standby_->brightness, standby_->kind} : std::vector<uint8_t>{};
+}
+
+void Device::SetOwnStandby(const std::vector<uint8_t>& standby)
+{
+    // A percentage, and a display of its own
+    if(standby.size() == 2 && standby[0] <= 100 && standby[1] != kOff[0] && standby[1] != kLive[0])
+    {
+        standby_ = Standby{standby[0], standby[1]};
+    }
 }
 
 void Device::SetOwnDisplay(const std::vector<uint8_t>& display)
