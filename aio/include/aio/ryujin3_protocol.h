@@ -15,6 +15,12 @@
 // It then shows the last frame for as long as nothing else is asked of it.
 // The "wake" command (5C 10) killryujin sends first ends live mode within a
 // second, so it is not used.
+//
+// What it shows with the PC off it does by itself, whatever was on the screen
+// before: a setting it keeps. DC asks for its display settings, 5C 01 sets them,
+// with the same bytes in the same places. Where they are follows from what
+// Armoury Crate's AacAIOFanHal (1.5.7.0) does for "standby mode"; a 360 that
+// showed its own animation at full brightness answered 64 14 there.
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 
@@ -46,6 +52,8 @@ constexpr uint8_t kReplyDuty       = 0x1A;
 constexpr uint8_t kRequestItem     = 0xD0;
 constexpr uint8_t kReplyItem       = 0x50;
 constexpr uint8_t kReplyShowItem   = 0x51;
+constexpr uint8_t kRequestDisplay  = 0xDC;
+constexpr uint8_t kReplyDisplay    = 0x5C;
 constexpr uint8_t kReplyAnnounce   = 0x7F;
 
 // What the cooler reports unasked
@@ -57,6 +65,20 @@ using ScreenItem = std::array<uint8_t, 3>;
 constexpr ScreenItem kLive{0x20, 0, 0};     // frames pushed over USB bulk
 constexpr ScreenItem kOff{0, 0, 0};         // dark (MODE_OFF in killryujin)
 constexpr ScreenItem kRogClip{0x14, 0, 0};  // the cooler's own animation
+
+// Where the display settings are differs: S5F9 is the Extreme, S750 the others
+enum class DisplayLayout { S750, S5F9 };
+
+// What it shows with the PC off
+struct Standby
+{
+    uint8_t brightness = 0;     // percent
+    uint8_t kind       = 0;     // as in ScreenItem
+
+    bool operator==(const Standby& other) const { return brightness == other.brightness && kind == other.kind; }
+};
+
+constexpr Standby kStandbyOff{};
 
 std::vector<uint8_t> Request(uint8_t request);
 std::vector<uint8_t> SetDuties(uint8_t pump_percent, uint8_t fan_percent);
@@ -84,6 +106,16 @@ std::optional<ScreenItem>  DecodeItem(const std::vector<uint8_t>& report);
 std::optional<bool>        DecodeShowItem(const std::vector<uint8_t>& report);   // always true
 std::optional<bool>        DecodeAnnounce(const std::vector<uint8_t>& report);   // was it accepted?
 std::optional<bool>        DecodeFrameShown(const std::vector<uint8_t>& report); // always true
+
+std::optional<std::vector<uint8_t>> DecodeDisplay(const std::vector<uint8_t>& report);  // the report, when it has settings
+std::optional<bool>                 DecodeDisplaySet(const std::vector<uint8_t>& report); // always true
+
+std::optional<DisplayLayout> LayoutOf(const std::string& firmware);
+Standby                      DecodeStandby(const std::vector<uint8_t>& display, DisplayLayout layout);
+
+// The settings it answered, with another standby. Nothing while its backlight
+// is off: Armoury Crate does not set them then either
+std::optional<std::vector<uint8_t>> SetStandby(const std::vector<uint8_t>& display, DisplayLayout layout, const Standby& standby);
 
 void RegisterModels(Registry& registry);
 

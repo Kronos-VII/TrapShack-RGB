@@ -31,6 +31,7 @@ namespace
 {
     const std::chrono::seconds              READ_EVERY(1);
     const std::chrono::seconds              IDENTIFY_EVERY(5);
+    const std::chrono::seconds              STANDBY_RETRY(60);
     const std::chrono::seconds              LOOK_EVERY(1);      /* is the screen still showing ours? */
     const std::chrono::milliseconds         SCREEN_RETRY(500);  /* after a frame the panel did not take, then twice as long each time */
     const std::chrono::milliseconds         SCREEN_RETRY_LONGEST(60000);
@@ -217,6 +218,7 @@ struct CoolerHub::Cooler
     bool                                screen_ours     = false;
     bool                                dark            = false;    /* switched off with the PC, and not back on yet */
     Clock::time_point                   next_look;
+    Clock::time_point                   next_standby;
     Clock::time_point                   screen_retry_at;
     unsigned int                        screen_failures = 0;
     std::deque<Clock::time_point>       screen_lost;    /* when it was found gone, lately */
@@ -417,6 +419,16 @@ void CoolerHub::Rescan()
     }
 }
 
+static std::vector<uint8_t> Bytes(const json& array)
+{
+    std::vector<uint8_t> bytes;
+    for(const json& value : array)
+    {
+        bytes.push_back(value.is_number_unsigned() && value.get<unsigned int>() <= 255 ? (uint8_t)value.get<unsigned int>() : (uint8_t)0);
+    }
+    return(bytes);
+}
+
 /*---------------------------------------------------------*\
 | What the user chose last time. Anything that is not what  |
 | this program writes is left at its default.               |
@@ -469,13 +481,12 @@ void CoolerHub::Restore(Cooler& cooler)
     }
     if(settings.contains("own_display") && settings["own_display"].is_array())
     {
-        std::vector<uint8_t> own;
-        for(const json& value : settings["own_display"])
-        {
-            own.push_back(value.is_number_unsigned() && value.get<unsigned int>() <= 255 ? (uint8_t)value.get<unsigned int>() : (uint8_t)0);
-        }
-        cooler.device->SetOwnDisplay(own);
+        cooler.device->SetOwnDisplay(Bytes(settings["own_display"]));
         cooler.dark = true;
+    }
+    if(settings.contains("own_standby") && settings["own_standby"].is_array())
+    {
+        cooler.device->SetOwnStandby(Bytes(settings["own_standby"]));
     }
     if(settings.contains("left_pump") && settings["left_pump"].is_number_unsigned()
     && settings.contains("left_fan")  && settings["left_fan"].is_number_unsigned())
@@ -722,9 +733,24 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
     Clock::time_point now     = platform.Now();
     const bool        builtin = !cooler.control || (cooler.mode == "builtin");
 
-    if(cooler.control || cooler.dark)
+    const bool        standby = !(cooler.control && cooler.off_with_pc) && !cooler.device->OwnStandby().empty();
+
+    if(cooler.control || cooler.dark || standby)
     {
         cooler.policy.SetExperimentalOptIn(true);
+    }
+
+    /* With the PC off it may show its own again */
+    if(standby && cooler.Ready() && now >= cooler.next_standby)
+    {
+        if(cooler.screen.RestoreStandby() == Status::Ok)
+        {
+            Save();
+        }
+        else
+        {
+            cooler.next_standby = now + STANDBY_RETRY;
+        }
     }
 
     if(builtin)
@@ -987,6 +1013,10 @@ void CoolerHub::Save()
         if(cooler->dark)
         {
             settings["own_display"] = cooler->device->OwnDisplay();
+        }
+        if(!cooler->device->OwnStandby().empty())
+        {
+            settings["own_standby"] = cooler->device->OwnStandby();
         }
 
         const std::optional<CoolingLevels> left = cooler->Held() ? cooler->cooling.Levels() : cooler->left;

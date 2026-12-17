@@ -293,6 +293,7 @@ TEST(ryujin_switched_off_it_still_knows_its_own_display)
     const std::vector<uint8_t> stored{0x10, 0x01, 0x05};
     {
         Rig rig;
+        rig.device.ReadFirmware();
         rig.hid.item = {0x10, 0x01, 0x05};
         CHECK(rig.device.SwitchOff() == Status::Ok);
         CHECK(rig.hid.item[0] == 0x00 && rig.hid.writes.back() == Padded({0xEC, 0x51}));
@@ -317,6 +318,79 @@ TEST(ryujin_switched_off_it_still_knows_its_own_display)
         rig.device.SetOwnDisplay(bad);
         CHECK(rig.device.OwnDisplay() == stored);
     }
+}
+
+TEST(ryujin_standby_is_set_the_way_armoury_crate_does)
+{
+    // The 360 and its sisters. Standby brightness and display: bytes 12 and 13
+    const std::vector<uint8_t> s750 = FakeHid::Display360();
+    CHECK(DecodeStandby(s750, DisplayLayout::S750) == (Standby{0x64, 0x14}));
+    CHECK(SetStandby(s750, DisplayLayout::S750, kStandbyOff) == Padded({0xEC, 0x5C, 0x01, 0x00, 0x64, 0x00, 0x00, 0x64, 0x14}));
+    CHECK(SetStandby(s750, DisplayLayout::S750, {0x64, 0x14})
+          == Padded({0xEC, 0x5C, 0x01, 0x00, 0x64, 0x00, 0x00, 0x64, 0x14, 0x00, 0x00, 0x00, 0x64, 0x14}));
+
+    std::vector<uint8_t> off = s750;        // nothing up with the PC on either: byte 6 says so
+    off[8] = 0x00;
+    CHECK((*SetStandby(off, DisplayLayout::S750, kStandbyOff))[6] == 0x01);
+
+    // The Extreme: bytes 15 and 16
+    std::vector<uint8_t> s5f9 = Padded({0xEC, 0x5C, 0x00, 0x05, 0x01, 0x64, 0x01, 0x00, 0x00, 0x64, 0x10, 0x01, 0x02, 0x03, 0x04, 0x50, 0x14, 0x06, 0x07, 0x08, 0x09});
+    CHECK(DecodeStandby(s5f9, DisplayLayout::S5F9) == (Standby{0x50, 0x14}));
+    CHECK(SetStandby(s5f9, DisplayLayout::S5F9, kStandbyOff)
+          == Padded({0xEC, 0x5C, 0x01, 0x05, 0x01, 0x64, 0x00, 0x00, 0x00, 0x64, 0x10, 0x01, 0x02, 0x03, 0x04, 0x00, 0x00, 0x06, 0x07, 0x08, 0x09}));
+
+    // Armoury Crate leaves one with its backlight off alone
+    std::vector<uint8_t> dark = s750;
+    dark[7] = 0x00;
+    CHECK(!SetStandby(dark, DisplayLayout::S750, kStandbyOff));
+    s5f9[9] = 0x00;
+    CHECK(!SetStandby(s5f9, DisplayLayout::S5F9, kStandbyOff));
+
+    // An answer without any settings, or cut short
+    CHECK(!DecodeDisplay(Padded({0xEC, 0x5C})));
+    CHECK(!DecodeDisplay({0xEC, 0x5C, 0x00, 0x00, 0x64}));
+    CHECK(DecodeDisplay(s750) == s750);
+
+    CHECK(LayoutOf("AURJ2-S750-0108") == DisplayLayout::S750);
+    CHECK(LayoutOf("AURJ3-S5F9-0104") == DisplayLayout::S5F9);
+    CHECK(!LayoutOf("AURJ4-S999-0100"));
+}
+
+TEST(ryujin_stays_dark_with_the_pc_off)
+{
+    Rig rig;
+    AnswerEverything(rig.hid, "AURJ2-S750-0108");
+    rig.device.ReadFirmware();
+
+    CHECK(rig.device.SwitchOff() == Status::Ok);
+    CHECK(rig.hid.display[12] == 0x00 && rig.hid.display[13] == 0x00);
+    CHECK(rig.hid.item[0] == 0x00);
+    CHECK(rig.device.OwnStandby() == (std::vector<uint8_t>{0x64, 0x14}));
+
+    // It keeps that: written once, and what it was is not forgotten
+    CHECK(rig.device.SwitchOff() == Status::Ok);
+    CHECK(rig.hid.Count(0x5C) == 1);
+    CHECK(rig.device.OwnStandby() == (std::vector<uint8_t>{0x64, 0x14}));
+
+    CHECK(rig.device.RestoreStandby() == Status::Ok);
+    CHECK(rig.hid.display == FakeHid::Display360());
+    CHECK(rig.device.OwnStandby().empty());
+}
+
+TEST(ryujin_says_so_when_it_will_not_stay_dark)
+{
+    Rig rig;
+    AnswerEverything(rig.hid, "AURJ2-S750-0108");
+    rig.device.ReadFirmware();
+    rig.hid.keeps_display = false;
+    CHECK(rig.device.SwitchOff() == Status::Failed);
+    CHECK(rig.hid.item[0] == 0x00);             // dark for as long as the PC is on at least
+
+    Rig unknown;                                // a layout nobody has seen: not touched
+    AnswerEverything(unknown.hid, "AURJ4-S999-0100");
+    unknown.device.ReadFirmware();
+    CHECK(unknown.device.SwitchOff() == Status::Failed);
+    CHECK(unknown.hid.Count(0x5C) == 0);
 }
 
 TEST(ryujin_all_four_models_are_registered_as_experimental)

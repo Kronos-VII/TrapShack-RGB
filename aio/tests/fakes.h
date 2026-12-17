@@ -29,6 +29,14 @@ using namespace aio::ryujin3;
 class FakeHid : public HidChannel
 {
 public:
+    // What a Ryujin III 360 answered: the animation of its own, also with the PC off
+    static std::vector<uint8_t> Display360()
+    {
+        std::vector<uint8_t> report{0xEC, 0x5C, 0x00, 0x00, 0x64, 0x00, 0x00, 0x64, 0x14, 0x00, 0x00, 0x00, 0x64, 0x14};
+        report.resize(65);
+        return report;
+    }
+
     std::vector<std::vector<uint8_t>>      writes;
     std::map<uint8_t, std::vector<uint8_t>> replies;
     std::deque<std::vector<uint8_t>>       pending;
@@ -36,6 +44,8 @@ public:
     int                                    failing_writes = 0;    // how many more it will not take
     std::vector<uint8_t>                   late;                  // a receipt that arrives just ahead of the next answer
     std::array<uint8_t, 3>                 item{0x14, 0, 0};      // what its screen shows: kind, type, slot
+    std::vector<uint8_t>                   display = Display360();        // how it shows things, with the PC on and off
+    bool                                   keeps_display = true;
     int                                    shown = 0;             // frames that reached the glass
     bool                                   jammed = false;        // stuck in the middle of a frame
 
@@ -132,7 +142,12 @@ private:
         switch(report[1])
         {
             case 0x5C:
-                frames_left_ = 7;
+                if(report[2] == 0x01 && keeps_display)
+                {
+                    display    = report;
+                    display[2] = 0x00;
+                }
+                frames_left_ = report[2] == 0x10 ? 7 : 0;
                 pending.push_back({0xEC, 0x5C, 0x00});
                 break;
 
@@ -144,6 +159,10 @@ private:
             case 0x7F:
                 announced_ = item[0] == 0x20 && started_;
                 pending.push_back({0xEC, 0x7F, static_cast<uint8_t>(announced_ ? 0x00 : 0x02), 0x00, 0x84, 0x03});
+                break;
+
+            case 0xDC:
+                pending.push_back(display);
                 break;
 
             case 0xD0:

@@ -699,6 +699,45 @@ TEST(hub_the_screen_goes_off_for_sleep_and_comes_back)
     CHECK(rig.platform.hid->item[0] == 0x20 && rig.platform.hid->shown == 2);
 }
 
+TEST(hub_standby_is_the_coolers_again_once_the_user_wants_that)
+{
+    Folder               folder;
+    std::vector<uint8_t> display;
+    {
+        FakePlatform platform;
+        platform.firmware = "AURJ2-S750-0108";
+        CoolerHub hub(platform, folder.path);
+        hub.Rescan();
+        hub.Tick();
+        Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", true}});
+        hub.Tick();
+        CHECK(hub.Close(true));
+        display = platform.hid->display;
+        CHECK(display[12] == 0x00 && display[13] == 0x00);
+    }
+
+    // After a restart of the PC
+    FakePlatform platform;
+    platform.firmware = "AURJ2-S750-0108";
+    CoolerHub hub(platform, folder.path);
+    hub.Rescan();
+    platform.hid->display = display;
+    hub.Tick();
+    CHECK(platform.hid->display == display);
+
+    Ask(hub, {{"cmd", "screen"}, {"key", kKey}, {"off_with_pc", false}});
+    hub.Tick();
+    CHECK(platform.hid->display == FakeHid::Display360());
+
+    // The same when control is switched off
+    Ask(hub, {{"cmd", "screen"}, {"key", kKey}, {"off_with_pc", true}});
+    CHECK(hub.Sleep());
+    CHECK(platform.hid->display[13] == 0x00);
+    Ask(hub, {{"cmd", "control"}, {"key", kKey}, {"on", false}});
+    hub.Tick();
+    CHECK(platform.hid->display == FakeHid::Display360());
+}
+
 TEST(hub_the_screen_goes_off_when_the_cooler_misses_it_once)
 {
     Rig rig;

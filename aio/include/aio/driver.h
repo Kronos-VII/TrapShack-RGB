@@ -32,7 +32,12 @@ public:
 
     virtual Status PushFrame(const Frame& fitted) = 0;
     virtual Status ShowBuiltIn() = 0;   // return the panel to its own built-in display
-    virtual Status SwitchOff() = 0;     // dark, until the next frame or ShowBuiltIn
+
+    // Dark until the next frame or ShowBuiltIn, also while the PC is off. A
+    // panel that shows something by itself then is told not to, and to do so
+    // again by RestoreStandby
+    virtual Status SwitchOff() = 0;
+    virtual Status RestoreStandby() { return Status::Ok; }
 
     // False once something else took the panel since the last frame. True
     // when the device does not say.
@@ -83,6 +88,11 @@ public:
     // Only the driver knows what is in it; empty: it has no choice of them
     virtual std::vector<uint8_t> OwnDisplay() const { return {}; }
     virtual void                 SetOwnDisplay(const std::vector<uint8_t>&) {}
+
+    // The same for what it showed with the PC off, for as long as SwitchOff
+    // has that off; empty: nothing to restore
+    virtual std::vector<uint8_t> OwnStandby() const { return {}; }
+    virtual void                 SetOwnStandby(const std::vector<uint8_t>&) {}
 
     Status                        SetSpeeds(unsigned, const std::vector<unsigned>&) override { return Status::Refused; }
     std::optional<CoolingReading> Read() override { return std::nullopt; }

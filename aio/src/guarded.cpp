@@ -110,6 +110,11 @@ Status GuardedScreen::SwitchOff()
     return driver_.SwitchOff();
 }
 
+Status GuardedScreen::RestoreStandby()
+{
+    return spec_ && policy_.MayControl() ? driver_.RestoreStandby() : Status::Refused;
+}
+
 GuardedCooling::GuardedCooling(const DeviceModel& model, CoolingDriver& driver, const WritePolicy& policy)
     : spec_(model.cooling), driver_(driver), policy_(policy)
 {

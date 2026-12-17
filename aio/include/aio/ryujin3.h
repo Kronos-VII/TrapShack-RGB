@@ -34,6 +34,7 @@ public:
     Status PushFrame(const Frame& fitted) override;
     Status ShowBuiltIn() override;
     Status SwitchOff() override;
+    Status RestoreStandby() override;
     bool   StillShowing() override;
 
     Status                        SetSpeeds(unsigned pump_percent, const std::vector<unsigned>& fan_percents) override;
@@ -41,6 +42,8 @@ public:
 
     std::vector<uint8_t> OwnDisplay() const override { return {before_.begin(), before_.end()}; }
     void                 SetOwnDisplay(const std::vector<uint8_t>& display) override;
+    std::vector<uint8_t> OwnStandby() const override;
+    void                 SetOwnStandby(const std::vector<uint8_t>& standby) override;
 
 private:
     using Report = std::vector<uint8_t>;
@@ -58,6 +61,7 @@ private:
     bool   GoLive(const Report& pixels);
     bool   PushLive(const Report& pixels);
     bool   Announce();
+    bool   Keep(const Standby& standby);        // what it shows with the PC off: set if need be, and looked up again
 
     std::mutex   hid_mutex_;    // one read or write at a time
 
@@ -71,6 +75,9 @@ private:
     BulkChannel* bulk_;
     bool         live_   = false;       // in live mode, and the next frame is announced
     ScreenItem   before_ = kRogClip;    // what the screen showed before the first frame
+
+    std::optional<DisplayLayout> layout_;       // of the firmware it last told; nothing: not known
+    std::optional<Standby>       standby_;      // what it showed with the PC off, until that was switched off
 };
 
 } // namespace aio::ryujin3
