@@ -44,56 +44,56 @@ namespace
     \*-----------------------------------------------------*/
     Layers Load(QPointF& pump, double& pump_radius)
     {
-        Layers l;
+        Layers layers;
         QImage base(QStringLiteral(":/images/pc/base.png"));
         QImage seen(QStringLiteral(":/images/pc/emit.png"));
-        if(base.isNull() || seen.isNull()) return(l);
+        if(base.isNull() || seen.isNull()) return(layers);
         base = base.convertToFormat(QImage::Format_Grayscale8);
         seen = seen.convertToFormat(QImage::Format_RGB888);
 
-        l.width  = base.width();
-        l.height = base.height();
-        const size_t count = (size_t)l.width * (size_t)l.height;
+        layers.width  = base.width();
+        layers.height = base.height();
+        const size_t count = (size_t)layers.width * (size_t)layers.height;
 
-        l.base.resize(count);
-        for(int y = 0; y < l.height; y++)
+        layers.base.resize(count);
+        for(int y = 0; y < layers.height; y++)
         {
             const uchar* row = base.constScanLine(y);
-            for(int x = 0; x < l.width; x++) l.base[(size_t)y * l.width + x] = Linear(row[x]);
+            for(int x = 0; x < layers.width; x++) layers.base[(size_t)y * layers.width + x] = Linear(row[x]);
         }
 
         for(int z = 0; z < ZONES; z++)
         {
             QImage g(QStringLiteral(":/images/pc/glow_%1.png").arg(z));
             const float scale = g.text(QStringLiteral("scale")).toFloat();
-            g = g.convertToFormat(QImage::Format_Grayscale8).scaled(l.width, l.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-            l.glow[z].resize(count);
-            for(int y = 0; y < l.height; y++)
+            g = g.convertToFormat(QImage::Format_Grayscale8).scaled(layers.width, layers.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            layers.glow[z].resize(count);
+            for(int y = 0; y < layers.height; y++)
             {
                 const uchar* row = g.constScanLine(y);
-                for(int x = 0; x < l.width; x++)
+                for(int x = 0; x < layers.width; x++)
                 {
                     const float v = row[x] / 255.0f;
-                    l.glow[z][(size_t)y * l.width + x] = v * v * scale;
+                    layers.glow[z][(size_t)y * layers.width + x] = v * v * scale;
                 }
             }
         }
 
-        l.direct[0].resize(count);
-        l.direct[1].resize(count);
-        for(int y = 0; y < l.height; y++)
+        layers.direct[0].resize(count);
+        layers.direct[1].resize(count);
+        for(int y = 0; y < layers.height; y++)
         {
             const uchar* row = seen.constScanLine(y);
-            for(int x = 0; x < l.width; x++)
+            for(int x = 0; x < layers.width; x++)
             {
                 const uchar* p = row + x * 3;
-                l.direct[0][(size_t)y * l.width + x] = Direct{ p[0], (uint8_t)(p[1] * PLACES / 256), p[2] / 255.0f };
+                layers.direct[0][(size_t)y * layers.width + x] = Direct{ p[0], (uint8_t)(p[1] * PLACES / 256), p[2] / 255.0f };
             }
         }
 
         const QStringList at = seen.text(QStringLiteral("pump")).split(' ');
         if(at.size() == 3) { pump = QPointF(at[0].toDouble(), at[1].toDouble()); pump_radius = at[2].toDouble(); }
-        return(l);
+        return(layers);
     }
 }
 
