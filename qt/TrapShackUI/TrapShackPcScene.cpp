@@ -22,9 +22,6 @@ using namespace TrapShackPcCompose;
 
 namespace
 {
-    /* The devices the render's lights use */
-    const int USED[] = { 2, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22, 30, 31, 32, 40, 50, 51 };
-
     float Linear(int byte)
     {
         static const std::vector<float> table = []()
