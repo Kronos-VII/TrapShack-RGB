@@ -100,33 +100,45 @@ Item {
                     ColumnLayout {
                         anchors.fill: parent
                         spacing: 0
-                        Text {
+                        /* The effect's own symbol, playing, beside its name */
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: app.isOn ? app.lookTitle : "Lights off"
-                            color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 4
-                            text: app.isOn ? app.lookDetail : "Press the power button below to bring them back."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 13
-                            elide: Text.ElideRight
+                            spacing: 16
+                            Rectangle {
+                                width: 56; height: 56; radius: theme.r
+                                color: theme.bg2
+                                EffectLogo {
+                                    anchors.centerIn: parent; width: 40; height: 40
+                                    effect: app.effect
+                                    color: app.usesColor ? app.color : theme.accent
+                                    animate: root.inFront && app.isOn
+                                    opacity: app.isOn ? 1 : 0.35
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: app.isOn ? app.lookTitle : "Lights off"
+                                    color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: app.isOn ? app.lookDetail : "Press the power button below to bring them back."
+                                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                                    elide: Text.ElideRight
+                                }
+                            }
                         }
                         Item { Layout.fillHeight: true }
-                        /* The effect itself, running */
-                        EffectPreview {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 8
-                            effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-                            animate: root.inFront
-                        }
                         RowLayout {
                             Layout.topMargin: 16
                             spacing: 32
                             Stat { label: "BRIGHTNESS"; value: app.isOn ? app.brightness + "%" : "--" }
                             Stat { label: "SPEED"; value: app.usesSpeed ? app.speed + "%" : "--" }
-                            Stat { visible: app.usesColor; label: "COLOUR"; value: String(app.color).toUpperCase() }
+                            Stat { visible: app.usesColor; label: "COLOUR"; value: String(app.color).toUpperCase(); swatch: app.color }
                         }
                     }
                 }
@@ -231,10 +243,17 @@ Item {
 
     /* A small labelled value */
     component Stat: Column {
+        id: stat
         property string label
         property string value
+        /* A colour value shows a small square of the colour itself */
+        property color swatch: "transparent"
         spacing: 4
-        Text { text: parent.label; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-        Text { text: parent.value; color: theme.text; font.family: theme.mono; font.pixelSize: 14 }
+        Text { text: stat.label; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
+        Row {
+            spacing: 8
+            Rectangle { visible: stat.swatch.a > 0; width: 12; height: 12; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: stat.swatch }
+            Text { text: stat.value; color: theme.text; font.family: theme.mono; font.pixelSize: 14 }
+        }
     }
 }
