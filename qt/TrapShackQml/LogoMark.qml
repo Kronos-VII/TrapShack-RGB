@@ -1,7 +1,7 @@
 import QtQuick
 import TrapShack 1.0
 
-/* The TrapShack RGB mark: a light bulb whose glass is an RGB fan ring.
+/* The TrapShack RGB mark: a fan inside a gauge ring.
    The ring is your lighting: its colour, and moving effects like Rainbow,
    Aurora or Galaxy flowing round it. Pulsing effects (Breathing, Flash,
    Heartbeat, Starlight) show their colour steadily instead of pulsing,
@@ -18,16 +18,15 @@ Item {
         visible: mark.tile
         anchors.fill: parent
         radius: width * 0.22
-        color: "#0A0A0D"
-        border.color: Qt.rgba(1, 1, 1, 0.07)
+        color: theme.bg0
     }
 
     EffectSwatch {
-        x: (256 - 367.5 / 2) * mark.k
-        y: (202 - 367.5 / 2) * mark.k
-        width: 367.5 * mark.k; height: width
-        gap: 60; inner: 0.796; inset: 0.10
-        glow: mark.width >= 48 && app.isOn
+        x: (256 - 420 / 2) * mark.k
+        y: (256 - 420 / 2) * mark.k
+        width: 420 * mark.k; height: width
+        gap: 60; inner: 0.786; inset: 0.10
+        glow: false
         effect: mark.flowing ? app.effect : 0
         color: app.isOn ? app.color : "#55555F"
         brightness: 100

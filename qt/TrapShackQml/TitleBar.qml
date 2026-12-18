@@ -3,11 +3,11 @@ import QtQuick.Layouts
 import TrapShack 1.0
 import QtQuick.Controls.Basic
 
-/* The window's title bar: brand, a status pill, window buttons.
+/* A thin strip over the pages: status, update, window buttons.
    Empty parts drag the window (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 72
+    height: 48
 
     function rectOf(item) {
         if(!item || !item.visible) return [0, 0, 0, 0]
@@ -16,79 +16,37 @@ Item {
     }
     function report() {
         app.setTitleBar(bar.height,
-                        [rectOf(capsule), rectOf(pill), rectOf(updateChip), rectOf(settingsBtn), rectOf(minBtn), rectOf(closeBtn)],
+                        [rectOf(pill), rectOf(updateChip), rectOf(minBtn), rectOf(closeBtn)],
                         rectOf(maxBtn))
     }
     onWidthChanged: Qt.callLater(report)
+    onXChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
-
-    /* Narrow windows: the tabs show icons only (the current one keeps its
-       name), then the name next to the logo goes */
-    readonly property bool compact: bar.width < 1120
-    readonly property bool tight: bar.width < 960
 
     RowLayout {
         anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
         anchors.right: windowButtons.visible ? windowButtons.left : parent.right
         anchors.rightMargin: windowButtons.visible ? 4 : 12
-        anchors.leftMargin: bar.tight ? 14 : 22
-        spacing: bar.tight ? 6 : 10
+        anchors.leftMargin: 24
+        spacing: 8
 
-        LogoMark { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
-        Text { visible: !bar.tight; text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
-        Text { visible: !bar.tight; text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
-
-        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
-
-        /* Navigation capsule */
-        Rectangle {
-            id: capsule
-            implicitHeight: 48
-            implicitWidth: navRow.implicitWidth + 10
-            radius: 24
-            color: theme.card
-            border.color: Qt.rgba(1, 1, 1, 0.08)
-            onWidthChanged: Qt.callLater(bar.report)
-            GlassSheen { }
-            RowLayout {
-                id: navRow
-                anchors.centerIn: parent
-                spacing: 2
-                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home"; shortcut: 1 }
-                NavPill { compact: bar.compact; label: "Lighting"; icon: icons.effects; page: "lighting"; shortcut: 2 }
-                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 3; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { compact: bar.compact; label: "Cooling"; icon: icons.fan;     page: "fans"; shortcut: 4 }
-                NavPill { visible: screens.any; compact: bar.compact; label: screens.cooling && !screens.monitor ? "AIO" : "Screens"; icon: icons.screen;  page: "screens"; shortcut: 5 }
-            }
-        }
-
-        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
+        Item { Layout.fillWidth: true }
 
         /* Status: all good, or how many things need a look */
         Rectangle {
             id: pill
             readonly property bool problem: app.healthText !== ""
-            implicitHeight: 30
-            /* Wide enough for every label, so the tabs never shift when it changes */
-            implicitWidth: Math.max(pillRow.implicitWidth + 24, 112)
-            radius: 15
-            color: pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045)
-            border.color: problem ? Qt.rgba(0.98, 0.75, 0.14, 0.35) : theme.line
+            implicitHeight: 28
+            implicitWidth: pillRow.implicitWidth + 20
+            radius: theme.rSmall
+            color: pillMouse.containsMouse ? theme.bg2 : "transparent"
             onVisibleChanged: Qt.callLater(bar.report)
             onWidthChanged: Qt.callLater(bar.report)
             RowLayout {
                 id: pillRow
                 anchors.centerIn: parent
                 spacing: 8
-                Rectangle {
-                    width: 7; height: 7; radius: 3.5
-                    color: pill.problem ? theme.warn : theme.good
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite; running: pill.problem && Qt.application.state === Qt.ApplicationActive
-                        NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
-                    }
-                }
+                Rectangle { width: 6; height: 6; radius: 3; color: pill.problem ? theme.warn : theme.good }
                 Text {
                     text: pill.problem ? "1 issue" : (root.scanShown ? "Scanning…" : "All good")
                     color: pill.problem ? theme.text : theme.text2
@@ -104,7 +62,7 @@ Item {
                 x: (pill.width - width) / 2
                 width: 400
                 padding: 18
-                background: Rectangle { radius: 16; color: "#121217"; border.color: theme.lineHi }
+                background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
                 enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 130 } }
                 contentItem: ColumnLayout {
                     spacing: 14
@@ -131,23 +89,11 @@ Item {
         Rectangle {
             id: updateChip
             visible: app.updateVersion !== ""
-            implicitHeight: 30; implicitWidth: updText.implicitWidth + 24; radius: 15
-            color: um.containsMouse ? theme.tint(0.22) : theme.tint(0.12)
-            border.color: theme.tint(0.35)
+            implicitHeight: 28; implicitWidth: updText.implicitWidth + 20; radius: theme.rSmall
+            color: um.containsMouse ? theme.bg2 : theme.bg1
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
             Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
-        }
-
-        Rectangle {
-            id: settingsBtn
-            width: 38; height: 38; radius: 19
-            readonly property bool active: root.page === "settings"
-            color: active ? Qt.rgba(1, 1, 1, 0.10) : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
-            border.color: active ? "transparent" : theme.line
-            Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? theme.accent : theme.text2 }
-            Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
-            Tip { visible: sm.containsMouse; text: "Settings (Ctrl+,)"; delay: 400 }
         }
 
     }

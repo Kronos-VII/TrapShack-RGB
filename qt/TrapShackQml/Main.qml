@@ -84,21 +84,32 @@ Item {
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* The accent eased toward grey: for large fills */
         readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
-        readonly property color text:    "#F2F2F5"
-        readonly property color text2:   "#9C9CA8"
-        readonly property color muted:   "#7C7C8A"    /* 4.5:1 on the cards: small text stays readable */
+        /* Grounds, darkest first */
+        readonly property color bg0:     "#0A0A0C"
+        readonly property color bg1:     "#111114"
+        readonly property color bg2:     "#1A1A1F"
+        readonly property color text:    "#E8E8EC"
+        readonly property color text2:   "#8A8A94"
+        readonly property color muted:   "#71717C"    /* labels: still 4.5:1 on the panels */
+        readonly property color text3:   "#4A4A54"    /* unit suffixes, placeholders, off */
+        readonly property real  r:       8            /* panels and inputs */
+        readonly property real  rSmall:  4
+        readonly property real  rHero:   12
         /* Status colours: fine, needs a look, problem */
         readonly property color good:    "#4ADE80"
         readonly property color warn:    "#FBBF24"
         readonly property color bad:     "#F87171"
-        readonly property color card:    "#151518"
-        readonly property color cardHi:  "#1B1B1F"
+        readonly property color card:    bg1
+        readonly property color cardHi:  bg2
         readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
         readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
-        readonly property color panel:   "#151518"
-        readonly property string display: "Outfit"
-        readonly property string body:    "Inter"
+        readonly property color panel:   bg1
+        /* Segoe UI Variable on Windows 11, the bundled faces elsewhere; every number in Cascadia */
+        readonly property var    families: Qt.fontFamilies()
+        readonly property string display: families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Outfit"
+        readonly property string body:    families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Inter"
+        readonly property string mono:    families.indexOf("Cascadia Code") >= 0 ? "Cascadia Code" : "Consolas"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
         /* A colour further along the flowing palette, with alpha */
         function flowAt(offset, a) { var c = flow((phase + offset + 1) % 1); return Qt.rgba(c.r, c.g, c.b, a) }
@@ -167,13 +178,18 @@ Item {
         }
     }
 
-    Ambient { anchors.fill: parent; glow: app.isOn ? theme.accent : Qt.rgba(0.35, 0.35, 0.43, 0.43) }
+    Rectangle { anchors.fill: parent; color: theme.bg0 }
 
-    /* Header: brand, the navigation capsule, status and window buttons.
-       Its empty parts drag the window */
+    SideMenu {
+        id: menu
+        anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+        expanded: root.width >= 1120
+    }
+
+    /* A thin strip for status and the window buttons. Its empty parts drag the window */
     TitleBar {
         id: titleBar
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.left: menu.right; anchors.right: parent.right; anchors.top: parent.top
     }
 
     /* Pages run to the bottom of the window and scroll under the dock;
@@ -189,7 +205,7 @@ Item {
 
     Item {
         id: contentArea
-        anchors.left: parent.left; anchors.right: parent.right
+        anchors.left: menu.right; anchors.right: parent.right
         anchors.top: titleBar.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
@@ -201,12 +217,7 @@ Item {
             anchors.fill: parent
             active: root.qmlPages.indexOf(root.page) >= 0
             source: !active ? "" : root.page === "devices-detail" ? "DevicePage.qml" : (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml")
-            transform: Translate { id: pageShift }
-            onLoaded: pageIn.restart()
         }
-
-        /* Each page settles into place. No fade: that showed an empty window on every change */
-        NumberAnimation { id: pageIn; target: pageShift; property: "y"; from: 6; to: 0; duration: 180; easing.type: Easing.OutCubic }
 
         /* Every page is read once shortly after the start, so the first visit is as quick as the next */
         Timer {
@@ -218,38 +229,31 @@ Item {
 
     /* Pages fade out softly behind the dock instead of stopping in a line */
     Rectangle {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        anchors.left: contentArea.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: root.dockInset + 36
         gradient: Gradient {
-            GradientStop { position: 0.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.051, 0.051, 0.063, 0.72) }
-            GradientStop { position: 1.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0.92) }
+            GradientStop { position: 0.0;  color: Qt.rgba(0.039, 0.039, 0.047, 0) }
+            GradientStop { position: 0.45; color: Qt.rgba(0.039, 0.039, 0.047, 0.72) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0.039, 0.039, 0.047, 0.92) }
         }
     }
 
     /* The floating control dock, on every page */
     Dock {
         id: dock
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: contentArea.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 22
     }
 
     /* Confirmations, just above the dock */
     Toasts {
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: contentArea.horizontalCenter
         anchors.bottom: dock.top
         anchors.bottomMargin: 14
         z: 50
     }
 
-    /* The live effect, as a fine line along the window's bottom edge */
-    EffectPreview {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 2
-        effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-        animate: Qt.application.state === Qt.ApplicationActive || app.demo
-    }
 
     Connections {
         target: app
@@ -261,9 +265,9 @@ Item {
         }
     }
 
-    /* Ctrl+1..5 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
+    /* Ctrl+1..5 jump between pages, in the order of the side menu; Ctrl+, opens Settings */
     Repeater {
-        model: ["home", "lighting", "devices", "fans", "screens"]
+        model: ["home", "lighting", "fans", "screens", "devices"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); enabled: modelData !== "screens" || screens.any; onActivated: root.go(modelData) }
         }

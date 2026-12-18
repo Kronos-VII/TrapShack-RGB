@@ -8,18 +8,8 @@ Rectangle {
     id: dock
     implicitHeight: 68
     implicitWidth: row.implicitWidth + 30
-    radius: 34
-    color: Qt.rgba(0.095, 0.095, 0.11, 0.97)
-    border.color: Qt.rgba(1, 1, 1, 0.10)
-
-    /* Soft shadow under the dock */
-    Rectangle {
-        z: -1
-        anchors.fill: parent; anchors.margins: -10; anchors.topMargin: 4
-        radius: parent.radius + 10
-        color: Qt.rgba(0, 0, 0, 0.32)
-    }
-    GlassSheen { }
+    radius: theme.r
+    color: theme.bg2
 
     RowLayout {
         id: row

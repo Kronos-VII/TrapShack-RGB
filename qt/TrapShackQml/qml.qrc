@@ -23,15 +23,15 @@
         <file>FansPage.qml</file>
         <file>ScreensPage.qml</file>
         <file>CoolerCard.qml</file>
-        <file>GlassSheen.qml</file>
-        <file>HomePage.qml</file>
+                <file>HomePage.qml</file>
         <file>Icon.qml</file>
         <file>LayoutEditor.qml</file>
         <file>LightingPage.qml</file>
         <file>LogoMark.qml</file>
         <file>SavedLooks.qml</file>
         <file>Main.qml</file>
-        <file>NavPill.qml</file>
+        <file>SideMenu.qml</file>
+        <file>SideItem.qml</file>
         <file>Overline.qml</file>
         <file>PageHeader.qml</file>
         <file>PeripheralsCard.qml</file>

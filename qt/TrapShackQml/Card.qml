@@ -1,11 +1,7 @@
 import QtQuick
 
-/* A quiet dark panel with a hairline of light along its top edge */
+/* A flat panel: no border, no shadow */
 Rectangle {
-    radius: 24
-    border.width: 1
-    border.color: theme.line
+    radius: theme.r
     color: theme.card
-
-    GlassSheen { }
 }

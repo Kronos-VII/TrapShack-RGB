@@ -21,15 +21,16 @@ Rectangle {
     Accessible.checked: toggle.checked
     property bool checked: false
     signal toggled(bool on)
-    width: 44; height: 24; radius: 12
-    color: checked ? theme.accent : Qt.rgba(1, 1, 1, 0.14)
-    Behavior on color { ColorAnimation { duration: 140 } }
+    width: 40; height: 22; radius: 11
+    color: checked ? theme.accent : theme.bg2
+    border.color: checked ? "transparent" : theme.lineHi
+    Behavior on color { ColorAnimation { duration: 100 } }
     Rectangle {
-        width: 18; height: 18; radius: 9; y: 3
+        width: 16; height: 16; radius: 8; y: 3
         x: toggle.checked ? toggle.width - width - 3 : 3
-        color: "#FFFFFF"
-        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        color: toggle.checked ? "#FFFFFF" : theme.text2
+        Behavior on x { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: toggle.toggled(!toggle.checked) }
-    FocusRing { round: 12 }
+    FocusRing { round: 11 }
 }

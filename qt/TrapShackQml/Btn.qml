@@ -30,27 +30,15 @@ Rectangle {
 
     implicitHeight: 40
     implicitWidth: row.implicitWidth + (btn.text === "" ? 22 : 30)
-    radius: 11
+    radius: theme.r
     color: variant === "primary" ? theme.accent
          : variant === "danger"  ? (mouse.containsMouse ? Qt.rgba(0.97, 0.44, 0.44, 0.14) : Qt.rgba(0.97, 0.44, 0.44, 0.07))
          : variant === "ghost"   ? (mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
-         : (mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.05))
+         : (mouse.containsMouse ? theme.bg2 : Qt.rgba(1, 1, 1, 0.05))
     border.color: variant === "secondary" ? (mouse.containsMouse ? theme.lineHi : theme.line)
                 : variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, 0.25) : "transparent"
     border.width: 1
-    scale: mouse.pressed ? 0.97 : 1.0
-    Behavior on color { ColorAnimation { duration: 120 } }
-    Behavior on scale { NumberAnimation { duration: 90 } }
-
-    /* Primary: a light top edge and a hover lift */
-    Rectangle {
-        visible: btn.variant === "primary"
-        anchors.fill: parent; radius: parent.radius
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(1, 1, 1, mouse.containsMouse ? 0.22 : 0.14) }
-            GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0) }
-        }
-    }
+    Behavior on color { ColorAnimation { duration: 100 } }
 
     RowLayout {
         id: row
@@ -61,7 +49,7 @@ Rectangle {
             visible: btn.text !== ""
             text: btn.text
             color: btn.ink
-            font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+            font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
         }
     }
 
