@@ -46,7 +46,7 @@ Rectangle {
             Rectangle {
                 anchors.centerIn: parent
                 width: 60; height: 60; radius: 30
-                color: theme.tint(app.isOn ? 0.10 : 0)
+                color: app.isOn ? theme.bg2 : "transparent"
                 Behavior on color { ColorAnimation { duration: 200 } }
             }
             /* A ripple goes out when the lights switch */

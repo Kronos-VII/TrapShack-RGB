@@ -26,6 +26,7 @@ Rectangle {
         SideItem { label: "Cooling";  icon: icons.fan;     page: "fans";     shortcut: 3 }
         SideItem { visible: screens.any; label: "Screens"; icon: icons.screen; page: "screens"; shortcut: 4 }
         SideItem { label: "Devices";  icon: icons.devices; page: "devices";  shortcut: 5; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
+        SideItem { label: "Temps";    icon: icons.temp;    page: "temps";    shortcut: 6 }
 
         Item { Layout.fillHeight: true }
 

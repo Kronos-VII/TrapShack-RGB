@@ -50,7 +50,7 @@ ScrollPage {
         columnSpacing: 16; rowSpacing: 16
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: 128; radius: 22; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: 128; radius: theme.r; opacity: 1 - index * 0.12 }
         }
     }
 

@@ -13,6 +13,12 @@ ScrollPage {
     property color previewColor: app.usesColor ? app.color : theme.accent
     Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color; hexField.follow() } }
     readonly property bool stacked: width < 1060
+    /* The effect under the pointer plays on the preview */
+    property int hovered: -1
+    readonly property var hoveredEffect: {
+        for(var i = 0; i < app.effects.length; i++) if(app.effects[i].id === hovered) return app.effects[i]
+        return null
+    }
 
     PageHeader {
         title: "Lighting"
@@ -25,10 +31,47 @@ ScrollPage {
         } ]
     }
 
+    /* What is playing, live on the PC */
+    Rectangle {
+        visible: root.lightingView === "effects"
+        Layout.fillWidth: true
+        implicitHeight: 160
+        radius: theme.rHero
+        color: theme.bg0
+        border.color: theme.line
+        clip: true
+        PcScene {
+            id: preview
+            x: 12; y: 1; height: parent.height - 2; width: height * 4 / 3
+            effect: page.hovered >= 0 ? page.hovered : app.effect
+            color: app.color
+            brightness: page.hovered >= 0 ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
+            speed: page.hovered >= 0 ? 50 : app.speed
+            animate: root.inFront
+        }
+        ColumnLayout {
+            anchors.left: preview.right; anchors.leftMargin: 24
+            anchors.right: parent.right; anchors.rightMargin: 24
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            Overline { text: page.hovered >= 0 ? "Preview" : "Playing" }
+            Text {
+                Layout.fillWidth: true
+                text: page.hoveredEffect ? page.hoveredEffect.name : (app.isOn ? app.lookTitle : "Lights off")
+                color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight
+            }
+            Text {
+                Layout.fillWidth: true
+                text: page.hoveredEffect ? page.hoveredEffect.description : app.lookDetail
+                color: theme.text2; font.family: theme.body; font.pixelSize: 13; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            }
+        }
+    }
+
     GridLayout {
         Layout.fillWidth: true
         columns: page.stacked ? 1 : 2
-        columnSpacing: 22; rowSpacing: 22
+        columnSpacing: 24; rowSpacing: 24
 
         /* What plays */
         ColumnLayout {
@@ -43,23 +86,21 @@ ScrollPage {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 12
-                    Text { text: modelData.title; color: theme.text; font.family: theme.display; font.pixelSize: 18; font.weight: Font.DemiBold }
-                    GridLayout {
+                    Overline { text: modelData.title }
+                    Flow {
                         Layout.fillWidth: true
-                        columns: Math.max(1, Math.floor(width / 270))
-                        columnSpacing: 12; rowSpacing: 12
+                        spacing: 8
                         Repeater {
                             model: modelData.list
-                            EffectCard {
+                            EffectTile {
                                 readonly property bool look: modelData.effect !== undefined
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 1
                                 effect: look ? modelData.effect : modelData.id
                                 tint: look ? modelData.color : page.previewColor
                                 title: modelData.name
                                 detail: look ? "" : modelData.description
                                 active: !look && app.isOn && app.effect === modelData.id
                                 onClicked: look ? app.applyQuickLook(index) : app.applyEffect(modelData.id)
+                                onHoveredChanged: if(!look) page.hovered = hovered ? modelData.id : (page.hovered === modelData.id ? -1 : page.hovered)
                             }
                         }
                     }
@@ -74,11 +115,11 @@ ScrollPage {
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: page.stacked
             Layout.preferredWidth: page.stacked ? -1 : 360
-            implicitHeight: side.implicitHeight + 44
+            implicitHeight: side.implicitHeight + 48
             ColumnLayout {
                 id: side
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 22
+                anchors.margins: 24
                 spacing: 16
 
                 RowLayout {
@@ -90,14 +131,14 @@ ScrollPage {
                         Component.onCompleted: follow()
                         implicitWidth: 96; implicitHeight: 32
                         color: theme.text
-                        font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
+                        font.family: theme.mono; font.pixelSize: 13
                         font.capitalization: Font.AllUppercase
                         horizontalAlignment: Text.AlignHCenter
                         selectByMouse: true
                         maximumLength: 7
                         Accessible.name: "Colour code"
                         validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{0,6}/ }
-                        background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.05); border.color: hexField.activeFocus ? theme.tint(0.6) : theme.line }
+                        background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: hexField.activeFocus ? theme.accent : theme.line }
                         onEditingFinished: {
                             var t = text.replace("#", "")
                             if(t.length === 6) app.applyColor("#" + t)
@@ -132,7 +173,7 @@ ScrollPage {
                     opacity: enabled ? 1 : 0.4
                     Overline { text: "SPEED" }
                     AccentSlider { Layout.fillWidth: true; value: app.speed; Accessible.name: "Speed"; onMoved2: (v) => app.setSpeed(v) }
-                    Text { text: app.usesSpeed ? app.speed + "%" : "—"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 }; Layout.preferredWidth: 36; horizontalAlignment: Text.AlignRight }
+                    Text { text: app.usesSpeed ? app.speed + "%" : "--"; color: theme.text; font.family: theme.mono; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
                 }
 
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
@@ -143,7 +184,7 @@ ScrollPage {
                     Text {
                         readonly property int included: app.targets.filter(function(t) { return t.included }).length
                         text: included + " of " + app.targets.length
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                        color: theme.text2; font.family: theme.mono; font.pixelSize: 12
                     }
                 }
                 Flow {
@@ -152,20 +193,20 @@ ScrollPage {
                     Repeater {
                         model: app.targets
                         Rectangle {
-                            implicitHeight: 36
-                            implicitWidth: chipRow.implicitWidth + 24
-                            radius: 18
-                            color: modelData.included ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
-                            border.color: modelData.included ? theme.lineHi : theme.line
+                            implicitHeight: 32
+                            implicitWidth: chipRow.implicitWidth + 20
+                            radius: theme.rSmall
+                            color: modelData.included ? theme.bg2 : "transparent"
+                            border.color: modelData.included ? "transparent" : theme.line
                             opacity: modelData.included ? 1 : 0.6
                             RowLayout {
                                 id: chipRow
                                 anchors.centerIn: parent
                                 spacing: 8
-                                Icon { path: modelData.included ? icons.check : icons.device(modelData.kind); size: 14; stroke: 2.2; color: modelData.included ? theme.accent : theme.text2 }
+                                Icon { path: modelData.included ? icons.check : icons.device(modelData.kind); size: 14; stroke: 2; color: modelData.included ? theme.text : theme.text2 }
                                 Text { Layout.maximumWidth: 230; elide: Text.ElideRight; text: modelData.name; color: modelData.included ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                             }
-                            Clickable { name: modelData.name; round: 17; anchors.fill: parent; onClicked: app.setTarget(modelData.key, !modelData.included) }
+                            Clickable { name: modelData.name; round: theme.rSmall; anchors.fill: parent; onClicked: app.setTarget(modelData.key, !modelData.included) }
                         }
                     }
                 }

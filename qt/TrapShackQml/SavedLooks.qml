@@ -42,9 +42,9 @@ ColumnLayout {
                     leftPadding: 14
                     selectByMouse: true
                     background: Rectangle {
-                        radius: 11
+                        radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.045)
-                        border.color: nameField.activeFocus ? theme.tint(0.55) : theme.line
+                        border.color: nameField.activeFocus ? theme.accent : theme.line
                     }
                     onAccepted: saveBtn.clicked()
                 }
@@ -75,7 +75,7 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 62
-                    radius: 14
+                    radius: theme.r
                     color: rm.containsMouse ? Qt.rgba(1, 1, 1, 0.035) : "transparent"
                     MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     RowLayout {
@@ -83,9 +83,10 @@ ColumnLayout {
                         anchors.leftMargin: 14; anchors.rightMargin: 10
                         spacing: 12
                         Rectangle {
-                            width: 36; height: 36; radius: 11
-                            color: modelData.active ? theme.tint(0.14) : Qt.rgba(1, 1, 1, 0.05)
-                            border.color: modelData.active ? theme.tint(0.3) : theme.line
+                            width: 36; height: 36; radius: theme.rSmall
+                            color: theme.bg2
+                            border.width: modelData.active ? 2 : 0
+                            border.color: theme.accent
                             Icon { anchors.centerIn: parent; path: icons.looks; size: 17; color: modelData.active ? theme.accent : theme.text2 }
                         }
                         readonly property bool editing: looks.renaming === modelData.name
@@ -102,7 +103,7 @@ ColumnLayout {
                             leftPadding: 12
                             selectByMouse: true
                             Accessible.name: "New name for " + modelData.name
-                            background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.045); border.color: renameField.activeFocus ? theme.tint(0.55) : theme.line }
+                            background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: renameField.activeFocus ? theme.accent : theme.line }
                             onVisibleChanged: if(visible) { text = modelData.name; forceActiveFocus(); selectAll() }
                             onAccepted: looks.rename(modelData.name, text)
                             Keys.onEscapePressed: looks.renaming = ""

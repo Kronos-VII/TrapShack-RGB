@@ -6,7 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "devices-detail", "settings"]
+    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "temps", "devices-detail", "settings"]
     property string lightingView: "effects"     /* the Lighting page shows "effects" or "looks" */
 
     /* Scanning shows only when it matters: nothing found yet, or a rescan
@@ -16,22 +16,29 @@ Item {
     Timer { interval: 700; running: app.scanning; onTriggered: root.scanLong = true; onRunningChanged: if(!running) root.scanLong = false }
     readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
 
-    /* Fan speed and CPU temperature over the last few minutes, for the
-       small chart on Home. Kept here so it survives page changes */
-    property var rpmHistory: []
-    property var tempHistory: []
+    /* Temperatures over the last half hour, and the highest each reading
+       has been since the app started, for Temps. Kept here so they
+       survive page changes */
+    property var history: []                    /* { t, cpu, gpu, liquid } */
+    property var highest: ({})                  /* reading name -> highest */
     property real lastSample: 0
+    readonly property int historySpan: 30 * 60 * 1000
     Connections {
         target: app
         function onFansChanged() {
             var now = Date.now()
             if(now - root.lastSample < 1900) return
             root.lastSample = now
-            var n = 0, sum = 0
-            for(var i = 0; i < app.fans.length; i++) { var f = app.fans[i]; if(!f.gpu && f.hasRpm && f.rpm > 0) { n++; sum += f.rpm } }
-            if(n === 0 && root.rpmHistory.length === 0) return
-            var r = root.rpmHistory.slice(); r.push(n > 0 ? sum / n : 0); if(r.length > 90) r.shift(); root.rpmHistory = r
-            var t = root.tempHistory.slice(); t.push(app.cpuTemp); if(t.length > 90) t.shift(); root.tempHistory = t
+            var h = root.history.slice()
+            h.push({ t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp })
+            while(h.length > 0 && now - h[0].t > root.historySpan) h.shift()
+            root.history = h
+            var top = Object.assign({}, root.highest)
+            function keep(name, v) { if(v > 0 && !(top[name] >= v)) top[name] = v }
+            keep("cpu", app.cpuTemp); keep("gpu", app.gpuTemp); keep("liquid", app.liquidTemp)
+            keep("cpuLoad", app.cpuLoad); keep("gpuLoad", app.gpuLoad)
+            for(var i = 0; i < app.fans.length; i++) if(app.fans[i].rpm > 0) keep("fan:" + app.fans[i].id, app.fans[i].rpm)
+            root.highest = top
         }
     }
 
@@ -82,8 +89,6 @@ Item {
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
-        /* The accent eased toward grey: for large fills */
-        readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
         /* Grounds, darkest first */
         readonly property color bg0:     "#0A0A0C"
         readonly property color bg1:     "#111114"
@@ -103,7 +108,6 @@ Item {
         readonly property color cardHi:  bg2
         readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
-        readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
         readonly property color panel:   bg1
         /* Segoe UI Variable on Windows 11, the bundled faces elsewhere; every number in Cascadia */
         readonly property var    families: Qt.fontFamilies()
@@ -111,21 +115,6 @@ Item {
         readonly property string body:    families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Inter"
         readonly property string mono:    families.indexOf("Cascadia Code") >= 0 ? "Cascadia Code" : "Consolas"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
-        /* A colour further along the flowing palette, with alpha */
-        function flowAt(offset, a) { var c = flow((phase + offset + 1) % 1); return Qt.rgba(c.r, c.g, c.b, a) }
-        /* For a Canvas: a left-to-right wash through the scene's colours
-           (a solid accent when nothing is flowing). Spread across part of
-           the palette so it reads as a gentle wave, not a stripe chart */
-        function wash(ctx, w, a) {
-            var g = ctx.createLinearGradient(0, 0, w, 0)
-            for(var k = 0; k <= 6; k++) {
-                var c = cycling ? flow((phase + k / 6 * 0.45) % 1) : accent
-                g.addColorStop(k / 6, Qt.rgba(c.r, c.g, c.b, a))
-            }
-            return g
-        }
-        /* Temperatures wear the accent until they're warm or hot */
-        function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : accent }
     }
 
     /*---------------------------------------------------*\
@@ -168,6 +157,7 @@ Item {
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
         readonly property string bolt:     "M13 3L5 13h6l-1 8 8-10h-6z"
         readonly property string screen:   "M3 5h18v12H3zM8 21h8M12 17v4"
+        readonly property string temp:     "M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0zM12 9v7"
         function device(kind) {
             switch(kind) {
             case "board": return board; case "ram": return ram; case "gpu": return gpu
@@ -223,7 +213,7 @@ Item {
         Timer {
             property var ready: []
             interval: 1200; running: true
-            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
+            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Temps", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
         }
     }
 
@@ -265,9 +255,9 @@ Item {
         }
     }
 
-    /* Ctrl+1..5 jump between pages, in the order of the side menu; Ctrl+, opens Settings */
+    /* Ctrl+1..6 jump between pages, in the order of the side menu; Ctrl+, opens Settings */
     Repeater {
-        model: ["home", "lighting", "fans", "screens", "devices"]
+        model: ["home", "lighting", "fans", "screens", "devices", "temps"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); enabled: modelData !== "screens" || screens.any; onActivated: root.go(modelData) }
         }
@@ -277,7 +267,7 @@ Item {
     /* Live fan and temperature readings: quick where they are watched, gentle elsewhere */
     Timer {
         readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
-        interval: root.page === "fans" || root.page === "screens" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
+        interval: root.page === "fans" || root.page === "screens" || root.page === "temps" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true

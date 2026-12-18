@@ -30,7 +30,7 @@ Item {
         anchors.centerIn: parent
         width: sheet.panelWidth
         height: col.implicitHeight + 48
-        radius: 26
+        radius: theme.rHero
         color: "#121217"
         border.color: theme.lineHi
         scale: 0.96 + 0.04 * sheet.opacity

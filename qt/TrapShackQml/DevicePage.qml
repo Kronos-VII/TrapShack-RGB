@@ -34,7 +34,7 @@ ScrollPage {
         Layout.fillWidth: true
         spacing: 8
         Rectangle {
-            implicitHeight: 34; implicitWidth: backRow.implicitWidth + 24; radius: 17
+            implicitHeight: 34; implicitWidth: backRow.implicitWidth + 24; radius: theme.rSmall
             color: bm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.04)
             border.color: theme.line
             RowLayout {
@@ -55,18 +55,14 @@ ScrollPage {
         Layout.fillWidth: true
         spacing: 20
         Rectangle {
-            width: 76; height: 76; radius: 22
-            gradient: Gradient {
-                GradientStop { position: 0; color: theme.tint(0.20) }
-                GradientStop { position: 1; color: theme.tint(0.05) }
-            }
-            border.color: theme.tint(0.28)
-            DeviceIcon { anchors.centerIn: parent; kind: page.d.kind || "other"; size: 38; color: Qt.lighter(theme.soft, 1.3) }
+            width: 64; height: 64; radius: theme.r
+            color: theme.bg2
+            DeviceIcon { anchors.centerIn: parent; kind: page.d.kind || "other"; size: 30; color: theme.text }
         }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 8
-            Text { Layout.fillWidth: true; text: page.d.name || ""; color: theme.text; font.family: theme.display; font.pixelSize: 34; font.weight: Font.Bold; elide: Text.ElideRight }
+            Text { Layout.fillWidth: true; text: page.d.name || ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight }
             Row {
                 spacing: 8
                 Chip { text: page.d.type || "" }
@@ -75,7 +71,7 @@ ScrollPage {
                 Rectangle {
                     visible: page.d.followsLook === false
                     height: ownRow.implicitHeight + 8; width: ownRow.implicitWidth + 20; radius: height / 2
-                    color: theme.tint(0.10); border.color: theme.tint(0.30)
+                    color: theme.bg2; border.color: theme.line
                     RowLayout {
                         id: ownRow
                         anchors.centerIn: parent
@@ -221,7 +217,7 @@ ScrollPage {
                         model: page.d.modes || []
                         Rectangle {
                             readonly property bool sel: page.d.mode === modelData.index
-                            implicitHeight: 34; implicitWidth: modeRow.implicitWidth + 26; radius: 17
+                            implicitHeight: 34; implicitWidth: modeRow.implicitWidth + 26; radius: theme.rSmall
                             color: sel ? "#F2F2F5" : (mm.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045))
                             border.color: sel ? "transparent" : theme.line
                             Behavior on color { ColorAnimation { duration: 140 } }
@@ -306,9 +302,9 @@ ScrollPage {
         subtitle: "Give it a name you'll recognise. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 46; radius: 14
+            implicitHeight: 46; radius: theme.r
             color: Qt.rgba(1, 1, 1, 0.05)
-            border.color: renameField.activeFocus ? theme.tint(0.6) : theme.line
+            border.color: renameField.activeFocus ? theme.accent : theme.line
             TextField {
                 id: renameField
                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
