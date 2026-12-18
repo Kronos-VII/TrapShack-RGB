@@ -302,18 +302,22 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-%1").arg(p.name));
     }
 
-    /* Every effect and scene, behind the button on Home */
+    /* Change on Home's effect card opens every effect and scene on Lighting */
     window->NavigateTo(TrapShackWindow::PAGE_HOME);
     Settle(400);
     {
-        QObject* menu = InterfaceItem("effectPicker");
-        Step("effects menu on Home", menu != nullptr);
-        if(menu != nullptr)
+        QObject* card = InterfaceItem("homeEffect");
+        Step("effect card on Home", card != nullptr);
+        if(card != nullptr)
         {
-            QMetaObject::invokeMethod(menu, "toggle");
+            QObject* root = window->QuickView()->rootObject();
+            root->setProperty("lightingView", "looks");
+            QMetaObject::invokeMethod(card, "actionClicked");
             Settle(400);
-            Shot(window, "page-home-effects");
-            QMetaObject::invokeMethod(menu, "toggle");
+            QString page = root->property("page").toString();
+            QString view = root->property("lightingView").toString();
+            Step("Change opens the effects on Lighting", page == "lighting" && view == "effects", page + " " + view);
+            Shot(window, "page-lighting-effects");
         }
     }
 

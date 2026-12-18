@@ -3,11 +3,25 @@ import QtQuick.Layouts
 import TrapShack 1.0
 import QtQuick.Controls.Basic
 
-/* The window's title bar: brand, a status pill, window buttons.
+/* The bar across the top: the mark, the pages, then status, update,
+   Settings and the window buttons. A thin accent line sits under the open
+   page and slides to the next one. Narrow windows show the pages as icons.
    Empty parts drag the window (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 72
+    height: 56
+    readonly property bool compact: width < 960
+
+    /* The pages, in order; Ctrl+1..6 follow it */
+    readonly property var pages: [
+        { label: "Home",     icon: icons.home,    page: "home",     show: true },
+        { label: "Lighting", icon: icons.effects, page: "lighting", show: true },
+        { label: "Cooling",  icon: icons.fan,     page: "fans",     show: true },
+        { label: "Screens",  icon: icons.screen,  page: "screens",  show: screens.any },
+        { label: "Devices",  icon: icons.devices, page: "devices",  show: true },
+        { label: "Temps",    icon: icons.temp,    page: "temps",    show: true }
+    ]
+    function opens(p) { return root.page === p || root.page.indexOf(p + "-") === 0 }
 
     function rectOf(item) {
         if(!item || !item.visible) return [0, 0, 0, 0]
@@ -15,80 +29,52 @@ Item {
         return [p.x, p.y, item.width, item.height]
     }
     function report() {
-        app.setTitleBar(bar.height,
-                        [rectOf(capsule), rectOf(pill), rectOf(updateChip), rectOf(settingsBtn), rectOf(minBtn), rectOf(closeBtn)],
-                        rectOf(maxBtn))
+        var holes = [rectOf(pill), rectOf(updateChip), rectOf(powerBtn), rectOf(settingsTab), rectOf(minBtn), rectOf(closeBtn)]
+        for(var i = 0; i < tabs.count; i++) holes.push(rectOf(tabs.itemAt(i)))
+        app.setTitleBar(bar.height, holes, rectOf(maxBtn))
     }
     onWidthChanged: Qt.callLater(report)
+    onXChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
 
-    /* Narrow windows: the tabs show icons only (the current one keeps its
-       name), then the name next to the logo goes */
-    readonly property bool compact: bar.width < 1120
-    readonly property bool tight: bar.width < 960
-
     RowLayout {
+        id: row
         anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
         anchors.right: windowButtons.visible ? windowButtons.left : parent.right
         anchors.rightMargin: windowButtons.visible ? 4 : 12
-        anchors.leftMargin: bar.tight ? 14 : 22
-        spacing: bar.tight ? 6 : 10
+        anchors.leftMargin: 20
+        spacing: 8
 
-        LogoMark { Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
-        Text { visible: !bar.tight; text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
-        Text { visible: !bar.tight; text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; Layout.leftMargin: -6 }
+        LogoMark { Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.rightMargin: bar.compact ? 8 : 20 }
 
-        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
-
-        /* Navigation capsule */
-        Rectangle {
-            id: capsule
-            implicitHeight: 48
-            implicitWidth: navRow.implicitWidth + 10
-            radius: 24
-            color: theme.card
-            border.color: Qt.rgba(1, 1, 1, 0.08)
-            onWidthChanged: Qt.callLater(bar.report)
-            GlassSheen { }
-            RowLayout {
-                id: navRow
-                anchors.centerIn: parent
-                spacing: 2
-                NavPill { compact: bar.compact; label: "Home";    icon: icons.home;    page: "home"; shortcut: 1 }
-                NavPill { compact: bar.compact; label: "Lighting"; icon: icons.effects; page: "lighting"; shortcut: 2 }
-                NavPill { compact: bar.compact; label: "Devices"; icon: icons.devices; page: "devices"; shortcut: 3; badge: app.deviceCount > 0 ? String(app.deviceCount) : "" }
-                NavPill { compact: bar.compact; label: "Cooling"; icon: icons.fan;     page: "fans"; shortcut: 4 }
-                NavPill { visible: screens.any; compact: bar.compact; label: screens.cooling && !screens.monitor ? "AIO" : "Screens"; icon: icons.screen;  page: "screens"; shortcut: 5 }
+        Repeater {
+            id: tabs
+            model: bar.pages
+            Tab {
+                visible: modelData.show
+                label: modelData.label; icon: modelData.icon; page: modelData.page; shortcut: index + 1
+                onWidthChanged: Qt.callLater(bar.report)
+                onVisibleChanged: Qt.callLater(bar.report)
             }
         }
 
-        Item { Layout.fillWidth: true; Layout.minimumWidth: 12 }
+        Item { Layout.fillWidth: true }
 
         /* Status: all good, or how many things need a look */
         Rectangle {
             id: pill
             readonly property bool problem: app.healthText !== ""
-            implicitHeight: 30
-            /* Wide enough for every label, so the tabs never shift when it changes */
-            implicitWidth: Math.max(pillRow.implicitWidth + 24, 112)
-            radius: 15
-            color: pillMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045)
-            border.color: problem ? Qt.rgba(0.98, 0.75, 0.14, 0.35) : theme.line
+            implicitHeight: 28
+            implicitWidth: pillRow.implicitWidth + 20
+            radius: theme.rSmall
+            color: pillMouse.containsMouse ? theme.bg2 : "transparent"
             onVisibleChanged: Qt.callLater(bar.report)
             onWidthChanged: Qt.callLater(bar.report)
             RowLayout {
                 id: pillRow
                 anchors.centerIn: parent
                 spacing: 8
-                Rectangle {
-                    width: 7; height: 7; radius: 3.5
-                    color: pill.problem ? theme.warn : theme.good
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite; running: pill.problem && Qt.application.state === Qt.ApplicationActive
-                        NumberAnimation { to: 0.3; duration: 900; easing.type: Easing.InOutSine }
-                        NumberAnimation { to: 1.0; duration: 900; easing.type: Easing.InOutSine }
-                    }
-                }
+                Rectangle { width: 6; height: 6; radius: 3; color: pill.problem ? theme.warn : theme.good }
                 Text {
                     text: pill.problem ? "1 issue" : (root.scanShown ? "Scanning…" : "All good")
                     color: pill.problem ? theme.text : theme.text2
@@ -104,7 +90,7 @@ Item {
                 x: (pill.width - width) / 2
                 width: 400
                 padding: 18
-                background: Rectangle { radius: 16; color: "#121217"; border.color: theme.lineHi }
+                background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
                 enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 130 } }
                 contentItem: ColumnLayout {
                     spacing: 14
@@ -131,32 +117,105 @@ Item {
         Rectangle {
             id: updateChip
             visible: app.updateVersion !== ""
-            implicitHeight: 30; implicitWidth: updText.implicitWidth + 24; radius: 15
-            color: um.containsMouse ? theme.tint(0.22) : theme.tint(0.12)
-            border.color: theme.tint(0.35)
+            implicitHeight: 28; implicitWidth: updText.implicitWidth + 20; radius: theme.rSmall
+            color: um.containsMouse ? theme.hover : "transparent"
+            border.color: theme.lineHi
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
             Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
         }
 
-        Rectangle {
-            id: settingsBtn
-            width: 38; height: 38; radius: 19
-            readonly property bool active: root.page === "settings"
-            color: active ? Qt.rgba(1, 1, 1, 0.10) : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
-            border.color: active ? "transparent" : theme.line
-            Icon { anchors.centerIn: parent; path: icons.settings; size: 16; color: parent.active ? theme.accent : theme.text2 }
-            Clickable { name: "Settings"; round: 20; id: sm; anchors.fill: parent; onClicked: root.go("settings") }
-            Tip { visible: sm.containsMouse; text: "Settings (Ctrl+,)"; delay: 400 }
+        /* The lights on and off: crimson while they're on */
+        Item {
+            id: powerBtn
+            Layout.fillHeight: true
+            implicitWidth: 42
+            activeFocusOnTab: true
+            Keys.onSpacePressed: app.power()
+            Keys.onReturnPressed: app.power()
+            Accessible.role: Accessible.Button
+            Accessible.name: app.isOn ? "Turn the lights off" : "Turn the lights on"
+            Accessible.onPressAction: app.power()
+            Rectangle {
+                anchors.centerIn: parent
+                width: 32; height: 32; radius: theme.r
+                color: pm.containsMouse ? theme.bg2 : "transparent"
+                Icon { anchors.centerIn: parent; path: icons.power; size: 18; stroke: 2; color: app.isOn ? theme.accent : theme.text2 }
+            }
+            FocusRing { round: theme.r; anchors.topMargin: 12; anchors.bottomMargin: 12 }
+            MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.power() }
+            Tip { visible: pm.containsMouse; text: app.isOn ? "Turn the lights off" : "Turn the lights on"; delay: 300 }
         }
 
+        Tab { id: settingsTab; label: "Settings"; icon: icons.settings; page: "settings"; iconOnly: true }
+
+    }
+
+    /* The line under the open page */
+    Rectangle {
+        id: underline
+        readonly property Item under: {
+            for(var i = 0; i < tabs.count; i++) { var t = tabs.itemAt(i); if(t && t.visible && bar.opens(t.page)) return t }
+            return bar.opens("settings") ? settingsTab : null
+        }
+        visible: under !== null
+        y: bar.height - height
+        height: 2
+        color: theme.accent
+        x: under ? row.x + under.x + 12 : 0
+        width: under ? under.width - 24 : 0
+        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    }
+
+    /* Its edge toward the pages */
+    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: theme.line; z: -1 }
+
+    /* One page in the bar: its name, or its icon when narrow */
+    component Tab: Item {
+        id: tab
+        property string label
+        property string icon
+        property string page
+        property int shortcut: 0
+        property bool iconOnly: false
+        readonly property bool active: bar.opens(page)
+        readonly property bool showIcon: iconOnly || bar.compact
+        Layout.fillHeight: true
+        implicitWidth: (showIcon ? 18 : name.implicitWidth) + 24
+
+        activeFocusOnTab: true
+        Keys.onSpacePressed: root.go(tab.page)
+        Keys.onReturnPressed: root.go(tab.page)
+        Accessible.role: Accessible.PageTab
+        Accessible.name: tab.label
+        Accessible.selected: tab.active
+        Accessible.onPressAction: root.go(tab.page)
+
+        Text {
+            id: name
+            visible: !tab.showIcon
+            anchors.centerIn: parent
+            text: tab.label
+            color: tab.active || tm.containsMouse ? theme.text : theme.text2
+            font.family: theme.body; font.pixelSize: 14; font.weight: tab.active ? Font.DemiBold : Font.Medium
+        }
+        Icon {
+            visible: tab.showIcon
+            anchors.centerIn: parent
+            path: tab.icon; size: 18; stroke: 1.8
+            color: tab.active || tm.containsMouse ? theme.text : theme.text2
+        }
+        FocusRing { round: theme.r; anchors.topMargin: 10; anchors.bottomMargin: 10 }
+        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.page) }
+        Tip { visible: tm.containsMouse && (tab.showIcon || tab.shortcut > 0); text: tab.label + (tab.shortcut > 0 ? "  (Ctrl+" + tab.shortcut + ")" : "  (Ctrl+,)"); delay: 300 }
     }
 
     /* Window buttons: pinned to the corner, so they can never be pushed off */
     RowLayout {
         id: windowButtons
         visible: app.customFrame
-        anchors.right: parent.right; anchors.top: parent.top
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         spacing: 0
         WindowButton { id: minBtn; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
         WindowButton { id: maxBtn; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }

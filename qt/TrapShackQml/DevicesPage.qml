@@ -50,17 +50,18 @@ ScrollPage {
         columnSpacing: 16; rowSpacing: 16
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: 128; radius: 22; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: 128; radius: theme.r; opacity: 1 - index * 0.12 }
         }
     }
 
+    /* Devices in even rows: six are 3 + 3, never 4 + 2 */
     GridLayout {
         Layout.fillWidth: true
-        columns: Math.max(1, Math.floor(width / 330))
+        columns: root.evenColumns(page.shown.length, Math.max(1, Math.floor((parent.width + 16) / 330)))
         columnSpacing: 16; rowSpacing: 16
         Repeater {
             model: page.shown
-            DeviceTile { Layout.fillWidth: true; device: modelData }
+            DeviceTile { Layout.fillWidth: true; Layout.preferredWidth: 300; device: modelData }
         }
     }
 

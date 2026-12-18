@@ -69,7 +69,7 @@ Card {
 
     implicitHeight: col.implicitHeight + 44
 
-    function number(v, unit) { return (v === undefined || v === null) ? "—" : Math.round(v).toLocaleString(Qt.locale(), "f", 0) + unit }
+    function number(v, unit) { return (v === undefined || v === null) ? "--" : String(Math.round(v)) + unit }
 
     ColumnLayout {
         id: col
@@ -82,16 +82,16 @@ Card {
             Layout.fillWidth: true
             spacing: 14
             Rectangle {
-                width: 44; height: 44; radius: 14
-                color: theme.tint(0.12); border.color: theme.tint(0.25)
-                Icon { anchors.centerIn: parent; path: card.screenOnly ? icons.screen : icons.cooler; size: 22; color: Qt.lighter(theme.soft, 1.3) }
+                width: 44; height: 44; radius: theme.r
+                color: "transparent"; border.color: theme.line
+                Icon { anchors.centerIn: parent; path: card.screenOnly ? icons.screen : icons.cooler; size: 22; color: theme.text }
             }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 3
                 RowLayout {
                     spacing: 10
-                    Text { text: card.cooler.name; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 420 }
+                    Text { text: card.cooler.name; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 420 }
                     Chip { text: card.verified ? "Verified" : "Experimental"; accent: card.verified }
                 }
                 Text { Layout.fillWidth: true; text: card.status; color: card.ready || card.cooler.state === "standby" ? theme.text2 : theme.warn; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
@@ -154,22 +154,22 @@ Card {
             spacing: 12
             Repeater {
                 model: [
-                    { k: "Liquid",    v: card.r.coolant !== undefined && card.r.coolant !== null ? card.r.coolant.toFixed(1) + "°C" : "—", d: "" },
+                    { k: "Liquid",    v: card.r.coolant !== undefined && card.r.coolant !== null ? card.r.coolant.toFixed(1) + "°C" : "--", d: "" },
                     { k: "Pump",      v: card.number(card.r.pump_rpm, " RPM"), d: card.r.pump_percent !== undefined && card.r.pump_percent !== null ? card.r.pump_percent + "%" : "" },
                     { k: "Block fan", v: card.number(card.r.fan_rpm, " RPM"),  d: card.r.fan_percent !== undefined && card.r.fan_percent !== null ? card.r.fan_percent + "%" : "" }
                 ]
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: 70; radius: 16
-                    color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
+                    implicitHeight: 72; radius: theme.r
+                    color: "transparent"; border.color: theme.line
                     ColumnLayout {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 16
                         spacing: 2
-                        Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                        Overline { text: modelData.k }
                         RowLayout {
                             spacing: 8
-                            Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
+                            Text { text: modelData.v; color: theme.text; font.family: theme.mono; font.pixelSize: 22; font.weight: Font.Light }
+                            Text { visible: modelData.d !== ""; text: modelData.d; color: theme.text3; font.family: theme.mono; font.pixelSize: 12 }
                         }
                     }
                 }
@@ -228,7 +228,7 @@ Card {
                 implicitWidth: Math.round(card.panelWidth * card.previewScale) + 16
                 implicitHeight: Math.round(card.panelHeight * card.previewScale) + 16
                 radius: card.hasScreen && card.cooler.screen.round ? width / 2 : 18
-                color: "#050507"
+                color: theme.bg0
                 border.color: drop.containsDrag ? theme.accent : theme.lineHi
                 border.width: drop.containsDrag ? 2 : 1
 
@@ -315,19 +315,25 @@ Card {
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Any size works: TrapShack makes it fit this screen."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                 }
 
-                /* Faces */
-                Flow {
+                /* Faces: equal chips in even rows, like the effect tiles */
+                GridLayout {
+                    id: faces
                     visible: !card.pick && card.tab === "face"
+                    /* Liquid and pump only where something reads them */
+                    readonly property var list: screens.faces.filter(function(f) { return f.id !== "cooler" || screens.cooling })
                     Layout.fillWidth: true
-                    spacing: 8
+                    columns: root.evenColumns(list.length, Math.max(1, Math.floor((parent.width + 8) / 136)))
+                    columnSpacing: 8; rowSpacing: 8
                     Repeater {
-                        /* Liquid and pump only where something reads them */
-                        model: screens.faces.filter(function(f) { return f.id !== "cooler" || screens.cooling })
+                        model: faces.list
                         Rectangle {
                             readonly property bool on: card.face === modelData.id
-                            implicitHeight: 34; implicitWidth: faceText.implicitWidth + 28; radius: 17
-                            color: on ? theme.tint(0.16) : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04))
-                            border.color: on ? theme.tint(0.5) : theme.line
+                            /* The same preferred width for every chip, so the columns share the row equally */
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 128
+                            implicitHeight: 32; radius: theme.rSmall
+                            color: on ? theme.lift : (faceMouse.containsMouse ? theme.hover : "transparent")
+                            border.color: on ? theme.accent : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                             Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: { card.want = "face"; card.wantFace = modelData.id } }
                         }

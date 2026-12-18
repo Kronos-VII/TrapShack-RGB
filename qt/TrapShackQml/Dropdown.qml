@@ -13,7 +13,7 @@ ComboBox {
     font.pixelSize: 13
 
     background: Rectangle {
-        radius: 10
+        radius: theme.r
         color: box.hovered || box.popup.visible ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.05)
         border.color: box.popup.visible ? theme.lineHi : theme.line
     }
@@ -60,8 +60,8 @@ ComboBox {
             currentIndex: box.highlightedIndex
         }
         background: Rectangle {
-            radius: 12
-            color: "#121217"
+            radius: theme.r
+            color: theme.bg1
             border.color: Qt.rgba(1, 1, 1, 0.12)
         }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 } }

@@ -37,24 +37,11 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - (parent.width < 900 ? 32 : 80), 760)
         height: Math.min(parent.height - (parent.height < 700 ? 24 : 60), 560)
-        radius: 30
-        color: "#111116"
+        radius: theme.rHero
+        color: theme.bg1
         border.color: theme.lineHi
         clip: true
         scale: 0.97 + 0.03 * welcome.opacity
-
-        /* A thin line of the accent along the top */
-        Rectangle {
-            anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter
-            anchors.topMargin: 1
-            width: parent.width * 0.6; height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: theme.tint(0.7) }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -85,7 +72,6 @@ Item {
             Overline {
                 Layout.topMargin: 26
                 text: ["WELCOME", "YOUR LOOK", "FANS", "STARTUP", "GOOD TO KNOW"][welcome.step]
-                color: theme.accent
             }
             Text {
                 Layout.topMargin: 8
@@ -140,7 +126,7 @@ Item {
                     Repeater {
                         model: app.devices
                         Rectangle {
-                            height: 52; radius: 16
+                            height: 52; radius: theme.r
                             width: Math.min(300, dRow.implicitWidth + 32)
                             color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
                             opacity: 0
@@ -161,7 +147,7 @@ Item {
                     }
                     Rectangle {
                         visible: app.scanning
-                        width: 160; height: 52; radius: 16
+                        width: 160; height: 52; radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
                         Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
@@ -184,7 +170,7 @@ Item {
                             Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 width: 84; height: 84
-                                Rectangle { anchors.fill: parent; radius: 26; color: "transparent"; border.width: 2; border.color: parent.parent.sel ? "#FFFFFF" : "transparent" }
+                                Rectangle { anchors.fill: parent; radius: theme.r; color: "transparent"; border.width: 2; border.color: parent.parent.sel ? "#FFFFFF" : "transparent" }
                                 EffectLogo {
                                     anchors.centerIn: parent
                                     width: 72; height: 72
@@ -216,9 +202,10 @@ Item {
                             readonly property bool sel: welcome.fans === modelData.key
                             Layout.fillWidth: true
                             implicitHeight: 84
-                            radius: 18
-                            color: sel ? theme.tint(0.10) : (fm.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(1, 1, 1, 0.03))
-                            border.color: sel ? theme.tint(0.45) : theme.line
+                            radius: theme.r
+                            color: sel ? theme.lift : (fm.containsMouse ? theme.hover : "transparent")
+                            border.width: sel ? 2 : 1
+                            border.color: sel ? theme.accent : theme.line
                             Behavior on color { ColorAnimation { duration: 140 } }
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: 18
@@ -244,14 +231,14 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: 92
-                        radius: 18
-                        color: Qt.rgba(1, 1, 1, 0.035); border.color: welcome.service ? theme.tint(0.35) : theme.line
+                        radius: theme.r
+                        color: "transparent"; border.width: welcome.service ? 2 : 1; border.color: welcome.service ? theme.accent : theme.line
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 20
                             spacing: 16
                             Rectangle {
                                 width: 46; height: 46; radius: 23
-                                color: theme.tint(welcome.service ? 0.16 : 0.06)
+                                color: "transparent"; border.color: theme.line
                                 Icon { anchors.centerIn: parent; path: icons.power; size: 20; color: welcome.service ? theme.accent : theme.text2 }
                             }
                             ColumnLayout {
@@ -275,7 +262,7 @@ Item {
                         visible: app.dynamicLighting
                         Layout.fillWidth: true
                         implicitHeight: dl.implicitHeight + 32
-                        radius: 18
+                        radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
                         RowLayout {
                             id: dl
@@ -296,7 +283,7 @@ Item {
                             visible: !modelData.ignored
                             Layout.fillWidth: true
                             implicitHeight: cr.implicitHeight + 32
-                            radius: 18
+                            radius: theme.r
                             color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
                             RowLayout {
                                 id: cr

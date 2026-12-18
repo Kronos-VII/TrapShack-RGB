@@ -16,11 +16,11 @@ Rectangle {
     property var device
     property bool compact: false
     implicitHeight: compact ? 76 : 96
-    radius: 18
+    radius: theme.r
 
     /* Lifts a touch on hover */
     transform: Translate { y: mouse.containsMouse ? -2 : 0; Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
-    color: mouse.containsMouse ? theme.cardHi : theme.card
+    color: mouse.containsMouse ? theme.hover : theme.card
     border.color: mouse.containsMouse ? theme.lineHi : theme.line
     Behavior on border.color { ColorAnimation { duration: 140 } }
     Behavior on color { ColorAnimation { duration: 140 } }
@@ -32,13 +32,10 @@ Rectangle {
         Rectangle {
             Layout.preferredWidth: tile.compact ? 46 : 62
             Layout.preferredHeight: Layout.preferredWidth
-            radius: 14
-            gradient: Gradient {
-                GradientStop { position: 0; color: theme.tint(0.17) }
-                GradientStop { position: 1; color: theme.tint(0.05) }
-            }
-            border.color: theme.tint(0.22)
-            DeviceIcon { anchors.centerIn: parent; kind: tile.device.kind; size: tile.compact ? 24 : 30; color: Qt.lighter(theme.soft, 1.25) }
+            radius: theme.rSmall
+            color: "transparent"
+            border.color: theme.line
+            DeviceIcon { anchors.centerIn: parent; kind: tile.device.kind; size: tile.compact ? 22 : 26; color: theme.text2 }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -49,5 +46,5 @@ Rectangle {
         Icon { visible: !tile.compact; path: "M9 6l6 6-6 6"; size: 16; stroke: 2; color: mouse.containsMouse ? theme.accent : theme.muted }
     }
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.openDevice(tile.device.index) }
-    FocusRing { round: 18 }
+    FocusRing { round: theme.r }
 }

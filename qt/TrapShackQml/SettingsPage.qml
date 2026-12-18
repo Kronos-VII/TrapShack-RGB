@@ -7,7 +7,7 @@ import TrapShack 1.0
 Item {
     id: page
     readonly property var s: app.settings
-    property string section: app.uiSetting("settings_section", "appearance")
+    property string section: app.uiSetting("settings_section", "appearance") || "appearance"
     function show(id) { section = id; app.setUiSetting("settings_section", id); if(id === "apps") app.refreshConflicts() }
 
     readonly property var sections: [
@@ -27,11 +27,11 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.y + body.implicitHeight + root.dockInset
+        contentHeight: body.y + body.implicitHeight + root.pageFoot
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.dockInset
+            bottomPadding: root.pageFoot
             policy: flick.contentHeight > flick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
         }
@@ -39,10 +39,10 @@ Item {
         ColumnLayout {
             id: body
             /* Narrower margins in small windows, as on every other page */
-            readonly property real margin: flick.width < 1000 ? 28 : 56
+            readonly property real margin: flick.width < 1000 ? 24 : 40
             width: Math.min(flick.width - margin * 2, root.pageMax)
-            x: (flick.width - width) / 2; y: 18
-            spacing: 22
+            x: (flick.width - width) / 2; y: 16
+            spacing: 24
 
             PageHeader { title: "Settings"; subtitle: "Make TrapShack RGB yours. Everything here is saved straight away." }
 
@@ -61,25 +61,25 @@ Item {
                         Rectangle {
                             readonly property bool sel: page.section === modelData.id
                             Layout.fillWidth: true
-                            implicitHeight: 62
-                            radius: 16
-                            color: sel ? Qt.rgba(1, 1, 1, 0.075) : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.035) : "transparent")
-                            border.color: sel ? Qt.rgba(1, 1, 1, 0.09) : "transparent"
-                            Behavior on color { ColorAnimation { duration: 140 } }
-                            Rectangle { visible: parent.sel; x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 22; radius: 1.5; color: theme.accent }
+                            implicitHeight: flick.width >= 1100 ? 62 : 44
+                            radius: theme.r
+                            color: sel ? theme.lift : (sm.containsMouse ? theme.hover : "transparent")
+                            Behavior on color { ColorAnimation { duration: 100 } }
+                            Rectangle { visible: parent.sel; x: 0; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 22; color: theme.accent }
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 16; anchors.rightMargin: 12
                                 spacing: 12
-                                Icon { path: modelData.icon; size: 18; color: parent.parent.sel ? theme.accent : theme.text2 }
+                                Icon { path: modelData.icon; size: 18; color: parent.parent.sel ? theme.text : theme.text2 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text { text: modelData.name; color: parent.parent.parent.sel || sm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; text: modelData.hint; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text { Layout.fillWidth: true; text: modelData.name; color: parent.parent.parent.sel || sm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    /* Narrow windows keep the menu to its names rather than cutting the hints short */
+                                    Text { visible: flick.width >= 1100; Layout.fillWidth: true; text: modelData.hint; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                                 }
                             }
-                            Clickable { name: modelData.name; round: 12; id: sm; anchors.fill: parent; onClicked: page.show(modelData.id) }
+                            Clickable { name: modelData.name; round: theme.r; id: sm; anchors.fill: parent; onClicked: page.show(modelData.id) }
                         }
                     }
                 }
@@ -98,7 +98,7 @@ Item {
                         Text {
                             Layout.bottomMargin: 6
                             text: { for(var i = 0; i < page.sections.length; i++) if(page.sections[i].id === page.section) return page.sections[i].name; return "" }
-                            color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold
+                            color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold
                         }
 
                         /* Appearance */
@@ -246,8 +246,8 @@ Item {
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
                                     width: 56; height: 56; radius: 28
-                                    color: theme.tint(0.10); border.color: theme.tint(0.22)
-                                    Icon { anchors.centerIn: parent; path: icons.check; size: 24; stroke: 2.2; color: Qt.lighter(theme.soft, 1.3) }
+                                    color: "transparent"; border.color: theme.line
+                                    Icon { anchors.centerIn: parent; path: icons.check; size: 24; stroke: 2; color: theme.text }
                                 }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
@@ -284,8 +284,8 @@ Item {
                                 Layout.topMargin: 10; Layout.bottomMargin: 18
                                 spacing: 18
                                 Rectangle {
-                                    width: 76; height: 76; radius: 18
-                                    color: "#0A0A0D"; border.color: theme.line
+                                    width: 76; height: 76; radius: theme.r
+                                    color: theme.bg0; border.color: theme.line
                                     LogoMark { anchors.centerIn: parent; width: 64; height: 64; tile: false }
                                 }
                                 ColumnLayout {

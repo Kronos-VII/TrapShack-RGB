@@ -15,134 +15,11 @@
 #include <QFontDatabase>
 #include <cmath>
 #include <QPainter>
-#include <QConicalGradient>
-#include <QLinearGradient>
-#include <QRadialGradient>
 #include <QPainterPath>
-#include <QPainterPathStroker>
-#include <QPixmap>
-#include <QImage>
-#include <QPainterPath>
-#include <QRadialGradient>
 #include <QtQml>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 
-/*---------------------------------------------------------*\
-| Ambient                                                   |
-\*---------------------------------------------------------*/
-TrapShackAmbientItem::TrapShackAmbientItem(QQuickItem* parent) : QQuickPaintedItem(parent)
-{
-    current = from = target = QColor(0xFF, 0x2A, 0x3D);
-    setOpaquePainting(true);
-
-    fade = new QVariantAnimation(this);
-    fade->setDuration(700);
-    fade->setStartValue(0.0);
-    fade->setEndValue(1.0);
-    fade->setEasingCurve(QEasingCurve::InOutCubic);
-
-    connect(fade, &QVariantAnimation::valueChanged, this, [this](const QVariant& value)
-    {
-        double t = value.toDouble();
-        current = QColor::fromRgbF(from.redF()   + (target.redF()   - from.redF())   * t,
-                                   from.greenF() + (target.greenF() - from.greenF()) * t,
-                                   from.blueF()  + (target.blueF()  - from.blueF())  * t,
-                                   from.alphaF() + (target.alphaF() - from.alphaF()) * t);
-        update();
-    });
-}
-
-void TrapShackAmbientItem::SetGlow(const QColor& color)
-{
-    if(color == target)
-    {
-        return;
-    }
-
-    from   = current;
-    target = color;
-    fade->stop();
-    fade->start();
-    emit GlowChanged();
-}
-
-void TrapShackAmbientItem::paint(QPainter* painter)
-{
-    QRectF area(0, 0, width(), height());
-    qreal  span = qMax(area.width(), area.height());
-
-    painter->fillRect(area, QColor(0x0D, 0x0D, 0x10));
-
-    /*-----------------------------------------------------*\
-    | The lighting colour, softened toward grey so it reads |
-    | as a tint rather than a wash                          |
-    \*-----------------------------------------------------*/
-    QColor tint = current;
-    tint.setRgbF(tint.redF() * 0.75 + 0.06, tint.greenF() * 0.75 + 0.06, tint.blueF() * 0.75 + 0.06, tint.alphaF());
-
-    auto glow = [&](QColor colour, QPointF centre, qreal radius, int alpha)
-    {
-        QColor inner = colour; inner.setAlpha(qBound(0, (int)(alpha * colour.alphaF()), 255));
-        QColor mid   = colour; mid.setAlpha(qBound(0, (int)(alpha * 0.35 * colour.alphaF()), 255));
-        QColor outer = colour; outer.setAlpha(0);
-
-        QRadialGradient gradient(centre, radius);
-        gradient.setColorAt(0.0, inner);
-        gradient.setColorAt(0.45, mid);
-        gradient.setColorAt(1.0, outer);
-        painter->fillRect(area, gradient);
-    };
-
-    glow(tint,                       QPointF(area.width() * 0.82, -area.height() * 0.18), span * 0.62, 15);
-    glow(tint,                       QPointF(area.width() * 0.10,  area.height() * 1.15), span * 0.45, 6);
-    glow(QColor(255, 255, 255, 255), QPointF(area.width() * 0.45, -area.height() * 0.35), span * 0.55, 6);
-
-}
-
-/*---------------------------------------------------------*\
-| Effect preview                                            |
-\*---------------------------------------------------------*/
-TrapShackEffectItem::TrapShackEffectItem(QQuickItem* parent) : QQuickPaintedItem(parent)
-{
-    setAntialiasing(true);
-    timer.setInterval(16);
-    timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
-    connect(this, &TrapShackEffectItem::Changed,       this, [this]() { UpdateTimer(); update(); });
-    connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
-    UpdateTimer();
-}
-
-void TrapShackEffectItem::UpdateTimer()
-{
-    bool moving = animate && isVisible() && TrapShackGlowPreview::IsAnimated(effect) && effect != EFFECT_OFF;
-
-    if(moving && !timer.isActive())  timer.start();
-    if(!moving &&  timer.isActive()) timer.stop();
-}
-
-void TrapShackEffectItem::paint(QPainter* painter)
-{
-    painter->setRenderHint(QPainter::Antialiasing);
-
-    QRectF area(0, 0, width(), height());
-
-    if(effect == EFFECT_OFF)
-    {
-        QPainterPath shape;
-        shape.addRoundedRect(area, radius, radius);
-        painter->fillPath(shape, QColor(0x16, 0x16, 0x1C));
-        return;
-    }
-
-    double t = (animate && TrapShackGlowPreview::IsAnimated(effect)) ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
-    TrapShackGlowPreview::Paint(*painter, area, radius, effect, color, qMax(brightness, 35), speed, t);
-}
-
-/*---------------------------------------------------------*\
-| Registration                                              |
-\*---------------------------------------------------------*/
 /*---------------------------------------------------------*\
 | Fan                                                       |
 \*---------------------------------------------------------*/
@@ -386,74 +263,6 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
     painter->setBrush(Qt::NoBrush);
     painter->drawPath(line);
 }
-
-TrapShackTintedImageItem::TrapShackTintedImageItem(QQuickItem* parent) : QQuickPaintedItem(parent)
-{
-    setAntialiasing(true);
-    connect(this, &TrapShackTintedImageItem::Changed, this, [this]() { update(); });
-}
-
-void TrapShackTintedImageItem::paint(QPainter* painter)
-{
-    if(source.isEmpty() || width() < 1 || height() < 1)
-    {
-        return;
-    }
-
-    qreal dpr = (window() != nullptr) ? window()->effectiveDevicePixelRatio() : 1.0;
-    QSize px(qMax(1, qRound(width() * dpr)), qMax(1, qRound(height() * dpr)));
-
-    if(source != base_source || px != base_size)
-    {
-        QString path = source.startsWith("qrc:") ? source.mid(3) : source;
-        base        = QImage(path).scaled(px, Qt::KeepAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_ARGB32);
-        base_source = source;
-        base_size   = px;
-        base_sat.resize(base.width() * base.height());
-        base_val.resize(base.width() * base.height());
-
-        for(int y = 0; y < base.height(); y++)
-        {
-            const QRgb* line = reinterpret_cast<const QRgb*>(base.constScanLine(y));
-            for(int x = 0; x < base.width(); x++)
-            {
-                float h = 0, sat = 0, v = 0;
-                QColor::fromRgb(line[x]).getHsvF(&h, &sat, &v);
-                base_sat[y * base.width() + x] = sat;
-                base_val[y * base.width() + x] = v;
-            }
-        }
-        tinted_for = QColor();
-    }
-
-    if(tinted_for != tint)
-    {
-        float ah = 0, as = 0, av = 0;
-        tint.getHsvF(&ah, &as, &av);
-        if(ah < 0) ah = 0;
-
-        tinted = base;
-        for(int y = 0; y < tinted.height(); y++)
-        {
-            QRgb* line = reinterpret_cast<QRgb*>(tinted.scanLine(y));
-            for(int x = 0; x < tinted.width(); x++)
-            {
-                int   i   = y * tinted.width() + x;
-                float sat = base_sat[i];
-                if(qAlpha(line[x]) == 0 || sat <= 0.18f) continue;
-
-                QColor c = QColor::fromHsvF(ah, qBound(0.0f, sat * as, 1.0f), qBound(0.0f, base_val[i] * (0.85f + 0.15f * av), 1.0f));
-                line[x] = qRgba(c.red(), c.green(), c.blue(), qAlpha(line[x]));
-            }
-        }
-        tinted_for = tint;
-    }
-
-    painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-    QSizeF drawn = QSizeF(tinted.size()) / dpr;
-    painter->drawImage(QRectF((width() - drawn.width()) / 2.0, (height() - drawn.height()) / 2.0, drawn.width(), drawn.height()), tinted);
-}
-
 /*---------------------------------------------------------*\
 | Shapes out of view                                        |
 \*---------------------------------------------------------*/
@@ -500,12 +309,9 @@ void TrapShackQuick::Register()
     if(done) return;
     done = true;
 
-    qmlRegisterType<TrapShackAmbientItem>("TrapShack", 1, 0, "Ambient");
-    qmlRegisterType<TrapShackEffectItem>("TrapShack",  1, 0, "EffectPreview");
     qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
     qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
     qmlRegisterType<TrapShackEffectLogoItem>("TrapShack", 1, 0, "EffectLogo");
-    qmlRegisterType<TrapShackTintedImageItem>("TrapShack", 1, 0, "TintedImage");
     qmlRegisterType<TrapShackPcSceneItem>("TrapShack", 1, 0, "PcScene");
     qmlRegisterType<TrapShackShapeClipItem>("TrapShack", 1, 0, "ShapeClip");
 

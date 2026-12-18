@@ -18,7 +18,7 @@ ColumnLayout {
     /* Your looks */
     RowLayout {
         Layout.fillWidth: true
-        Text { text: "Your looks"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
+        Overline { text: "Your looks"; Layout.fillWidth: true }
     }
 
     Card {
@@ -42,9 +42,9 @@ ColumnLayout {
                     leftPadding: 14
                     selectByMouse: true
                     background: Rectangle {
-                        radius: 11
-                        color: Qt.rgba(1, 1, 1, 0.045)
-                        border.color: nameField.activeFocus ? theme.tint(0.55) : theme.line
+                        radius: theme.r
+                        color: "transparent"
+                        border.color: nameField.activeFocus ? theme.accent : theme.lineHi
                     }
                     onAccepted: saveBtn.clicked()
                 }
@@ -75,17 +75,18 @@ ColumnLayout {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 62
-                    radius: 14
-                    color: rm.containsMouse ? Qt.rgba(1, 1, 1, 0.035) : "transparent"
+                    radius: theme.r
+                    color: rm.containsMouse ? theme.hover : "transparent"
                     MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 14; anchors.rightMargin: 10
                         spacing: 12
                         Rectangle {
-                            width: 36; height: 36; radius: 11
-                            color: modelData.active ? theme.tint(0.14) : Qt.rgba(1, 1, 1, 0.05)
-                            border.color: modelData.active ? theme.tint(0.3) : theme.line
+                            width: 36; height: 36; radius: theme.rSmall
+                            color: "transparent"
+                            border.width: modelData.active ? 2 : 1
+                            border.color: modelData.active ? theme.accent : theme.line
                             Icon { anchors.centerIn: parent; path: icons.looks; size: 17; color: modelData.active ? theme.accent : theme.text2 }
                         }
                         readonly property bool editing: looks.renaming === modelData.name
@@ -102,7 +103,7 @@ ColumnLayout {
                             leftPadding: 12
                             selectByMouse: true
                             Accessible.name: "New name for " + modelData.name
-                            background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.045); border.color: renameField.activeFocus ? theme.tint(0.55) : theme.line }
+                            background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: renameField.activeFocus ? theme.accent : theme.line }
                             onVisibleChanged: if(visible) { text = modelData.name; forceActiveFocus(); selectAll() }
                             onAccepted: looks.rename(modelData.name, text)
                             Keys.onEscapePressed: looks.renaming = ""

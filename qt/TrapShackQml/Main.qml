@@ -6,7 +6,7 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "devices-detail", "settings"]
+    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "temps", "devices-detail", "settings"]
     property string lightingView: "effects"     /* the Lighting page shows "effects" or "looks" */
 
     /* Scanning shows only when it matters: nothing found yet, or a rescan
@@ -16,22 +16,29 @@ Item {
     Timer { interval: 700; running: app.scanning; onTriggered: root.scanLong = true; onRunningChanged: if(!running) root.scanLong = false }
     readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
 
-    /* Fan speed and CPU temperature over the last few minutes, for the
-       small chart on Home. Kept here so it survives page changes */
-    property var rpmHistory: []
-    property var tempHistory: []
+    /* Temperatures over the last half hour, and the highest each reading
+       has been since the app started, for Temps. Kept here so they
+       survive page changes */
+    property var history: []                    /* { t, cpu, gpu, liquid } */
+    property var highest: ({})                  /* reading name -> highest */
     property real lastSample: 0
+    readonly property int historySpan: 30 * 60 * 1000
     Connections {
         target: app
         function onFansChanged() {
             var now = Date.now()
             if(now - root.lastSample < 1900) return
             root.lastSample = now
-            var n = 0, sum = 0
-            for(var i = 0; i < app.fans.length; i++) { var f = app.fans[i]; if(!f.gpu && f.hasRpm && f.rpm > 0) { n++; sum += f.rpm } }
-            if(n === 0 && root.rpmHistory.length === 0) return
-            var r = root.rpmHistory.slice(); r.push(n > 0 ? sum / n : 0); if(r.length > 90) r.shift(); root.rpmHistory = r
-            var t = root.tempHistory.slice(); t.push(app.cpuTemp); if(t.length > 90) t.shift(); root.tempHistory = t
+            var h = root.history.slice()
+            h.push({ t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp })
+            while(h.length > 0 && now - h[0].t > root.historySpan) h.shift()
+            root.history = h
+            var top = Object.assign({}, root.highest)
+            function keep(name, v) { if(v > 0 && !(top[name] >= v)) top[name] = v }
+            keep("cpu", app.cpuTemp); keep("gpu", app.gpuTemp); keep("liquid", app.liquidTemp)
+            keep("cpuLoad", app.cpuLoad); keep("gpuLoad", app.gpuLoad)
+            for(var i = 0; i < app.fans.length; i++) if(app.fans[i].rpm > 0) keep("fan:" + app.fans[i].id, app.fans[i].rpm)
+            root.highest = top
         }
     }
 
@@ -50,7 +57,7 @@ Item {
         /* Lines older pages up with the new ones, the same width cap included */
         var pos = contentArea.mapToItem(root, 0, 0)
         var w = Math.min(contentArea.width - 40, root.pageMax + 72)
-        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height - root.dockInset)
+        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height)
     }
 
     /*---------------------------------------------------*\
@@ -82,39 +89,34 @@ Item {
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
-        /* The accent eased toward grey: for large fills */
-        readonly property color soft:    Qt.rgba(accent.r * 0.7 + 0.12, accent.g * 0.7 + 0.12, accent.b * 0.7 + 0.12, 1)
-        readonly property color text:    "#F2F2F5"
-        readonly property color text2:   "#9C9CA8"
-        readonly property color muted:   "#7C7C8A"    /* 4.5:1 on the cards: small text stays readable */
+        /* Grounds, darkest first */
+        readonly property color bg0:     "#060606"
+        readonly property color bg1:     "#0F0F12"
+        readonly property color bg2:     "#18181C"
+        readonly property color text:    "#E8E8EC"
+        readonly property color text2:   "#8A8A94"
+        readonly property color muted:   "#71717C"    /* labels: still 4.5:1 on the panels */
+        readonly property color text3:   "#4A4A54"    /* unit suffixes, placeholders, off */
+        readonly property real  r:       8            /* panels and inputs */
+        readonly property real  rSmall:  4
+        readonly property real  rHero:   12
         /* Status colours: fine, needs a look, problem */
         readonly property color good:    "#4ADE80"
         readonly property color warn:    "#FBBF24"
         readonly property color bad:     "#F87171"
-        readonly property color card:    "#151518"
-        readonly property color cardHi:  "#1B1B1F"
+        /* Surfaces sit on the page's own black inside a thin line; a faint
+           lift marks hover and a stronger one marks what is selected */
+        readonly property color card:    bg0
+        readonly property color hover:   Qt.rgba(1, 1, 1, 0.03)
+        readonly property color lift:    Qt.rgba(1, 1, 1, 0.06)
         readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
-        readonly property color glass:   Qt.rgba(1, 1, 1, 0.045)
-        readonly property color panel:   "#151518"
-        readonly property string display: "Outfit"
-        readonly property string body:    "Inter"
+        /* Segoe UI Variable on Windows 11, the bundled faces elsewhere; every number in Cascadia */
+        readonly property var    families: Qt.fontFamilies()
+        readonly property string display: families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Outfit"
+        readonly property string body:    families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Inter"
+        readonly property string mono:    families.indexOf("Cascadia Code") >= 0 ? "Cascadia Code" : "Consolas"
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
-        /* A colour further along the flowing palette, with alpha */
-        function flowAt(offset, a) { var c = flow((phase + offset + 1) % 1); return Qt.rgba(c.r, c.g, c.b, a) }
-        /* For a Canvas: a left-to-right wash through the scene's colours
-           (a solid accent when nothing is flowing). Spread across part of
-           the palette so it reads as a gentle wave, not a stripe chart */
-        function wash(ctx, w, a) {
-            var g = ctx.createLinearGradient(0, 0, w, 0)
-            for(var k = 0; k <= 6; k++) {
-                var c = cycling ? flow((phase + k / 6 * 0.45) % 1) : accent
-                g.addColorStop(k / 6, Qt.rgba(c.r, c.g, c.b, a))
-            }
-            return g
-        }
-        /* Temperatures wear the accent until they're warm or hot */
-        function tempColor(t) { return t >= 80 ? "#F87171" : t >= 65 ? "#FBBF24" : accent }
     }
 
     /*---------------------------------------------------*\
@@ -133,7 +135,6 @@ Item {
         readonly property string search:   "M11 4C14.87 4 18 7.13 18 11C18 14.87 14.87 18 11 18C7.13 18 4 14.87 4 11C4 7.13 7.13 4 11 4ZM20 20L16.5 16.5"
         readonly property string chevron:  "M6 9l6 6 6-6"
         readonly property string refresh:  "M20 11C19.96 7.19 17.23 3.93 13.48 3.22C9.73 2.52 6.01 4.56 4.58 8.09C3.15 11.63 4.42 15.68 7.61 17.77C10.8 19.87 15.02 19.42 17.7 16.7M20 4L20 11L13 11"
-        readonly property string sun:      "M12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8ZM12 2L12 4M12 20L12 22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12L4 12M20 12L22 12M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"
         readonly property string alert:    "M12 8L12 13M12 16.5L12.01 16.5M10.3 3.9L2.4 18C2.05 18.61 2.04 19.37 2.39 19.99C2.74 20.6 3.39 20.99 4.1 21L19.9 21C20.61 20.99 21.26 20.6 21.61 19.99C21.96 19.37 21.95 18.61 21.6 18L13.7 3.9C13.34 3.31 12.69 2.95 12 2.95C11.31 2.95 10.66 3.31 10.3 3.9Z"
         readonly property string target:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8Z"
         readonly property string board:    "M4 4h16v16H4zM8 8h4v4H8zM15 8h1M15 12h1M8 16h8"
@@ -157,6 +158,7 @@ Item {
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
         readonly property string bolt:     "M13 3L5 13h6l-1 8 8-10h-6z"
         readonly property string screen:   "M3 5h18v12H3zM8 21h8M12 17v4"
+        readonly property string temp:     "M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0zM12 9v7"
         function device(kind) {
             switch(kind) {
             case "board": return board; case "ram": return ram; case "gpu": return gpu
@@ -167,18 +169,26 @@ Item {
         }
     }
 
-    Ambient { anchors.fill: parent; glow: app.isOn ? theme.accent : Qt.rgba(0.35, 0.35, 0.43, 0.43) }
+    Rectangle { anchors.fill: parent; color: theme.bg0 }
 
-    /* Header: brand, the navigation capsule, status and window buttons.
+    /* The bar across the top: the pages, status and the window buttons.
        Its empty parts drag the window */
     TitleBar {
         id: titleBar
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
-    /* Pages run to the bottom of the window and scroll under the dock;
-       each ends this far up, so the last card always clears it */
-    readonly property real dockInset: dock.height + dock.anchors.bottomMargin + 18
+    /* Rows of tiles or chips stay even everywhere: the most columns, up to what fits, that divide the tiles into equal rows.
+       A count with no such split (a prime) falls back to rows as even as can be */
+    function evenColumns(count, fit) {
+        for(var c = Math.min(count, fit); c > 1; c--)
+            if(count % c === 0 && c * 2 > Math.min(count, fit)) return c
+        var rows = Math.ceil(count / Math.max(1, fit))
+        return Math.max(1, Math.ceil(count / rows))
+    }
+
+    /* Space left under the last card of every page */
+    readonly property real pageFoot: 32
 
     /* On very wide windows pages stop growing at this width and sit in
        the middle, so cards keep their shape instead of stretching */
@@ -201,55 +211,24 @@ Item {
             anchors.fill: parent
             active: root.qmlPages.indexOf(root.page) >= 0
             source: !active ? "" : root.page === "devices-detail" ? "DevicePage.qml" : (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml")
-            transform: Translate { id: pageShift }
-            onLoaded: pageIn.restart()
         }
-
-        /* Each page settles into place. No fade: that showed an empty window on every change */
-        NumberAnimation { id: pageIn; target: pageShift; property: "y"; from: 6; to: 0; duration: 180; easing.type: Easing.OutCubic }
 
         /* Every page is read once shortly after the start, so the first visit is as quick as the next */
         Timer {
             property var ready: []
             interval: 1200; running: true
-            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
+            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Temps", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
         }
     }
 
-    /* Pages fade out softly behind the dock instead of stopping in a line */
-    Rectangle {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: root.dockInset + 36
-        gradient: Gradient {
-            GradientStop { position: 0.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.051, 0.051, 0.063, 0.72) }
-            GradientStop { position: 1.0;  color: Qt.rgba(0.051, 0.051, 0.063, 0.92) }
-        }
-    }
-
-    /* The floating control dock, on every page */
-    Dock {
-        id: dock
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 22
-    }
-
-    /* Confirmations, just above the dock */
+    /* Confirmations, near the foot of the window */
     Toasts {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: dock.top
-        anchors.bottomMargin: 14
+        anchors.horizontalCenter: contentArea.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
         z: 50
     }
 
-    /* The live effect, as a fine line along the window's bottom edge */
-    EffectPreview {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: 2
-        effect: app.effect; color: app.color; brightness: app.isOn ? app.brightness : 0; speed: app.speed
-        animate: Qt.application.state === Qt.ApplicationActive || app.demo
-    }
 
     Connections {
         target: app
@@ -261,9 +240,9 @@ Item {
         }
     }
 
-    /* Ctrl+1..5 jump between pages, in the order of the tabs; Ctrl+, opens Settings */
+    /* Ctrl+1..6 jump between pages, in the order of the top bar; Ctrl+, opens Settings */
     Repeater {
-        model: ["home", "lighting", "devices", "fans", "screens"]
+        model: ["home", "lighting", "fans", "screens", "devices", "temps"]
         Item {
             Shortcut { sequence: "Ctrl+" + (index + 1); enabled: modelData !== "screens" || screens.any; onActivated: root.go(modelData) }
         }
@@ -273,7 +252,7 @@ Item {
     /* Live fan and temperature readings: quick where they are watched, gentle elsewhere */
     Timer {
         readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
-        interval: root.page === "fans" || root.page === "screens" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
+        interval: root.page === "fans" || root.page === "screens" || root.page === "temps" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true

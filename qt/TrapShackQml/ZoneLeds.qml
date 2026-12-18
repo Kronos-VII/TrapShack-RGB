@@ -22,7 +22,7 @@ Item {
         return (hit && hit.ledIndex !== undefined) ? hit.ledIndex : -1
     }
     property int lastPainted: -1
-    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? "#1C1C24" : c }
+    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? theme.bg2 : c }
 
     implicitHeight: shape === "ring" ? 170 : shape === "matrix" ? grid.implicitHeight : shape === "single" ? 64 : strip.implicitHeight
 
@@ -50,7 +50,7 @@ Item {
         visible: zone.shape === "ring"
         anchors.horizontalCenter: parent.horizontalCenter
         width: 170; height: 170
-        Rectangle { anchors.centerIn: parent; width: 112; height: 112; radius: 56; color: "#0C0C11"; border.color: theme.line }
+        Rectangle { anchors.centerIn: parent; width: 112; height: 112; radius: 56; color: theme.bg0; border.color: theme.line }
         Repeater {
             model: zone.shape === "ring" ? zone.count : 0
             Rectangle {

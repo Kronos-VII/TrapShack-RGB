@@ -113,13 +113,44 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back(galaxy);
     effects.push_back(dark);
 
+    effects.push_back({ EFFECT_RIPPLE,    "ripple",    "Ripple",
+                        "Pulses of your colour spread out from the middle.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Ripple", "Ripples", "Drop", "Water Drop" } });
+
+    effects.push_back({ EFFECT_CANDLE,    "candle",    "Candle",
+                        "Your colour flickers gently, like a candle flame.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Candle", "Candlelight", "Flicker" } });
+
+    effects.push_back({ EFFECT_CHASE,     "chase",     "Chase",
+                        "Lights march along in steps, like a marquee sign.",
+                        true,  true,  EFFECT_COMET,
+                        { "Theater Chase", "Theatre Chase", "Marquee", "Chase" } });
+
+    effects.push_back({ EFFECT_RAIN,      "rain",      "Rain",
+                        "Drops of your colour fall along each device.",
+                        true,  true,  EFFECT_STARLIGHT,
+                        { "Rain", "Raindrop", "Raindrops", "Drip" } });
+
+    effects.push_back({ EFFECT_ARCTIC, "arctic", "Arctic",
+                        "Ice blue and white, shimmering like frost.",
+                        false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x60, 0xC0, 0xFF) });
+    effects.push_back({ EFFECT_FOREST, "forest", "Forest",
+                        "Deep greens with sunlight glinting through the leaves.",
+                        false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x20, 0xC0, 0x40) });
+    effects.push_back({ EFFECT_CANDY,  "candy",  "Candy",
+                        "Soft pink, mint and lavender, slowly blending.",
+                        false, true, EFFECT_SPECTRUM, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x80, 0xD0) });
+
     /*-----------------------------------------------------*\
     | Devices that play uploaded loops (Lian Li wireless)   |
     | offer the scenes as modes of these names, drawn by    |
     | the app's own renderer                                |
     \*-----------------------------------------------------*/
     for(TrapShackEffect* scene : { &effects[EFFECT_AURORA], &effects[EFFECT_FIRE], &effects[EFFECT_OCEAN], &effects[EFFECT_NEON],
-                                   &effects[EFFECT_SUNSET], &effects[EFFECT_GALAXY], &effects[EFFECT_DARK_MATTER] })
+                                   &effects[EFFECT_SUNSET], &effects[EFFECT_GALAXY], &effects[EFFECT_DARK_MATTER],
+                                   &effects[EFFECT_ARCTIC], &effects[EFFECT_FOREST], &effects[EFFECT_CANDY] })
     {
         scene->candidates.insert(scene->candidates.begin(), "TrapShack " + scene->name);
     }

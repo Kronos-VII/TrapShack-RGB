@@ -45,8 +45,8 @@ ScrollPage {
             spacing: 6
             RowLayout {
                 spacing: 10
-                Icon { path: icons.alert; size: 20; color: "#F59E0B" }
-                Text { text: app.fansProblem; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
+                Icon { path: icons.alert; size: 18; color: theme.warn }
+                Text { text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
             }
             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblemText; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
         }
@@ -57,7 +57,7 @@ ScrollPage {
         visible: app.fansProblem === "" && app.fansNote !== ""
         Layout.fillWidth: true
         spacing: 10
-        Icon { path: icons.alert; size: 16; color: "#F59E0B" }
+        Icon { path: icons.alert; size: 16; color: theme.warn }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
     }
 
@@ -74,9 +74,10 @@ ScrollPage {
         Card {
             Layout.fillWidth: true
             Layout.columnSpan: topRow.columns === 2 ? 2 : 1
-            implicitHeight: 316
+            implicitHeight: Math.max(240, presetCol.implicitHeight + 48)
             ColumnLayout {
-                anchors.fill: parent; anchors.margins: 22
+                id: presetCol
+                anchors.fill: parent; anchors.margins: 24
                 spacing: 14
                 Overline { text: "PRESET" }
                 Segmented {
@@ -113,8 +114,7 @@ ScrollPage {
                         property var pts: page.presetPoints
                         property real now: app.cpuTemp
                         property color tint: theme.accent
-                        property real phase: theme.cycling ? theme.phase : 0
-                        onPhaseChanged: requestPaint()
+                        property color line: theme.text
                         onPtsChanged: requestPaint(); onNowChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
                         onPaint: {
                             var c = getContext("2d"); c.reset()
@@ -122,24 +122,14 @@ ScrollPage {
                             var w = width, h = height - 4
                             function X(t) { return (t - 20) / 80 * w }
                             function Y(p) { return 2 + h - p / 100 * h }
-                            c.save()
-                            c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
-                            for(var t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
-                            c.lineTo(w, h + 2); c.lineTo(0, h + 2); c.closePath(); c.clip()
-                            c.fillStyle = theme.wash(c, w, 0.24); c.fillRect(0, 0, w, h + 2)
-                            var fade = c.createLinearGradient(0, 0, 0, h)
-                            fade.addColorStop(0, Qt.rgba(0, 0, 0, 0)); fade.addColorStop(1, Qt.rgba(0, 0, 0, 1))
-                            c.globalCompositeOperation = "destination-out"; c.fillStyle = fade; c.fillRect(0, 0, w, h + 2)
-                            c.restore()
                             c.strokeStyle = Qt.rgba(1, 1, 1, 0.06); c.lineWidth = 1
                             for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Y(g * 25)); c.lineTo(w, Y(g * 25)); c.stroke() }
                             c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
-                            for(t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
-                            c.strokeStyle = theme.wash(c, w, 1); c.lineWidth = 2; c.stroke()
+                            for(var t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
+                            c.strokeStyle = line; c.lineWidth = 2; c.stroke()
                             if(now > 0) {
                                 var px = X(Math.max(20, Math.min(100, now))), py = Y(page.curveAt(pts, now))
-                                c.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.25); c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2); c.fill()
-                                c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fill()
+                                c.fillStyle = tint; c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fill()
                             }
                         }
                     }
@@ -149,14 +139,14 @@ ScrollPage {
                         spacing: 6
                         Repeater {
                             model: [
-                                { k: "Average speed", v: page.avgRpm > 0 ? page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM" : "—" },
-                                { k: "Fans running at", v: page.avgDuty >= 0 ? page.avgDuty + "%" : "—" },
-                                { k: "CPU right now", v: app.cpuTemp > 0 ? Math.round(app.cpuTemp) + "°C" : "—" }
+                                { k: "Average speed", v: page.avgRpm > 0 ? String(page.avgRpm) + " RPM" : "--" },
+                                { k: "Fans running at", v: page.avgDuty >= 0 ? page.avgDuty + "%" : "--" },
+                                { k: "CPU right now", v: app.cpuTemp > 0 ? Math.round(app.cpuTemp) + "°C" : "--" }
                             ]
                             ColumnLayout {
                                 spacing: 1
-                                Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
-                                Text { text: modelData.v; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Overline { text: modelData.k }
+                                Text { text: modelData.v; color: theme.text; font.family: theme.mono; font.pixelSize: 16 }
                             }
                         }
                     }
@@ -173,28 +163,30 @@ ScrollPage {
 
         Repeater {
             model: [
-                { name: "CPU", t: app.cpuTemp, detail: app.cpuName },
-                { name: "GPU", t: app.gpuTemp, detail: app.gpuName }
+                { name: "CPU", t: app.cpuTemp, detail: app.cpuName, hot: 85 },
+                { name: "GPU", t: app.gpuTemp, detail: app.gpuName, hot: 83 }
             ]
             Card {
                 Layout.preferredWidth: topRow.columns === 2 ? -1 : 210
                 Layout.fillWidth: topRow.columns === 2
                 Layout.fillHeight: true
-                implicitHeight: topRow.columns === 2 ? 220 : 316
+                implicitHeight: 150
                 ColumnLayout {
-                    anchors.fill: parent; anchors.margins: 16
-                    spacing: 6
-                    Item { Layout.fillHeight: true }
-                    Ring {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: 118; implicitHeight: 118; thickness: 10; labelSize: 26
-                        value: modelData.t / 100
-                        color: theme.tempColor(modelData.t)
-                        label: modelData.t > 0 ? Math.round(modelData.t) + "°" : "—"
+                    anchors.fill: parent; anchors.margins: 24
+                    spacing: 8
+                    Overline { text: modelData.name }
+                    Row {
+                        spacing: 8
+                        Text {
+                            id: big
+                            text: modelData.t > 0 ? Math.round(modelData.t) : "--"
+                            color: modelData.t >= modelData.hot ? theme.accent : theme.text
+                            font.family: theme.mono; font.pixelSize: 42; font.weight: Font.ExtraLight
+                        }
+                        Text { anchors.baseline: big.baseline; text: "°C"; color: theme.text3; font.family: theme.mono; font.pixelSize: 16 }
                     }
-                    Text { Layout.alignment: Qt.AlignHCenter; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                    Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 11; elide: Text.ElideRight }
                     Item { Layout.fillHeight: true }
+                    Text { Layout.fillWidth: true; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                 }
             }
         }

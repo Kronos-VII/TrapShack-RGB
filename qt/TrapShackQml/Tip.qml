@@ -12,5 +12,5 @@ ToolTip {
         font.family: theme.body; font.pixelSize: 12
         wrapMode: Text.WordWrap
     }
-    background: Rectangle { color: "#1C1C24"; radius: 8; border.width: 1; border.color: theme.lineHi }
+    background: Rectangle { color: theme.bg2; radius: theme.r; border.width: 1; border.color: theme.lineHi }
 }

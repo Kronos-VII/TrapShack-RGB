@@ -16,7 +16,8 @@
 
 namespace
 {
-    const int scenes[] = { EFFECT_AURORA, EFFECT_FIRE, EFFECT_OCEAN, EFFECT_NEON, EFFECT_SUNSET, EFFECT_GALAXY, EFFECT_DARK_MATTER };
+    const int scenes[] = { EFFECT_AURORA, EFFECT_FIRE, EFFECT_OCEAN, EFFECT_NEON, EFFECT_SUNSET, EFFECT_GALAXY, EFFECT_DARK_MATTER,
+                           EFFECT_ARCTIC, EFFECT_FOREST, EFFECT_CANDY };
 
     /*-----------------------------------------------------*\
     | Mode names carry a prefix so they never collide with  |

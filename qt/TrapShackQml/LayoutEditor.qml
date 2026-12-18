@@ -103,8 +103,8 @@ ColumnLayout {
         implicitWidth: Math.round(editor.screenWidth * editor.zoom) + 16
         implicitHeight: Math.round(editor.screenHeight * editor.zoom) + 16
         radius: editor.cooler.screen.round ? width / 2 : 18
-        color: "#050507"
-        border.color: stage.activeFocus ? theme.tint(0.5) : theme.lineHi
+        color: theme.bg0
+        border.color: stage.activeFocus ? theme.accent : theme.lineHi
 
         Item {
             id: stage
@@ -236,8 +236,8 @@ ColumnLayout {
                 model: ["Top left", "Top middle", "Top right", "Middle left", "Centre", "Middle right", "Bottom left", "Bottom middle", "Bottom right"]
                 Rectangle {
                     width: 36; height: 32; radius: 8
-                    color: spot.containsMouse ? theme.tint(0.2) : Qt.rgba(1, 1, 1, 0.05)
-                    border.color: spot.containsMouse ? theme.tint(0.5) : theme.line
+                    color: spot.containsMouse ? theme.bg2 : Qt.rgba(1, 1, 1, 0.05)
+                    border.color: spot.containsMouse ? theme.accent : theme.line
                     Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: spot.containsMouse ? theme.accent : theme.text2 }
                     Clickable { id: spot; name: modelData; round: 8; anchors.fill: parent; onClicked: editor.change(screens.place(editor.cooler.key, editor.one, index % 3, Math.floor(index / 3))) }
                     Tip { visible: spot.containsMouse; text: modelData; delay: 300 }
@@ -280,7 +280,7 @@ ColumnLayout {
                 leftPadding: 12
                 selectByMouse: true
                 Accessible.name: "Text"
-                background: Rectangle { radius: 10; color: Qt.rgba(1, 1, 1, 0.045); border.color: words.activeFocus ? theme.tint(0.55) : theme.line }
+                background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: words.activeFocus ? theme.accent : theme.line }
                 Binding on text { when: !words.activeFocus; value: editor.one && editor.one.text ? editor.one.text : "" }
                 onActiveFocusChanged: if(activeFocus) editor.remember()
                 onTextEdited: editor.write(text)

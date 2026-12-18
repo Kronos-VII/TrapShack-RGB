@@ -44,6 +44,9 @@ namespace
             case EFFECT_SUNSET:         return(Pair { QColor("#FFC36A"), QColor("#FF4F81") });
             case EFFECT_GALAXY:         return(Pair { QColor("#C9B8FF"), QColor("#5B6CFF") });
             case EFFECT_DARK_MATTER:    return(Pair { QColor("#E0B3FF"), QColor("#7A3CFF") });
+            case EFFECT_ARCTIC:         return(Pair { QColor("#E6F6FF"), QColor("#4CB8FF") });
+            case EFFECT_FOREST:         return(Pair { QColor("#B6F07A"), QColor("#1FA85A") });
+            case EFFECT_CANDY:          return(Pair { QColor("#FFB8E2"), QColor("#7FE8CF") });
             case EFFECT_OFF:            return(Pair { QColor("#9C9CA8"), QColor("#6E6E7A") });
             default:
             {
@@ -400,6 +403,130 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
             disc(QPointF(0, 0), 0.58, QColor(8, 6, 14));
             line(circle(QPointF(0, 0), 0.58), ink, 0.08);
             line(front, ink, 0.15);
+            break;
+        }
+
+        case EFFECT_RIPPLE:
+        {
+            /* A drop in the middle and rings spreading out, fading as they grow */
+            disc(QPointF(0, 0), 0.20, ink);
+            for(int i = 0; i < 2; i++)
+            {
+                const double grow = std::fmod((t > 0 ? t * 0.55 : 0.35) + i * 0.5, 1.0);
+                const double r    = 0.36 + 0.62 * grow;
+                line(circle(QPointF(0, 0), r), Faded(grow < 0.5 ? c.from : c.to, 1.0 - 0.85 * grow), 0.12);
+            }
+            break;
+        }
+
+        case EFFECT_CANDLE:
+        {
+            /* A candle, its wick, and a flame that sways */
+            const double sway = t > 0 ? std::sin(t * 3.1) * 0.05 + std::sin(t * 7.3) * 0.02 : 0.0;
+            QPainterPath body;
+            body.addRoundedRect(QRectF(-0.46, 0.02, 0.92, 0.96), 0.14, 0.14);
+            p->fillPath(body, Faded(c.to, 0.22));
+            line(body, ink, 0.10);
+            QPainterPath wick(QPointF(0, 0.02));
+            wick.lineTo(0, -0.14);
+            line(wick, Faded(c.to, 0.8), 0.07);
+            QPainterPath flame(QPointF(sway, -1.02));
+            flame.cubicTo(0.42 + sway, -0.56, 0.34, -0.14, 0.0, -0.14);
+            flame.cubicTo(-0.34, -0.14, -0.42 + sway, -0.56, sway, -1.02);
+            p->fillPath(flame, ink);
+            break;
+        }
+
+        case EFFECT_CHASE:
+        {
+            /* Three lights, one lit at a time, stepping along */
+            const int lit = t > 0 ? (int)std::floor(t * 3.0) % 3 : 0;
+            for(int i = 0; i < 3; i++)
+            {
+                const QPointF at(-0.66 + i * 0.66, 0.0);
+                if(i == lit) disc(at, 0.27, ink);
+                else         line(circle(at, 0.20), Faded(c.to, 0.55), 0.10);
+            }
+            break;
+        }
+
+        case EFFECT_RAIN:
+        {
+            /* Three drops falling at slightly different speeds */
+            for(int i = 0; i < 3; i++)
+            {
+                const double fall = t > 0 ? std::fmod(t * (0.55 + i * 0.12) + i * 0.37, 1.0) : 0.25 + i * 0.25;
+                const double x    = -0.60 + i * 0.60;
+                const double y    = -0.70 + fall * 1.2 + (i == 1 ? -0.15 : 0.15);
+                QPainterPath drop(QPointF(x, y - 0.44));
+                drop.cubicTo(x + 0.25, y - 0.10, x + 0.26, y + 0.20, x, y + 0.24);
+                drop.cubicTo(x - 0.26, y + 0.20, x - 0.25, y - 0.10, x, y - 0.44);
+                p->setOpacity(1.0 - 0.45 * fall);
+                p->fillPath(drop, i == 1 ? QBrush(c.from) : ink);
+            }
+            p->setOpacity(1.0);
+            break;
+        }
+
+        case EFFECT_ARCTIC:
+        {
+            /* A snowflake, turning slowly */
+            p->rotate(t > 0 ? t * 8.0 : 0.0);
+            QPainterPath flake;
+            for(int i = 0; i < 6; i++)
+            {
+                const double a = i * PI / 3.0;
+                const QPointF dir(std::cos(a), std::sin(a));
+                const QPointF side(-dir.y(), dir.x());
+                flake.moveTo(0, 0);
+                flake.lineTo(dir * 0.92);
+                flake.moveTo(dir * 0.55 + side * 0.20);
+                flake.lineTo(dir * 0.72);
+                flake.lineTo(dir * 0.55 - side * 0.20);
+            }
+            line(flake, ink, 0.10);
+            break;
+        }
+
+        case EFFECT_FOREST:
+        {
+            /* A pine tree, three tiers, swaying a touch at the top */
+            const double sway = t > 0 ? std::sin(t * 1.4) * 0.04 : 0.0;
+            QLinearGradient leaf(QPointF(0, -1), QPointF(0, 0.7));
+            leaf.setColorAt(0.0, c.from);
+            leaf.setColorAt(1.0, c.to);
+            for(int i = 0; i < 3; i++)
+            {
+                const double top  = -0.98 + i * 0.44;
+                const double half = 0.38 + i * 0.18;
+                const double lean = sway * (2 - i);
+                QPainterPath tier(QPointF(lean, top));
+                tier.lineTo(half, top + 0.62);
+                tier.lineTo(-half, top + 0.62);
+                tier.closeSubpath();
+                p->fillPath(tier, leaf);
+            }
+            QPainterPath trunk(QPointF(0, 0.70));
+            trunk.lineTo(0, 0.96);
+            line(trunk, Faded(c.to, 0.8), 0.16);
+            break;
+        }
+
+        case EFFECT_CANDY:
+        {
+            /* A wrapped sweet, rocking gently */
+            p->rotate(-18 + (t > 0 ? std::sin(t * 1.6) * 6.0 : 0.0));
+            QPainterPath wings;
+            wings.moveTo(-0.42, 0); wings.lineTo(-0.98, -0.36); wings.lineTo(-0.98, 0.36); wings.closeSubpath();
+            wings.moveTo(0.42, 0);  wings.lineTo(0.98, -0.36);  wings.lineTo(0.98, 0.36);  wings.closeSubpath();
+            p->fillPath(wings, Faded(c.to, 0.85));
+            QLinearGradient sweet(QPointF(-0.5, -0.5), QPointF(0.5, 0.5));
+            sweet.setColorAt(0.0, c.from);
+            sweet.setColorAt(1.0, c.to);
+            disc(QPointF(0, 0), 0.50, sweet);
+            QPainterPath stripe;
+            stripe.moveTo(-0.22, -0.40); stripe.cubicTo(0.10, -0.15, -0.10, 0.15, 0.22, 0.40);
+            line(stripe, QColor(255, 255, 255, 150), 0.10);
             break;
         }
 

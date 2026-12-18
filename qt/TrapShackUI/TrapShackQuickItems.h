@@ -13,69 +13,9 @@
 
 #include <QColor>
 #include <QQuickPaintedItem>
-#include <QImage>
 #include <QTimer>
 #include <QVector>
 #include <QElapsedTimer>
-#include <QVariantAnimation>
-
-/*---------------------------------------------------------*\
-| The backdrop: near-black with soft glows in a colour,     |
-| eased whenever the colour changes                         |
-\*---------------------------------------------------------*/
-class TrapShackAmbientItem : public QQuickPaintedItem
-{
-    Q_OBJECT
-    Q_PROPERTY(QColor glow READ Glow WRITE SetGlow NOTIFY GlowChanged)
-
-public:
-    explicit TrapShackAmbientItem(QQuickItem* parent = nullptr);
-
-    QColor              Glow() const { return(target); }
-    void                SetGlow(const QColor& color);
-    void                paint(QPainter* painter) override;
-
-signals:
-    void                GlowChanged();
-
-private:
-    QColor              from;
-    QColor              target;
-    QColor              current;
-    QVariantAnimation*  fade;
-};
-
-/*---------------------------------------------------------*\
-| A live effect preview (same maths the devices use)        |
-\*---------------------------------------------------------*/
-class TrapShackEffectItem : public QQuickPaintedItem
-{
-    Q_OBJECT
-    Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)
-    Q_PROPERTY(QColor color      MEMBER color      NOTIFY Changed)
-    Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
-    Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
-    Q_PROPERTY(qreal  radius     MEMBER radius     NOTIFY Changed)
-    Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
-
-public:
-    explicit TrapShackEffectItem(QQuickItem* parent = nullptr);
-    void                paint(QPainter* painter) override;
-
-signals:
-    void                Changed();
-
-private:
-    void                UpdateTimer();
-
-    int                 effect      = 0;
-    QColor              color       = QColor(255, 0, 0);
-    int                 brightness  = 100;
-    int                 speed       = 50;
-    qreal               radius      = 16.0;
-    bool                animate     = true;
-    QTimer              timer;
-};
 
 /*---------------------------------------------------------*\
 | A fan whose blades turn at a speed that follows its RPM.  |
@@ -174,33 +114,3 @@ private:
     QMetaObject::Connection before_drawing;
 };
 
-/*---------------------------------------------------------*| The logo, drawn in the accent colour                      |
-\*---------------------------------------------------------*/
-class TrapShackTintedImageItem : public QQuickPaintedItem
-{
-    Q_OBJECT
-    Q_PROPERTY(QString source MEMBER source NOTIFY Changed)
-    Q_PROPERTY(QColor  tint   MEMBER tint   NOTIFY Changed)
-
-public:
-    explicit TrapShackTintedImageItem(QQuickItem* parent = nullptr);
-    void                paint(QPainter* painter) override;
-
-signals:
-    void                Changed();
-
-private:
-    QString             source;
-    QColor              tint = QColor(227, 23, 30);
-
-    /* The logo at the size it's drawn, and its colours split once into
-       hue-free parts, so recolouring for a new accent is quick enough to
-       follow a flowing accent */
-    QImage              base;
-    QString             base_source;
-    QSize               base_size;
-    QVector<float>      base_sat;
-    QVector<float>      base_val;
-    QImage              tinted;
-    QColor              tinted_for;
-};

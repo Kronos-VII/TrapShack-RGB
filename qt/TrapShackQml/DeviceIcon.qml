@@ -7,7 +7,7 @@ Item {
     id: icon
     property string kind: "other"
     property real size: 24
-    property color color: theme.soft
+    property color color: theme.text2
     width: size; height: size
 
     readonly property var paths: ({

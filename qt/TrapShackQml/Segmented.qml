@@ -19,10 +19,10 @@ Rectangle {
     Keys.onRightPressed: step(1)
     Accessible.role: Accessible.PageTabList
     Accessible.name: chosen >= 0 ? options[chosen].text : ""
-    implicitHeight: 40
-    implicitWidth: row.implicitWidth + 8
-    radius: 13
-    color: Qt.rgba(1, 1, 1, 0.05)
+    implicitHeight: 36
+    implicitWidth: row.implicitWidth + 6
+    radius: theme.r
+    color: "transparent"
     border.color: theme.line
 
     RowLayout {
@@ -33,17 +33,16 @@ Rectangle {
             model: seg.options
             Rectangle {
                 readonly property bool active: seg.current === modelData.value
-                implicitHeight: 32
-                implicitWidth: label.implicitWidth + 30
-                radius: 10
-                color: active ? Qt.rgba(1, 1, 1, 0.11) : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.045) : "transparent")
-                border.color: active ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-                Behavior on color { ColorAnimation { duration: 140 } }
-                Text { id: label; anchors.centerIn: parent; text: modelData.text; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
+                implicitHeight: 30
+                implicitWidth: label.implicitWidth + 28
+                radius: theme.rSmall
+                color: active ? Qt.rgba(1, 1, 1, 0.09) : (m.containsMouse ? theme.hover : "transparent")
+                Behavior on color { ColorAnimation { duration: 100 } }
+                Text { id: label; anchors.centerIn: parent; text: modelData.text; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }
         }
     }
 
-    FocusRing { round: 13 }
+    FocusRing { round: theme.r }
 }

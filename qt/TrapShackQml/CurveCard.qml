@@ -56,14 +56,13 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: 14
-            SpinningFan { size: 44; rpm: card.fan ? card.fan.rpm : 0; color: theme.accent }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 2
                 RowLayout {
                     spacing: 4
                     visible: !card.renaming
-                    Text { text: card.fan ? card.fan.name : ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight; Layout.maximumWidth: 320 }
+                    Text { text: card.fan ? card.fan.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 320 }
                     Btn { icon: icons.edit; tip: "Rename"; variant: "ghost"; implicitHeight: 30; implicitWidth: 30; onClicked: card.renaming = true }
                 }
                 TextField {
@@ -79,7 +78,7 @@ Card {
                     placeholderText: card.fan ? card.fan.autoName : ""
                     placeholderTextColor: theme.muted
                     Accessible.name: "Fan name"
-                    background: Rectangle { radius: 9; color: Qt.rgba(1, 1, 1, 0.045); border.color: nameField.activeFocus ? theme.tint(0.55) : theme.line }
+                    background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: nameField.activeFocus ? theme.accent : theme.line }
                     onVisibleChanged: if(visible) { text = card.fan ? card.fan.name : ""; forceActiveFocus(); selectAll() }
                     onAccepted: { if(card.fan) app.renameFan(card.fan.id, text); card.renaming = false }
                     onActiveFocusChanged: if(!activeFocus && visible) card.renaming = false
@@ -93,10 +92,10 @@ Card {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignRight
-                    text: card.fan && card.fan.hasRpm && card.fan.rpm >= 0 ? Math.round(card.fan.rpm).toLocaleString(Qt.locale(), "f", 0) : "—"
-                    color: theme.text; font.family: theme.display; font.pixelSize: 26; font.weight: Font.Bold; font.features: { "tnum": 1 }
+                    text: card.fan && card.fan.hasRpm && card.fan.rpm >= 0 ? String(Math.round(card.fan.rpm)) : "--"
+                    color: theme.text; font.family: theme.mono; font.pixelSize: 28; font.weight: Font.Light
                 }
-                Text { Layout.alignment: Qt.AlignRight; text: "RPM"; color: theme.muted; font.family: theme.body; font.pixelSize: 10; font.weight: Font.Bold; font.letterSpacing: 1.5 }
+                Text { Layout.alignment: Qt.AlignRight; text: "RPM"; color: theme.text3; font.family: theme.mono; font.pixelSize: 11 }
             }
             Btn { text: "Identify"; variant: "ghost"; implicitHeight: 34; onClicked: if(card.fan) app.identifyFan(card.fan.id) }
         }
@@ -175,20 +174,12 @@ Card {
                     model: card.liquidScale ? [20, 30, 40, 50, 60] : [20, 40, 60, 80, 100]
                     Item {
                         Rectangle { x: card.px(modelData); y: 0; width: 1; height: chart.height; color: Qt.rgba(1, 1, 1, 0.04) }
-                        Text { x: card.px(modelData) - 14; y: chart.height + 8; width: 28; horizontalAlignment: Text.AlignHCenter; text: modelData + "°"; color: theme.muted; font.family: theme.body; font.pixelSize: 10 }
+                        Text { x: card.px(modelData) - 14; y: chart.height + 8; width: 28; horizontalAlignment: Text.AlignHCenter; text: modelData + "°"; color: theme.text3; font.family: theme.mono; font.pixelSize: 10 }
                     }
                 }
 
                 /* Hot zone */
-                Rectangle {
-                    x: card.px(80); y: 0; width: chart.width - card.px(80); height: chart.height
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: theme.cycling ? theme.flowAt(0, 0.02) : theme.tint(0) }
-                        GradientStop { position: 0.5; color: theme.cycling ? theme.flowAt(0.2, 0.05) : theme.tint(0.04) }
-                        GradientStop { position: 1; color: theme.cycling ? theme.flowAt(0.4, 0.09) : theme.tint(0.08) }
-                    }
-                }
+                Rectangle { x: card.px(80); y: 0; width: chart.width - card.px(80); height: chart.height; color: Qt.rgba(1, 1, 1, 0.025) }
 
                 /* The curve: filled underneath, then the line */
                 Shape {
@@ -198,15 +189,11 @@ Card {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeColor: "transparent"
-                        fillGradient: LinearGradient {
-                            x1: 0; y1: 0; x2: 0; y2: chart.height
-                            GradientStop { position: 0; color: theme.tint(0.26) }
-                            GradientStop { position: 1; color: theme.tint(0.0) }
-                        }
+                        fillColor: Qt.rgba(1, 1, 1, 0.04)
                         PathPolyline { path: card.fillPath(chart.width, chart.height) }
                     }
                     ShapePath {
-                        strokeColor: theme.accent; strokeWidth: 2.5; fillColor: "transparent"
+                        strokeColor: theme.text; strokeWidth: 2; fillColor: "transparent"
                         joinStyle: ShapePath.RoundJoin; capStyle: ShapePath.RoundCap
                         strokeStyle: card.mode === "curve" || card.editPoints ? ShapePath.SolidLine : ShapePath.DashLine
                         dashPattern: [4, 3]
@@ -217,9 +204,9 @@ Card {
                 /* Fixed speed: a flat line */
                 Rectangle {
                     visible: card.mode === "fixed"
-                    x: 0; width: chart.width; height: 2.5; radius: 1.25
+                    x: 0; width: chart.width; height: 2
                     y: card.py(card.fan ? card.fan.fixed : 50) - 1
-                    color: theme.accent
+                    color: theme.text
                 }
 
                 /* Now: a line at the current temperature and a glowing dot */
@@ -230,19 +217,12 @@ Card {
                     y: card.py(Math.max(0, Math.min(100, card.percent)))
                     Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                     Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-                    Rectangle {
-                        anchors.centerIn: parent; width: 26; height: 26; radius: 13
-                        color: Qt.rgba(1, 1, 1, 0.16)
-                        SequentialAnimation on scale { loops: Animation.Infinite; running: root.inFront
-                            NumberAnimation { from: 0.6; to: 1.2; duration: 1200; easing.type: Easing.OutCubic }
-                            NumberAnimation { from: 1.2; to: 0.6; duration: 1200; easing.type: Easing.InCubic } }
-                    }
-                    Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: "#FFFFFF"; border.color: theme.accent; border.width: 2 }
+                    Rectangle { anchors.centerIn: parent; width: 10; height: 10; radius: 5; color: theme.accent }
                     Rectangle {
                         anchors.bottom: parent.top; anchors.bottomMargin: 14; anchors.horizontalCenter: parent.horizontalCenter
-                        implicitWidth: nowText.implicitWidth + 16; implicitHeight: 24; radius: 12
-                        color: Qt.rgba(0.07, 0.07, 0.09, 0.95); border.color: theme.lineHi
-                        Text { id: nowText; anchors.centerIn: parent; text: Math.round(card.temp) + "°  ·  " + Math.round(card.percent) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 11; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                        implicitWidth: nowText.implicitWidth + 16; implicitHeight: 24; radius: theme.rSmall
+                        color: theme.bg2
+                        Text { id: nowText; anchors.centerIn: parent; text: Math.round(card.temp) + "°  " + Math.round(card.percent) + "%"; color: theme.text; font.family: theme.mono; font.pixelSize: 11 }
                     }
                 }
 
@@ -256,7 +236,7 @@ Card {
                         Rectangle {
                             anchors.centerIn: parent
                             width: hm.containsMouse || hm.pressed ? 18 : 14; height: width; radius: width / 2
-                            color: "#0B0B0F"; border.color: theme.accent; border.width: 2.5
+                            color: theme.bg0; border.color: theme.text; border.width: 2
                             Behavior on width { NumberAnimation { duration: 100 } }
                         }
                         MouseArea {
@@ -285,9 +265,9 @@ Card {
                         Rectangle {
                             visible: hm.pressed
                             anchors.bottom: parent.top; anchors.bottomMargin: 16; anchors.horizontalCenter: parent.horizontalCenter
-                            implicitWidth: dragText.implicitWidth + 16; implicitHeight: 24; radius: 12
-                            color: theme.accent
-                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt.t) + "°  →  " + Math.round(handle.pt.p) + "%"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                            implicitWidth: dragText.implicitWidth + 16; implicitHeight: 24; radius: theme.rSmall
+                            color: theme.bg2
+                            Text { id: dragText; anchors.centerIn: parent; text: Math.round(handle.pt.t) + "°  " + Math.round(handle.pt.p) + "%"; color: theme.text; font.family: theme.mono; font.pixelSize: 11 }
                         }
                     }
                 }
