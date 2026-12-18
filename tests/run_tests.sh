@@ -67,6 +67,9 @@ export TSAN_OPTIONS="halt_on_error=0"
 #--- Engine -----------------------------------------------------------------#
 build engine $ROOT/tests/engine/test_engine.cpp $CORE_INC $CORE_SRC && run engine 120
 
+#--- Home page PC: the render's layers added up ------------------------------#
+build pccompose $ROOT/tests/pccompose/test_pccompose.cpp $ROOT/qt/TrapShackUI/TrapShackPcCompose.cpp -I$ROOT/qt/TrapShackUI && run pccompose 30
+
 #--- Crash-safe settings files ----------------------------------------------#
 build atomic $ROOT/tests/atomic/test_atomic.cpp $CORE_INC && run atomic 30
 

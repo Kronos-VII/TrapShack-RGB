@@ -3,6 +3,16 @@
         <file>images/logo.png</file>
         <file>images/logo_small.png</file>
         <file>images/logo_mark.png</file>
+        <file>images/pc/base.png</file>
+        <file>images/pc/emit.png</file>
+        <file>images/pc/glow_0.png</file>
+        <file>images/pc/glow_1.png</file>
+        <file>images/pc/glow_2.png</file>
+        <file>images/pc/glow_3.png</file>
+        <file>images/pc/glow_4.png</file>
+        <file>images/pc/glow_5.png</file>
+        <file>images/pc/glow_6.png</file>
+        <file>images/pc/glow_7.png</file>
         <file>fonts/TrapShackRGB.ttf</file>
     </qresource>
 </RCC>
