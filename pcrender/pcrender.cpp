@@ -528,7 +528,7 @@ namespace
         { Unit(V{ -0.50, 0.30, -0.83 }), std::cos(0.30), 0.7 },   /* a soft sheen on the side glass */
     };
     double Ambient(V d)  { return 0.010 + 0.012 * std::max(0.0, d.y); }
-    const double BACKGROUND = 0.0030;   /* #0A0A0C, linear */
+    const double BACKGROUND = 0.00182;  /* #060606, the app's page colour, linear */
 
     double Sky(V d, bool boxes)
     {

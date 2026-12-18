@@ -90,9 +90,9 @@ Item {
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* Grounds, darkest first */
-        readonly property color bg0:     "#0A0A0C"
-        readonly property color bg1:     "#111114"
-        readonly property color bg2:     "#1A1A1F"
+        readonly property color bg0:     "#060606"
+        readonly property color bg1:     "#0F0F12"
+        readonly property color bg2:     "#18181C"
         readonly property color text:    "#E8E8EC"
         readonly property color text2:   "#8A8A94"
         readonly property color muted:   "#71717C"    /* labels: still 4.5:1 on the panels */
@@ -170,16 +170,11 @@ Item {
 
     Rectangle { anchors.fill: parent; color: theme.bg0 }
 
-    SideMenu {
-        id: menu
-        anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-        expanded: root.width >= 1120
-    }
-
-    /* A thin strip for status and the window buttons. Its empty parts drag the window */
+    /* The bar across the top: the pages, status and the window buttons.
+       Its empty parts drag the window */
     TitleBar {
         id: titleBar
-        anchors.left: menu.right; anchors.right: parent.right; anchors.top: parent.top
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
     /* Pages run to the bottom of the window and scroll under the dock;
@@ -195,7 +190,7 @@ Item {
 
     Item {
         id: contentArea
-        anchors.left: menu.right; anchors.right: parent.right
+        anchors.left: parent.left; anchors.right: parent.right
         anchors.top: titleBar.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
@@ -255,7 +250,7 @@ Item {
         }
     }
 
-    /* Ctrl+1..6 jump between pages, in the order of the side menu; Ctrl+, opens Settings */
+    /* Ctrl+1..6 jump between pages, in the order of the top bar; Ctrl+, opens Settings */
     Repeater {
         model: ["home", "lighting", "fans", "screens", "devices", "temps"]
         Item {

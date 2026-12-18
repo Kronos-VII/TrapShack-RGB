@@ -3,11 +3,25 @@ import QtQuick.Layouts
 import TrapShack 1.0
 import QtQuick.Controls.Basic
 
-/* A thin strip over the pages: status, update, window buttons.
+/* The bar across the top: the mark, the pages, then status, update,
+   Settings and the window buttons. A thin accent line sits under the open
+   page and slides to the next one. Narrow windows show the pages as icons.
    Empty parts drag the window (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 48
+    height: 56
+    readonly property bool compact: width < 960
+
+    /* The pages, in order; Ctrl+1..6 follow it */
+    readonly property var pages: [
+        { label: "Home",     icon: icons.home,    page: "home",     show: true },
+        { label: "Lighting", icon: icons.effects, page: "lighting", show: true },
+        { label: "Cooling",  icon: icons.fan,     page: "fans",     show: true },
+        { label: "Screens",  icon: icons.screen,  page: "screens",  show: screens.any },
+        { label: "Devices",  icon: icons.devices, page: "devices",  show: true },
+        { label: "Temps",    icon: icons.temp,    page: "temps",    show: true }
+    ]
+    function opens(p) { return root.page === p || root.page.indexOf(p + "-") === 0 }
 
     function rectOf(item) {
         if(!item || !item.visible) return [0, 0, 0, 0]
@@ -15,20 +29,34 @@ Item {
         return [p.x, p.y, item.width, item.height]
     }
     function report() {
-        app.setTitleBar(bar.height,
-                        [rectOf(pill), rectOf(updateChip), rectOf(minBtn), rectOf(closeBtn)],
-                        rectOf(maxBtn))
+        var holes = [rectOf(pill), rectOf(updateChip), rectOf(settingsTab), rectOf(minBtn), rectOf(closeBtn)]
+        for(var i = 0; i < tabs.count; i++) holes.push(rectOf(tabs.itemAt(i)))
+        app.setTitleBar(bar.height, holes, rectOf(maxBtn))
     }
     onWidthChanged: Qt.callLater(report)
     onXChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
 
     RowLayout {
+        id: row
         anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
         anchors.right: windowButtons.visible ? windowButtons.left : parent.right
         anchors.rightMargin: windowButtons.visible ? 4 : 12
-        anchors.leftMargin: 24
+        anchors.leftMargin: 20
         spacing: 8
+
+        LogoMark { Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.rightMargin: bar.compact ? 8 : 20 }
+
+        Repeater {
+            id: tabs
+            model: bar.pages
+            Tab {
+                visible: modelData.show
+                label: modelData.label; icon: modelData.icon; page: modelData.page; shortcut: index + 1
+                onWidthChanged: Qt.callLater(bar.report)
+                onVisibleChanged: Qt.callLater(bar.report)
+            }
+        }
 
         Item { Layout.fillWidth: true }
 
@@ -96,13 +124,75 @@ Item {
             Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
         }
 
+        Tab { id: settingsTab; label: "Settings"; icon: icons.settings; page: "settings"; iconOnly: true }
+
+    }
+
+    /* The line under the open page */
+    Rectangle {
+        id: underline
+        readonly property Item under: {
+            for(var i = 0; i < tabs.count; i++) { var t = tabs.itemAt(i); if(t && t.visible && bar.opens(t.page)) return t }
+            return bar.opens("settings") ? settingsTab : null
+        }
+        visible: under !== null
+        y: bar.height - height
+        height: 2
+        color: theme.accent
+        x: under ? row.x + under.x + 12 : 0
+        width: under ? under.width - 24 : 0
+        Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on width { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+    }
+
+    /* Its edge toward the pages */
+    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: theme.line; z: -1 }
+
+    /* One page in the bar: its name, or its icon when narrow */
+    component Tab: Item {
+        id: tab
+        property string label
+        property string icon
+        property string page
+        property int shortcut: 0
+        property bool iconOnly: false
+        readonly property bool active: bar.opens(page)
+        readonly property bool showIcon: iconOnly || bar.compact
+        Layout.fillHeight: true
+        implicitWidth: (showIcon ? 18 : name.implicitWidth) + 24
+
+        activeFocusOnTab: true
+        Keys.onSpacePressed: root.go(tab.page)
+        Keys.onReturnPressed: root.go(tab.page)
+        Accessible.role: Accessible.PageTab
+        Accessible.name: tab.label
+        Accessible.selected: tab.active
+        Accessible.onPressAction: root.go(tab.page)
+
+        Text {
+            id: name
+            visible: !tab.showIcon
+            anchors.centerIn: parent
+            text: tab.label
+            color: tab.active || tm.containsMouse ? theme.text : theme.text2
+            font.family: theme.body; font.pixelSize: 14; font.weight: tab.active ? Font.DemiBold : Font.Medium
+        }
+        Icon {
+            visible: tab.showIcon
+            anchors.centerIn: parent
+            path: tab.icon; size: 18; stroke: 1.8
+            color: tab.active || tm.containsMouse ? theme.text : theme.text2
+        }
+        FocusRing { round: theme.r; anchors.topMargin: 10; anchors.bottomMargin: 10 }
+        MouseArea { id: tm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go(tab.page) }
+        Tip { visible: tm.containsMouse && (tab.showIcon || tab.shortcut > 0); text: tab.label + (tab.shortcut > 0 ? "  (Ctrl+" + tab.shortcut + ")" : "  (Ctrl+,)"); delay: 300 }
     }
 
     /* Window buttons: pinned to the corner, so they can never be pushed off */
     RowLayout {
         id: windowButtons
         visible: app.customFrame
-        anchors.right: parent.right; anchors.top: parent.top
+        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
         spacing: 0
         WindowButton { id: minBtn; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
         WindowButton { id: maxBtn; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }

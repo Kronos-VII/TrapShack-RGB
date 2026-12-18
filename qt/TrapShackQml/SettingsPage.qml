@@ -7,7 +7,7 @@ import TrapShack 1.0
 Item {
     id: page
     readonly property var s: app.settings
-    property string section: app.uiSetting("settings_section", "appearance")
+    property string section: app.uiSetting("settings_section", "appearance") || "appearance"
     function show(id) { section = id; app.setUiSetting("settings_section", id); if(id === "apps") app.refreshConflicts() }
 
     readonly property var sections: [

@@ -38,7 +38,7 @@ Rectangle {
                 Layout.fillWidth: true
                 Text { Layout.fillWidth: true; text: row.fan ? row.fan.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Text {
-                    text: row.fan && row.fan.hasRpm && row.fan.rpm >= 0 ? Math.round(row.fan.rpm).toLocaleString(Qt.locale(), "f", 0) + " RPM" : ""
+                    text: row.fan && row.fan.hasRpm && row.fan.rpm >= 0 ? String(Math.round(row.fan.rpm)) + " RPM" : ""
                     color: theme.text; font.family: theme.mono; font.pixelSize: 14
                 }
             }

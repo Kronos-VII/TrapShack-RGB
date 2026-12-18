@@ -69,7 +69,7 @@ Card {
 
     implicitHeight: col.implicitHeight + 44
 
-    function number(v, unit) { return (v === undefined || v === null) ? "—" : Math.round(v).toLocaleString(Qt.locale(), "f", 0) + unit }
+    function number(v, unit) { return (v === undefined || v === null) ? "--" : String(Math.round(v)) + unit }
 
     ColumnLayout {
         id: col

@@ -137,7 +137,7 @@ ScrollPage {
                         }
                     }
                     Rectangle {
-                        width: 24; height: 24; radius: 12; color: "#0C0C11"; border.color: Qt.rgba(1, 1, 1, 0.2)
+                        width: 24; height: 24; radius: 12; color: theme.bg0; border.color: Qt.rgba(1, 1, 1, 0.2)
                         Icon { anchors.centerIn: parent; path: icons.power; size: 12; color: theme.text2 }
                         Clickable { name: "Paint lights off"; round: 12; anchors.fill: parent; onClicked: page.brush = "#000000" }
                         Tip { visible: offTip.containsMouse; text: "Off (paint lights dark)"; delay: 300 }

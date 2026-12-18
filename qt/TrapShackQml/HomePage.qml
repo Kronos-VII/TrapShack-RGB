@@ -51,6 +51,7 @@ Item {
             \*-----------------------------------------------*/
             PcScene {
                 id: pc
+                ground: theme.bg0
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(page.heroMin, Math.min(620, scroller.height - root.dockInset - page.strip - page.panels - 24 * 2 - 16))
                 effect: app.effect
@@ -212,7 +213,7 @@ Item {
             Row {
                 spacing: 6
                 Text {
-                    text: ro.value >= 0 ? ro.value.toLocaleString(Qt.locale(), "f", 0) : "--"
+                    text: ro.value >= 0 ? String(Math.round(ro.value)) : "--"
                     color: ro.hot ? theme.accent : theme.text
                     font.family: theme.mono; font.pixelSize: 28; font.weight: Font.Light
                 }

@@ -30,6 +30,7 @@ class TrapShackPcSceneItem : public QQuickPaintedItem
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(int    cpuTemp    MEMBER cpu_temp   NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
+    Q_PROPERTY(QColor ground     MEMBER ground     NOTIFY Changed)
 
 public:
     explicit TrapShackPcSceneItem(QQuickItem* parent = nullptr);
@@ -49,6 +50,7 @@ private:
     int                 speed       = 50;
     int                 cpu_temp    = 0;
     bool                animate     = true;
+    QColor              ground      = QColor(6, 6, 6);
 
     QTimer              timer;
     TrapShackPcCompose::Layers layers;  /* the render at the size it is shown */

@@ -92,7 +92,7 @@ Card {
                 spacing: 0
                 Text {
                     Layout.alignment: Qt.AlignRight
-                    text: card.fan && card.fan.hasRpm && card.fan.rpm >= 0 ? Math.round(card.fan.rpm).toLocaleString(Qt.locale(), "f", 0) : "—"
+                    text: card.fan && card.fan.hasRpm && card.fan.rpm >= 0 ? String(Math.round(card.fan.rpm)) : "--"
                     color: theme.text; font.family: theme.mono; font.pixelSize: 28; font.weight: Font.Light
                 }
                 Text { Layout.alignment: Qt.AlignRight; text: "RPM"; color: theme.text3; font.family: theme.mono; font.pixelSize: 11 }

@@ -139,7 +139,7 @@ ScrollPage {
                         spacing: 6
                         Repeater {
                             model: [
-                                { k: "Average speed", v: page.avgRpm > 0 ? page.avgRpm.toLocaleString(Qt.locale(), "f", 0) + " RPM" : "--" },
+                                { k: "Average speed", v: page.avgRpm > 0 ? String(page.avgRpm) + " RPM" : "--" },
                                 { k: "Fans running at", v: page.avgDuty >= 0 ? page.avgDuty + "%" : "--" },
                                 { k: "CPU right now", v: app.cpuTemp > 0 ? Math.round(app.cpuTemp) + "°C" : "--" }
                             ]

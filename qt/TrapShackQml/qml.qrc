@@ -29,8 +29,6 @@
         <file>LogoMark.qml</file>
         <file>SavedLooks.qml</file>
         <file>Main.qml</file>
-        <file>SideMenu.qml</file>
-        <file>SideItem.qml</file>
         <file>TempsPage.qml</file>
         <file>Overline.qml</file>
         <file>PageHeader.qml</file>

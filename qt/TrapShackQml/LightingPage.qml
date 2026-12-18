@@ -42,6 +42,7 @@ ScrollPage {
         clip: true
         PcScene {
             id: preview
+            ground: theme.bg0
             x: 12; y: 1; height: parent.height - 2; width: height * 4 / 3
             effect: page.hovered >= 0 ? page.hovered : app.effect
             color: app.color

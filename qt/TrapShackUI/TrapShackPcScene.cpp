@@ -11,6 +11,7 @@
 #include "TrapShackSync.h"
 
 #include <QFont>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QQuickWindow>
 #include <QStringList>
@@ -186,6 +187,23 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
     Compose(layers, zones, lights, reinterpret_cast<uint32_t*>(frame.bits()));
     frame.setDevicePixelRatio(dpr);
     painter->drawImage(area.topLeft(), frame);
+
+    /*-----------------------------------------------------*\
+    | Soften the picture's edges into the page, so the      |
+    | glow and the desk's reflection never end in a line    |
+    \*-----------------------------------------------------*/
+    QColor clear = ground; clear.setAlpha(0);
+    auto fade = [&](const QRectF& band, QPointF from, QPointF to)
+    {
+        QLinearGradient g(from, to);
+        g.setColorAt(0.0, clear);
+        g.setColorAt(1.0, ground);
+        painter->fillRect(band, g);
+    };
+    const double side = area.width() * 0.06, foot = area.height() * 0.14;
+    fade(QRectF(area.left(), area.top(), side, area.height()), QPointF(area.left() + side, 0), QPointF(area.left(), 0));
+    fade(QRectF(area.right() - side, area.top(), side, area.height()), QPointF(area.right() - side, 0), QPointF(area.right(), 0));
+    fade(QRectF(area.left(), area.bottom() - foot, area.width(), foot), QPointF(0, area.bottom() - foot), QPointF(0, area.bottom()));
 
     /*-----------------------------------------------------*\
     | Your CPU temperature on the pump's screen             |
