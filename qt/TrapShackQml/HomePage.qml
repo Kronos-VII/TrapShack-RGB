@@ -91,6 +91,7 @@ Item {
                 columnSpacing: 16
 
                 Panel {
+                    objectName: "homeEffect"
                     Layout.fillWidth: page.narrow
                     Layout.preferredWidth: page.narrow ? -1 : Math.round((column.width - 16) * 0.62)
                     Layout.preferredHeight: 212
