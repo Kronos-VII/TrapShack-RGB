@@ -2,6 +2,7 @@
 // Part of the TrapShack RGB project. SPDX-License-Identifier: GPL-2.0-or-later
 #include <cassert>
 #include <cstdio>
+#include <algorithm>
 #include <atomic>
 #include <thread>
 #include <chrono>
@@ -102,4 +103,23 @@ int main(){
     bool even=true; for(int i=0;i<80;i++){ if(red(i*0.02,0.1f)!=red(i*0.02,0.9f)) even=false; }
     expect(even,"ripple: spreads the same way both sides");
     expect(TrapShackLighting::Effect(EFFECT_RIPPLE).group==EFFECT_GROUP_COLOR,"ripple: uses your colour"); }
+  { TrapShackLightingState c; c.effect=EFFECT_CANDLE; c.color=ToRGBColor(255,0,0); c.speed=50; bool warm=true, lit=true, flick=false; int first=-1;
+    for(int i=0;i<200;i++){ RGBColor x=TrapShackSync::LedColor(c,i*0.05,0,i%7,(i%7)/7.0f); if(RGBGetGValue(x)||RGBGetBValue(x)) warm=false; if(RGBGetRValue(x)<90) lit=false; if(first<0) first=RGBGetRValue(x); else if((int)RGBGetRValue(x)!=first) flick=true; }
+    expect(warm && lit && flick,"candle: flickers in your colour and never goes dark"); }
+  { TrapShackLightingState c; c.effect=EFFECT_CHASE; c.color=ToRGBColor(255,0,0); c.speed=50;
+    auto r=[&](double t,int led){ return (int)RGBGetRValue(TrapShackSync::LedColor(c,t,0,led,led/30.0f)); };
+    bool gaps=false; for(int l=0;l<3;l++){ if(r(0.0,l)<40) gaps=true; }
+    bool moves=false; for(int i=1;i<40 && !moves;i++){ if(r(i*0.05,0)!=r(0.0,0)) moves=true; }
+    expect(gaps && moves,"chase: lit and dark LEDs that march along"); }
+  { TrapShackLightingState c; c.effect=EFFECT_RAIN; c.color=ToRGBColor(255,0,0); c.speed=50; int dark=0, bright=0;
+    for(int l=0;l<60;l++){ int v=RGBGetRValue(TrapShackSync::LedColor(c,1.3,0,l,l/60.0f)); if(v<40) dark++; if(v>160) bright++; }
+    expect(dark>30 && bright>0,"rain: bright drops on a mostly dark strip"); }
+  { TrapShackLightingState c; bool cool=true, green=true, soft=true;
+    for(int i=0;i<300;i++){ double t=i*0.11; float p=(i%23)/23.0f;
+      c.effect=EFFECT_ARCTIC; RGBColor a=TrapShackSync::LedColor(c,t,i%3,i,p); if(RGBGetBValue(a)<RGBGetRValue(a) || RGBGetBValue(a)<RGBGetGValue(a)) cool=false;
+      c.effect=EFFECT_FOREST; RGBColor f=TrapShackSync::LedColor(c,t,i%3,i,p); if(RGBGetGValue(f)<RGBGetRValue(f) || RGBGetGValue(f)<RGBGetBValue(f)) green=false;
+      c.effect=EFFECT_CANDY;  RGBColor y=TrapShackSync::LedColor(c,t,i%3,i,p); if((std::min)({RGBGetRValue(y),RGBGetGValue(y),RGBGetBValue(y)})<40) soft=false; }
+    expect(cool,"arctic: blue is always the strongest"); expect(green,"forest: green is always the strongest"); expect(soft,"candy: soft pastels, never a bare primary"); }
+  { int colour=0, scene=0; for(int e=0;e<EFFECT_COUNT;e++){ int g=TrapShackLighting::Effect(e).group; if(g==EFFECT_GROUP_COLOR) colour++; if(g==EFFECT_GROUP_SCENE) scene++; }
+    expect(colour==12 && scene==12,"twelve effects in your colour and twelve scenes, so the rows split evenly"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

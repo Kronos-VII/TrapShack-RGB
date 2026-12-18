@@ -46,6 +46,11 @@ Item {
             y: 16
             spacing: 32
 
+            PageHeader {
+                title: "Temps"
+                subtitle: "What your PC is running at now, the last half hour, and the highest each reading has been."
+            }
+
             /*-----------------------------------------------*\
             | Four large readings                             |
             \*-----------------------------------------------*/

@@ -176,6 +176,15 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
+    /* Rows of tiles or chips stay even everywhere: the most columns, up to what fits, that divide the tiles into equal rows.
+       A count with no such split (a prime) falls back to rows as even as can be */
+    function evenColumns(count, fit) {
+        for(var c = Math.min(count, fit); c > 1; c--)
+            if(count % c === 0 && c * 2 > Math.min(count, fit)) return c
+        var rows = Math.ceil(count / Math.max(1, fit))
+        return Math.max(1, Math.ceil(count / rows))
+    }
+
     /* Space left under the last card of every page */
     readonly property real pageFoot: 32
 

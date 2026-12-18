@@ -61,7 +61,7 @@ Item {
                         Rectangle {
                             readonly property bool sel: page.section === modelData.id
                             Layout.fillWidth: true
-                            implicitHeight: 62
+                            implicitHeight: flick.width >= 1100 ? 62 : 44
                             radius: theme.r
                             color: sel ? theme.bg2 : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
                             Behavior on color { ColorAnimation { duration: 100 } }
@@ -74,8 +74,9 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 2
-                                    Text { text: modelData.name; color: parent.parent.parent.sel || sm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; text: modelData.hint; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+                                    Text { Layout.fillWidth: true; text: modelData.name; color: parent.parent.parent.sel || sm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    /* Narrow windows keep the menu to its names rather than cutting the hints short */
+                                    Text { visible: flick.width >= 1100; Layout.fillWidth: true; text: modelData.hint; color: theme.muted; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                                 }
                             }
                             Clickable { name: modelData.name; round: theme.r; id: sm; anchors.fill: parent; onClicked: page.show(modelData.id) }
@@ -284,7 +285,7 @@ Item {
                                 spacing: 18
                                 Rectangle {
                                     width: 76; height: 76; radius: theme.r
-                                    color: "#0A0A0D"; border.color: theme.line
+                                    color: theme.bg0; border.color: theme.line
                                     LogoMark { anchors.centerIn: parent; width: 64; height: 64; tile: false }
                                 }
                                 ColumnLayout {

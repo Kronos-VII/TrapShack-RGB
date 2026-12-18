@@ -38,7 +38,7 @@ Item {
         width: Math.min(parent.width - (parent.width < 900 ? 32 : 80), 760)
         height: Math.min(parent.height - (parent.height < 700 ? 24 : 60), 560)
         radius: theme.rHero
-        color: "#111116"
+        color: theme.bg1
         border.color: theme.lineHi
         clip: true
         scale: 0.97 + 0.03 * welcome.opacity
@@ -72,7 +72,6 @@ Item {
             Overline {
                 Layout.topMargin: 26
                 text: ["WELCOME", "YOUR LOOK", "FANS", "STARTUP", "GOOD TO KNOW"][welcome.step]
-                color: theme.accent
             }
             Text {
                 Layout.topMargin: 8

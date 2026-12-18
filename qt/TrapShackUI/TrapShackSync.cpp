@@ -192,6 +192,12 @@ bool IsAnimated(int effect)
         case EFFECT_GALAXY:
         case EFFECT_DARK_MATTER:
         case EFFECT_RIPPLE:
+        case EFFECT_CANDLE:
+        case EFFECT_CHASE:
+        case EFFECT_RAIN:
+        case EFFECT_ARCTIC:
+        case EFFECT_FOREST:
+        case EFFECT_CANDY:
             return(true);
         default:
             return(false);
@@ -510,6 +516,83 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
             double   spark = (phase < 0.06) ? std::sin(PI * phase / 0.06) : 0.0;
             spark = spark * spark;
             return(Scale(Mix(Scale(c, 0.35 + 0.50 * arm + 0.15 * mass), ToRGBColor(0xF0, 0xD8, 0xFF), spark), bright));
+        }
+
+        case EFFECT_CANDLE:
+        {
+            /*---------------------------------------------*\
+            | A slow sway with a quicker flutter on top,    |
+            | each LED a little apart, and never below     |
+            | about half, so it glows rather than blinks   |
+            \*---------------------------------------------*/
+            double rate  = Lerp(0.4, 2.2, s);
+            double sway  = Noise(t * 0.9 * rate + device_index * 3.7);
+            double flut  = Noise(t * 6.0 * rate + led_index * 0.61 + device_index * 11.0 + 50.0);
+            return(Scale(base, bright * (0.55 + 0.30 * sway + 0.15 * flut)));
+        }
+
+        case EFFECT_CHASE:
+        {
+            /* Every third LED lit, stepping along; the step softens a little so it glides */
+            double rate = Lerp(2.0, 14.0, s);
+            double step = Frac((led_index - t * rate) / 3.0 + device_index * 0.34);
+            double k    = (step < 1.0 / 3.0) ? 1.0 : (std::max)(0.0, 1.0 - (step - 1.0 / 3.0) * 9.0);
+            return(Scale(base, bright * (0.02 + 0.98 * k)));
+        }
+
+        case EFFECT_RAIN:
+        {
+            /*---------------------------------------------*\
+            | Three drops per device fall from the far end |
+            | to the near one at their own speed, each     |
+            | with a short fading tail                     |
+            \*---------------------------------------------*/
+            double rate = Lerp(0.25, 1.4, s);
+            double k    = 0.0;
+            for(unsigned int d = 0; d < 3; d++)
+            {
+                uint32_t h    = Hash(device_index * 92821u + d * 68917u + 5u);
+                double   pace = rate * (0.7 + (h & 0xFF) / 425.0);
+                double   head = 1.15 - 1.3 * Frac(t * pace + ((h >> 8) & 0xFFFF) / 65535.0);
+                double   d2   = position - head;
+                double   tail = (d2 >= 0.0) ? (std::max)(0.0, 1.0 - d2 / 0.16) : (std::max)(0.0, 1.0 + d2 / 0.03);
+                k             = (std::max)(k, tail * tail);
+            }
+            return(Scale(base, bright * k));
+        }
+
+        case EFFECT_ARCTIC:
+        {
+            /* Ice blues drifting, with frost glints that flash near white (still bluest) */
+            static const RGBColor stops[] = { ToRGBColor(0x00, 0x50, 0xFF), ToRGBColor(0x40, 0xB0, 0xFF),
+                                              ToRGBColor(0x90, 0xE0, 0xFF), ToRGBColor(0x10, 0x80, 0xFF) };
+            double   rate  = Lerp(0.2, 1.8, s);
+            double   drift = Noise(position * 2.2 + t * 0.12 * rate + device_index * 2.9);
+            RGBColor c     = Palette(stops, 4, position * 0.8 + t * 0.05 * rate + device_index * 0.2 + drift * 0.5);
+            uint32_t h     = Hash((device_index * 4513u + led_index) * 2654435761u + 33u);
+            double   phase = Frac(t * rate * (0.12 + (h & 0xFF) / 1500.0) + ((h >> 8) & 0xFFFF) / 65535.0);
+            double   glint = (phase < 0.10) ? std::sin(PI * phase / 0.10) : 0.0;
+            return(Scale(Mix(Scale(c, 0.55 + 0.45 * drift), ToRGBColor(0xD8, 0xF0, 0xFF), glint * glint), bright));
+        }
+
+        case EFFECT_FOREST:
+        {
+            /* Canopy greens swaying, with warm sunlight breaking through now and then */
+            static const RGBColor stops[] = { ToRGBColor(0x00, 0x60, 0x10), ToRGBColor(0x10, 0xC0, 0x30),
+                                              ToRGBColor(0x40, 0xFF, 0x20), ToRGBColor(0x00, 0x90, 0x50) };
+            double   rate  = Lerp(0.2, 1.8, s);
+            double   leaf  = Noise(position * 3.0 + t * 0.15 * rate + device_index * 3.3);
+            RGBColor c     = Palette(stops, 4, position * 0.6 + t * 0.04 * rate + device_index * 0.23 + leaf * 0.6);
+            double   sun   = std::pow(Noise(position * 1.4 - t * 0.20 * rate + device_index * 5.1 + 20.0), 4.0);
+            return(Scale(Mix(c, ToRGBColor(0xC0, 0xFF, 0x40), sun), bright * (0.45 + 0.55 * leaf)));
+        }
+
+        case EFFECT_CANDY:
+        {
+            static const RGBColor stops[] = { ToRGBColor(0xFF, 0x70, 0xC0), ToRGBColor(0x70, 0xFF, 0xC8),
+                                              ToRGBColor(0xB0, 0x80, 0xFF), ToRGBColor(0xFF, 0xB0, 0x70) };
+            double rate = Lerp(0.15, 1.5, s);
+            return(Scale(Palette(stops, 4, position * 0.7 + t * 0.05 * rate + device_index * 0.15), bright));
         }
 
         default:

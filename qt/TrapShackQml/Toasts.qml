@@ -40,7 +40,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: 10
                     Rectangle {
-                        width: 20; height: 20; radius: 10
+                        width: 20; height: 20; radius: theme.r
                         color: theme.bg2
                         Icon { anchors.centerIn: parent; path: icons.check; size: 12; stroke: 2.2; color: theme.text }
                     }

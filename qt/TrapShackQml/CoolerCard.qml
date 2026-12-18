@@ -165,7 +165,7 @@ Card {
                     ColumnLayout {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 16
                         spacing: 2
-                        Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                        Overline { text: modelData.k }
                         RowLayout {
                             spacing: 8
                             Text { text: modelData.v; color: theme.text; font.family: theme.mono; font.pixelSize: 22; font.weight: Font.Light }
@@ -228,7 +228,7 @@ Card {
                 implicitWidth: Math.round(card.panelWidth * card.previewScale) + 16
                 implicitHeight: Math.round(card.panelHeight * card.previewScale) + 16
                 radius: card.hasScreen && card.cooler.screen.round ? width / 2 : 18
-                color: "#050507"
+                color: theme.bg0
                 border.color: drop.containsDrag ? theme.accent : theme.lineHi
                 border.width: drop.containsDrag ? 2 : 1
 
@@ -315,17 +315,23 @@ Card {
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Any size works: TrapShack makes it fit this screen."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                 }
 
-                /* Faces */
-                Flow {
+                /* Faces: equal chips in even rows, like the effect tiles */
+                GridLayout {
+                    id: faces
                     visible: !card.pick && card.tab === "face"
+                    /* Liquid and pump only where something reads them */
+                    readonly property var list: screens.faces.filter(function(f) { return f.id !== "cooler" || screens.cooling })
                     Layout.fillWidth: true
-                    spacing: 8
+                    columns: root.evenColumns(list.length, Math.max(1, Math.floor((parent.width + 8) / 136)))
+                    columnSpacing: 8; rowSpacing: 8
                     Repeater {
-                        /* Liquid and pump only where something reads them */
-                        model: screens.faces.filter(function(f) { return f.id !== "cooler" || screens.cooling })
+                        model: faces.list
                         Rectangle {
                             readonly property bool on: card.face === modelData.id
-                            implicitHeight: 32; implicitWidth: faceText.implicitWidth + 24; radius: theme.rSmall
+                            /* The same preferred width for every chip, so the columns share the row equally */
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 128
+                            implicitHeight: 32; radius: theme.rSmall
                             color: on ? theme.bg2 : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent")
                             border.color: on ? theme.accent : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }

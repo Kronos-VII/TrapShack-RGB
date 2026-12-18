@@ -57,7 +57,7 @@ ScrollPage {
         visible: app.fansProblem === "" && app.fansNote !== ""
         Layout.fillWidth: true
         spacing: 10
-        Icon { path: icons.alert; size: 16; color: "#F59E0B" }
+        Icon { path: icons.alert; size: 16; color: theme.warn }
         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
     }
 
@@ -145,7 +145,7 @@ ScrollPage {
                             ]
                             ColumnLayout {
                                 spacing: 1
-                                Text { text: modelData.k; color: theme.muted; font.family: theme.body; font.pixelSize: 11 }
+                                Overline { text: modelData.k }
                                 Text { text: modelData.v; color: theme.text; font.family: theme.mono; font.pixelSize: 16 }
                             }
                         }
@@ -185,8 +185,8 @@ ScrollPage {
                         }
                         Text { anchors.baseline: big.baseline; text: "°C"; color: theme.text3; font.family: theme.mono; font.pixelSize: 16 }
                     }
-                    Text { Layout.fillWidth: true; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                     Item { Layout.fillHeight: true }
+                    Text { Layout.fillWidth: true; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
                 }
             }
         }

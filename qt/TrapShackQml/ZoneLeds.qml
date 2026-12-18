@@ -22,7 +22,7 @@ Item {
         return (hit && hit.ledIndex !== undefined) ? hit.ledIndex : -1
     }
     property int lastPainted: -1
-    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? "#1C1C24" : c }
+    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? theme.bg2 : c }
 
     implicitHeight: shape === "ring" ? 170 : shape === "matrix" ? grid.implicitHeight : shape === "single" ? 64 : strip.implicitHeight
 

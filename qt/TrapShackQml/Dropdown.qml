@@ -61,7 +61,7 @@ ComboBox {
         }
         background: Rectangle {
             radius: theme.r
-            color: "#121217"
+            color: theme.bg1
             border.color: Qt.rgba(1, 1, 1, 0.12)
         }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 } }

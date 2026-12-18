@@ -103,7 +103,7 @@ ColumnLayout {
         implicitWidth: Math.round(editor.screenWidth * editor.zoom) + 16
         implicitHeight: Math.round(editor.screenHeight * editor.zoom) + 16
         radius: editor.cooler.screen.round ? width / 2 : 18
-        color: "#050507"
+        color: theme.bg0
         border.color: stage.activeFocus ? theme.accent : theme.lineHi
 
         Item {

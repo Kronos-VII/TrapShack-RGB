@@ -88,14 +88,14 @@ ScrollPage {
                     Layout.fillWidth: true
                     spacing: 12
                     Overline { text: modelData.title }
-                    /* As few rows as fit, with the tiles shared out evenly over them
-                       (nine is 5 + 4, never 7 + 2), so every section lines up alike */
+                    /* Every row full: the widest even split that fits (twelve tiles are
+                       12, 6, 4 or 3 across), so no section ever ends on a short row */
                     GridLayout {
                         id: tiles
+                        readonly property int count: modelData.list.length
                         readonly property int fit: Math.max(1, Math.floor((parent.width + 8) / 104))
-                        readonly property int rows2: Math.ceil(modelData.list.length / fit)
                         Layout.fillWidth: true
-                        columns: Math.max(1, Math.ceil(modelData.list.length / Math.max(1, rows2)))
+                        columns: root.evenColumns(count, fit)
                         columnSpacing: 8; rowSpacing: 8
                         Repeater {
                             model: modelData.list

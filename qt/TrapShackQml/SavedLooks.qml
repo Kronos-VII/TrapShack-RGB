@@ -18,7 +18,7 @@ ColumnLayout {
     /* Your looks */
     RowLayout {
         Layout.fillWidth: true
-        Text { text: "Your looks"; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; Layout.fillWidth: true }
+        Overline { text: "Your looks"; Layout.fillWidth: true }
     }
 
     Card {
