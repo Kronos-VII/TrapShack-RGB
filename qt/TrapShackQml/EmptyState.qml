@@ -21,7 +21,7 @@ Card {
         Rectangle {
             Layout.alignment: Qt.AlignHCenter
             width: 64; height: 64; radius: 32
-            color: theme.bg2
+            color: "transparent"; border.color: theme.line
             Icon { anchors.centerIn: parent; path: empty.icon; size: 28; stroke: 1.7; color: theme.text2 }
         }
         Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6; text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }

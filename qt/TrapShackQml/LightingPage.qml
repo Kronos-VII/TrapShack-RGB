@@ -216,8 +216,8 @@ ScrollPage {
                             implicitHeight: 32
                             implicitWidth: chipRow.implicitWidth + 20
                             radius: theme.rSmall
-                            color: modelData.included ? theme.bg2 : "transparent"
-                            border.color: modelData.included ? "transparent" : theme.line
+                            color: modelData.included ? theme.lift : "transparent"
+                            border.color: modelData.included ? theme.lineHi : theme.line
                             opacity: modelData.included ? 1 : 0.6
                             RowLayout {
                                 id: chipRow

@@ -83,7 +83,7 @@ Card {
             spacing: 14
             Rectangle {
                 width: 44; height: 44; radius: theme.r
-                color: theme.bg2
+                color: "transparent"; border.color: theme.line
                 Icon { anchors.centerIn: parent; path: card.screenOnly ? icons.screen : icons.cooler; size: 22; color: theme.text }
             }
             ColumnLayout {
@@ -161,7 +161,7 @@ Card {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 72; radius: theme.r
-                    color: theme.bg2
+                    color: "transparent"; border.color: theme.line
                     ColumnLayout {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; anchors.leftMargin: 16
                         spacing: 2
@@ -332,7 +332,7 @@ Card {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 128
                             implicitHeight: 32; radius: theme.rSmall
-                            color: on ? theme.bg2 : (faceMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent")
+                            color: on ? theme.lift : (faceMouse.containsMouse ? theme.hover : "transparent")
                             border.color: on ? theme.accent : theme.line
                             Text { id: faceText; anchors.centerIn: parent; text: modelData.title; color: on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                             Clickable { name: modelData.title; round: 17; id: faceMouse; anchors.fill: parent; onClicked: { card.want = "face"; card.wantFace = modelData.id } }

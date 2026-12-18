@@ -16,9 +16,9 @@ Rectangle {
 
     width: 104; height: 96
     radius: theme.r
-    color: m.containsMouse ? theme.bg2 : theme.bg1
-    border.width: active ? 2 : 0
-    border.color: theme.accent
+    color: m.containsMouse ? theme.hover : "transparent"
+    border.width: active ? 2 : 1
+    border.color: active ? theme.accent : (m.containsMouse ? theme.lineHi : theme.line)
 
     EffectLogo {
         anchors.horizontalCenter: parent.horizontalCenter

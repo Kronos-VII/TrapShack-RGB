@@ -20,7 +20,7 @@ Rectangle {
 
     /* Lifts a touch on hover */
     transform: Translate { y: mouse.containsMouse ? -2 : 0; Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } } }
-    color: mouse.containsMouse ? theme.cardHi : theme.card
+    color: mouse.containsMouse ? theme.hover : theme.card
     border.color: mouse.containsMouse ? theme.lineHi : theme.line
     Behavior on border.color { ColorAnimation { duration: 140 } }
     Behavior on color { ColorAnimation { duration: 140 } }
@@ -33,7 +33,8 @@ Rectangle {
             Layout.preferredWidth: tile.compact ? 46 : 62
             Layout.preferredHeight: Layout.preferredWidth
             radius: theme.rSmall
-            color: theme.bg2
+            color: "transparent"
+            border.color: theme.line
             DeviceIcon { anchors.centerIn: parent; kind: tile.device.kind; size: tile.compact ? 22 : 26; color: theme.text2 }
         }
         ColumnLayout {

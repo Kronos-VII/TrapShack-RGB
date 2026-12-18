@@ -54,13 +54,14 @@ ScrollPage {
         }
     }
 
+    /* Devices in even rows: six are 3 + 3, never 4 + 2 */
     GridLayout {
         Layout.fillWidth: true
-        columns: Math.max(1, Math.floor(width / 330))
+        columns: root.evenColumns(page.shown.length, Math.max(1, Math.floor((parent.width + 16) / 330)))
         columnSpacing: 16; rowSpacing: 16
         Repeater {
             model: page.shown
-            DeviceTile { Layout.fillWidth: true; device: modelData }
+            DeviceTile { Layout.fillWidth: true; Layout.preferredWidth: 300; device: modelData }
         }
     }
 

@@ -203,7 +203,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: 84
                             radius: theme.r
-                            color: sel ? theme.bg2 : (fm.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : theme.bg1)
+                            color: sel ? theme.lift : (fm.containsMouse ? theme.hover : "transparent")
                             border.width: sel ? 2 : 1
                             border.color: sel ? theme.accent : theme.line
                             Behavior on color { ColorAnimation { duration: 140 } }
@@ -232,13 +232,13 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 92
                         radius: theme.r
-                        color: theme.bg1; border.width: welcome.service ? 2 : 1; border.color: welcome.service ? theme.accent : theme.line
+                        color: "transparent"; border.width: welcome.service ? 2 : 1; border.color: welcome.service ? theme.accent : theme.line
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 20
                             spacing: 16
                             Rectangle {
                                 width: 46; height: 46; radius: 23
-                                color: theme.bg2
+                                color: "transparent"; border.color: theme.line
                                 Icon { anchors.centerIn: parent; path: icons.power; size: 20; color: welcome.service ? theme.accent : theme.text2 }
                             }
                             ColumnLayout {

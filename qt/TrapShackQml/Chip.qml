@@ -6,7 +6,8 @@ Rectangle {
     implicitHeight: 22
     implicitWidth: label.implicitWidth + 14
     radius: theme.rSmall
-    color: theme.bg2
+    color: "transparent"
+    border.color: theme.lineHi
     Text {
         id: label
         anchors.centerIn: parent

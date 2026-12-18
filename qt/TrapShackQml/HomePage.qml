@@ -218,13 +218,9 @@ Item {
         }
     }
 
-    /* Framed like the PC on Lighting: black inside a thin line, so the panels
-       sit on the same black as the PC instead of grey slabs under it */
-    component Panel: Rectangle {
+    /* A card with the shared heading and one quiet button */
+    component Panel: Card {
         id: pn
-        radius: theme.rHero
-        color: theme.bg0
-        border.color: theme.line
         property string title
         property string action
         signal actionClicked()

@@ -32,7 +32,7 @@ Card {
         anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 22
         spacing: 0
 
-        Text { text: "Keyboards & mice"; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }
+        Text { text: "Keyboards & mice"; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
         Text {
             Layout.fillWidth: true; Layout.topMargin: 6
             wrapMode: Text.WordWrap; lineHeight: 1.2

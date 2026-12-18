@@ -43,8 +43,8 @@ ColumnLayout {
                     selectByMouse: true
                     background: Rectangle {
                         radius: theme.r
-                        color: Qt.rgba(1, 1, 1, 0.045)
-                        border.color: nameField.activeFocus ? theme.accent : theme.line
+                        color: "transparent"
+                        border.color: nameField.activeFocus ? theme.accent : theme.lineHi
                     }
                     onAccepted: saveBtn.clicked()
                 }
@@ -76,7 +76,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     implicitHeight: 62
                     radius: theme.r
-                    color: rm.containsMouse ? Qt.rgba(1, 1, 1, 0.035) : "transparent"
+                    color: rm.containsMouse ? theme.hover : "transparent"
                     MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
                     RowLayout {
                         anchors.fill: parent
@@ -84,9 +84,9 @@ ColumnLayout {
                         spacing: 12
                         Rectangle {
                             width: 36; height: 36; radius: theme.rSmall
-                            color: theme.bg2
-                            border.width: modelData.active ? 2 : 0
-                            border.color: theme.accent
+                            color: "transparent"
+                            border.width: modelData.active ? 2 : 1
+                            border.color: modelData.active ? theme.accent : theme.line
                             Icon { anchors.centerIn: parent; path: icons.looks; size: 17; color: modelData.active ? theme.accent : theme.text2 }
                         }
                         readonly property bool editing: looks.renaming === modelData.name

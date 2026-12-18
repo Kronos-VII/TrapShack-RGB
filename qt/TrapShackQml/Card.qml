@@ -1,7 +1,8 @@
 import QtQuick
 
-/* A flat panel: no border, no shadow */
+/* A panel: the page's black inside a thin line, no shadow */
 Rectangle {
-    radius: theme.r
+    radius: theme.rHero
     color: theme.card
+    border.color: theme.line
 }

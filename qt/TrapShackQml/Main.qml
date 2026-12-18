@@ -104,11 +104,13 @@ Item {
         readonly property color good:    "#4ADE80"
         readonly property color warn:    "#FBBF24"
         readonly property color bad:     "#F87171"
-        readonly property color card:    bg1
-        readonly property color cardHi:  bg2
+        /* Surfaces sit on the page's own black inside a thin line; a faint
+           lift marks hover and a stronger one marks what is selected */
+        readonly property color card:    bg0
+        readonly property color hover:   Qt.rgba(1, 1, 1, 0.03)
+        readonly property color lift:    Qt.rgba(1, 1, 1, 0.06)
         readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
         readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
-        readonly property color panel:   bg1
         /* Segoe UI Variable on Windows 11, the bundled faces elsewhere; every number in Cascadia */
         readonly property var    families: Qt.fontFamilies()
         readonly property string display: families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Outfit"

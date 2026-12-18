@@ -56,7 +56,7 @@ ScrollPage {
         spacing: 20
         Rectangle {
             width: 64; height: 64; radius: theme.r
-            color: theme.bg2
+            color: "transparent"; border.color: theme.line
             DeviceIcon { anchors.centerIn: parent; kind: page.d.kind || "other"; size: 30; color: theme.text }
         }
         ColumnLayout {
@@ -71,7 +71,7 @@ ScrollPage {
                 Rectangle {
                     visible: page.d.followsLook === false
                     height: ownRow.implicitHeight + 8; width: ownRow.implicitWidth + 20; radius: height / 2
-                    color: theme.bg2; border.color: theme.line
+                    color: "transparent"; border.color: theme.lineHi
                     RowLayout {
                         id: ownRow
                         anchors.centerIn: parent

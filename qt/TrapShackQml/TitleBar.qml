@@ -118,7 +118,8 @@ Item {
             id: updateChip
             visible: app.updateVersion !== ""
             implicitHeight: 28; implicitWidth: updText.implicitWidth + 20; radius: theme.rSmall
-            color: um.containsMouse ? theme.bg2 : theme.bg1
+            color: um.containsMouse ? theme.hover : "transparent"
+            border.color: theme.lineHi
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
             Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }

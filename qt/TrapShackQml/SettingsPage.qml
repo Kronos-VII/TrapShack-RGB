@@ -63,7 +63,7 @@ Item {
                             Layout.fillWidth: true
                             implicitHeight: flick.width >= 1100 ? 62 : 44
                             radius: theme.r
-                            color: sel ? theme.bg2 : (sm.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+                            color: sel ? theme.lift : (sm.containsMouse ? theme.hover : "transparent")
                             Behavior on color { ColorAnimation { duration: 100 } }
                             Rectangle { visible: parent.sel; x: 0; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 22; color: theme.accent }
                             RowLayout {
@@ -246,7 +246,7 @@ Item {
                                 Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
                                     width: 56; height: 56; radius: 28
-                                    color: theme.bg2
+                                    color: "transparent"; border.color: theme.line
                                     Icon { anchors.centerIn: parent; path: icons.check; size: 24; stroke: 2; color: theme.text }
                                 }
                                 Text { Layout.alignment: Qt.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }

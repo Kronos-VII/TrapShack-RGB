@@ -22,7 +22,8 @@ Rectangle {
     implicitHeight: 36
     implicitWidth: row.implicitWidth + 6
     radius: theme.r
-    color: theme.bg0
+    color: "transparent"
+    border.color: theme.line
 
     RowLayout {
         id: row
@@ -35,7 +36,7 @@ Rectangle {
                 implicitHeight: 30
                 implicitWidth: label.implicitWidth + 28
                 radius: theme.rSmall
-                color: active ? theme.bg2 : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : "transparent")
+                color: active ? Qt.rgba(1, 1, 1, 0.09) : (m.containsMouse ? theme.hover : "transparent")
                 Behavior on color { ColorAnimation { duration: 100 } }
                 Text { id: label; anchors.centerIn: parent; text: modelData.text; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }

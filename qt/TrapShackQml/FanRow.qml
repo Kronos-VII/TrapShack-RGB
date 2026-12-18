@@ -23,7 +23,8 @@ Rectangle {
 
     implicitHeight: 64
     radius: theme.r
-    color: selected ? theme.bg2 : (m.containsMouse ? Qt.rgba(1, 1, 1, 0.03) : theme.bg1)
+    color: selected ? theme.lift : (m.containsMouse ? theme.hover : "transparent")
+    border.color: selected ? theme.lineHi : theme.line
     Behavior on color { ColorAnimation { duration: 100 } }
     Rectangle { visible: row.selected; width: 2; height: 24; anchors.verticalCenter: parent.verticalCenter; color: theme.accent }
 
