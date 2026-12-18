@@ -93,7 +93,7 @@ Item {
                 Panel {
                     Layout.fillWidth: page.narrow
                     Layout.preferredWidth: page.narrow ? -1 : Math.round((column.width - 16) * 0.62)
-                    Layout.preferredHeight: 196
+                    Layout.preferredHeight: 212
                     title: "ACTIVE EFFECT"
                     action: "Change"
                     onActionClicked: root.openLighting("effects")
@@ -105,16 +105,11 @@ Item {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 16
-                            Rectangle {
-                                width: 56; height: 56; radius: theme.r
-                                color: theme.bg2
-                                EffectLogo {
-                                    anchors.centerIn: parent; width: 40; height: 40
-                                    effect: app.effect
-                                    color: app.usesColor ? app.color : theme.accent
-                                    animate: root.inFront && app.isOn
-                                    opacity: app.isOn ? 1 : 0.35
-                                }
+                            EffectLogo {
+                                Layout.preferredWidth: 48; Layout.preferredHeight: 48
+                                effect: app.isOn ? app.effect : 7
+                                color: app.usesColor ? app.color : theme.accent
+                                animate: root.inFront && app.isOn
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -127,7 +122,7 @@ Item {
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: app.isOn ? app.lookDetail : "Press the power button below to bring them back."
+                                    text: app.isOn ? app.lookDetail : "Press the power button at the top to bring them back."
                                     color: theme.text2; font.family: theme.body; font.pixelSize: 13
                                     elide: Text.ElideRight
                                 }
@@ -146,7 +141,7 @@ Item {
 
                 Panel {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 196
+                    Layout.preferredHeight: 212
                     title: root.scanShown ? "LOOKING FOR DEVICES" : (app.deviceCount === 1 ? "1 DEVICE" : app.deviceCount + " DEVICES")
                     action: "Manage"
                     onActionClicked: root.go("devices")
@@ -159,6 +154,7 @@ Item {
                             model: app.devices.slice(0, 4)
                             Item {
                                 width: parent.width; height: 32
+                                Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
                                 Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
                                 Text {
                                     x: 16; anchors.verticalCenter: parent.verticalCenter
@@ -209,7 +205,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left; anchors.leftMargin: ro.first ? 0 : 24
             spacing: 6
-            Text { text: ro.label; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
+            Overline { text: ro.label }
             Row {
                 spacing: 6
                 Text {
@@ -222,24 +218,26 @@ Item {
         }
     }
 
-    /* A flat panel with a small title and one link */
+    /* Framed like the PC on Lighting: black inside a thin line, so the panels
+       sit on the same black as the PC instead of grey slabs under it */
     component Panel: Rectangle {
         id: pn
+        radius: theme.rHero
+        color: theme.bg0
+        border.color: theme.line
         property string title
         property string action
         signal actionClicked()
         default property alias content: body.data
-        radius: theme.r
-        color: theme.bg1
-        Text { x: 24; y: 20; text: pn.title; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-        Text {
-            anchors.right: parent.right; anchors.rightMargin: 24; y: 18
+        Overline { x: 24; y: 24; text: pn.title }
+        Btn {
+            anchors.right: parent.right; anchors.rightMargin: 16; y: 14
+            implicitHeight: 32
+            variant: "ghost"
             text: pn.action
-            color: am.containsMouse ? theme.text : theme.text2
-            font.family: theme.body; font.pixelSize: 13
-            Clickable { id: am; name: pn.action; round: 4; anchors.fill: parent; anchors.margins: -6; onClicked: pn.actionClicked() }
+            onClicked: pn.actionClicked()
         }
-        Item { id: body; anchors.fill: parent; anchors.margins: 24; anchors.topMargin: 52 }
+        Item { id: body; anchors.fill: parent; anchors.margins: 24; anchors.topMargin: 60 }
     }
 
     /* A small labelled value */
@@ -250,7 +248,7 @@ Item {
         /* A colour value shows a small square of the colour itself */
         property color swatch: "transparent"
         spacing: 4
-        Text { text: stat.label; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
+        Overline { text: stat.label }
         Row {
             spacing: 8
             Rectangle { visible: stat.swatch.a > 0; width: 12; height: 12; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: stat.swatch }

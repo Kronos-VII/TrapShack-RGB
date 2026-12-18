@@ -88,12 +88,21 @@ ScrollPage {
                     Layout.fillWidth: true
                     spacing: 12
                     Overline { text: modelData.title }
-                    Flow {
+                    /* As few rows as fit, with the tiles shared out evenly over them
+                       (nine is 5 + 4, never 7 + 2), so every section lines up alike */
+                    GridLayout {
+                        id: tiles
+                        readonly property int fit: Math.max(1, Math.floor((parent.width + 8) / 104))
+                        readonly property int rows2: Math.ceil(modelData.list.length / fit)
                         Layout.fillWidth: true
-                        spacing: 8
+                        columns: Math.max(1, Math.ceil(modelData.list.length / Math.max(1, rows2)))
+                        columnSpacing: 8; rowSpacing: 8
                         Repeater {
                             model: modelData.list
                             EffectTile {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 104
+                                Layout.preferredHeight: 96
                                 readonly property bool look: modelData.effect !== undefined
                                 effect: look ? modelData.effect : modelData.id
                                 tint: look ? modelData.color : page.previewColor
