@@ -16,6 +16,7 @@
 #include <QQuickWindow>
 #include <QStringList>
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 using namespace TrapShackPcCompose;
@@ -162,7 +163,9 @@ void TrapShackPcSceneItem::paint(QPainter* painter)
         state.speed      = speed;
         const double t   = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
 
-        for(int dev : USED)
+        /* The devices the render's lights use */
+        const std::array<int, 18> used = { 2, 4, 5, 6, 7, 8, 10, 11, 12, 20, 21, 22, 30, 31, 32, 40, 50, 51 };
+        for(int dev : used)
         {
             const int z = ZoneOf(dev);
             for(int p = 0; p < PLACES; p++)
