@@ -30,11 +30,11 @@ Item {
         id: scroller
         anchors.fill: parent
         contentWidth: width
-        contentHeight: column.implicitHeight + 24 + root.dockInset
+        contentHeight: column.implicitHeight + 24 + root.pageFoot
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.dockInset
+            bottomPadding: root.pageFoot
             policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
         }

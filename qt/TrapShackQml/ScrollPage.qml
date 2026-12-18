@@ -7,11 +7,11 @@ Flickable {
     id: flick
     default property alias content: column.data
     contentWidth: width
-    contentHeight: column.y + column.implicitHeight + root.dockInset
+    contentHeight: column.y + column.implicitHeight + root.pageFoot
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {
-        bottomPadding: root.dockInset
+        bottomPadding: root.pageFoot
         policy: flick.contentHeight > flick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
         contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
     }

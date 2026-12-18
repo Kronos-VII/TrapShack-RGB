@@ -93,4 +93,13 @@ int main(){
   { TrapShackLightingState f; f.effect=EFFECT_FIRE; bool warm=true;
     for(int i=0;i<200;i++){ RGBColor c=TrapShackSync::LedColor(f,i*0.07,i%3,i,(i%17)/17.0f); if(RGBGetBValue(c)>0 || RGBGetGValue(c)>RGBGetRValue(c)) warm=false; }
     expect(warm,"fire stays warm (no blue, never greener than red)"); }
+  { TrapShackLightingState r; r.effect=EFFECT_RIPPLE; r.speed=50; r.color=ToRGBColor(255,0,0);
+    auto red=[&](double t,float pos){ return (int)RGBGetRValue(TrapShackSync::LedColor(r,t,0,0,pos)); };
+    // a pulse starts in the middle and reaches the ends later, and both ends match
+    expect(red(0.02,0.5f)>red(0.02,0.0f),"ripple: a pulse starts in the middle");
+    bool reached=false; for(int i=1;i<80 && !reached;i++){ if(red(i*0.02,0.0f)>red(i*0.02,0.5f)) reached=true; }
+    expect(reached,"ripple: the pulse reaches the ends");
+    bool even=true; for(int i=0;i<80;i++){ if(red(i*0.02,0.1f)!=red(i*0.02,0.9f)) even=false; }
+    expect(even,"ripple: spreads the same way both sides");
+    expect(TrapShackLighting::Effect(EFFECT_RIPPLE).group==EFFECT_GROUP_COLOR,"ripple: uses your colour"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

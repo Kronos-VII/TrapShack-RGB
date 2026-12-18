@@ -403,6 +403,19 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
             break;
         }
 
+        case EFFECT_RIPPLE:
+        {
+            /* A drop in the middle and rings spreading out, fading as they grow */
+            disc(QPointF(0, 0), 0.20, ink);
+            for(int i = 0; i < 2; i++)
+            {
+                const double grow = std::fmod((t > 0 ? t * 0.55 : 0.35) + i * 0.5, 1.0);
+                const double r    = 0.36 + 0.62 * grow;
+                line(circle(QPointF(0, 0), r), Faded(grow < 0.5 ? c.from : c.to, 1.0 - 0.85 * grow), 0.12);
+            }
+            break;
+        }
+
         case EFFECT_OFF:
         {
             QPainterPath arc;

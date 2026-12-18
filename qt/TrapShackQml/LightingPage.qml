@@ -170,9 +170,19 @@ ScrollPage {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 12
+                    enabled: app.isOn
+                    opacity: enabled ? 1 : 0.4
+                    Overline { text: "BRIGHTNESS"; Layout.preferredWidth: 76 }
+                    AccentSlider { Layout.fillWidth: true; value: app.brightness; Accessible.name: "Brightness"; onMoved2: (v) => app.setBrightness(v) }
+                    Text { text: app.brightness + "%"; color: theme.text; font.family: theme.mono; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
                     enabled: app.usesSpeed
                     opacity: enabled ? 1 : 0.4
-                    Overline { text: "SPEED" }
+                    Overline { text: "SPEED"; Layout.preferredWidth: 76 }
                     AccentSlider { Layout.fillWidth: true; value: app.speed; Accessible.name: "Speed"; onMoved2: (v) => app.setSpeed(v) }
                     Text { text: app.usesSpeed ? app.speed + "%" : "--"; color: theme.text; font.family: theme.mono; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
                 }

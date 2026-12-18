@@ -29,7 +29,7 @@ Item {
         return [p.x, p.y, item.width, item.height]
     }
     function report() {
-        var holes = [rectOf(pill), rectOf(updateChip), rectOf(settingsTab), rectOf(minBtn), rectOf(closeBtn)]
+        var holes = [rectOf(pill), rectOf(updateChip), rectOf(powerBtn), rectOf(settingsTab), rectOf(minBtn), rectOf(closeBtn)]
         for(var i = 0; i < tabs.count; i++) holes.push(rectOf(tabs.itemAt(i)))
         app.setTitleBar(bar.height, holes, rectOf(maxBtn))
     }
@@ -122,6 +122,28 @@ Item {
             onVisibleChanged: Qt.callLater(bar.report)
             Text { id: updText; anchors.centerIn: parent; text: "Update " + app.updateVersion; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
             Clickable { name: "See the update"; round: 12; id: um; anchors.fill: parent; onClicked: app.showUpdate() }
+        }
+
+        /* The lights on and off: crimson while they're on */
+        Item {
+            id: powerBtn
+            Layout.fillHeight: true
+            implicitWidth: 42
+            activeFocusOnTab: true
+            Keys.onSpacePressed: app.power()
+            Keys.onReturnPressed: app.power()
+            Accessible.role: Accessible.Button
+            Accessible.name: app.isOn ? "Turn the lights off" : "Turn the lights on"
+            Accessible.onPressAction: app.power()
+            Rectangle {
+                anchors.centerIn: parent
+                width: 32; height: 32; radius: theme.r
+                color: pm.containsMouse ? theme.bg2 : "transparent"
+                Icon { anchors.centerIn: parent; path: icons.power; size: 18; stroke: 2; color: app.isOn ? theme.accent : theme.text2 }
+            }
+            FocusRing { round: theme.r; anchors.topMargin: 12; anchors.bottomMargin: 12 }
+            MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.power() }
+            Tip { visible: pm.containsMouse; text: app.isOn ? "Turn the lights off" : "Turn the lights on"; delay: 300 }
         }
 
         Tab { id: settingsTab; label: "Settings"; icon: icons.settings; page: "settings"; iconOnly: true }

@@ -28,12 +28,12 @@ Item {
         id: scroller
         anchors.fill: parent
         contentWidth: width
-        contentHeight: Math.max(height, column.implicitHeight + 24 + root.dockInset)
+        contentHeight: Math.max(height, column.implicitHeight + 24 + root.pageFoot)
         clip: true
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.dockInset
+            bottomPadding: root.pageFoot
             policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
         }
@@ -53,7 +53,7 @@ Item {
                 id: pc
                 ground: theme.bg0
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(page.heroMin, Math.min(620, scroller.height - root.dockInset - page.strip - page.panels - 24 * 2 - 16))
+                Layout.preferredHeight: Math.max(page.heroMin, Math.min(620, scroller.height - root.pageFoot - page.strip - page.panels - 24 * 2 - 16))
                 effect: app.effect
                 color: app.color
                 brightness: app.isOn ? Math.max(25, app.brightness) : 0

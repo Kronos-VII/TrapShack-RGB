@@ -27,11 +27,11 @@ Item {
         id: flick
         anchors.fill: parent
         contentWidth: width
-        contentHeight: body.y + body.implicitHeight + root.dockInset
+        contentHeight: body.y + body.implicitHeight + root.pageFoot
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.dockInset
+            bottomPadding: root.pageFoot
             policy: flick.contentHeight > flick.height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
             contentItem: Rectangle { implicitWidth: 6; radius: 3; color: Qt.rgba(1, 1, 1, 0.18) }
         }

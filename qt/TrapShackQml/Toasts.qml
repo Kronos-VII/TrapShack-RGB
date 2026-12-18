@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-/* Short confirmations that slide up above the dock and fade */
+/* Short confirmations that slide up near the foot of the window and fade */
 Item {
     id: toasts
     width: 520; height: 140

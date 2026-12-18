@@ -113,6 +113,11 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back(galaxy);
     effects.push_back(dark);
 
+    effects.push_back({ EFFECT_RIPPLE,    "ripple",    "Ripple",
+                        "Pulses of your colour spread out from the middle.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Ripple", "Ripples", "Drop", "Water Drop" } });
+
     /*-----------------------------------------------------*\
     | Devices that play uploaded loops (Lian Li wireless)   |
     | offer the scenes as modes of these names, drawn by    |

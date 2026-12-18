@@ -57,7 +57,7 @@ Item {
         /* Lines older pages up with the new ones, the same width cap included */
         var pos = contentArea.mapToItem(root, 0, 0)
         var w = Math.min(contentArea.width - 40, root.pageMax + 72)
-        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height - root.dockInset)
+        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height)
     }
 
     /*---------------------------------------------------*\
@@ -133,7 +133,6 @@ Item {
         readonly property string search:   "M11 4C14.87 4 18 7.13 18 11C18 14.87 14.87 18 11 18C7.13 18 4 14.87 4 11C4 7.13 7.13 4 11 4ZM20 20L16.5 16.5"
         readonly property string chevron:  "M6 9l6 6 6-6"
         readonly property string refresh:  "M20 11C19.96 7.19 17.23 3.93 13.48 3.22C9.73 2.52 6.01 4.56 4.58 8.09C3.15 11.63 4.42 15.68 7.61 17.77C10.8 19.87 15.02 19.42 17.7 16.7M20 4L20 11L13 11"
-        readonly property string sun:      "M12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8ZM12 2L12 4M12 20L12 22M4.9 4.9L6.3 6.3M17.7 17.7L19.1 19.1M2 12L4 12M20 12L22 12M4.9 19.1L6.3 17.7M17.7 6.3L19.1 4.9"
         readonly property string alert:    "M12 8L12 13M12 16.5L12.01 16.5M10.3 3.9L2.4 18C2.05 18.61 2.04 19.37 2.39 19.99C2.74 20.6 3.39 20.99 4.1 21L19.9 21C20.61 20.99 21.26 20.6 21.61 19.99C21.96 19.37 21.95 18.61 21.6 18L13.7 3.9C13.34 3.31 12.69 2.95 12 2.95C11.31 2.95 10.66 3.31 10.3 3.9Z"
         readonly property string target:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8Z"
         readonly property string board:    "M4 4h16v16H4zM8 8h4v4H8zM15 8h1M15 12h1M8 16h8"
@@ -177,9 +176,8 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
     }
 
-    /* Pages run to the bottom of the window and scroll under the dock;
-       each ends this far up, so the last card always clears it */
-    readonly property real dockInset: dock.height + dock.anchors.bottomMargin + 18
+    /* Space left under the last card of every page */
+    readonly property real pageFoot: 32
 
     /* On very wide windows pages stop growing at this width and sit in
        the middle, so cards keep their shape instead of stretching */
@@ -212,30 +210,11 @@ Item {
         }
     }
 
-    /* Pages fade out softly behind the dock instead of stopping in a line */
-    Rectangle {
-        anchors.left: contentArea.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: root.dockInset + 36
-        gradient: Gradient {
-            GradientStop { position: 0.0;  color: Qt.rgba(0.039, 0.039, 0.047, 0) }
-            GradientStop { position: 0.45; color: Qt.rgba(0.039, 0.039, 0.047, 0.72) }
-            GradientStop { position: 1.0;  color: Qt.rgba(0.039, 0.039, 0.047, 0.92) }
-        }
-    }
-
-    /* The floating control dock, on every page */
-    Dock {
-        id: dock
-        anchors.horizontalCenter: contentArea.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 22
-    }
-
-    /* Confirmations, just above the dock */
+    /* Confirmations, near the foot of the window */
     Toasts {
         anchors.horizontalCenter: contentArea.horizontalCenter
-        anchors.bottom: dock.top
-        anchors.bottomMargin: 14
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 28
         z: 50
     }
 

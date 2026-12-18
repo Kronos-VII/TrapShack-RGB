@@ -191,6 +191,7 @@ bool IsAnimated(int effect)
         case EFFECT_SUNSET:
         case EFFECT_GALAXY:
         case EFFECT_DARK_MATTER:
+        case EFFECT_RIPPLE:
             return(true);
         default:
             return(false);
@@ -384,6 +385,27 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
             double d      = std::fabs(position - head);
             double k      = (std::max)(0.0, 1.0 - d / 0.22);
             return(Scale(base, bright * (0.03 + 0.97 * k * k * k)));
+        }
+
+        case EFFECT_RIPPLE:
+        {
+            /*---------------------------------------------*\
+            | Pulses leave the middle of each device and    |
+            | spread to both ends, fading as they go, the   |
+            | next one following before the last has gone  |
+            \*---------------------------------------------*/
+            double period = Lerp(3.0, 0.8, s);
+            double front  = Frac(t / period + device_index * 0.21);
+            double from   = std::fabs(position - 0.5) * 2.0;
+            double k      = 0.0;
+            for(double lag : { 0.0, 0.5 })
+            {
+                double f    = Frac(front + lag);
+                double d    = std::fabs(from - f);
+                double ring = (std::max)(0.0, 1.0 - d / 0.22);
+                k           = (std::max)(k, ring * ring * (1.0 - 0.6 * f));
+            }
+            return(Scale(base, bright * (0.04 + 0.96 * k)));
         }
 
         case EFFECT_AURORA:
