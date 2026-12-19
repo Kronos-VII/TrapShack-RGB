@@ -15,6 +15,7 @@
 #include <QApplication>
 #include <QFontDatabase>
 #include <QPalette>
+#include <algorithm>
 #include <QSettings>
 #include <QStyleFactory>
 
@@ -33,49 +34,46 @@ TrapShackTheme* TrapShackTheme::Get()
 TrapShackTheme::TrapShackTheme() : QObject(nullptr)
 {
     /*-----------------------------------------------------*\
-    | Clean display face for the wordmark and page titles:  |
-    | Segoe UI Variable Display on Windows 11, otherwise    |
-    | the regular UI font                                   |
+    | Windows' own face there, the bundled Inter elsewhere. |
+    | The same one the new interface uses                   |
     \*-----------------------------------------------------*/
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-    QStringList families = QFontDatabase::families();
-#else
-    QStringList families = QFontDatabase().families();
+    ui_family = "Segoe UI";
+
+#ifndef _WIN32
+    if(QCoreApplication::instance() != nullptr && QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf") >= 0)
+    {
+        ui_family = "Inter";
+    }
 #endif
 
-    display_family = families.contains("Segoe UI Variable Display") ? QString("Segoe UI Variable Display") : UiFontFamily();
-
-    /*-----------------------------------------------------*\
-    | The app's own faces (bundled): Inter for text, Outfit |
-    | for titles. The same ones the new interface uses      |
-    \*-----------------------------------------------------*/
-    if(QCoreApplication::instance() != nullptr)
-    {
-        if(QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf") >= 0)  ui_family = "Inter";
-        if(QFontDatabase::addApplicationFont(":/qml/fonts/Outfit.ttf") >= 0) display_family = "Outfit";
-    }
+    display_family = ui_family;
 
     /*-----------------------------------------------------*\
     | Load the saved accent                                 |
     \*-----------------------------------------------------*/
     QColor saved(Settings()->value("appearance/accent", DefaultAccent().name()).toString());
 
-    accent = saved.isValid() ? saved : DefaultAccent();
+    /*-----------------------------------------------------*\
+    | The reds the app came with before move on to today's  |
+    \*-----------------------------------------------------*/
+    const bool earlier_red = saved == QColor(0xE5, 0x09, 0x20) || saved == QColor(0xE3, 0x17, 0x1E);
+
+    accent = saved.isValid() && !earlier_red ? saved : DefaultAccent();
 }
 
 /*---------------------------------------------------------*\
 | Fixed palette                                             |
 \*---------------------------------------------------------*/
-QColor TrapShackTheme::Window()         { return(QColor(0x08, 0x08, 0x0A)); }
-QColor TrapShackTheme::Sidebar()        { return(QColor(0x0C, 0x0C, 0x0F)); }
-QColor TrapShackTheme::Surface()        { return(QColor(0x13, 0x13, 0x17)); }
-QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1C, 0x1C, 0x22)); }
-QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x26, 0x26, 0x2E)); }
-QColor TrapShackTheme::Border()         { return(QColor(0x24, 0x24, 0x2B)); }
-QColor TrapShackTheme::TextPrimary()    { return(QColor(0xF3, 0xF3, 0xF6)); }
-QColor TrapShackTheme::TextSecondary()  { return(QColor(0xB2, 0xB2, 0xBC)); }
+QColor TrapShackTheme::Window()         { return(QColor(0x0D, 0x0E, 0x11)); }
+QColor TrapShackTheme::Sidebar()        { return(QColor(0x10, 0x11, 0x15)); }
+QColor TrapShackTheme::Surface()        { return(QColor(0x15, 0x17, 0x1C)); }
+QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1C, 0x1E, 0x24)); }
+QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x26, 0x28, 0x30)); }
+QColor TrapShackTheme::Border()         { return(QColor(0x2B, 0x2D, 0x34)); }
+QColor TrapShackTheme::TextPrimary()    { return(QColor(0xF2, 0xF3, 0xF5)); }
+QColor TrapShackTheme::TextSecondary()  { return(QColor(0xA0, 0xA3, 0xAD)); }
 QColor TrapShackTheme::TextMuted()      { return(QColor(0x7C, 0x7C, 0x88)); }
-QColor TrapShackTheme::Success()        { return(QColor(0x2E, 0xCC, 0x71)); }
+QColor TrapShackTheme::Success()        { return(QColor(0x36, 0xC7, 0x6C)); }
 QColor TrapShackTheme::Warning()        { return(QColor(0xF5, 0xA5, 0x24)); }
 
 QImage TrapShackTheme::TintedLogo(const QString& path, const QColor& accent)
@@ -123,14 +121,14 @@ QImage TrapShackTheme::TintedLogo(const QString& path, const QColor& accent)
 
 QColor TrapShackTheme::DefaultAccent()
 {
-    return(QColor(0xE3, 0x17, 0x1E));
+    return(QColor(0xEF, 0x17, 0x30));
 }
 
 QVector<TrapShackAccentPreset> TrapShackTheme::Presets()
 {
     QVector<TrapShackAccentPreset> presets;
 
-    presets.append({ "TrapShack Red",   QColor(0xE3, 0x17, 0x1E) });
+    presets.append({ "TrapShack Red",   QColor(0xEF, 0x17, 0x30) });
     presets.append({ "Crimson",         QColor(0xB0, 0x0B, 0x2E) });
     presets.append({ "Ember",           QColor(0xFF, 0x5F, 0x15) });
     presets.append({ "Gold",            QColor(0xF2, 0xB4, 0x0A) });
@@ -149,7 +147,7 @@ QVector<TrapShackAccentPreset> TrapShackTheme::Presets()
 \*---------------------------------------------------------*/
 QColor TrapShackTheme::Accent() const
 {
-    return(accent);
+    return(dressed.isValid() ? dressed : accent);
 }
 
 QColor TrapShackTheme::AccentHover() const
@@ -181,19 +179,67 @@ QColor TrapShackTheme::AccentText() const
 
 void TrapShackTheme::SetAccent(const QColor& color)
 {
-    if(!color.isValid() || color == accent)
+    if(!color.isValid() || (color == accent && !dressed.isValid()))
     {
         return;
     }
 
-    accent = color;
+    accent  = color;
+    dressed = QColor();
 
     Settings()->setValue("appearance/accent", accent.name());
     Settings()->sync();
 
-    ApplyToApplication();
+    if(!lazy)
+    {
+        ApplyToApplication();
+    }
 
     emit AccentChanged(accent);
+}
+
+bool TrapShackTheme::MatchLighting()
+{
+    return(Settings()->value("appearance/match_lighting", true).toBool());
+}
+
+void TrapShackTheme::SetMatchLighting(bool on)
+{
+    Settings()->setValue("appearance/match_lighting", on);
+    Settings()->sync();
+}
+
+QColor TrapShackTheme::Readable(const QColor& color)
+{
+    float h = 0, s = 0, v = 0;
+    color.getHsvF(&h, &s, &v);
+
+    /* A plain red light is TrapShack's own red */
+    if(s > 0.9f && v > 0.5f && h >= 0.0f && (h < 0.02f || h > 0.97f))
+    {
+        return(DefaultAccent());
+    }
+
+    QColor out = QColor::fromHsvF((std::max)(0.0f, h), s, (std::max)(v, 0.88f));
+
+    /* Deep blues and violets need a little white mixed in to be seen on black */
+    while(s > 0.3f && 0.2126 * out.redF() + 0.7152 * out.greenF() + 0.0722 * out.blueF() < 0.17)
+    {
+        s  -= 0.02f;
+        out = QColor::fromHsvF((std::max)(0.0f, h), s, (std::max)(v, 0.88f));
+    }
+    return(out);
+}
+
+void TrapShackTheme::DressClassicPages(const QColor& shown)
+{
+    lazy = true;
+
+    if(shown.isValid() && shown != dressed)
+    {
+        dressed = shown;
+        ApplyToApplication();
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -311,7 +357,7 @@ void TrapShackTheme::ApplyToApplication()
     palette.setColor(QPalette::Button,          SurfaceRaised());
     palette.setColor(QPalette::ButtonText,      TextPrimary());
     palette.setColor(QPalette::BrightText,      QColor(Qt::white));
-    palette.setColor(QPalette::Highlight,       accent);
+    palette.setColor(QPalette::Highlight,       Accent());
     palette.setColor(QPalette::HighlightedText, AccentText());
     palette.setColor(QPalette::Link,            AccentHover());
     palette.setColor(QPalette::PlaceholderText, TextMuted());

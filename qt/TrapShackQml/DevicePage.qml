@@ -25,7 +25,7 @@ ScrollPage {
 
     Timer {
         interval: 100; repeat: true; triggeredOnStart: true
-        running: Qt.application.state === Qt.ApplicationActive
+        running: root.inFront && page.visible
         onTriggered: page.leds = app.deviceLeds()
     }
 
@@ -33,117 +33,77 @@ ScrollPage {
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        Rectangle {
-            implicitHeight: 34; implicitWidth: backRow.implicitWidth + 24; radius: theme.rSmall
-            color: bm.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(1, 1, 1, 0.04)
-            border.color: theme.line
-            RowLayout {
-                id: backRow; anchors.centerIn: parent; spacing: 6
-                Icon { path: "M15 6l-6 6 6 6"; size: 14; stroke: 2.2; color: theme.text }
-                Text { text: "All devices"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-            }
-            Clickable { name: "Back to devices"; round: 10; id: bm; anchors.fill: parent; onClicked: root.go("devices") }
-        }
+        Btn { text: "All Devices"; icon: icons.left; onClicked: root.go("devices") }
         Item { Layout.fillWidth: true }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
-        Btn { text: "Device info"; variant: "ghost"; onClicked: infoSheet.open() }
+        Btn { text: "Device Info"; variant: "ghost"; onClicked: infoSheet.open() }
         Btn { text: "Advanced"; icon: icons.settings; onClicked: app.deviceAdvanced() }
     }
 
-    /* Who it is */
-    RowLayout {
+    /* Who it is, as it is lit */
+    Card {
         Layout.fillWidth: true
-        spacing: 20
-        Rectangle {
-            width: 64; height: 64; radius: theme.r
-            color: "transparent"; border.color: theme.line
-            DeviceIcon { anchors.centerIn: parent; kind: page.d.kind || "other"; size: 30; color: theme.text }
+        implicitHeight: 120
+        HardwarePicture {
+            id: picture
+            x: 10; y: 8; width: 190; height: parent.height - 16
+            model: page.d.kind ? root.pictureOf(page.d) : ""
+            screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
+            effect: 0
+            color: page.average
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            Text { Layout.fillWidth: true; text: page.d.name || ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight }
-            Row {
-                spacing: 8
-                Chip { text: page.d.type || "" }
-                Chip { visible: (page.d.vendor || "") !== ""; text: page.d.vendor || "" }
-                Chip { text: (page.d.leds || 0) + " LEDs" }
-                Rectangle {
-                    visible: page.d.followsLook === false
-                    height: ownRow.implicitHeight + 8; width: ownRow.implicitWidth + 20; radius: height / 2
-                    color: "transparent"; border.color: theme.lineHi
-                    RowLayout {
-                        id: ownRow
-                        anchors.centerIn: parent
-                        spacing: 8
-                        Text { text: "Own colours"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text {
-                            text: "Follow main look"
-                            color: fl.containsMouse ? theme.text : theme.accent
-                            font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold
-                            Clickable { name: "Follow the main look"; round: 8; id: fl; anchors.fill: parent; anchors.margins: -4; onClicked: { page.painting = false; app.followMainLook() } }
-                        }
-                    }
-                }
-            }
+        Column {
+            anchors.left: picture.right; anchors.leftMargin: 24; anchors.right: follow.visible ? follow.left : parent.right; anchors.rightMargin: 20
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 5
+            Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: 22; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
+            StatusDot { text: "Connected"; shade: theme.good }
         }
+        Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
     }
 
-    RowLayout {
+    GridLayout {
+        id: body
+        readonly property bool narrow: page.width < 760
         Layout.fillWidth: true
-        spacing: 16
+        columns: narrow ? 1 : 2
+        columnSpacing: 16; rowSpacing: 14
 
-        /*-------------------------------------------*\
-        | Live: every zone in its real shape          |
-        \*-------------------------------------------*/
+        /* Live: every zone in its real shape */
         Card {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
-            implicitHeight: liveCol.implicitHeight + 44
+            implicitHeight: Math.max(liveCol.implicitHeight + 40, body.narrow ? 0 : page.room - body.y)
             ColumnLayout {
                 id: liveCol
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 22
-                spacing: 18
+                anchors.margins: 20
+                spacing: 16
                 RowLayout {
                     Layout.fillWidth: true
-                    Overline { text: page.painting ? "PAINT" : "LIVE"; Layout.fillWidth: true }
-                    Rectangle { width: 7; height: 7; radius: 3.5; color: theme.accent
-                        SequentialAnimation on opacity { loops: Animation.Infinite; running: root.inFront
-                            NumberAnimation { to: 0.3; duration: 900 } NumberAnimation { to: 1; duration: 900 } } }
-                    Text { visible: !page.painting; text: "What it's showing now"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                    Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
                     Segmented {
                         visible: page.d.canPaint === true
-                        Layout.leftMargin: 10
+                        small: true
                         options: [{ text: "Watch", value: false }, { text: "Paint", value: true }]
                         current: page.painting
                         onPicked: (v) => page.painting = v
                     }
                 }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
                 /* Brush */
                 RowLayout {
                     visible: page.painting
                     Layout.fillWidth: true
-                    spacing: 8
-                    Text { text: "Drag across lights to colour them."; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true }
+                    spacing: 6
+                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: 14; Layout.fillWidth: true; elide: Text.ElideRight }
                     Repeater {
                         model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
-                        Rectangle {
-                            width: 24; height: 24; radius: 12
-                            color: modelData
-                            border.width: Qt.colorEqual(page.brush, modelData) ? 2 : 1
-                            border.color: Qt.colorEqual(page.brush, modelData) ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.14)
-                            Clickable { name: "Paint with " + modelData; round: 12; anchors.fill: parent; anchors.margins: -2; onClicked: page.brush = modelData }
-                        }
+                        ColorDot { swatch: modelData; size: 20; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
                     }
-                    Rectangle {
-                        width: 24; height: 24; radius: 12; color: theme.bg0; border.color: Qt.rgba(1, 1, 1, 0.2)
-                        Icon { anchors.centerIn: parent; path: icons.power; size: 12; color: theme.text2 }
-                        Clickable { name: "Paint lights off"; round: 12; anchors.fill: parent; onClicked: page.brush = "#000000" }
-                        Tip { visible: offTip.containsMouse; text: "Off (paint lights dark)"; delay: 300 }
-                        MouseArea { id: offTip; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
-                    }
-                    Btn { text: "Fill all"; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
+                    Btn { icon: icons.power; implicitHeight: 32; tip: "Off: paint lights dark"; onClicked: page.brush = "#000000" }
+                    Btn { text: "Fill All"; implicitHeight: 32; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                 }
                 /* Big glow for devices with only a few lights */
                 Item {
@@ -174,7 +134,7 @@ ScrollPage {
                         visible: parent.dark
                         anchors.centerIn: parent
                         text: "Lights off"
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold
                     }
                 }
                 Repeater {
@@ -184,114 +144,95 @@ ScrollPage {
                         spacing: 10
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                            Btn { visible: page.painting; Layout.leftMargin: 8; implicitHeight: 28; text: "Fill zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
+                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
+                            Btn { visible: page.painting; Layout.leftMargin: 8; implicitHeight: 28; text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
                         }
                         ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; painting: page.painting; onPaint: (i) => page.paint([i]) }
                         Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: theme.line }
                     }
                 }
-                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
             }
         }
 
-        /*-------------------------------------------*\
-        | Its own effect and colour                   |
-        \*-------------------------------------------*/
+        /* Its own effect and colour */
         Card {
-            Layout.preferredWidth: 400
+            Layout.preferredWidth: body.narrow ? -1 : 320
+            Layout.fillWidth: body.narrow
             Layout.alignment: Qt.AlignTop
-            implicitHeight: ctlCol.implicitHeight + 44
+            implicitHeight: Math.max(ctlCol.implicitHeight + 40, body.narrow ? 0 : page.room - body.y)
             ColumnLayout {
                 id: ctlCol
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 22
-                spacing: 14
+                anchors.margins: 20
+                spacing: 9
 
-                Overline { text: "EFFECT" }
-                Flow {
+                Heading { text: "Effect Settings" }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    columns: 2
+                    columnSpacing: 8; rowSpacing: 8
                     Repeater {
                         model: page.d.modes || []
-                        Rectangle {
-                            readonly property bool sel: page.d.mode === modelData.index
-                            implicitHeight: 34; implicitWidth: modeRow.implicitWidth + 26; radius: theme.rSmall
-                            color: sel ? "#F2F2F5" : (mm.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.045))
-                            border.color: sel ? "transparent" : theme.line
-                            Behavior on color { ColorAnimation { duration: 140 } }
-                            RowLayout {
-                                id: modeRow; anchors.centerIn: parent; spacing: 6
-                                Text { text: modelData.name; color: parent.parent.sel ? "#0B0B0F" : theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
-                                Rectangle { visible: modelData.flash; width: 6; height: 6; radius: 3; color: parent.parent.sel ? "#0B0B0F" : theme.accent }
-                            }
-                            Clickable { name: modelData.name; round: 17; id: mm; anchors.fill: parent; onClicked: app.setDeviceMode(modelData.index) }
-                            Tip { visible: modelData.flash && mm.containsMouse; text: "Saved on the device itself, so it stays on with the PC off"; delay: 300 }
+                        Choice {
+                            Layout.fillWidth: true; Layout.preferredWidth: 10
+                            implicitHeight: 36
+                            text: modelData.name
+                            tip: modelData.flash ? "Saved on the device itself, so it stays on with the PC off" : ""
+                            on: page.d.mode === modelData.index
+                            onClicked: app.setDeviceMode(modelData.index)
                         }
                     }
                 }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: 12; lineHeight: 1.2 }
+                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
 
-                Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
-
-                Overline { text: "COLOUR" }
-                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colours."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                Label { text: "Color" }
+                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 230
+                    Layout.preferredHeight: 156
                     value: page.d.color || "#FF0000"
                     onPicked: (c) => app.setDeviceColor(c)
                 }
                 Flow {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: 4
                     Repeater {
                         model: app.quickColors
-                        Item {
-                            width: 30; height: 30
-                            Rectangle {
-                                anchors.centerIn: parent; width: 24; height: 24; radius: 12
-                                color: modelData.color
-                                border.color: Qt.colorEqual(page.d.color, modelData.color) ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.14)
-                                border.width: Qt.colorEqual(page.d.color, modelData.color) ? 2 : 1
-                                scale: qm.containsMouse ? 1.1 : 1
-                                Behavior on scale { NumberAnimation { duration: 100 } }
-                            }
-                            Clickable { name: "Colour " + modelData.color; round: 12; id: qm; anchors.fill: parent; onClicked: app.setDeviceColor(modelData.color) }
-                        }
+                        ColorDot { swatch: modelData.color; size: 20; current: Qt.colorEqual(page.d.color || "transparent", modelData.color); onPicked: (c) => app.setDeviceColor(c) }
                     }
                 }
 
-                ColumnLayout {
-                    visible: page.d.hasBrightness === true
-                    Layout.fillWidth: true
-                    spacing: 2
-                    RowLayout { Layout.fillWidth: true
-                        Text { text: "Brightness"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.brightness || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
-                    AccentSlider { Layout.fillWidth: true; value: page.d.brightness || 0; onMoved2: (v) => app.setDeviceBrightness(v) }
-                }
-                ColumnLayout {
-                    visible: page.d.hasSpeed === true
-                    Layout.fillWidth: true
-                    spacing: 2
-                    RowLayout { Layout.fillWidth: true
-                        Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 12; Layout.fillWidth: true }
-                        Text { text: (page.d.speed || 0) + "%"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 } } }
-                    AccentSlider { Layout.fillWidth: true; value: page.d.speed || 0; onMoved2: (v) => app.setDeviceSpeed(v) }
-                }
+                Amount { visible: page.d.hasBrightness === true; title: "Brightness"; value: page.d.brightness || 0; onMoved: (v) => app.setDeviceBrightness(v) }
+                Amount { visible: page.d.hasSpeed === true; title: "Speed"; value: page.d.speed || 0; onMoved: (v) => app.setDeviceSpeed(v) }
 
                 Btn {
                     visible: page.d.takesColor === true
-                    Layout.fillWidth: true
-                    text: "Use this colour on every device"
+                    Layout.fillWidth: true; Layout.topMargin: 4
+                    implicitHeight: 42
+                    variant: "primary"
+                    text: "Use on Every Device"
                     onClicked: app.deviceColorEverywhere()
                 }
             }
         }
+    }
+
+    component Label: Text { color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+    component Amount: RowLayout {
+        id: amount
+        property string title
+        property int value
+        signal moved(int v)
+        Layout.fillWidth: true
+        spacing: 10
+        Label { Layout.preferredWidth: 78; text: amount.title }
+        AccentSlider { Layout.fillWidth: true; value: amount.value; Accessible.name: amount.title; onMoved2: (v) => amount.moved(v) }
+        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: amount.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.features: { "tnum": 1 } }
     }
 
     /* Rename, in the app */
@@ -311,7 +252,7 @@ ScrollPage {
                 placeholderText: page.d.originalName || ""
                 placeholderTextColor: theme.muted
                 color: theme.text
-                font.family: theme.body; font.pixelSize: 14
+                font.family: theme.body; font.pixelSize: 15
                 background: null
                 selectByMouse: true
                 maximumLength: 48
@@ -334,14 +275,14 @@ ScrollPage {
         parent: page.parent ? page.parent : page
         panelWidth: 560
         title: "Device info"
-        subtitle: page.d.name || ""
+        subtitle: page.d.title || ""
         Repeater {
             model: page.d.details || []
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 16
-                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
-                Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
+                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 14 }
+                Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
             }
         }
         RowLayout {

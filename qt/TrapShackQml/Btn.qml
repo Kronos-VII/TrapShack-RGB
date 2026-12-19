@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import TrapShack 1.0
 
-Rectangle {
+Item {
     id: btn
     property string text
     property string icon: ""
@@ -28,32 +29,32 @@ Rectangle {
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
 
-    implicitHeight: 40
-    implicitWidth: row.implicitWidth + (btn.text === "" ? 22 : 30)
-    radius: theme.r
-    color: variant === "primary" ? theme.accent
-         : variant === "danger"  ? (mouse.containsMouse ? Qt.rgba(0.97, 0.44, 0.44, 0.14) : Qt.rgba(0.97, 0.44, 0.44, 0.07))
-         : variant === "ghost"   ? (mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.05) : "transparent")
-         : (mouse.containsMouse ? theme.bg2 : Qt.rgba(1, 1, 1, 0.05))
-    border.color: variant === "secondary" ? (mouse.containsMouse ? theme.lineHi : theme.line)
-                : variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, 0.25) : "transparent"
-    border.width: 1
-    Behavior on color { ColorAnimation { duration: 100 } }
+    implicitHeight: 38
+    opacity: enabled ? 1 : 0.4
+    implicitWidth: row.implicitWidth + (btn.text === "" ? 20 : 32)
+
+    Surface { visible: btn.variant === "primary" || btn.variant === "secondary"; look: btn.variant === "primary" ? SurfaceArt.Primary : SurfaceArt.Button; hovered: mouse.containsMouse; pressed: mouse.pressed }
+    Rectangle {
+        visible: btn.variant === "ghost" || btn.variant === "danger"
+        anchors.fill: parent; radius: theme.r
+        color: btn.variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, mouse.containsMouse ? 0.14 : 0.07) : mouse.containsMouse ? theme.lift : "transparent"
+        border.color: btn.variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, 0.25) : "transparent"
+    }
 
     RowLayout {
         id: row
         anchors.centerIn: parent
         spacing: 8
-        Icon { visible: btn.icon !== ""; path: btn.icon; size: 16; stroke: 2; color: btn.ink }
+        Icon { visible: btn.icon !== ""; path: btn.icon; size: btn.text === "" ? 21 : 16; stroke: btn.text === "" ? 1.6 : 2; color: btn.ink }
         Text {
             visible: btn.text !== ""
             text: btn.text
             color: btn.ink
-            font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
+            font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
         }
     }
 
-    FocusRing { round: btn.radius }
+    FocusRing { round: theme.r }
 
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
 }

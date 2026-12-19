@@ -81,12 +81,6 @@ public:
     void                        SetFillInEnabled(bool enabled);
 
     /*-----------------------------------------------------*\
-    | Let the app's accent follow the lighting colour       |
-    \*-----------------------------------------------------*/
-    static bool                 AccentFollowsLighting();
-    void                        SetAccentFollowsLighting(bool enabled);
-
-    /*-----------------------------------------------------*\
     | Saved looks remember the effect so a synced effect    |
     | comes back with its profile                           |
     \*-----------------------------------------------------*/
@@ -114,6 +108,8 @@ public:
     void                        SetBrightness(int value);
     void                        Power()                 { TogglePower(); }
     void                        SetSpeed(int value);
+    bool                        Reverse() const         { return(state.reverse); }
+    void                        SetReverse(bool reverse);
 
     /*-----------------------------------------------------*\
     | For the new Colour page                               |
@@ -154,7 +150,6 @@ private:
     QWidget*                    BuildDevicesCard();
 
     void                        TogglePower();
-    void                        FollowAccent();
 
     void                        LoadState();
     void                        SaveState();

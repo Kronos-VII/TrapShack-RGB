@@ -1,238 +1,322 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
+/* Fan & Pump: pick all fans or one on the left, shape how it runs on the
+   right. Presets work at once; a curve or a fixed speed you are still
+   shaping waits for Apply */
 ScrollPage {
     id: page
+    spacing: 14
     objectName: "fansPage"
-    property string selId: ""
-    readonly property var selected: {
-        for(var i = 0; i < app.fans.length; i++) if(app.fans[i].id === selId) return app.fans[i]
-        return app.fans.length > 0 ? app.fans[0] : null
+    property string tab: "fans"
+    property string selId: ""               /* "": all the fans */
+    onTabChanged: { selId = ""; drop() }
+    onSelIdChanged: drop()
+
+    readonly property bool pumpTab: tab === "pump"
+    readonly property var channels: app.fans.filter(function(f) { return f.pump === page.pumpTab })
+    readonly property var fan: {
+        for(var i = 0; i < channels.length; i++) if(channels[i].id === selId) return channels[i]
+        return pumpTab && channels.length > 0 ? channels[0] : null
     }
-    /* Live summary of the preset: average speed, duty and where the curve sits now */
-    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu })
-    readonly property var pumps: app.fans.filter(function(f) { return f.pump })
-    readonly property var fansOnly: app.fans.filter(function(f) { return !f.pump })
-    readonly property int avgRpm: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].rpm > 0) { t += caseFans[i].rpm; n++ } return n ? Math.round(t / n) : 0 }
-    readonly property int avgDuty: { var n = 0, t = 0; for(var i = 0; i < caseFans.length; i++) if(caseFans[i].percent >= 0) { t += caseFans[i].percent; n++ } return n ? Math.round(t / n) : -1 }
-    readonly property var presetPoints: (app.fanPreset && app.fanPreset !== "custom" && app.fanPreset !== "full") ? app.presetCurve(app.fanPreset, "cpu") : []
-    function curveAt(points, t) {
-        if(points.length === 0) return -1
-        if(t <= points[0].t) return points[0].p
-        for(var i = 1; i < points.length; i++) if(t <= points[i].t) { var a = points[i - 1], b = points[i]; return a.p + (b.p - a.p) * (t - a.t) / Math.max(1, b.t - a.t) }
-        return points[points.length - 1].p
+    /* With all fans chosen, the first one's own curve stands for them */
+    readonly property var lead: fan || root.caseFans.find(function(f) { return f.mode === "curve" }) || null
+
+    /* What is being shaped but not applied yet */
+    property var draft: null                /* a curve */
+    property real draftFixed: -1
+    readonly property bool pending: (draft !== null || draftFixed >= 0) && !holding.running
+    function drop() { draft = null; draftFixed = -1; holding.stop() }
+    function apply() {
+        var ids = fan ? [fan.id] : root.caseFans.map(function(f) { return f.id })
+        for(var i = 0; i < ids.length; i++) { if(draft) app.setFanCurve(ids[i], draft); else app.setFanFixed(ids[i], Math.round(draftFixed)) }
+        holding.restart()
+    }
+    /* The new shape stays until the fan engine reports it back */
+    Timer { id: holding; interval: 1500; onTriggered: page.drop() }
+
+    readonly property string mode: fan ? (fan.mode === "" ? "preset" : fan.mode) : app.fanPreset === "custom" ? "curve" : "preset"
+    readonly property string preset: fan && fan.preset ? fan.preset : app.fanPreset
+    readonly property string source: lead && (fan || mode === "curve") && lead.source !== "" ? lead.source : "cpu"
+    /* A cooler on the AIO Display page runs with fan control off too */
+    readonly property bool adjustable: app.fansEnabled || (fan !== null && fan.ownSwitch === true)
+    readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
+    readonly property bool handsOff: mode === "auto" || driverOwned || !adjustable
+    /* The cooler this pump or block fan belongs to, whose parts share a preset */
+    readonly property string coolerKey: {
+        var own = fan ? root.aios.find(function(c) { return page.fan.id.indexOf(c.key + ":") === 0 }) : undefined
+        return own ? own.key : ""
     }
 
-    PageHeader {
-        title: "Cooling"
-        subtitle: app.fansEnabled ? "Fans follow temperature smoothly. Graphics card fans stay with the card on presets."
-                                  : "Fan control is off: your motherboard is in charge."
-        actions: [
-            Text { text: "Fan control"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 },
-            Toggle { name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
-        ]
+    /* Following the liquid only once a cooler reports it; until then the engine follows the CPU and graphics card */
+    readonly property bool onLiquid: source === "liquid" && app.liquidTemp > 0
+    readonly property real temp: onLiquid ? app.liquidTemp : source === "gpu" ? app.gpuTemp : source === "max" || source === "liquid" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
+    readonly property real percent: fan ? fan.percent : root.fanPercent
+    readonly property var points: draft ? draft : mode === "curve" && lead && lead.curve.length > 1 ? lead.curve : presetPoints(source)
+    function presetPoints(follows) {
+        var key = ["quiet", "balanced", "performance"].indexOf(preset) >= 0 ? preset : "balanced"
+        return app.presetCurve(key, fan && fan.pump && follows === "liquid" ? "pump" : follows)
     }
-
-    /* Problem */
-    Card {
-        visible: app.fansProblem !== ""
-        Layout.fillWidth: true
-        implicitHeight: problemCol.implicitHeight + 44
-        border.color: Qt.rgba(0.96, 0.62, 0.04, 0.35)
-        ColumnLayout {
-            id: problemCol
-            anchors.fill: parent; anchors.margins: 22
-            spacing: 6
-            RowLayout {
-                spacing: 10
-                Icon { path: icons.alert; size: 18; color: theme.warn }
-                Text { text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
-            }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblemText; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+    readonly property var sources: {
+        var list = [{ text: "CPU Temperature", value: "cpu" }, { text: "GPU Temperature", value: "gpu" }, { text: "Hottest of Both", value: "max" }]
+        if(app.liquidTemp > 0 || source === "liquid") list.push({ text: "Liquid Temperature", value: "liquid" })
+        return list
+    }
+    readonly property int sourceIndex: Math.max(0, sources.findIndex(function(s) { return s.value === page.source }))
+    function follow(next) {
+        var list = fan ? [fan] : root.caseFans
+        for(var i = 0; i < list.length; i++) {
+            app.setFanFollow(list[i].id, next)
+            /* An own curve is drawn on one scale: switching to or from the liquid starts it again from that scale's preset */
+            if(list[i].mode === "curve" && (next === "liquid") !== (list[i].source === "liquid")) app.setFanMode(list[i].id, "curve", presetPoints(next))
         }
+        drop()
+    }
+    function choose(v) {
+        var shape = points
+        drop()
+        if(!fan) app.setFanPreset(v)
+        else if(v === "fixed") app.setFanFixed(fan.id, Math.round(fan.fixed))
+        else if(v === "curve") app.setFanMode(fan.id, v, shape)
+        else if(v === "preset" || v === "auto") app.setFanMode(fan.id, v, [])
+        else app.setCoolerPreset(coolerKey, v)
     }
 
-    /* Working, but with something worth knowing */
     RowLayout {
-        visible: app.fansProblem === "" && app.fansNote !== ""
         Layout.fillWidth: true
-        spacing: 10
-        Icon { path: icons.alert; size: 16; color: theme.warn }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        spacing: 12
+        Segmented { wide: 196; options: [ { text: "Fan Control", value: "fans" }, { text: "Pump Control", value: "pump" } ]; current: page.tab; onPicked: (v) => page.tab = v }
+        Item { Layout.fillWidth: true }
+        Text { text: app.fansEnabled ? "TrapShack runs your fans" : "Your motherboard runs the fans"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+        Toggle { name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
     }
 
-    /* Preset + temperatures */
-    GridLayout {
-        id: topRow
+    /* A problem, or something worth knowing */
+    Card {
+        visible: app.fansProblem !== "" || app.fansNote !== ""
         Layout.fillWidth: true
-        columnSpacing: 16
-        rowSpacing: 16
-        /* Narrow windows: the preset on its own row, CPU and GPU under it */
-        columns: width < 900 ? 2 : 3
-        visible: app.fansProblem === ""
-
-        Card {
-            Layout.fillWidth: true
-            Layout.columnSpan: topRow.columns === 2 ? 2 : 1
-            implicitHeight: Math.max(240, presetCol.implicitHeight + 48)
+        implicitHeight: note.implicitHeight + 28
+        edge: Qt.rgba(0.98, 0.75, 0.14, 0.35)
+        RowLayout {
+            id: note
+            anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 16; y: 14
+            spacing: 12
+            Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: 18; color: theme.warn }
             ColumnLayout {
-                id: presetCol
-                anchors.fill: parent; anchors.margins: 24
-                spacing: 14
-                Overline { text: "PRESET" }
-                Segmented {
-                    enabled: app.fansEnabled
-                    opacity: app.fansEnabled ? 1 : 0.5
-                    options: [
-                        { text: "Quiet", value: "quiet" }, { text: "Balanced", value: "balanced" },
-                        { text: "Performance", value: "performance" }, { text: "Full speed", value: "full" },
-                        { text: "Custom", value: "custom" }
-                    ]
-                    current: app.fanPreset
-                    onPicked: (v) => app.setFanPreset(v)
-                }
-                Text {
-                    Layout.fillWidth: true; wrapMode: Text.WordWrap
-                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
-                    text: app.fanPreset === "quiet" ? "Near silent and cool enough. Ramps gently and ignores short spikes."
-                        : app.fanPreset === "balanced" ? "Quiet at idle, cool while gaming."
-                        : app.fanPreset === "performance" ? "Cooler under load, reacts fast."
-                        : app.fanPreset === "full" ? "Every case fan at 100%."
-                        : "Your own curves for each fan."
-                }
-                /* Live: the preset's curve with where you are on it, and the numbers */
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 18
-                    Canvas {
-                        id: mini
-                        visible: page.presetPoints.length > 0 && app.fansEnabled
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.minimumHeight: 56
-                        property var pts: page.presetPoints
-                        property real now: app.cpuTemp
-                        property color tint: theme.accent
-                        property color line: theme.text
-                        onPtsChanged: requestPaint(); onNowChanged: requestPaint(); onTintChanged: requestPaint(); onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
-                        onPaint: {
-                            var c = getContext("2d"); c.reset()
-                            if(pts.length === 0) return
-                            var w = width, h = height - 4
-                            function X(t) { return (t - 20) / 80 * w }
-                            function Y(p) { return 2 + h - p / 100 * h }
-                            c.strokeStyle = Qt.rgba(1, 1, 1, 0.06); c.lineWidth = 1
-                            for(var g = 1; g < 4; g++) { c.beginPath(); c.moveTo(0, Y(g * 25)); c.lineTo(w, Y(g * 25)); c.stroke() }
-                            c.beginPath(); c.moveTo(0, Y(page.curveAt(pts, 20)))
-                            for(var t = 20; t <= 100; t += 2) c.lineTo(X(t), Y(page.curveAt(pts, t)))
-                            c.strokeStyle = line; c.lineWidth = 2; c.stroke()
-                            if(now > 0) {
-                                var px = X(Math.max(20, Math.min(100, now))), py = Y(page.curveAt(pts, now))
-                                c.fillStyle = tint; c.beginPath(); c.arc(px, py, 4, 0, Math.PI * 2); c.fill()
-                            }
-                        }
-                    }
-                    Item { visible: !mini.visible; Layout.fillWidth: true }
-                    ColumnLayout {
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 6
-                        Repeater {
-                            model: [
-                                { k: "Average speed", v: page.avgRpm > 0 ? String(page.avgRpm) + " RPM" : "--" },
-                                { k: "Fans running at", v: page.avgDuty >= 0 ? page.avgDuty + "%" : "--" },
-                                { k: "CPU right now", v: app.cpuTemp > 0 ? Math.round(app.cpuTemp) + "°C" : "--" }
-                            ]
-                            ColumnLayout {
-                                spacing: 1
-                                Overline { text: modelData.k }
-                                Text { text: modelData.v; color: theme.text; font.family: theme.mono; font.pixelSize: 16 }
-                            }
-                        }
-                    }
-                }
-                RowLayout {
-                    spacing: 14
-                    Toggle { name: "Match fan speeds"; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
-                    Text { text: "Match fan speeds"; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-                    Text { text: "slows faster fans to the slowest"; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                    Item { Layout.fillWidth: true }
-                }
-            }
-        }
-
-        Repeater {
-            model: [
-                { name: "CPU", t: app.cpuTemp, detail: app.cpuName, hot: 85 },
-                { name: "GPU", t: app.gpuTemp, detail: app.gpuName, hot: 83 }
-            ]
-            Card {
-                Layout.preferredWidth: topRow.columns === 2 ? -1 : 210
-                Layout.fillWidth: topRow.columns === 2
-                Layout.fillHeight: true
-                implicitHeight: 150
-                ColumnLayout {
-                    anchors.fill: parent; anchors.margins: 24
-                    spacing: 8
-                    Overline { text: modelData.name }
-                    Row {
-                        spacing: 8
-                        Text {
-                            id: big
-                            text: modelData.t > 0 ? Math.round(modelData.t) : "--"
-                            color: modelData.t >= modelData.hot ? theme.accent : theme.text
-                            font.family: theme.mono; font.pixelSize: 42; font.weight: Font.ExtraLight
-                        }
-                        Text { anchors.baseline: big.baseline; text: "°C"; color: theme.text3; font.family: theme.mono; font.pixelSize: 16 }
-                    }
-                    Item { Layout.fillHeight: true }
-                    Text { Layout.fillWidth: true; text: modelData.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
-                }
+                Layout.fillWidth: true
+                spacing: 3
+                Text { visible: app.fansProblem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem !== "" ? app.fansProblemText : app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
             }
         }
     }
 
-    /* Fans: pick one on the left, shape it on the right */
+    EmptyState {
+        visible: page.channels.length === 0
+        icon: page.pumpTab ? icons.cooler : icons.fan
+        title: page.pumpTab ? "No pump found" : "No fans found yet"
+        text: page.pumpTab ? "A pump shows up here when a supported cooler is connected, or when one is plugged into a pump header on your motherboard."
+                           : "Fans show up here once the background service has read them, usually within a few seconds."
+    }
+
     RowLayout {
         id: split
+        visible: page.channels.length > 0
         Layout.fillWidth: true
-        visible: app.fans.length > 0
         spacing: 16
+        readonly property real tall: Math.max(420, list.implicitHeight + 24, page.room - y - 14 - 108)
 
-        ColumnLayout {
-            Layout.fillWidth: false
-            Layout.preferredWidth: split.width < 1000 ? 300 : 360
-            Layout.maximumWidth: Layout.preferredWidth
-            Layout.alignment: Qt.AlignTop
-            spacing: 8
-            /* Pumps first, on their own: they keep the liquid moving
-               and never drop below a safe speed */
-            Overline { visible: page.pumps.length > 0; text: page.pumps.length === 1 ? "PUMP" : "PUMPS"; Layout.bottomMargin: 4 }
-            Repeater {
-                model: page.pumps
+        Card {
+            Layout.preferredWidth: page.width < 900 ? 226 : 264
+            implicitHeight: split.tall
+            ColumnLayout {
+                id: list
+                readonly property bool roomy: page.channels.length <= 3
+                anchors.fill: parent; anchors.margins: 8
+                spacing: 2
+                Heading { Layout.leftMargin: 12; Layout.topMargin: 10; Layout.bottomMargin: 12; text: page.pumpTab ? "Pumps" : "Fan Channels" }
                 FanRow {
+                    visible: !page.pumpTab
                     Layout.fillWidth: true
-                    fan: modelData
-                    selected: page.selected && page.selected.id === modelData.id
-                    onClicked: page.selId = modelData.id
+                    title: "All Fans"; detail: root.caseFans.length + (root.caseFans.length === 1 ? " fan" : " fans")
+                    rpm: root.fanRpm; roomy: list.roomy
+                    selected: page.fan === null
+                    onClicked: page.selId = ""
                 }
-            }
-            Overline { text: "YOUR FANS"; Layout.topMargin: page.pumps.length > 0 ? 14 : 0; Layout.bottomMargin: 4 }
-            Repeater {
-                model: page.fansOnly
-                FanRow {
-                    Layout.fillWidth: true
-                    fan: modelData
-                    selected: page.selected && page.selected.id === modelData.id
-                    onClicked: page.selId = modelData.id
+                Repeater {
+                    model: page.channels.length
+                    FanRow {
+                        readonly property var f: page.channels[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, mode: "", gpu: false, cardAuto: false, fixed: 0 })
+                        Layout.fillWidth: true
+                        title: f.name
+                        detail: f.gpu && f.cardAuto ? "Graphics driver" : f.mode === "curve" ? "Own curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" ? "Motherboard" : "Preset"
+                        speed: f.hasRpm && f.rpm >= 0 ? Math.round(f.rpm) + " RPM" : ""
+                        rpm: f.rpm; pump: f.pump === true; roomy: list.roomy
+                        selected: page.fan !== null && page.fan.id === f.id
+                        onClicked: page.selId = f.id
+                    }
+                }
+                Item { Layout.fillHeight: true }
+                RowLayout {
+                    visible: !page.pumpTab && root.caseFans.length > 1
+                    Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 4; Layout.bottomMargin: 4
+                    Text {
+                        Layout.fillWidth: true; text: "Match fan speeds"; color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight
+                        HoverHandler { id: over }
+                        Tip { visible: over.hovered; text: "Slows faster fans to the slowest, so they sound like one" }
+                    }
+                    Toggle { name: "Match fan speeds"; enabled: app.fansEnabled; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) }
                 }
             }
         }
 
-        CurveCard {
+        Card {
+            id: shape
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            fan: page.selected
+            implicitHeight: split.tall
+            property bool renaming: false
+            Connections { target: page; function onSelIdChanged() { shape.renaming = false } }
+
+            RowLayout {
+                id: head
+                anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 16
+                y: 12; height: 40
+                spacing: 4
+                Text {
+                    visible: !shape.renaming
+                    Layout.leftMargin: 4; Layout.maximumWidth: 260
+                    text: page.fan ? page.fan.name : "Fan Curve"
+                    color: theme.text; font.family: theme.body; font.pixelSize: 18; font.weight: Font.DemiBold; elide: Text.ElideRight
+                }
+                Field {
+                    id: nameField
+                    visible: shape.renaming
+                    Layout.preferredWidth: 240
+                    maximumLength: 40
+                    placeholderText: page.fan ? page.fan.autoName : ""
+                    Accessible.name: "Fan name. Empty gives its own name back"
+                    onVisibleChanged: if(visible) { text = page.fan ? page.fan.name : ""; forceActiveFocus(); selectAll() }
+                    onAccepted: { if(page.fan) app.renameFan(page.fan.id, text); shape.renaming = false }
+                    onActiveFocusChanged: if(!activeFocus && visible) shape.renaming = false
+                    Keys.onEscapePressed: shape.renaming = false
+                }
+                Small { visible: page.fan !== null && !shape.renaming; icon: icons.edit; tip: "Rename"; onClicked: shape.renaming = true }
+                Small { visible: page.fan !== null; icon: icons.target; tip: "Find it: its speed changes for a moment"; onClicked: app.identifyFan(page.fan.id) }
+                Small { visible: page.fan !== null && page.channels.length > 1; icon: icons.up; tip: "Move up the list"; onClicked: app.moveFan(page.fan.id, -1) }
+                Small { visible: page.fan !== null && page.channels.length > 1; icon: icons.chevron; tip: "Move down the list"; onClicked: app.moveFan(page.fan.id, 1) }
+                Item { Layout.fillWidth: true }
+                Dropdown {
+                    visible: page.mode === "preset" || page.mode === "curve"
+                    enabled: !page.handsOff && !(page.fan === null && page.preset === "full"); opacity: enabled ? 1 : 0.4
+                    implicitWidth: 206
+                    Accessible.name: "Temperature it follows"
+                    model: page.sources
+                    currentIndex: page.sourceIndex
+                    onActivated: (i) => { page.follow(page.sources[i].value); currentIndex = Qt.binding(function() { return page.sourceIndex }) }
+                }
+            }
+
+            CurveEditor {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.bottom: fixedRow.visible ? fixedRow.top : choices.top
+                anchors.margins: 16; anchors.topMargin: 12
+                points: page.points
+                fixed: page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? page.fan.fixed : page.mode === "preset" && page.preset === "full" ? 100 : -1
+                liquid: page.source === "liquid"
+                editable: !page.handsOff
+                temp: page.source === "liquid" && !page.onLiquid ? 0 : page.temp
+                percent: page.percent
+                dimmed: page.handsOff
+                onEdited: (pts) => { holding.stop(); page.draftFixed = -1; page.draft = pts }
+            }
+            Text {
+                visible: page.handsOff
+                anchors.centerIn: parent
+                text: page.driverOwned ? "The graphics card runs this fan on presets" : "Your motherboard runs " + (page.fan ? "this " + (page.pumpTab ? "pump" : "fan") : "the fans")
+                color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.Medium
+            }
+
+            RowLayout {
+                id: fixedRow
+                visible: page.mode === "fixed"
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: choices.top; anchors.margins: 20; anchors.bottomMargin: 12
+                spacing: 14
+                Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                AccentSlider {
+                    id: fixedSlider
+                    Layout.fillWidth: true
+                    enabled: page.adjustable
+                    Accessible.name: "Fixed speed"
+                    onMoved2: (v) => { holding.stop(); page.draft = null; page.draftFixed = v }
+                    Binding on value { when: !fixedSlider.pressed; value: page.draftFixed >= 0 ? page.draftFixed : page.fan ? page.fan.fixed : 50 }
+                }
+                Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: Math.round(fixedSlider.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+            }
+
+            /* All fans, and a cooler's pump and fan: a preset. Any other fan: who runs it */
+            RowLayout {
+                id: choices
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 16
+                spacing: 8
+                enabled: page.adjustable
+                readonly property bool presets: page.fan === null || page.coolerKey !== ""
+                Repeater {
+                    model: page.fan === null ? [ { t: "Silent", v: "quiet" }, { t: "Balanced", v: "balanced" }, { t: "Performance", v: "performance" }, { t: "Full Speed", v: "full" }, { t: "Custom", v: "custom" } ]
+                         : choices.presets   ? [ { t: "Silent", v: "quiet" }, { t: "Balanced", v: "balanced" }, { t: "Performance", v: "performance" }, { t: "Own curve", v: "curve" }, { t: "Fixed", v: "fixed" } ]
+                         : [ { t: "Follow preset", v: "preset" }, { t: "Own curve", v: "curve" }, { t: "Fixed", v: "fixed" }, { t: "Motherboard", v: "auto" } ]
+                    Choice {
+                        Layout.fillWidth: true; Layout.preferredWidth: 10
+                        text: modelData.t
+                        on: page.fan === null ? app.fanPreset === modelData.v : page.mode === modelData.v || (choices.presets && page.mode === "preset" && page.preset === modelData.v)
+                        onClicked: if(!on) page.choose(modelData.v)
+                    }
+                }
+            }
+        }
+    }
+
+    /* Where it is now */
+    Card {
+        visible: page.channels.length > 0
+        Layout.fillWidth: true
+        implicitHeight: 108
+        RowLayout {
+            anchors.fill: parent; anchors.leftMargin: 24; anchors.rightMargin: 20
+            spacing: 0
+            Now { icon: icons.fan; title: "Current Speed"; value: root.shown(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
+            Now { icon: icons.bars; divided: true; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
+            Now { visible: page.width > 760; divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : page.sources[page.sourceIndex].text.replace("Temperature", "Temp").replace(" of Both", "") }
+            Text { visible: page.pending && page.width > 900; Layout.rightMargin: 12; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: 13 }
+            Btn { visible: page.pending; Layout.rightMargin: 8; text: "Undo"; variant: "ghost"; onClicked: page.drop() }
+            Btn { implicitWidth: 150; implicitHeight: 46; text: holding.running ? "Applied" : "Apply"; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
+        }
+    }
+
+    component Small: Btn { variant: "ghost"; implicitHeight: 30; implicitWidth: 30 }
+    component Now: RowLayout {
+        id: now
+        property string icon
+        property string title
+        property string value
+        property string unit
+        property bool divided: false        /* a line before it */
+        Layout.fillWidth: true; Layout.preferredWidth: 10
+        spacing: 14
+        Rectangle { visible: now.divided; implicitWidth: 1; implicitHeight: 56; Layout.rightMargin: 8; color: theme.line }
+        Item {
+            implicitWidth: 56; implicitHeight: 56
+            Surface { look: SurfaceArt.Tile; radius: 28 }
+            Icon { anchors.centerIn: parent; path: now.icon; size: 32; stroke: 1.3; color: theme.text }
+        }
+        Column {
+            Layout.fillWidth: true
+            spacing: 1
+            Text { text: now.title; color: theme.soft; font.family: theme.body; font.pixelSize: 15 }
+            Row {
+                spacing: 5
+                Text { id: v; text: now.value; color: theme.text; font.family: theme.display; font.pixelSize: 24; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                Text { anchors.baseline: v.baseline; visible: now.value !== "--"; text: now.unit; color: theme.text; font.family: theme.body; font.pixelSize: 18 }
+            }
         }
     }
 }

@@ -10,18 +10,18 @@ Item {
     property bool divider: true
     default property alias control: slot.data
     Layout.fillWidth: true
-    implicitHeight: Math.max(texts.implicitHeight, slot.implicitHeight) + 32
+    implicitHeight: Math.max(texts.implicitHeight, slot.implicitHeight) + 28
 
     RowLayout {
         anchors.fill: parent
-        anchors.topMargin: 16; anchors.bottomMargin: 16
+        anchors.topMargin: 14; anchors.bottomMargin: 14
         spacing: 24
         ColumnLayout {
             id: texts
             Layout.fillWidth: true
-            spacing: 4
-            Text { Layout.fillWidth: true; text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-            Text { visible: row.text !== ""; Layout.fillWidth: true; text: row.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13; wrapMode: Text.WordWrap; lineHeight: 1.2 }
+            spacing: 2
+            Text { Layout.fillWidth: true; text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+            Text { visible: row.text !== ""; Layout.fillWidth: true; text: row.text; color: theme.text2; font.family: theme.body; font.pixelSize: 14; wrapMode: Text.WordWrap }
         }
         RowLayout { id: slot; Layout.alignment: Qt.AlignVCenter; spacing: 8 }
     }

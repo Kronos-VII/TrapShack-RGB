@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-/* Small round icon button (carousel arrows and similar) */
-Rectangle {
+/* The arrows of a carousel */
+Item {
     id: btn
 
     /* Keyboard: Tab reaches it, Space or Enter presses it */
@@ -16,13 +16,10 @@ Rectangle {
     property string icon
     property string tip: ""
     signal clicked()
-    width: 32; height: 32; radius: 16
+    implicitWidth: 36; implicitHeight: 44
     opacity: enabled ? 1 : 0.35
-    color: m.containsMouse && enabled ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.045)
-    border.color: Qt.rgba(1, 1, 1, 0.08)
-    Behavior on opacity { NumberAnimation { duration: 150 } }
-    Icon { anchors.centerIn: parent; path: btn.icon; size: 14; stroke: 2.2; color: theme.text }
+    Icon { anchors.centerIn: parent; path: btn.icon; size: 26; stroke: 1.8; color: m.containsMouse ? theme.text : theme.soft }
     Tip { visible: tip !== "" && m.containsMouse; text: tip; delay: 400 }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; enabled: btn.enabled; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
-    FocusRing { round: 16 }
+    FocusRing { round: theme.r }
 }

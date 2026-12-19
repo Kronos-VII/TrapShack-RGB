@@ -6,15 +6,17 @@ Item {
 
     /* Keyboard: Tab reaches it, Space or Enter presses it */
     activeFocusOnTab: visible && enabled
-    Keys.onSpacePressed: app.applyColor(dot.swatch)
-    Keys.onReturnPressed: app.applyColor(dot.swatch)
-    Keys.onEnterPressed: app.applyColor(dot.swatch)
+    Keys.onSpacePressed: dot.picked(dot.swatch)
+    Keys.onReturnPressed: dot.picked(dot.swatch)
+    Keys.onEnterPressed: dot.picked(dot.swatch)
     Accessible.role: Accessible.Button
-    Accessible.name: "Colour " + dot.swatch
-    Accessible.onPressAction: app.applyColor(dot.swatch)
+    Accessible.name: dot.name
+    Accessible.onPressAction: dot.picked(dot.swatch)
     property color swatch
+    property string name: "Color " + swatch
     property real size: 26
-    readonly property bool current: Qt.colorEqual(app.color, dot.swatch) && app.usesColor
+    property bool current: Qt.colorEqual(app.color, dot.swatch) && app.usesColor
+    signal picked(color c)
     width: size + 6; height: size + 6
 
     Rectangle {
@@ -31,6 +33,6 @@ Item {
         scale: m.containsMouse ? 1.1 : 1
         Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
     }
-    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: app.applyColor(dot.swatch) }
+    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dot.picked(dot.swatch) }
     FocusRing { round: dot.width / 2 }
 }

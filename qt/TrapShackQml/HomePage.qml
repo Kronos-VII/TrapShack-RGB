@@ -1,255 +1,181 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
-import TrapShack 1.0
 
-/* Home: a glance, nothing to set. Your PC as it is lit now, the four
-   numbers that matter, what is playing and what is connected */
-Item {
+/* Overview: a glance at the whole PC. The four readings that matter, what is
+   connected as it looks right now, the cooling preset, and the temperatures
+   over time */
+ScrollPage {
     id: page
+    spacing: 14
+    objectName: "homePage"
 
-    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu && !f.pump })
-    readonly property var pumps: app.fans.filter(function(f) { return f.pump })
-    readonly property int avgRpm: {
-        var n = 0, sum = 0
-        for(var i = 0; i < caseFans.length; i++) if(caseFans[i].hasRpm && caseFans[i].rpm > 0) { n++; sum += caseFans[i].rpm }
-        return n > 0 ? Math.round(sum / n) : 0
-    }
-    readonly property int pumpRpm: pumps.length > 0 && pumps[0].rpm > 0 ? Math.round(pumps[0].rpm) : 0
-
-    /* Small windows: the panels stack and the page scrolls */
-    readonly property bool narrow: width < 980
-    readonly property real margin: width < 1000 ? 24 : 40
-    readonly property real strip: 88
-    readonly property real panels: narrow ? 2 * 196 + 16 : 196
-    readonly property real heroMin: 300
-
-    Flickable {
-        id: scroller
-        anchors.fill: parent
-        contentWidth: width
-        contentHeight: Math.max(height, column.implicitHeight + 24 + root.pageFoot)
-        clip: true
-        interactive: contentHeight > height + 1
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.pageFoot
-            policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-            contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
+    /* Everything connected, the parts people look for first */
+    readonly property var hardware: {
+        var out = [], seen = {}, i
+        var lit = app.devices.filter(function(d) { return root.pictureOf(d) === "fans" })
+        if(root.caseFans.length > 0 || lit.length > 0)
+            out.push({ picture: "fans", name: lit.length > 0 ? "RGB Fans" : "Fans",
+                       detail: root.caseFans.length > 0 ? root.caseFans.length + (root.caseFans.length === 1 ? " fan" : " fans") : lit[0].leds + " LEDs", open: "fans" })
+        /* A cooler, then the display: one of each comes before a second of either */
+        for(i = 0; i < Math.max(root.aios.length, root.bars.length); i++) {
+            var aio = root.aios[i], bar = root.bars[i]
+            if(aio) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: "Liquid cooler", made: aio.name, cooler: aio.key, open: "aio" })
+            if(bar) out.push({ picture: "panel", name: "Temp Display", detail: root.screenSize(bar), made: bar.name, cooler: bar.key, open: "screens" })
         }
-
-        ColumnLayout {
-            id: column
-            width: Math.min(scroller.width - page.margin * 2, root.pageMax)
-            x: (scroller.width - width) / 2
-            y: 8
-            spacing: 24
-
-            /*-----------------------------------------------*\
-            | Your PC, lit by your lighting. No card: it is   |
-            | the page                                        |
-            \*-----------------------------------------------*/
-            PcScene {
-                id: pc
-                ground: theme.bg0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(page.heroMin, Math.min(620, scroller.height - root.pageFoot - page.strip - page.panels - 24 * 2 - 16))
-                effect: app.effect
-                color: app.color
-                brightness: app.isOn ? Math.max(25, app.brightness) : 0
-                speed: app.speed
-                cpuTemp: app.cpuTemp > 0 ? Math.round(app.cpuTemp) : 0
-                animate: root.inFront
-            }
-
-            /*-----------------------------------------------*\
-            | The numbers                                     |
-            \*-----------------------------------------------*/
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.preferredHeight: page.strip
-                spacing: 0
-                Readout { first: true; label: "CPU"; value: app.cpuTemp > 0 ? Math.round(app.cpuTemp) : -1; unit: "°C"; hot: app.cpuTemp >= 85 }
-                Readout { label: "GPU"; value: app.gpuTemp > 0 ? Math.round(app.gpuTemp) : -1; unit: "°C"; hot: app.gpuTemp >= 83 }
-                Readout { label: "FANS"; value: page.avgRpm > 0 ? page.avgRpm : -1; unit: "RPM" }
-                Readout {
-                    label: page.pumpRpm > 0 ? "PUMP" : "LIQUID"
-                    value: page.pumpRpm > 0 ? page.pumpRpm : (app.liquidTemp > 0 ? Math.round(app.liquidTemp) : -1)
-                    unit: page.pumpRpm > 0 ? "RPM" : "°C"
-                    hot: page.pumpRpm === 0 && app.liquidTemp >= 45
-                    last: true
-                }
-            }
-
-            /*-----------------------------------------------*\
-            | What is playing, and what is connected          |
-            \*-----------------------------------------------*/
-            GridLayout {
-                Layout.fillWidth: true
-                columns: page.narrow ? 1 : 2
-                rowSpacing: 16
-                columnSpacing: 16
-
-                Panel {
-                    objectName: "homeEffect"
-                    Layout.fillWidth: page.narrow
-                    Layout.preferredWidth: page.narrow ? -1 : Math.round((column.width - 16) * 0.62)
-                    Layout.preferredHeight: 212
-                    title: "ACTIVE EFFECT"
-                    action: "Change"
-                    onActionClicked: root.openLighting("effects")
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        spacing: 0
-                        /* The effect's own symbol, playing, beside its name */
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 16
-                            EffectLogo {
-                                Layout.preferredWidth: 48; Layout.preferredHeight: 48
-                                effect: app.isOn ? app.effect : 7
-                                color: app.usesColor ? app.color : theme.accent
-                                animate: root.inFront && app.isOn
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 4
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: app.isOn ? app.lookTitle : "Lights off"
-                                    color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: app.isOn ? app.lookDetail : "Press the power button at the top to bring them back."
-                                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-                        Item { Layout.fillHeight: true }
-                        RowLayout {
-                            Layout.topMargin: 16
-                            spacing: 32
-                            Stat { label: "BRIGHTNESS"; value: app.isOn ? app.brightness + "%" : "--" }
-                            Stat { label: "SPEED"; value: app.usesSpeed ? app.speed + "%" : "--" }
-                            Stat { visible: app.usesColor; label: "COLOUR"; value: String(app.color).toUpperCase(); swatch: app.color }
-                        }
-                    }
-                }
-
-                Panel {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 212
-                    title: root.scanShown ? "LOOKING FOR DEVICES" : (app.deviceCount === 1 ? "1 DEVICE" : app.deviceCount + " DEVICES")
-                    action: "Manage"
-                    onActionClicked: root.go("devices")
-
-                    Column {
-                        anchors.fill: parent
-                        spacing: 0
-                        clip: true
-                        Repeater {
-                            model: app.devices.slice(0, 4)
-                            Item {
-                                width: parent.width; height: 32
-                                Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
-                                Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
-                                Text {
-                                    x: 16; anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width - 16 - leds.width - 12
-                                    text: modelData.name
-                                    color: dm.containsMouse ? theme.text : theme.text2
-                                    font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight
-                                }
-                                Text {
-                                    id: leds
-                                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                    text: modelData.leds + " LEDS"
-                                    color: theme.text3; font.family: theme.mono; font.pixelSize: 11
-                                }
-                                Clickable { id: dm; name: modelData.name; round: 4; anchors.fill: parent; onClicked: app.openDevice(modelData.index) }
-                            }
-                        }
-                        Text {
-                            visible: app.deviceCount > 4
-                            topPadding: 6
-                            text: "+" + (app.deviceCount - 4) + " more"
-                            color: theme.muted; font.family: theme.body; font.pixelSize: 12
-                        }
-                        Text {
-                            visible: app.deviceCount === 0 && !root.scanShown
-                            text: "Nothing found yet."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 13
-                        }
-                    }
-                }
-            }
+        for(i = 0; i < app.devices.length; i++) {
+            var d = app.devices[i], picture = root.pictureOf(d)
+            if(seen[picture] || picture === "fans" || (picture === "cooler" && root.aios.length > 0)) continue
+            seen[picture] = true
+            out.push({ picture: picture, name: d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs"), made: d.name, device: d.index })
         }
+        return out
     }
+    readonly property int columns: width < 860 ? 2 : width < 1180 ? 3 : width < 1600 ? 4 : 5
 
-    /* One number in the strip: a small label, then the value, large and mono */
-    component Readout: Item {
-        id: ro
-        property string label
-        property int value: -1
-        property string unit
-        property bool hot: false
-        property bool last: false
-        property bool first: false
+    GridLayout {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        Rectangle { visible: !ro.last; anchors.right: parent.right; width: 1; height: parent.height - 16; anchors.verticalCenter: parent.verticalCenter; color: theme.line }
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left; anchors.leftMargin: ro.first ? 0 : 24
-            spacing: 6
-            Overline { text: ro.label }
+        columns: page.width < 900 ? 2 : 4
+        columnSpacing: 14; rowSpacing: 14
+        StatCard {
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
+            detail: app.cpuLoad >= 0 ? "Load " + Math.round(app.cpuLoad) + " %" : ""; series: "cpu"
+        }
+        StatCard {
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
+            detail: app.gpuLoad >= 0 ? "Load " + Math.round(app.gpuLoad) + " %" : ""; series: "gpu"
+        }
+        StatCard {
+            readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
+            value: root.shown(liquid ? app.liquidTemp : root.fanRpm); unit: liquid ? "°C" : "RPM"
+            detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"
+        }
+        StatCard {
+            readonly property bool pump: root.pumps.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            icon: pump ? icons.fan : icons.gauge; label: pump ? "Pump" : "Memory"
+            value: pump ? root.shown(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
+            detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"
+        }
+    }
+
+    Card {
+        id: connected
+        Layout.fillWidth: true
+        implicitHeight: 222
+        Heading { id: title; x: 20; y: 13; text: "Connected Hardware" }
+        Item {
+            anchors.right: parent.right; anchors.rightMargin: 12; y: 8
+            width: count.implicitWidth + 16; height: 32
             Row {
-                spacing: 6
-                Text {
-                    text: ro.value >= 0 ? String(Math.round(ro.value)) : "--"
-                    color: ro.hot ? theme.accent : theme.text
-                    font.family: theme.mono; font.pixelSize: 28; font.weight: Font.Light
-                }
-                Text { anchors.baseline: parent.children[0].baseline; text: ro.unit; color: theme.text3; font.family: theme.mono; font.pixelSize: 13 }
+                id: count
+                anchors.centerIn: parent
+                spacing: 8
+                Text { text: root.scanShown ? "Looking for devices…" : page.hardware.length + (page.hardware.length === 1 ? " Device" : " Devices"); color: theme.soft; font.family: theme.body; font.pixelSize: 15 }
+                Rectangle { visible: page.hardware.length > 0; width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
+            }
+            Clickable { id: cm; name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
+        }
+        RowLayout {
+            anchors.fill: parent; anchors.margins: 10; anchors.topMargin: 48
+            spacing: 10
+            Repeater {
+                model: Math.min(page.columns, page.hardware.length)
+                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
             }
         }
-    }
-
-    /* A card with the shared heading and one quiet button */
-    component Panel: Card {
-        id: pn
-        property string title
-        property string action
-        signal actionClicked()
-        default property alias content: body.data
-        Overline { x: 24; y: 24; text: pn.title }
-        Btn {
-            anchors.right: parent.right; anchors.rightMargin: 16; y: 14
-            implicitHeight: 32
-            variant: "ghost"
-            text: pn.action
-            onClicked: pn.actionClicked()
+        Text {
+            visible: page.hardware.length === 0
+            anchors.centerIn: parent
+            text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
+            color: theme.text2; font.family: theme.body; font.pixelSize: 14
         }
-        Item { id: body; anchors.fill: parent; anchors.margins: 24; anchors.topMargin: 60 }
     }
 
-    /* A small labelled value */
-    component Stat: Column {
-        id: stat
-        property string label
-        property string value
-        /* A colour value shows a small square of the colour itself */
-        property color swatch: "transparent"
-        spacing: 4
-        Overline { text: stat.label }
-        Row {
-            spacing: 8
-            Rectangle { visible: stat.swatch.a > 0; width: 12; height: 12; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: stat.swatch }
-            Text { text: stat.value; color: theme.text; font.family: theme.mono; font.pixelSize: 14 }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width < 900 ? 1 : 2
+        columnSpacing: 14; rowSpacing: 14
+        readonly property real tall: Math.max(288, page.room - y)
+
+        /* The preset, where it puts the fans, and where they are on it now */
+        Card {
+            id: cooling
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            implicitHeight: parent.tall
+            /* Your own curves: the first case fan's */
+            readonly property var own: app.fanPreset === "custom" ? root.caseFans.find(function(f) { return f.mode === "curve" && f.curve.length > 1 }) : undefined
+            readonly property string source: own ? own.source || "cpu" : "cpu"
+            readonly property var presets: [{ text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom", value: "custom" }]
+            readonly property bool works: app.fansProblem === "" && app.fans.length > 0
+            Heading { x: 20; y: 13; text: "Cooling Profile" }
+            Dropdown {
+                anchors.right: parent.right; anchors.rightMargin: 12; y: 10
+                implicitWidth: 146; implicitHeight: 36
+                enabled: app.fansEnabled && cooling.works; opacity: enabled ? 1 : 0.4
+                Accessible.name: "Cooling profile"
+                readonly property int at: cooling.presets.findIndex(function(p) { return p.value === app.fanPreset })
+                model: cooling.presets
+                currentIndex: at
+                onActivated: (i) => { app.setFanPreset(cooling.presets[i].value); currentIndex = Qt.binding(function() { return at }) }
+            }
+            CurveEditor {
+                anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 54; anchors.bottomMargin: 60
+                points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, "cpu") : []
+                fixed: app.fanPreset === "full" ? 100 : -1
+                liquid: cooling.source === "liquid"
+                temp: cooling.source === "liquid" ? app.liquidTemp : cooling.source === "gpu" ? app.gpuTemp : cooling.source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
+                percent: cooling.own ? cooling.own.percent : root.fanPercent
+                dimmed: !app.fansEnabled || !cooling.works
+            }
+            Text {
+                visible: !app.fansEnabled || !cooling.works
+                anchors.centerIn: parent; width: parent.width - 80
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                text: app.fansProblem !== "" ? app.fansProblem : !cooling.works ? "No fans found yet" : "Fan control is off. Your motherboard runs the fans."
+                color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
+            }
+            RowLayout {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.margins: 14
+                spacing: 8
+                enabled: app.fansEnabled && cooling.works
+                Repeater {
+                    model: cooling.presets.filter(function(p) { return p.value !== "full" })
+                    /* Custom, once on, opens where the curves are shaped */
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: 10; text: modelData.text; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
+                }
+            }
+        }
+
+        Card {
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            implicitHeight: parent.tall
+            Heading { x: 20; y: 13; text: "Temperature History" }
+            SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 10 }
+            HistoryChart {
+                anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 54; anchors.bottomMargin: 46
+                minutes: span.minutes; ceiling: 100
+                lines: root.temperatureLines
+            }
+            Row {
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 15; anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 28
+                Repeater {
+                    model: root.temperatureLines.length
+                    Row {
+                        readonly property var line: root.temperatureLines[index]
+                        visible: line.on
+                        spacing: 8
+                        Rectangle { width: 16; height: 16; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: parent.line.color }
+                        Text { text: parent.line.name; color: theme.soft; font.family: theme.body; font.pixelSize: 15 }
+                        Text { text: Math.round(app[parent.line.key + "Temp"]) + " °C"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                    }
+                }
+            }
         }
     }
 }

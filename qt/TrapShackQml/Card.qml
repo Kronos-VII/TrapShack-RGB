@@ -1,8 +1,12 @@
 import QtQuick
+import TrapShack 1.0
 
-/* A panel: the page's black inside a thin line, no shadow */
-Rectangle {
-    radius: theme.rHero
-    color: theme.card
-    border.color: theme.line
+/* A panel of dark glass */
+Item {
+    id: card
+    property int look: SurfaceArt.Panel
+    property color edge: "transparent"      /* a line of its own round it */
+    property bool hovered: false
+    property real radius: theme.rHero
+    Surface { look: card.look; radius: card.radius; edge: card.edge; hovered: card.hovered }
 }

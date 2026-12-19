@@ -1,109 +1,100 @@
 import QtQuick
 import QtQuick.Layouts
 
-/* AIO coolers and temperature screens: readings, the per-device switch that
-   lets TrapShack control one, and what its screen shows */
+/* Temperature Display: the screen in the case. Draw its layout on the canvas,
+   start from a ready-made one, or give it a picture or GIF */
 ScrollPage {
     id: page
+    spacing: 14
     objectName: "screensPage"
-    /* Live face previews redraw once a second */
-    property int tick: 0
-    /* Pictures and GIFs picked but not sent yet: key -> what screens.choose() said */
-    property var picks: ({})
-    property var confirming: null
-    readonly property bool armouryRunning: app.conflicts.some(function(c) { return c.id === "armourycrate" })
+    readonly property var deskRef: desk
+    ScreenDesk { id: desk; parent: page.parent || page; devices: root.bars; active: root.page === "screens" }
 
-    /* Faces wear the app's accent colour (the chosen one, not a flowing scene) */
-    Component.onCompleted: { screens.followAccent(app.accent); screens.refresh() }
-    Connections { target: app; function onLookChanged() { screens.followAccent(app.accent) } }
-    Timer { interval: Qt.application.state === Qt.ApplicationActive ? 1000 : 5000; repeat: true; running: true; onTriggered: { page.tick++; screens.refresh() } }
-
-    function pickFile(key, file, behind) {
-        if(!file) return
-        var info = screens.choose(key, file, behind)
-        if(!info.ok) { app.toast(info.error); return }
-        var p = Object.assign({}, picks); p[key] = info; picks = p
+    property string shown: ""
+    /* The open tab: what the screen shows, until another is picked */
+    readonly property string tab: desk.pick ? "media" : shown !== "" ? shown : desk.tab === "file" ? "media" : desk.tab === "face" && desk.face === "custom" ? "canvas" : "templates"
+    function open(v) {
+        shown = v
+        if(v === "canvas") desk.look("face", "custom")
+        else if(v === "media") desk.look("file", "")
+        else desk.settled()
     }
-    function dropPick(key) { var p = Object.assign({}, picks); delete p[key]; picks = p; screens.forget(key) }
-    function sendPick(key) { var p = Object.assign({}, picks); delete p[key]; picks = p; screens.send(key) }
-
-    PageHeader {
-        title: "Screens"
-        subtitle: screens.cooling && screens.monitor ? "Your cooler, its screen and the screen in your case. Set things up in the preview, then show them."
-                : screens.monitor ? "What the screen in your case shows. Set it up in the preview, then show it."
-                : "Your cooler and its screen. Set things up in the preview, then show them."
-    }
+    readonly property var faces: screens.faces.filter(function(f) { return f.id !== "custom" && (f.id !== "cooler" || screens.cooling) })
+                                              .map(function(f) { return { text: f.title, value: f.id } }).concat([{ text: "Off", value: "" }])
 
     EmptyState {
         visible: !screens.reachable
         icon: icons.alert
         title: "The background service isn't running"
-        text: "Coolers and screens are run by TrapShack's background service, so they keep going with the app closed. Turn it on in Settings."
+        text: "Screens are run by TrapShack's background service, so they keep going with the app closed. Turn it on in Settings."
         action: "Open Settings"
-        onActed: root.go("settings")
+        onActed: root.openSettings("service")
     }
-
     EmptyState {
-        visible: screens.reachable && screens.coolers.length === 0
-        icon: icons.cooler
-        title: "No cooler or screen found"
-        text: "TrapShack runs the ASUS ROG Ryujin III family and the Turzx 8.8\" screen today. More are on the way. Plugged one in just now? It shows up within 30 seconds."
+        visible: screens.reachable && desk.cooler === null
+        icon: icons.barscreen
+        title: "No temperature display found"
+        text: "TrapShack runs the Turzx 8.8\" screen today, and more are on the way. Plugged one in just now? It shows up within 30 seconds."
     }
 
-    /* By count, so each card stays put while its readings update */
-    Repeater {
-        model: screens.coolers.length
-        CoolerCard {
-            Layout.fillWidth: true
-            cooler: screens.coolers[index]
-            pick: page.picks[cooler.key] || null
-            tick: page.tick
-            armouryRunning: page.armouryRunning
-            onAskControl: page.confirming = cooler
-            onPauseArmoury: (on) => screens.pauseArmoury(cooler.key, on)
-            onChooseFile: (file, behind) => page.pickFile(cooler.key, file, behind)
-            onSendPick: page.sendPick(cooler.key)
-            onDropPick: page.dropPick(cooler.key)
-        }
-    }
+    ScreenNotice { desk: page.deskRef }
 
-    /* Switching on an Experimental device: what that means, once */
-    Sheet {
-        id: confirmSheet
-        parent: page.parent ? page.parent : page
-        panelWidth: 540
-        readonly property bool screenOnly: page.confirming !== null && page.confirming.pump_floor === undefined
-        title: screenOnly ? "Let TrapShack run this screen?" : "Let TrapShack control this cooler?"
-        subtitle: page.confirming ? page.confirming.name : ""
-        onClosed: page.confirming = null
-        Connections { target: page; function onConfirmingChanged() { if(page.confirming) confirmSheet.open() } }
+    RowLayout {
+        id: work
+        visible: desk.cooler !== null
+        Layout.fillWidth: true
+        Layout.preferredHeight: Math.max(540, side.least, page.room - y)
+        spacing: 16
 
-        Repeater {
-            model: confirmSheet.screenOnly ? [
-                "Support for this screen is Experimental: it was written from published protocol notes and has not been confirmed on real hardware yet.",
-                "Only one app can use it at a time. Close the TURZX app first, also next to the clock.",
-                "Nothing is stored on the screen. Switching off turns it black and frees it for its own app."
-            ] : [
-                "Support for this cooler is Experimental: it was written from published protocol notes and has not been confirmed on real hardware yet.",
-                "The pump never drops below " + (page.confirming ? page.confirming.pump_floor : 20) + "% and the fan in the block never below " + (page.confirming ? page.confirming.fan_floor : 30) + "%.",
-                "Switching off puts the screen back to its own display and leaves the pump and fan at a safe speed for the liquid temperature."
-            ]
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            spacing: 14
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; width: 6; height: 6; radius: 3; color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                Segmented {
+                    wide: page.width < 900 ? 96 : 108
+                    options: [ { text: "Canvas", value: "canvas" }, { text: "Templates", value: "templates" }, { text: "Media", value: "media" } ]
+                    current: page.tab
+                    onPicked: (v) => page.open(v)
+                }
+                Item { Layout.fillWidth: true }
+                Text { visible: page.width > 900; text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: 14 }
+                Dropdown {
+                    Layout.preferredWidth: 184; Layout.minimumWidth: 110; Layout.fillWidth: page.width < 900
+                    Accessible.name: "Which display"
+                    readonly property int at: Math.max(0, root.bars.findIndex(function(c) { return c.key === desk.key }))
+                    model: root.bars.map(function(c) { return { text: "Panel (" + root.screenSize(c) + ")", value: c.key } })
+                    currentIndex: at
+                    onActivated: (i) => { desk.selKey = model[i].value; currentIndex = Qt.binding(function() { return at }) }
+                }
+                Dropdown {
+                    id: zoom
+                    visible: page.tab === "canvas"
+                    implicitWidth: 100
+                    Accessible.name: "Zoom"
+                    model: [ { text: "100%", value: 1 }, { text: "150%", value: 1.5 }, { text: "200%", value: 2 }, { text: "300%", value: 3 } ]
+                }
             }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 8
-            Item { Layout.fillWidth: true }
-            Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
-            Btn {
-                text: "Switch on"; variant: "primary"
-                onClicked: { if(page.confirming) screens.setControl(page.confirming.key, true); confirmSheet.close() }
+            Loader {
+                id: canvas
+                Layout.fillWidth: true; Layout.fillHeight: true
+                active: desk.cooler !== null && page.tab === "canvas"
+                visible: active
+                property int startWith: -1
+                onLoaded: if(startWith >= 0) { item.startFrom(startWith); startWith = -1 }
+                sourceComponent: LayoutEditor { desk: page.deskRef; key: desk.key; zoom: [1, 1.5, 2, 3][zoom.currentIndex] || 1 }
             }
+            ScreenFaces {
+                visible: page.tab === "templates"
+                Layout.fillWidth: true; Layout.fillHeight: true
+                desk: page.deskRef; list: page.faces
+                onStartFrom: (i) => { canvas.startWith = i; page.open("canvas") }
+            }
+            ScreenMedia { visible: page.tab === "media"; Layout.fillHeight: true; desk: page.deskRef }
+            WidgetShelf { visible: page.tab === "canvas"; editor: canvas.item }
+            ScreenApply { visible: page.tab !== "media"; desk: page.deskRef }
         }
+        LayoutPanel { id: side; Layout.preferredWidth: page.width < 900 ? 232 : 252; Layout.fillHeight: true; desk: page.deskRef; editor: canvas.item }
     }
 }

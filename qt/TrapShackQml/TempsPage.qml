@@ -1,224 +1,138 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 
-/* Temps: the four readings that matter, the last half hour of them, and
-   every reading the app has with the highest it has been */
-Item {
+/* Monitoring: the readings that matter, any group of them over time, and
+   how busy the processor, graphics card and memory are */
+ScrollPage {
     id: page
+    spacing: 14
+    objectName: "tempsPage"
+    property string tab: "temperature"
+    property var hidden: ({})               /* line key -> switched off in the legend */
 
-    readonly property real margin: width < 1000 ? 24 : 40
+    readonly property var groups: ({
+        "temperature": root.temperatureLines,
+        "utilization": [ { key: "cpuLoad", name: "CPU", color: theme.accent, on: true, value: app.cpuLoad },
+                         { key: "gpuLoad", name: "GPU", color: theme.second, on: true, value: app.gpuLoad },
+                         { key: "memory",  name: "Memory", color: theme.third, on: app.memoryTotal > 0, value: root.memoryLoad } ],
+        "fans": [ { key: "fans", name: "Case fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm } ],
+        "pump": [ { key: "pump", name: "Pump", color: theme.accent, on: root.pumps.length > 0, value: root.pumpRpm } ]
+    })
+    readonly property var lines: groups[tab].filter(function(l) { return l.on })
+    readonly property string unit: tab === "temperature" ? " °C" : tab === "utilization" ? " %" : " RPM"
 
-    /* Every reading, for the list */
-    readonly property var sensors: {
-        var list = [
-            { key: "cpu",     name: app.cpuName !== "" ? app.cpuName : "CPU",  value: app.cpuTemp,    unit: "°C", hot: 85 },
-            { key: "gpu",     name: app.gpuName !== "" ? app.gpuName : "Graphics card", value: app.gpuTemp, unit: "°C", hot: 83 },
-            { key: "liquid",  name: "Liquid",            value: app.liquidTemp, unit: "°C", hot: 45 },
-            { key: "cpuLoad", name: "CPU load",          value: app.cpuLoad,    unit: "%",  hot: 101 },
-            { key: "gpuLoad", name: "Graphics card load", value: app.gpuLoad,   unit: "%",  hot: 101 }
-        ]
-        for(var i = 0; i < app.fans.length; i++) {
-            var f = app.fans[i]
-            if(!f.hasRpm) continue
-            list.push({ key: "fan:" + f.id, name: f.name, value: f.rpm, unit: "RPM", hot: 1e9 })
-        }
-        return list.filter(function(s) { return s.value > 0 || root.highest[s.key] > 0 })
-    }
-
-    Flickable {
-        id: scroller
-        anchors.fill: parent
-        contentWidth: width
-        contentHeight: column.implicitHeight + 24 + root.pageFoot
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        ScrollBar.vertical: ScrollBar {
-            bottomPadding: root.pageFoot
-            policy: scroller.contentHeight > scroller.height + 1 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-            contentItem: Rectangle { implicitWidth: 4; radius: 2; color: Qt.rgba(1, 1, 1, 0.16) }
-        }
-
-        ColumnLayout {
-            id: column
-            width: Math.min(scroller.width - page.margin * 2, root.pageMax)
-            x: (scroller.width - width) / 2
-            y: 16
-            spacing: 32
-
-            PageHeader {
-                title: "Temps"
-                subtitle: "What your PC is running at now, the last half hour, and the highest each reading has been."
-            }
-
-            /*-----------------------------------------------*\
-            | Four large readings                             |
-            \*-----------------------------------------------*/
-            GridLayout {
-                Layout.fillWidth: true
-                columns: page.width < 900 ? 2 : 4
-                rowSpacing: 24
-                columnSpacing: 24
-                Big { label: "CPU";    value: app.cpuTemp;    unit: "°C"; hot: app.cpuTemp >= 85 }
-                Big { label: "GPU";    value: app.gpuTemp;    unit: "°C"; hot: app.gpuTemp >= 83 }
-                Big { label: "LIQUID"; value: app.liquidTemp; unit: "°C"; hot: app.liquidTemp >= 45 }
-                Big { label: "CPU LOAD"; value: app.cpuLoad;  unit: "%" }
-            }
-
-            /*-----------------------------------------------*\
-            | The last half hour                              |
-            \*-----------------------------------------------*/
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 12
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 20
-                    Text { Layout.fillWidth: true; text: "LAST 30 MINUTES"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-                    Key { label: "CPU"; shade: theme.text }
-                    Key { label: "GPU"; shade: theme.text2 }
-                    Key { visible: app.liquidTemp > 0; label: "LIQUID"; shade: theme.text3 }
-                }
-                Canvas {
-                    id: graph
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 240
-                    property var points: root.history
-                    property color c1: theme.text
-                    property color c2: theme.text2
-                    property color c3: theme.text3
-                    property color grid: theme.line
-                    property string mono: theme.mono
-                    onPointsChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onPaint: {
-                        var c = getContext("2d"); c.reset()
-                        var left = 36, top = 8, w = width - left, h = height - 20
-                        /* Scale: whole tens around what was seen */
-                        var lo = 1e9, hi = -1e9
-                        for(var i = 0; i < points.length; i++) {
-                            var p = points[i]
-                            var vals = [p.cpu, p.gpu, p.liquid]
-                            for(var k = 0; k < 3; k++) if(vals[k] > 0) { lo = Math.min(lo, vals[k]); hi = Math.max(hi, vals[k]) }
-                        }
-                        if(hi < lo) { lo = 30; hi = 70 }
-                        lo = Math.floor((lo - 2) / 10) * 10; hi = Math.ceil((hi + 2) / 10) * 10
-                        if(hi - lo < 20) hi = lo + 20
-
-                        c.font = "11px '" + mono + "'"
-                        c.fillStyle = c3
-                        c.textAlign = "right"; c.textBaseline = "middle"
-                        for(var g = 0; g <= 4; g++) {
-                            var y = Math.round(top + (1 - g / 4) * (h - top)) + 0.5
-                            c.strokeStyle = grid; c.lineWidth = 1
-                            c.beginPath(); c.moveTo(left, y); c.lineTo(width, y); c.stroke()
-                            c.fillText(Math.round(lo + g / 4 * (hi - lo)), left - 8, y)
-                        }
-                        c.textAlign = "left"; c.textBaseline = "top"
-                        c.fillText("-30 min", left, h + 6)
-                        c.textAlign = "right"
-                        c.fillText("now", width, h + 6)
-
-                        var now = Date.now(), span = root.historySpan
-                        function line(field, colour) {
-                            c.strokeStyle = colour; c.lineWidth = 2; c.lineJoin = "round"
-                            c.beginPath()
-                            var started = false
-                            for(var i = 0; i < points.length; i++) {
-                                var v = points[i][field]
-                                if(!(v > 0)) { started = false; continue }
-                                var x = left + w * (1 - (now - points[i].t) / span)
-                                var y = top + (1 - (v - lo) / (hi - lo)) * (h - top)
-                                if(!started) { c.moveTo(x, y); started = true } else c.lineTo(x, y)
-                            }
-                            c.stroke()
-                        }
-                        line("liquid", c3); line("gpu", c2); line("cpu", c1)
-                    }
-                    Text {
-                        visible: graph.points.length < 2
-                        anchors.centerIn: parent
-                        text: "Collecting readings…"
-                        color: theme.muted; font.family: theme.body; font.pixelSize: 13
-                    }
-                }
-            }
-
-            /*-----------------------------------------------*\
-            | Every reading                                   |
-            \*-----------------------------------------------*/
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 8
-                    Text { Layout.fillWidth: true; text: "ALL READINGS"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-                    Text { Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight; text: "NOW"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-                    Text { Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight; text: "HIGHEST"; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-                }
-                Repeater {
-                    model: page.sensors
-                    Item {
-                        Layout.fillWidth: true
-                        implicitHeight: 40
-                        Rectangle { width: parent.width; height: 1; color: theme.line }
-                        RowLayout {
-                            anchors.fill: parent
-                            Text { Layout.fillWidth: true; text: modelData.name; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
-                            Text {
-                                Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
-                                text: modelData.value > 0 ? Math.round(modelData.value) + " " + modelData.unit : "--"
-                                color: modelData.value >= modelData.hot ? theme.accent : theme.text
-                                font.family: theme.mono; font.pixelSize: 14
-                            }
-                            Text {
-                                Layout.preferredWidth: 120; horizontalAlignment: Text.AlignRight
-                                readonly property real peak: Math.max(root.highest[modelData.key] || 0, modelData.value)
-                                text: peak > 0 ? Math.round(peak) + " " + modelData.unit : "--"
-                                color: theme.text3
-                                font.family: theme.mono; font.pixelSize: 14
-                            }
-                        }
-                    }
-                }
-                Text {
-                    visible: page.sensors.length === 0
-                    topPadding: 12
-                    text: "No readings yet. They come from the fan service; it may still be starting."
-                    color: theme.text2; font.family: theme.body; font.pixelSize: 13
-                }
-            }
-        }
-    }
-
-    /* A large reading: label, then the number */
-    component Big: Column {
-        property string label
-        property real value: 0
-        property string unit
-        property bool hot: false
+    GridLayout {
         Layout.fillWidth: true
-        spacing: 8
-        Text { text: parent.label; color: theme.muted; font.family: theme.body; font.pixelSize: 11; font.weight: Font.Medium; font.letterSpacing: 0.5 }
-        Row {
-            spacing: 8
-            Text {
-                id: num
-                text: parent.parent.value > 0 ? Math.round(parent.parent.value) : "--"
-                color: parent.parent.hot ? theme.accent : theme.text
-                font.family: theme.mono; font.pixelSize: 42; font.weight: Font.ExtraLight
-            }
-            Text { anchors.baseline: num.baseline; text: parent.parent.unit; color: theme.text3; font.family: theme.mono; font.pixelSize: 16 }
+        columns: page.width < 900 ? 2 : 4
+        columnSpacing: 14; rowSpacing: 14
+        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " %" : "" }
+        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " %" : "" }
+        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "" : "Not reported" }
+        StatCard {
+            readonly property bool pump: root.pumps.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: 10
+            icon: icons.fan; label: pump ? "Pump" : "Fans"
+            value: root.shown(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"
         }
     }
 
-    /* The colour of a line in the graph */
-    component Key: Row {
-        property string label
-        property color shade
-        spacing: 8
-        Rectangle { width: 16; height: 2; anchors.verticalCenter: parent.verticalCenter; color: parent.shade }
-        Text { text: parent.label; color: theme.text2; font.family: theme.mono; font.pixelSize: 11 }
+    Card {
+        id: big
+        Layout.fillWidth: true
+        implicitHeight: Math.max(300, page.room - y - 14 - 150)
+        Segmented {
+            x: 12; y: 12
+            options: [ { text: "Temperature", value: "temperature" }, { text: "Utilization", value: "utilization" }, { text: "Fan Speed", value: "fans" }, { text: "Pump", value: "pump" } ]
+            current: page.tab
+            onPicked: (v) => page.tab = v
+        }
+        SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 14; y: 16 }
+        HistoryChart {
+            anchors.left: parent.left; anchors.right: legend.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+            anchors.margins: 14; anchors.topMargin: 66
+            visible: page.lines.length > 0
+            minutes: span.minutes; unit: page.unit; clock: true
+            ceiling: page.tab === "temperature" || page.tab === "utilization" ? 100 : 0
+            lines: page.lines.map(function(l) { return { key: l.key, color: l.color, on: page.hidden[l.key] !== true } })
+        }
+        Column {
+            id: legend
+            anchors.right: parent.right; anchors.rightMargin: 20
+            y: 84
+            width: 152
+            spacing: 4
+            Repeater {
+                model: page.lines.length
+                Item {
+                    id: key
+                    readonly property var line: page.lines[index] || ({ key: "", name: "", color: theme.accent, value: -1 })
+                    readonly property bool on: page.hidden[line.key] !== true
+                    width: legend.width; height: 46
+                    Rectangle {
+                        x: 6; width: 24; height: 24; radius: 5; anchors.verticalCenter: parent.verticalCenter
+                        color: key.on ? key.line.color : "transparent"; border.color: key.on ? key.line.color : theme.lineHi
+                        Icon { visible: key.on; anchors.centerIn: parent; path: icons.check; size: 18; stroke: 2.6; color: index === 2 ? theme.bg0 : "#FFFFFF" }
+                    }
+                    Text { x: 42; anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? Math.round(key.line.value) + page.unit : "--") + ")"; color: key.on ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: page.tab === "temperature" ? 15 : 13; font.features: { "tnum": 1 } }
+                    Clickable { name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
+                }
+            }
+        }
+        Text {
+            visible: page.lines.length === 0
+            anchors.centerIn: parent
+            text: page.tab === "pump" ? "No pump reports its speed." : "Nothing reports this yet."
+            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+        }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width < 720 ? 1 : 3
+        columnSpacing: 14; rowSpacing: 14
+        Load { title: "CPU Utilization"; value: app.cpuLoad; detail: app.cpuName; series: "cpuLoad" }
+        Load { title: "GPU Utilization"; value: app.gpuLoad; detail: app.gpuName; series: "gpuLoad" }
+        Load { title: "Memory Usage"; value: root.memoryLoad; detail: app.memoryTotal > 0 ? app.memoryUsed.toFixed(1) + " / " + app.memoryTotal.toFixed(1) + " GB" : ""; series: "memory" }
+    }
+
+    /* Each fan on its own */
+    Card {
+        visible: app.fans.length > 0
+        Layout.fillWidth: true
+        implicitHeight: fans.implicitHeight + 64
+        Heading { x: 20; y: 16; text: "Every fan" }
+        GridLayout {
+            id: fans
+            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 20
+            y: 48
+            columns: page.width < 900 ? 1 : 2
+            columnSpacing: 40; rowSpacing: 0
+            Repeater {
+                model: app.fans.length
+                RowLayout {
+                    readonly property var fan: app.fans[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, percent: -1 })
+                    Layout.fillWidth: true; Layout.preferredHeight: 32
+                    spacing: 12
+                    Text { Layout.fillWidth: true; text: fan.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
+                    Text { text: root.peak("fan:" + fan.id, " RPM"); color: theme.muted; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 } }
+                    Text { Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight; text: fan.hasRpm && fan.rpm >= 0 ? Math.round(fan.rpm) + " RPM" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+                    Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: fan.percent >= 0 ? Math.round(fan.percent) + " %" : "--"; color: theme.text2; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+                }
+            }
+        }
+    }
+
+    component Load: Card {
+        id: load
+        property string title
+        property real value
+        property string detail
+        property string series
+        Layout.fillWidth: true; Layout.preferredWidth: 10
+        implicitHeight: 150
+        Text { x: 26; y: 16; text: load.title; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
+        Text { x: 26; y: 42; text: load.value >= 0 ? Math.round(load.value) + " %" : "--"; color: theme.text; font.family: theme.display; font.pixelSize: 32; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+        Text { x: 26; y: 92; width: parent.width * 0.42; text: load.detail; color: theme.soft; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
+        Spark { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 20; width: parent.width * 0.46; height: 70; series: load.series; fill: 0.6 }
     }
 }

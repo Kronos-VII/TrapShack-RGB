@@ -1,52 +1,75 @@
 <RCC>
     <qresource prefix="/qml">
         <file>AccentSlider.qml</file>
+        <file>AioPage.qml</file>
+        <file>Arrow.qml</file>
         <file>Btn.qml</file>
-        <file>Tip.qml</file>
-        <file>Clickable.qml</file>
-        <file>FocusRing.qml</file>
         <file>Card.qml</file>
+        <file>ChartFrame.qml</file>
         <file>Chip.qml</file>
+        <file>Choice.qml</file>
+        <file>Clickable.qml</file>
         <file>ColorDot.qml</file>
         <file>ColorPickerBox.qml</file>
-        <file>CurveCard.qml</file>
-        <file>DeviceIcon.qml</file>
+        <file>CurveEditor.qml</file>
         <file>DevicePage.qml</file>
-        <file>DeviceTile.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectTile.qml</file>
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>
         <file>FansPage.qml</file>
-        <file>ScreensPage.qml</file>
-        <file>CoolerCard.qml</file>
-                <file>HomePage.qml</file>
+        <file>Field.qml</file>
+        <file>FocusRing.qml</file>
+        <file>HardwareCard.qml</file>
+        <file>HardwarePicture.qml</file>
+        <file>Header.qml</file>
+        <file>Heading.qml</file>
+        <file>HexField.qml</file>
+        <file>HistoryChart.qml</file>
+        <file>HomePage.qml</file>
         <file>Icon.qml</file>
         <file>LayoutEditor.qml</file>
+        <file>LayoutPanel.qml</file>
         <file>LightingPage.qml</file>
+        <file>LightingSettings.qml</file>
         <file>LogoMark.qml</file>
-        <file>SavedLooks.qml</file>
         <file>Main.qml</file>
-        <file>TempsPage.qml</file>
-        <file>Overline.qml</file>
-        <file>PageHeader.qml</file>
         <file>PeripheralsCard.qml</file>
-        <file>RoundIcon.qml</file>
+        <file>SavedLooks.qml</file>
+        <file>ScreenApply.qml</file>
+        <file>ScreenCarousel.qml</file>
+        <file>ScreenDesk.qml</file>
+        <file>ScreenFaces.qml</file>
+        <file>ScreenMedia.qml</file>
+        <file>ScreenNotice.qml</file>
+        <file>ScreenSettings.qml</file>
+        <file>ScreensPage.qml</file>
+        <file>ScreenThumb.qml</file>
         <file>ScrollPage.qml</file>
         <file>Segmented.qml</file>
         <file>SettingRow.qml</file>
         <file>SettingsPage.qml</file>
         <file>Sheet.qml</file>
         <file>Shimmer.qml</file>
-        <file>SpinningFan.qml</file>
-        <file>TitleBar.qml</file>
+        <file>Sidebar.qml</file>
+        <file>SpanPicker.qml</file>
+        <file>Spark.qml</file>
+        <file>StatCard.qml</file>
+        <file>StatusDot.qml</file>
+        <file>Surface.qml</file>
+        <file>TempsPage.qml</file>
+        <file>Tip.qml</file>
         <file>Toasts.qml</file>
         <file>Toggle.qml</file>
         <file>Welcome.qml</file>
+        <file>WidgetForm.qml</file>
+        <file>WidgetShelf.qml</file>
         <file>WindowButton.qml</file>
         <file>ZoneLeds.qml</file>
+        <file>fonts/Inter-OFL.txt</file>
         <file>fonts/Inter.ttf</file>
+        <file>fonts/Outfit-OFL.txt</file>
         <file>fonts/Outfit.ttf</file>
     </qresource>
 </RCC>

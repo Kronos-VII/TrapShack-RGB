@@ -1,78 +1,77 @@
 import QtQuick
 import QtQuick.Layouts
 
+/* Everything connected, as it looks now. Open one for its own colours and zones */
 ScrollPage {
     id: page
     objectName: "devicesPage"
-    property string filter: ""
-    readonly property var kinds: {
-        var seen = {}, out = [{ text: "All", value: "" }]
-        for(var i = 0; i < app.devices.length; i++) {
+    /* Fans, the screens the service runs, then the other lit devices */
+    readonly property var parts: {
+        var out = [], fans = 0, i
+        for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: "LCD screen + pump", made: root.aios[i].name, cooler: root.aios[i].key, open: "aio" })
+        for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: "Temperature Display", detail: root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
+        for(i = 0; i < app.devices.length; i++) {
             var d = app.devices[i]
-            if(!seen[d.kind]) { seen[d.kind] = true; out.push({ text: d.type, value: d.kind }) }
+            var card = { picture: root.pictureOf(d), name: root.pictureOf(d) === "fans" ? d.title.replace(d.type, "RGB Fans") : d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs"), made: d.name, device: d.index }
+            if(card.picture === "fans") out.splice(fans++, 0, card); else out.push(card)
         }
         return out
     }
-    readonly property var shown: app.devices.filter(function(d) { return page.filter === "" || d.kind === page.filter })
 
-    PageHeader {
-        title: "Devices"
-        subtitle: root.scanShown ? "Scanning for hardware…" : app.deviceCount + " connected. Open one to set its own colours or zones."
-        actions: [ Btn { text: app.userScan ? "Scanning…" : "Rescan"; icon: icons.refresh; onClicked: app.rescan() } ]
-    }
-
-    Segmented {
-        visible: page.kinds.length > 2
-        options: page.kinds
-        current: page.filter
-        onPicked: (v) => page.filter = v
-    }
-
-    /* A rescan you asked for: a thin line runs under the header */
-    Item {
-        visible: app.userScan && app.deviceCount > 0
+    RowLayout {
         Layout.fillWidth: true
-        implicitHeight: 2
-        Rectangle { anchors.fill: parent; radius: 1; color: theme.line }
-        Rectangle {
-            id: runner
-            width: parent.width * 0.25; height: 2; radius: 1
-            color: theme.accent
-            NumberAnimation on x { from: -runner.width; to: runner.parent.width; duration: 1100; loops: Animation.Infinite; running: runner.visible; easing.type: Easing.InOutCubic }
+        spacing: 12
+        Text {
+            Layout.fillWidth: true
+            text: root.scanShown ? "Looking for hardware…" : ""
+            color: theme.text2; font.family: theme.body; font.pixelSize: 14; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
         }
+        Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() }
     }
 
-    /* Nothing yet and still looking: placeholder tiles */
+    /* Nothing yet and still looking: placeholder cards */
     GridLayout {
-        visible: root.scanShown && app.deviceCount === 0
+        visible: root.scanShown && page.parts.length === 0
         Layout.fillWidth: true
-        columns: Math.max(1, Math.floor(width / 330))
-        columnSpacing: 16; rowSpacing: 16
+        columns: cards.fit
+        columnSpacing: 14; rowSpacing: 14
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: 128; radius: theme.r; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: 270; radius: theme.rHero; opacity: 1 - index * 0.12 }
         }
     }
 
-    /* Devices in even rows: six are 3 + 3, never 4 + 2 */
-    GridLayout {
+    Card {
+        visible: page.parts.length > 0
         Layout.fillWidth: true
-        columns: root.evenColumns(page.shown.length, Math.max(1, Math.floor((parent.width + 16) / 330)))
-        columnSpacing: 16; rowSpacing: 16
-        Repeater {
-            model: page.shown
-            DeviceTile { Layout.fillWidth: true; Layout.preferredWidth: 300; device: modelData }
+        implicitHeight: Math.max(cards.implicitHeight + 24, page.room - y - (extra.visible ? extra.implicitHeight + page.spacing : 0))
+        GridLayout {
+            id: cards
+            readonly property int fit: Math.max(1, Math.floor((page.width - 60) / 290))
+            readonly property int lines: Math.ceil(page.parts.length / columns)
+            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 12
+            columns: Math.min(fit, Math.max(3, page.parts.length >= fit ? fit : page.parts.length))
+            columnSpacing: 14; rowSpacing: 14
+            Repeater {
+                model: page.parts.length
+                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 278; tall: true; part: page.parts[index] || null }
+            }
+            /* The last row keeps its shape */
+            Repeater {
+                model: cards.lines * cards.columns - page.parts.length
+                Item { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 1 }
+            }
         }
     }
 
     EmptyState {
-        visible: app.deviceCount === 0 && !app.scanning
+        visible: page.parts.length === 0 && !app.scanning
         icon: icons.devices
-        title: app.scanning ? "Looking for your RGB hardware…" : "No devices found yet"
-        text: app.scanning ? "This takes a few seconds." : "Close other RGB apps like Armoury Crate or iCUE so TrapShack can reach your hardware, then rescan."
-        action: app.scanning ? "" : "Rescan"
+        title: "No devices found yet"
+        text: "Close other RGB apps like Armoury Crate or iCUE so TrapShack can reach your hardware, then refresh."
+        action: "Refresh"
         onActed: app.rescan()
     }
 
-    PeripheralsCard { objectName: "peripherals"; Layout.fillWidth: true }
+    PeripheralsCard { id: extra; objectName: "peripherals"; Layout.fillWidth: true }
 }

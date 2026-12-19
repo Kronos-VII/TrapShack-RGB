@@ -99,8 +99,8 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     LoadState();
 
     QVBoxLayout* body   = TrapShackUi::MakeScrollPage(this);
-    QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Colour",
-                            "One colour for every device. It comes back on its own every time your PC starts.");
+    QHBoxLayout* header = TrapShackUi::MakePageHeader(body, "Color",
+                            "One color for every device. It comes back on its own every time your PC starts.");
 
     saved_label = new QLabel(this);
     saved_label->setObjectName("Hint");
@@ -136,8 +136,8 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
     effects_layout->setContentsMargins(0, 0, 0, 0);
     effects_layout->setSpacing(20);
 
-    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_COLOR, "Your colour", "Moves in the colour you pick on the Lighting page"));
-    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_SCENE, "Scenes", "Bring their own colours"));
+    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_COLOR, "Your color", "Moves in the color you pick on the Lighting page"));
+    effects_layout->addWidget(BuildEffectGroup(EFFECT_GROUP_SCENE, "Scenes", "Bring their own colors"));
     effects_layout->addWidget(BuildSpeedCard());
     effects_layout->addStretch(1);
     effects_panel->hide();
@@ -311,6 +311,16 @@ void TrapShackLightingPage::SetSpeed(int value)
     }
 }
 
+void TrapShackLightingPage::SetReverse(bool reverse)
+{
+    if(state.reverse != reverse)
+    {
+        state.reverse = reverse;
+        QueueApply(true);
+        UpdateHero();
+    }
+}
+
 /*---------------------------------------------------------*\
 | Cards                                                     |
 \*---------------------------------------------------------*/
@@ -365,7 +375,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     outer->setContentsMargins(24, 22, 24, 24);
     outer->setSpacing(16);
 
-    outer->addWidget(TrapShackUi::MakeCardHeading("Colour", card));
+    outer->addWidget(TrapShackUi::MakeCardHeading("Color", card));
 
     color_layout = new QBoxLayout(QBoxLayout::LeftToRight);
     color_layout->setSpacing(32);
@@ -415,7 +425,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     QHBoxLayout* hex_row = new QHBoxLayout();
     hex_row->setSpacing(10);
 
-    current_swatch = new TrapShackSwatch(ToQColor(state.color), "Current colour", 28, card);
+    current_swatch = new TrapShackSwatch(ToQColor(state.color), "Current color", 28, card);
     current_swatch->setCheckable(false);
     current_swatch->setAttribute(Qt::WA_TransparentForMouseEvents);
     current_swatch->setCursor(Qt::ArrowCursor);
@@ -424,7 +434,7 @@ QWidget* TrapShackLightingPage::BuildColorCard()
     hex_edit->setMaxLength(7);
     hex_edit->setFixedWidth(132);
     hex_edit->setPlaceholderText("#FF0000");
-    hex_edit->setToolTip("Type a hex colour and press Enter");
+    hex_edit->setToolTip("Type a hex color and press Enter");
     hex_edit->setValidator(new QRegularExpressionValidator(QRegularExpression("#?[0-9A-Fa-f]{0,6}"), hex_edit));
 
     connect(hex_edit, &QLineEdit::editingFinished, this, &TrapShackLightingPage::onHexEdited);
@@ -1102,7 +1112,6 @@ void TrapShackLightingPage::onFinalTimer()
 
     ApplyNow(TrapShackLighting::APPLY_FINAL);
     SaveState();
-    FollowAccent();
 
     window->ScheduleBootSave();
 }
@@ -1189,57 +1198,6 @@ void TrapShackLightingPage::SetFillInEnabled(bool enabled)
     window->ScheduleBootSave();
 }
 
-bool TrapShackLightingPage::AccentFollowsLighting()
-{
-    return(TrapShackTheme::Settings()->value("appearance/follow_lighting", false).toBool());
-}
-
-void TrapShackLightingPage::SetAccentFollowsLighting(bool enabled)
-{
-    TrapShackTheme::Settings()->setValue("appearance/follow_lighting", enabled);
-    TrapShackTheme::Settings()->sync();
-
-    if(enabled)
-    {
-        FollowAccent();
-    }
-}
-
-/*---------------------------------------------------------*\
-| Accent follows the lighting: your colour, or a scene's    |
-| own colour. Rainbow-type looks keep the current accent.   |
-| Runs once per change, never while dragging.               |
-\*---------------------------------------------------------*/
-void TrapShackLightingPage::FollowAccent()
-{
-    if(!AccentFollowsLighting() || (state.effect == EFFECT_OFF))
-    {
-        return;
-    }
-
-    const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
-    QColor                 accent;
-
-    if(effect.uses_color)
-    {
-        accent = ToQColor(state.color);
-    }
-    else if(effect.has_scene_color)
-    {
-        accent = ToQColor(effect.scene_color);
-    }
-
-    /*-----------------------------------------------------*\
-    | Too dark to read as an accent                         |
-    \*-----------------------------------------------------*/
-    if(!accent.isValid() || (accent.value() < 90))
-    {
-        return;
-    }
-
-    TrapShackTheme::Get()->SetAccent(accent);
-}
-
 void TrapShackLightingPage::SetSyncEnabled(bool enabled)
 {
     if(enabled == sync_enabled)
@@ -1267,6 +1225,7 @@ QVariantMap TrapShackLightingPage::ExportLook() const
     look["color"]       = ToQColor(state.color).name();
     look["brightness"]  = state.brightness;
     look["speed"]       = state.speed;
+    look["reverse"]     = state.reverse;
     look["sync"]        = sync_enabled;
     return(look);
 }
@@ -1288,6 +1247,7 @@ void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
     state.effect     = TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString());
     state.brightness = qBound(0, look.value("brightness", 100).toInt(), 100);
     state.speed      = qBound(0, look.value("speed", 50).toInt(), 100);
+    state.reverse    = look.value("reverse", false).toBool();
     sync_enabled     = look.value("sync", sync_enabled).toBool();
 
     SelectEffect(state.effect);
@@ -1321,7 +1281,6 @@ void TrapShackLightingPage::ApplyLook(const QVariantMap& look)
 {
     RestoreLook(look);
     ApplyNow(TrapShackLighting::APPLY_FINAL);
-    FollowAccent();
     window->ScheduleBootSave();
 }
 
@@ -1368,6 +1327,8 @@ void TrapShackLightingPage::LoadState()
     state.color         = ToRGB(color.isValid() ? color : TrapShackTheme::DefaultAccent());
     state.brightness    = qBound(0, settings->value("lighting/brightness", 100).toInt(), 100);
     state.speed         = qBound(0, settings->value("lighting/speed", 50).toInt(), 100);
+
+    state.reverse       = settings->value("lighting/reverse", false).toBool();
 
     sync_enabled        = settings->value("lighting/sync", false).toBool();
     fill_in_enabled     = settings->value("lighting/fill_in", true).toBool();
@@ -1459,6 +1420,7 @@ void TrapShackLightingPage::SaveState()
     settings->setValue("lighting/color",      ToQColor(state.color).name());
     settings->setValue("lighting/brightness", state.brightness);
     settings->setValue("lighting/speed",      state.speed);
+    settings->setValue("lighting/reverse",    state.reverse);
     settings->setValue("lighting/excluded",   excluded);
     settings->setValue("lighting/sync",       sync_enabled);
     settings->setValue("lighting/fill_in",    fill_in_enabled);

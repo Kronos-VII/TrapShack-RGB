@@ -32,15 +32,12 @@ Item {
         MouseArea { anchors.fill: parent; hoverEnabled: true }
     }
 
-    Rectangle {
+    Card {
         id: panel
+        look: SurfaceArt.Solid
         anchors.centerIn: parent
         width: Math.min(parent.width - (parent.width < 900 ? 32 : 80), 760)
         height: Math.min(parent.height - (parent.height < 700 ? 24 : 60), 560)
-        radius: theme.rHero
-        color: theme.bg1
-        border.color: theme.lineHi
-        clip: true
         scale: 0.97 + 0.03 * welcome.opacity
 
         ColumnLayout {
@@ -54,27 +51,18 @@ Item {
                 Repeater {
                     model: welcome.steps
                     Rectangle {
-                        width: index === welcome.step ? 26 : 8; height: 8; radius: 4
+                        implicitWidth: index === welcome.step ? 26 : 8; implicitHeight: 8; radius: 4
                         color: index <= welcome.step ? theme.accent : Qt.rgba(1, 1, 1, 0.12)
-                        Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                        Behavior on color { ColorAnimation { duration: 220 } }
+                        Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on color { ColorAnimation { duration: 200 } }
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Text {
-                    text: "Skip setup"
-                    color: skip.containsMouse ? theme.text : theme.muted
-                    font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium
-                    MouseArea { id: skip; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
-                }
+                Btn { text: "Skip setup"; variant: "ghost"; implicitHeight: 32; onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
             }
 
-            Overline {
-                Layout.topMargin: 26
-                text: ["WELCOME", "YOUR LOOK", "FANS", "STARTUP", "GOOD TO KNOW"][welcome.step]
-            }
             Text {
-                Layout.topMargin: 8
+                Layout.topMargin: 20
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: [app.scanning ? "Looking for your RGB…" : (app.deviceCount === 1 ? "We found 1 device" : app.deviceCount > 0 ? "We found " + app.deviceCount + " devices" : "No devices found yet"),
@@ -82,19 +70,19 @@ Item {
                        "How should your fans run?",
                        "Keep your lighting after restarts",
                        "A couple of things to check"][welcome.step]
-                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < 520 ? 24 : 30; font.weight: Font.Bold
+                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < 520 ? 24 : 28; font.weight: Font.DemiBold
             }
             Text {
                 Layout.topMargin: 8
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 lineHeight: 1.25
-                text: ["TrapShack RGB controls them all from one place, whatever the brand. More can be added any time from Devices.",
+                text: ["TrapShack RGB controls them all from one place. More can be added any time from Devices.",
                        "It goes on every device at once. You can change it whenever you like.",
-                       "Presets follow your CPU and GPU temperature. You can tune each fan later on the Cooling page.",
+                       "Presets follow your CPU and GPU temperature. You can tune each fan later in Fan & Pump.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
-                color: theme.text2; font.family: theme.body; font.pixelSize: 14
+                color: theme.text2; font.family: theme.body; font.pixelSize: 15
             }
 
             /* Step content: scrolls when it doesn't fit (small windows, several
@@ -103,9 +91,11 @@ Item {
                 id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: panel.height < 520 ? 14 : 22
+                Layout.topMargin: panel.height < 520 ? 6 : 14; Layout.leftMargin: -10; Layout.rightMargin: -10
                 clip: true
-                contentWidth: width - 14
+                contentWidth: width - 24
+                /* Room for the light round a chosen one */
+                leftMargin: 10; topMargin: 10; contentX: -10; contentY: -10
                 contentHeight: {
                     var h = 0
                     for(var i = 0; i < contentItem.children.length; i++) {
@@ -116,7 +106,7 @@ Item {
                 }
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: stepArea.contentHeight > stepArea.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-                Connections { target: welcome; function onStepChanged() { stepArea.contentY = 0 } }
+                Connections { target: welcome; function onStepChanged() { stepArea.contentY = -10 } }
 
                 /* 0: devices */
                 Flow {
@@ -125,23 +115,16 @@ Item {
                     spacing: 10
                     Repeater {
                         model: app.devices
-                        Rectangle {
-                            height: 52; radius: theme.r
-                            width: Math.min(300, dRow.implicitWidth + 32)
-                            color: Qt.rgba(1, 1, 1, 0.04); border.color: theme.line
-                            opacity: 0
-                            Component.onCompleted: appear.start()
-                            NumberAnimation on opacity { id: appear; running: false; from: 0; to: 1; duration: 300 + index * 60 }
+                        Item {
+                            height: 52; width: Math.min(300, dRow.implicitWidth + 32)
+                            Surface { look: SurfaceArt.Tile }
+                            NumberAnimation on opacity { from: 0; to: 1; duration: 160 + index * 40 }
                             RowLayout {
                                 id: dRow
                                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 16
                                 spacing: 12
-                                DeviceIcon { kind: modelData.kind; size: 22 }
-                                ColumnLayout {
-                                    spacing: 1
-                                    Text { Layout.maximumWidth: 220; text: modelData.name; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
-                                    Text { text: modelData.type; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                                }
+                                Icon { path: icons.device(modelData.kind); size: 22; stroke: 1.5; color: theme.text }
+                                Text { Layout.maximumWidth: 220; text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
                             }
                         }
                     }
@@ -150,7 +133,7 @@ Item {
                         width: 160; height: 52; radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
-                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
                     }
                 }
 
@@ -159,28 +142,15 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 1
                     columns: 4
-                    columnSpacing: 14; rowSpacing: 16
+                    columnSpacing: 10; rowSpacing: 10
                     Repeater {
                         model: Math.min(8, app.quickLooks.length)
-                        ColumnLayout {
+                        EffectTile {
                             readonly property var look: app.quickLooks[index]
-                            readonly property bool sel: welcome.look === index
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Item {
-                                Layout.alignment: Qt.AlignHCenter
-                                width: 84; height: 84
-                                Rectangle { anchors.fill: parent; radius: theme.r; color: "transparent"; border.width: 2; border.color: parent.parent.sel ? "#FFFFFF" : "transparent" }
-                                EffectLogo {
-                                    anchors.centerIn: parent
-                                    width: 72; height: 72
-                                    effect: look.effect; color: look.color
-                                    animate: welcome.visible && (lm.containsMouse || parent.parent.sel)
-                                }
-                                MouseArea { id: lm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: { welcome.look = index; app.applyQuickLook(index) } }
-                            }
-                            Text { Layout.alignment: Qt.AlignHCenter; text: look.name; color: parent.sel ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
+                            Layout.fillWidth: true; Layout.preferredWidth: 100; Layout.preferredHeight: 112
+                            effect: look.effect; tint: look.color; title: look.name
+                            active: welcome.look === index
+                            onClicked: { welcome.look = index; app.applyQuickLook(index) }
                         }
                     }
                 }
@@ -193,32 +163,29 @@ Item {
                     columnSpacing: 12; rowSpacing: 12
                     Repeater {
                         model: [
-                            { key: "quiet",       name: "Quiet",       text: "Slow and silent until things get warm." },
+                            { key: "quiet",       name: "Silent",      text: "Slow and silent until things get warm." },
                             { key: "balanced",    name: "Balanced",    text: "A good mix of quiet and cool. Recommended." },
                             { key: "performance", name: "Performance", text: "Cooler under load, a little louder." },
                             { key: "bios",        name: "Leave to BIOS", text: "TrapShack RGB won't touch your fans." }
                         ]
-                        Rectangle {
+                        Item {
+                            id: plan
                             readonly property bool sel: welcome.fans === modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 84
-                            radius: theme.r
-                            color: sel ? theme.lift : (fm.containsMouse ? theme.hover : "transparent")
-                            border.width: sel ? 2 : 1
-                            border.color: sel ? theme.accent : theme.line
-                            Behavior on color { ColorAnimation { duration: 140 } }
+                            Layout.fillWidth: true; Layout.preferredWidth: 10
+                            implicitHeight: 88
+                            Surface { look: plan.sel ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: fm.containsMouse }
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: 18
                                 spacing: 14
-                                SpinningFan { size: 30; rpm: parent.parent.sel && modelData.key !== "bios" ? 900 : 0; color: parent.parent.sel ? theme.accent : theme.text2 }
+                                FanRotor { width: 30; height: 30; rpm: plan.sel && modelData.key !== "bios" && root.inFront ? 900 : 0; color: plan.sel ? theme.accent : theme.text }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 3
-                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                                 }
                             }
-                            MouseArea { id: fm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: welcome.fans = modelData.key }
+                            Clickable { id: fm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: welcome.fans = modelData.key }
                         }
                     }
                 }
@@ -228,24 +195,19 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 3
                     spacing: 12
-                    Rectangle {
+                    Item {
                         Layout.fillWidth: true
                         implicitHeight: 92
-                        radius: theme.r
-                        color: "transparent"; border.width: welcome.service ? 2 : 1; border.color: welcome.service ? theme.accent : theme.line
+                        Surface { look: SurfaceArt.Tile }
                         RowLayout {
                             anchors.fill: parent; anchors.margins: 20
                             spacing: 16
-                            Rectangle {
-                                width: 46; height: 46; radius: 23
-                                color: "transparent"; border.color: theme.line
-                                Icon { anchors.centerIn: parent; path: icons.power; size: 20; color: welcome.service ? theme.accent : theme.text2 }
-                            }
+                            Icon { path: icons.power; size: 28; stroke: 1.5; color: welcome.service ? theme.accent : theme.text }
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 3
-                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13
                                     text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
                             }
                             Toggle { name: "Restore my lighting at startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
@@ -258,12 +220,11 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 4
                     spacing: 10
-                    Rectangle {
+                    Item {
                         visible: app.dynamicLighting
                         Layout.fillWidth: true
                         implicitHeight: dl.implicitHeight + 32
-                        radius: theme.r
-                        color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
+                        Surface { look: SurfaceArt.Tile }
                         RowLayout {
                             id: dl
                             anchors.fill: parent; anchors.margins: 16
@@ -271,20 +232,19 @@ Item {
                             Icon { path: icons.alert; size: 20; color: theme.warn }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
-                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                             }
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
                     }
                     Repeater {
                         model: app.conflicts
-                        Rectangle {
+                        Item {
                             visible: !modelData.ignored
                             Layout.fillWidth: true
                             implicitHeight: cr.implicitHeight + 32
-                            radius: theme.r
-                            color: Qt.rgba(1, 1, 1, 0.035); border.color: theme.line
+                            Surface { look: SurfaceArt.Tile }
                             RowLayout {
                                 id: cr
                                 anchors.fill: parent; anchors.margins: 16
@@ -292,8 +252,8 @@ Item {
                                 Icon { path: icons.alert; size: 20; color: theme.warn }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 2
-                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                                 }
                                 ColumnLayout {
                                     spacing: 6

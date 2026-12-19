@@ -314,7 +314,7 @@ QWidget* TrapShackDeviceView::BuildEffectCard()
     | Actions                                               |
     \*-----------------------------------------------------*/
     QHBoxLayout*    actions     = new QHBoxLayout();
-    QPushButton*    everywhere  = new QPushButton("Use this colour on every device", card);
+    QPushButton*    everywhere  = new QPushButton("Use this color on every device", card);
     QPushButton*    advanced    = new QPushButton("Advanced controls", card);
 
     everywhere->setCursor(Qt::PointingHandCursor);
@@ -345,7 +345,7 @@ QWidget* TrapShackDeviceView::BuildColorCard()
     layout->setContentsMargins(22, 20, 22, 22);
     layout->setSpacing(14);
 
-    layout->addWidget(TrapShackUi::MakeCardHeading("Colour", card));
+    layout->addWidget(TrapShackUi::MakeCardHeading("Color", card));
 
     picker = new TrapShackColorPicker(card);
     picker->setColor(color);
@@ -557,7 +557,7 @@ void TrapShackDeviceView::RefreshForMode()
         swatch->setEnabled(takes_color);
     }
 
-    color_hint->setText(takes_color ? QString() : QString("This effect picks its own colours."));
+    color_hint->setText(takes_color ? QString() : QString("This effect picks its own colors."));
     color_hint->setVisible(!takes_color);
 
     bool has_brightness = has_mode && (f & MODE_FLAG_HAS_BRIGHTNESS);

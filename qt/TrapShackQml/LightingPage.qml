@@ -3,234 +3,305 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* Everything about the light in one place: what plays on the left, how it
-   looks (colour, speed, which devices) on the right */
+/* RGB Lighting: the hardware as it is lit at the top, what plays below it,
+   and how it looks on the right. Pointing at an effect plays it on the
+   picture only; clicking it lights the PC */
 ScrollPage {
     id: page
+    spacing: 14
     objectName: "lightingPage"
 
     /* Colour effects show in your colour, even while a scene is playing */
     property color previewColor: app.usesColor ? app.color : theme.accent
-    Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color; hexField.follow() } }
-    readonly property bool stacked: width < 1060
-    /* The effect under the pointer plays on the preview */
+    Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color } }
     property int hovered: -1
-    readonly property var hoveredEffect: {
-        for(var i = 0; i < app.effects.length; i++) if(app.effects[i].id === hovered) return app.effects[i]
-        return null
-    }
+    readonly property bool narrow: width < 820
+    readonly property real tall: room - body.y
 
-    PageHeader {
-        title: "Lighting"
-        subtitle: root.lightingView === "looks" ? "One click sets every device. Save your own to come back to any time."
-                : "Pick how every light moves. Effects use your colour, scenes bring their own."
-        actions: [ Segmented {
-            options: [{ text: "Effects", value: "effects" }, { text: "Looks", value: "looks" }]
-            current: root.lightingView
-            onPicked: (v) => root.lightingView = v
-        } ]
-    }
-
-    /* What is playing, live on the PC */
-    Rectangle {
-        visible: root.lightingView === "effects"
-        Layout.fillWidth: true
-        implicitHeight: 160
-        radius: theme.rHero
-        color: theme.bg0
-        border.color: theme.line
-        clip: true
-        PcScene {
-            id: preview
-            ground: theme.bg0
-            x: 12; y: 1; height: parent.height - 2; width: height * 4 / 3
-            effect: page.hovered >= 0 ? page.hovered : app.effect
-            color: app.color
-            brightness: page.hovered >= 0 ? 100 : (app.isOn ? Math.max(25, app.brightness) : 0)
-            speed: page.hovered >= 0 ? 50 : app.speed
-            animate: root.inFront
+    /* The pictures to flip through: one of each kind that is connected */
+    readonly property var pictures: {
+        var out = [], seen = {}
+        for(var i = 0; i < app.devices.length; i++) {
+            var p = root.pictureOf(app.devices[i])
+            if(seen[p]) continue
+            seen[p] = true
+            if(p === "fans") out.unshift(p); else out.push(p)
         }
-        ColumnLayout {
-            anchors.left: preview.right; anchors.leftMargin: 24
-            anchors.right: parent.right; anchors.rightMargin: 24
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            Overline { text: page.hovered >= 0 ? "Preview" : "Playing" }
-            Text {
-                Layout.fillWidth: true
-                text: page.hoveredEffect ? page.hoveredEffect.name : (app.isOn ? app.lookTitle : "Lights off")
-                color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold; elide: Text.ElideRight
+        return out.length > 0 ? out : ["fans"]
+    }
+    property int at: 0
+    readonly property string picture: pictures[Math.min(at, pictures.length - 1)]
+    function flip(by) { at = (Math.min(at, pictures.length - 1) + by + pictures.length) % pictures.length }
+
+    Card {
+        Layout.fillWidth: true
+        implicitHeight: 238
+        Item {
+            anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: quick.left
+            HardwarePicture {
+                anchors.fill: parent; anchors.margins: 10; anchors.leftMargin: 56; anchors.rightMargin: 56
+                model: page.picture
+                screen: page.picture === "cooler" && root.aios.length > 0 ? root.aios[0] : null
+                effect: page.hovered >= 0 ? page.hovered : app.effect
+                color: page.hovered >= 0 ? page.previewColor : app.color
             }
-            Text {
-                Layout.fillWidth: true
-                text: page.hoveredEffect ? page.hoveredEffect.description : app.lookDetail
-                color: theme.text2; font.family: theme.body; font.pixelSize: 13; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            Arrow { visible: page.pictures.length > 1; x: 12; anchors.verticalCenter: parent.verticalCenter; icon: icons.left; tip: "Previous"; onClicked: page.flip(-1) }
+            Arrow { visible: page.pictures.length > 1; anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; icon: icons.right; tip: "Next"; onClicked: page.flip(1) }
+        }
+        Rectangle { anchors.right: quick.left; y: 1; width: 1; height: parent.height - 2; color: theme.line }
+        ColumnLayout {
+            id: quick
+            anchors.right: parent.right; anchors.rightMargin: 24; anchors.verticalCenter: parent.verticalCenter
+            width: page.narrow ? 290 : 350
+            spacing: 14
+            RowLayout {
+                Layout.fillWidth: true; Layout.leftMargin: 24
+                Name { text: "Device" }
+                Dropdown {
+                    Layout.fillWidth: true
+                    Accessible.name: "Device"
+                    model: [{ text: "All Devices", value: -1 }].concat(app.devices.map(function(d) { return { text: d.title, value: d.index } }))
+                    currentIndex: 0
+                    /* One on its own has its own page: effect, colours and zones */
+                    onActivated: (i) => { if(i > 0) app.openDevice(model[i].value); currentIndex = 0 }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true; Layout.leftMargin: 24
+                Name { text: "Sync Mode" }
+                Text { Layout.fillWidth: true; text: "Sync All Devices"; color: theme.soft; font.family: theme.body; font.pixelSize: 14 }
+                Toggle { name: "Sync all devices"; checked: app.settings.syncEffects === true; onToggled: (on) => app.setSetting("syncEffects", on) }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true; Layout.leftMargin: 24
+                spacing: 2
+                enabled: app.isOn; opacity: enabled ? 1 : 0.4
+                Name { text: "Brightness" }
+                RowLayout {
+                    spacing: 12
+                    AccentSlider { Layout.fillWidth: true; value: app.brightness; Accessible.name: "Brightness"; onMoved2: (v) => app.setBrightness(v) }
+                    Percent { value: app.brightness }
+                }
             }
         }
     }
 
     GridLayout {
+        id: body
         Layout.fillWidth: true
-        columns: page.stacked ? 1 : 2
-        columnSpacing: 24; rowSpacing: 24
+        columns: page.narrow ? 1 : 2
+        columnSpacing: 16; rowSpacing: 14
 
-        /* What plays */
         ColumnLayout {
+            id: left
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
-            spacing: 22
+            Layout.preferredWidth: 10; Layout.minimumWidth: 0
+            spacing: 14
 
-            Repeater {
-                model: root.lightingView === "looks" ? [{ title: "Ready-made", list: app.quickLooks }]
-                     : [{ title: "In your colour", list: app.effects.filter(function(e) { return !e.scene }) },
-                        { title: "Scenes",         list: app.effects.filter(function(e) { return e.scene }) }]
+            Segmented {
+                options: [ { text: "Effects", value: "effects" }, { text: "Color", value: "colour" }, { text: "Zones", value: "zones" }, { text: "Advanced", value: "advanced" } ]
+                current: root.lightingView
+                onPicked: (v) => root.lightingView = v
+            }
+
+            /* Effects, then the ready-made looks and your profiles */
+            Flickable {
+                id: shelf
+                visible: root.lightingView === "effects"
+                Layout.fillWidth: true
+                /* Room round the tiles for the light of the chosen one */
+                Layout.margins: -8
+                implicitHeight: (page.narrow ? inside.implicitHeight : page.tall - 58) + 16
+                contentHeight: inside.implicitHeight + 16
+                interactive: contentHeight > height + 1
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {
+                    policy: shelf.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.lineHi }
+                }
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    Overline { text: modelData.title }
-                    /* Every row full: the widest even split that fits (twelve tiles are
-                       12, 6, 4 or 3 across), so no section ever ends on a short row */
+                    id: inside
+                    x: 8; y: 8; width: shelf.width - 16
+                    spacing: 14
                     GridLayout {
                         id: tiles
-                        readonly property int count: modelData.list.length
-                        readonly property int fit: Math.max(1, Math.floor((parent.width + 8) / 104))
+                        /* Whole rows fill the space; the rest are a scroll away */
+                        readonly property int lines: Math.max(1, Math.round((page.tall - 48) / 124))
+                        readonly property real tileHeight: page.narrow ? 112 : (page.tall - 58 - (lines - 1) * 10) / lines
                         Layout.fillWidth: true
-                        columns: root.evenColumns(count, fit)
-                        columnSpacing: 8; rowSpacing: 8
+                        columns: Math.max(1, Math.floor((left.width + 10) / 132))
+                        columnSpacing: 10; rowSpacing: 10
                         Repeater {
-                            model: modelData.list
+                            model: app.effects.length
                             EffectTile {
-                                Layout.fillWidth: true
-                                Layout.preferredWidth: 104
-                                Layout.preferredHeight: 96
-                                readonly property bool look: modelData.effect !== undefined
-                                effect: look ? modelData.effect : modelData.id
-                                tint: look ? modelData.color : page.previewColor
-                                title: modelData.name
-                                detail: look ? "" : modelData.description
-                                active: !look && app.isOn && app.effect === modelData.id
-                                onClicked: look ? app.applyQuickLook(index) : app.applyEffect(modelData.id)
-                                onHoveredChanged: if(!look) page.hovered = hovered ? modelData.id : (page.hovered === modelData.id ? -1 : page.hovered)
+                                readonly property var entry: app.effects[index] || ({ id: 0, name: "", description: "" })
+                                Layout.fillWidth: true; Layout.preferredWidth: 100
+                                Layout.preferredHeight: tiles.tileHeight
+                                effect: entry.id
+                                tint: active ? page.previewColor : "#E9EAEF"
+                                title: entry.name
+                                detail: entry.description
+                                active: app.isOn && app.effect === entry.id
+                                onClicked: app.applyEffect(entry.id)
+                                onHoveredChanged: page.hovered = hovered ? entry.id : (page.hovered === entry.id ? -1 : page.hovered)
                             }
                         }
+                    }
+                    Heading { text: "Ready-made looks"; Layout.topMargin: 6 }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: tiles.columns
+                        columnSpacing: 10; rowSpacing: 10
+                        Repeater {
+                            model: app.quickLooks.length
+                            EffectTile {
+                                readonly property var entry: app.quickLooks[index] || ({ name: "", effect: 0, color: "#000000" })
+                                Layout.fillWidth: true; Layout.preferredWidth: 100
+                                Layout.preferredHeight: tiles.tileHeight
+                                effect: entry.effect; tint: entry.color; title: entry.name
+                                onClicked: app.applyQuickLook(index)
+                            }
+                        }
+                    }
+                    SavedLooks { Layout.fillWidth: true }
+                }
+            }
+
+            /* Any colour at all */
+            Card {
+                visible: root.lightingView === "colour"
+                Layout.fillWidth: true
+                implicitHeight: Math.max(360, page.tall - 58)
+                ColumnLayout {
+                    anchors.fill: parent; anchors.margins: 20
+                    spacing: 14
+                    ColorPickerBox { Layout.fillWidth: true; Layout.fillHeight: true; value: app.color; onPicked: (c) => app.pickColor(c) }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; size: 22; onPicked: (c) => app.applyColor(c) } }
+                    }
+                    RowLayout {
+                        visible: app.recentColors.length > 0
+                        spacing: 8
+                        Name { text: "Recent"; Layout.preferredWidth: 60 }
+                        Repeater { model: app.recentColors; ColorDot { swatch: modelData; size: 22; onPicked: (c) => app.applyColor(c) } }
                     }
                 }
             }
 
-            SavedLooks { visible: root.lightingView === "looks"; Layout.fillWidth: true }
+            /* Which devices follow, and the way to each one's zones */
+            Card {
+                visible: root.lightingView === "zones"
+                Layout.fillWidth: true
+                implicitHeight: Math.max(zones.implicitHeight + 24, page.tall - 58)
+                ColumnLayout {
+                    id: zones
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 20; anchors.topMargin: 8
+                    spacing: 0
+                    Repeater {
+                        model: app.targets.length
+                        SettingRow {
+                            readonly property var target: app.targets[index] || ({ key: "", name: "", included: false })
+                            title: target.name
+                            text: target.included ? "Plays what you pick here" : "Left as it is"
+                            divider: index < app.targets.length - 1
+                            Btn { text: "Zones"; variant: "ghost"; implicitHeight: 32; onClicked: app.openDevice(index) }
+                            Toggle { checked: target.included; onToggled: (on) => app.setTarget(target.key, on) }
+                        }
+                    }
+                    Text { visible: app.targets.length === 0; Layout.topMargin: 16; text: "No lit devices found yet."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                }
+            }
+
+            Card {
+                visible: root.lightingView === "advanced"
+                Layout.fillWidth: true
+                implicitHeight: Math.max(more.implicitHeight + 24, page.tall - 58)
+                ColumnLayout {
+                    id: more
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                    anchors.margins: 20; anchors.topMargin: 8
+                    spacing: 0
+                    SettingRow { title: "Lights"; text: "Everything on or off at once. Your look is kept."
+                        Toggle { name: "Lights"; checked: app.isOn; onToggled: app.power() } }
+                    LightingSettings { }
+                    SettingRow { title: "Match the app to my lighting"; text: "The app takes on the color of your lights, and drifts through a scene's colors while one plays."
+                        Toggle { checked: app.settings.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
+                    SettingRow { divider: false; title: "Smart lights and network devices"; text: "Philips Hue, Nanoleaf, WLED, E1.31 and more."
+                        Btn { text: "Set up"; onClicked: app.openAdvanced("network") } }
+                }
+            }
         }
 
         /* How it looks */
         Card {
             Layout.alignment: Qt.AlignTop
-            Layout.fillWidth: page.stacked
-            Layout.preferredWidth: page.stacked ? -1 : 360
-            implicitHeight: side.implicitHeight + 48
+            Layout.fillWidth: page.narrow
+            Layout.preferredWidth: page.narrow ? -1 : 284
+            implicitHeight: page.narrow ? side.implicitHeight + 40 : Math.max(side.implicitHeight + 40, page.tall)
             ColumnLayout {
                 id: side
-                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 24
-                spacing: 16
+                anchors.fill: parent; anchors.margins: 20
+                spacing: 0
+                Heading { text: "Effect Settings" }
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 12; implicitHeight: 1; color: theme.line }
 
+                Name { text: "Color"; Layout.topMargin: 12 }
                 RowLayout {
-                    Layout.fillWidth: true
-                    Overline { text: "COLOUR"; Layout.fillWidth: true }
-                    TextField {
-                        id: hexField
-                        function follow() { if(!activeFocus) text = app.color.toString().toUpperCase() }
-                        Component.onCompleted: follow()
-                        implicitWidth: 96; implicitHeight: 32
-                        color: theme.text
-                        font.family: theme.mono; font.pixelSize: 13
-                        font.capitalization: Font.AllUppercase
-                        horizontalAlignment: Text.AlignHCenter
-                        selectByMouse: true
-                        maximumLength: 7
-                        Accessible.name: "Colour code"
-                        validator: RegularExpressionValidator { regularExpression: /#?[0-9A-Fa-f]{0,6}/ }
-                        background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: hexField.activeFocus ? theme.accent : theme.line }
-                        onEditingFinished: {
-                            var t = text.replace("#", "")
-                            if(t.length === 6) app.applyColor("#" + t)
-                            else text = app.color.toString().toUpperCase()
-                        }
+                    Layout.fillWidth: true; Layout.topMargin: 8
+                    spacing: 10
+                    Item {
+                        implicitWidth: 38; implicitHeight: 38
+                        Surface { look: SurfaceArt.Button }
+                        Rectangle { anchors.fill: parent; anchors.margins: 5; radius: 3; color: app.color }
+                    }
+                    HexField { Layout.fillWidth: true; value: app.color; onPicked: (c) => app.applyColor(c) }
+                    Item {
+                        implicitWidth: 54; implicitHeight: 54
+                        EffectSwatch { anchors.fill: parent; effect: 4; inner: 0.0; inset: 0.0 }
+                        Clickable { id: wheel; name: "Any color"; round: 27; anchors.fill: parent; onClicked: root.lightingView = "colour" }
+                        Tip { visible: wheel.containsMouse; text: "Any color"; delay: 400 }
                     }
                 }
-                ColorPickerBox {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 210
-                    value: app.color
-                    onPicked: (c) => app.pickColor(c)
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 5
-                    Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; size: 24 } }
-                }
-                Flow {
-                    visible: app.recentColors.length > 0
-                    Layout.fillWidth: true
-                    spacing: 5
-                    Repeater { model: app.recentColors; ColorDot { swatch: modelData; size: 18 } }
-                }
-
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
-
+                Name { text: "Speed"; Layout.topMargin: 18; opacity: app.usesSpeed ? 1 : 0.4 }
                 RowLayout {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; Layout.topMargin: 2
                     spacing: 12
-                    enabled: app.isOn
-                    opacity: enabled ? 1 : 0.4
-                    Overline { text: "BRIGHTNESS"; Layout.preferredWidth: 76 }
-                    AccentSlider { Layout.fillWidth: true; value: app.brightness; Accessible.name: "Brightness"; onMoved2: (v) => app.setBrightness(v) }
-                    Text { text: app.brightness + "%"; color: theme.text; font.family: theme.mono; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    enabled: app.usesSpeed
-                    opacity: enabled ? 1 : 0.4
-                    Overline { text: "SPEED"; Layout.preferredWidth: 76 }
+                    enabled: app.usesSpeed; opacity: enabled ? 1 : 0.4
                     AccentSlider { Layout.fillWidth: true; value: app.speed; Accessible.name: "Speed"; onMoved2: (v) => app.setSpeed(v) }
-                    Text { text: app.usesSpeed ? app.speed + "%" : "--"; color: theme.text; font.family: theme.mono; font.pixelSize: 13; Layout.preferredWidth: 40; horizontalAlignment: Text.AlignRight }
+                    Percent { value: app.speed }
                 }
 
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
-
+                Name { text: "Direction"; Layout.topMargin: 16; opacity: app.usesDirection ? 1 : 0.4 }
                 RowLayout {
-                    Layout.fillWidth: true
-                    Overline { text: "PLAYS ON"; Layout.fillWidth: true }
-                    Text {
-                        readonly property int included: app.targets.filter(function(t) { return t.included }).length
-                        text: included + " of " + app.targets.length
-                        color: theme.text2; font.family: theme.mono; font.pixelSize: 12
-                    }
-                }
-                Flow {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; Layout.topMargin: 8
                     spacing: 8
+                    enabled: app.usesDirection
                     Repeater {
-                        model: app.targets
-                        Rectangle {
-                            implicitHeight: 32
-                            implicitWidth: chipRow.implicitWidth + 20
-                            radius: theme.rSmall
-                            color: modelData.included ? theme.lift : "transparent"
-                            border.color: modelData.included ? theme.lineHi : theme.line
-                            opacity: modelData.included ? 1 : 0.6
-                            RowLayout {
-                                id: chipRow
-                                anchors.centerIn: parent
-                                spacing: 8
-                                Icon { path: modelData.included ? icons.check : icons.device(modelData.kind); size: 14; stroke: 2; color: modelData.included ? theme.text : theme.text2 }
-                                Text { Layout.maximumWidth: 230; elide: Text.ElideRight; text: modelData.name; color: modelData.included ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
-                            }
-                            Clickable { name: modelData.name; round: theme.rSmall; anchors.fill: parent; onClicked: app.setTarget(modelData.key, !modelData.included) }
+                        model: [ { icon: icons.arrowBack, reverse: true, name: "Backwards" }, { icon: icons.arrow, reverse: false, name: "Forwards" } ]
+                        Choice {
+                            Layout.fillWidth: true; Layout.preferredWidth: 10
+                            name: modelData.name; icon: modelData.icon
+                            on: app.usesDirection && app.reverse === modelData.reverse
+                            onClicked: app.setReverse(modelData.reverse)
                         }
                     }
                 }
+
+                Item { Layout.fillHeight: true; Layout.minimumHeight: 14 }
+                Btn { Layout.fillWidth: true; implicitHeight: 46; variant: "primary"; text: "Apply"; tip: "Sends this look to your devices again"; onClicked: app.applyEffect(app.effect) }
             }
         }
+    }
+
+    component Name: Text { color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.preferredWidth: 88 }
+    component Percent: Text {
+        property int value
+        text: value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.features: { "tnum": 1 }
+        horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 44
     }
 }

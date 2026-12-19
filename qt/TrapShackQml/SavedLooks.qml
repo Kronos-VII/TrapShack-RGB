@@ -1,151 +1,75 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 
-/* The looks you saved: save what's playing, apply, rename, delete */
-ColumnLayout {
+/* Your profiles: save the lights as they are, apply, rename, delete */
+Item {
     id: looks
-    property string saveError: ""
+    property bool plain: false           /* inside a card that already says what it is */
     property string confirmDelete: ""
-    property string renaming: ""         /* the look whose name is being edited */
+    property string renaming: ""         /* the profile whose name is being edited */
     property string renameError: ""
     function rename(from, to) {
-        looks.renameError = app.renameProfile(from, to)
-        if(looks.renameError === "") looks.renaming = ""
+        renameError = app.renameProfile(from, to)
+        if(renameError === "") renaming = ""
     }
-    spacing: 14
+    implicitHeight: column.implicitHeight + 28
 
-    /* Your looks */
-    RowLayout {
-        Layout.fillWidth: true
-        Overline { text: "Your looks"; Layout.fillWidth: true }
-    }
-
-    Card {
-        Layout.fillWidth: true
-        implicitHeight: saveCol.implicitHeight + 36
-        ColumnLayout {
-            id: saveCol
-            anchors.fill: parent; anchors.margins: 18
-            spacing: 8
-            RowLayout {
+    Card { visible: !looks.plain; anchors.fill: parent }
+    ColumnLayout {
+        id: column
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.leftMargin: looks.plain ? 0 : 20; anchors.rightMargin: looks.plain ? -8 : 12; anchors.topMargin: 14
+        spacing: 0
+        RowLayout {
+            Layout.fillWidth: true; Layout.bottomMargin: 6; Layout.rightMargin: 4
+            Heading { Layout.fillWidth: true; text: looks.plain ? "" : "Your profiles" }
+            Btn { text: "Save current lights"; icon: icons.save; onClicked: root.saveLights() }
+        }
+        Text {
+            visible: app.profiles.length === 0
+            Layout.fillWidth: true; Layout.bottomMargin: 8
+            wrapMode: Text.WordWrap
+            text: "None yet. Set your lights the way you like and save them: they're one click away from then on."
+            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+        }
+        Repeater {
+            model: app.profiles.length
+            Item {
+                id: entry
+                readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false })
+                readonly property bool editing: p.name !== "" && looks.renaming === p.name
+                readonly property bool deleting: p.name !== "" && looks.confirmDelete === p.name
+                readonly property bool busy: editing || deleting
                 Layout.fillWidth: true
-                spacing: 10
-                TextField {
-                    id: nameField
-                    Layout.fillWidth: true
-                    implicitHeight: 40
-                    placeholderText: "Name the current look, e.g. Night mode"
-                    placeholderTextColor: theme.muted
-                    color: theme.text
-                    font.family: theme.body; font.pixelSize: 14
-                    leftPadding: 14
-                    selectByMouse: true
-                    background: Rectangle {
-                        radius: theme.r
-                        color: "transparent"
-                        border.color: nameField.activeFocus ? theme.accent : theme.lineHi
+                implicitHeight: 52
+                Rectangle { width: parent.width - 8; height: 1; color: theme.line }
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 8
+                    Icon { path: icons.looks; size: 18; color: entry.p.active ? theme.accent : theme.text2 }
+                    Text { visible: !entry.editing; Layout.fillWidth: true; Layout.leftMargin: 6; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight }
+                    Field {
+                        id: newName
+                        visible: entry.editing
+                        Layout.fillWidth: true
+                        Accessible.name: "New name for " + entry.p.name
+                        onVisibleChanged: if(visible) { text = entry.p.name; forceActiveFocus(); selectAll() }
+                        onAccepted: looks.rename(entry.p.name, text)
+                        Keys.onEscapePressed: looks.renaming = ""
                     }
-                    onAccepted: saveBtn.clicked()
-                }
-                Btn {
-                    id: saveBtn
-                    text: "Save look"; icon: icons.save; variant: "primary"
-                    onClicked: {
-                        looks.saveError = app.saveProfile(nameField.text)
-                        if(looks.saveError === "") nameField.text = ""
-                    }
-                }
-            }
-            Text { visible: looks.saveError !== ""; text: looks.saveError; color: theme.bad; font.family: theme.body; font.pixelSize: 13 }
-        }
-    }
-
-    Card {
-        Layout.fillWidth: true
-        implicitHeight: listCol.implicitHeight + 16
-        visible: app.profiles.length > 0
-        ColumnLayout {
-            id: listCol
-            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-            anchors.margins: 8
-            spacing: 0
-            Repeater {
-                model: app.profiles
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 62
-                    radius: theme.r
-                    color: rm.containsMouse ? theme.hover : "transparent"
-                    MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 14; anchors.rightMargin: 10
-                        spacing: 12
-                        Rectangle {
-                            width: 36; height: 36; radius: theme.rSmall
-                            color: "transparent"
-                            border.width: modelData.active ? 2 : 1
-                            border.color: modelData.active ? theme.accent : theme.line
-                            Icon { anchors.centerIn: parent; path: icons.looks; size: 17; color: modelData.active ? theme.accent : theme.text2 }
-                        }
-                        readonly property bool editing: looks.renaming === modelData.name
-                        readonly property bool busy: editing || looks.confirmDelete === modelData.name
-                        Text { visible: !parent.editing; text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true; elide: Text.ElideRight }
-                        TextField {
-                            id: renameField
-                            visible: parent.editing
-                            Layout.fillWidth: true
-                            implicitHeight: 36
-                            text: modelData.name
-                            color: theme.text
-                            font.family: theme.body; font.pixelSize: 14
-                            leftPadding: 12
-                            selectByMouse: true
-                            Accessible.name: "New name for " + modelData.name
-                            background: Rectangle { radius: theme.rSmall; color: theme.bg0; border.color: renameField.activeFocus ? theme.accent : theme.line }
-                            onVisibleChanged: if(visible) { text = modelData.name; forceActiveFocus(); selectAll() }
-                            onAccepted: looks.rename(modelData.name, text)
-                            Keys.onEscapePressed: looks.renaming = ""
-                        }
-                        Text { visible: parent.editing && looks.renameError !== ""; text: looks.renameError; color: theme.bad; font.family: theme.body; font.pixelSize: 12; Layout.maximumWidth: 260; elide: Text.ElideRight }
-                        Btn { visible: parent.editing; text: "Cancel"; variant: "ghost"; implicitHeight: 34; onClicked: looks.renaming = "" }
-                        Btn { visible: parent.editing; text: "Rename"; variant: "primary"; implicitHeight: 34; onClicked: looks.rename(modelData.name, renameField.text) }
-                        Chip { visible: modelData.active && !parent.busy; text: "On now"; accent: true }
-                        Chip { visible: modelData.startup && !parent.busy; text: "At startup" }
-                        Btn {
-                            visible: !parent.busy
-                            text: modelData.active ? "Applied" : "Apply"
-                            variant: modelData.active ? "ghost" : "secondary"
-                            implicitHeight: 34
-                            onClicked: app.applyProfile(modelData.name)
-                        }
-                        Btn {
-                            visible: !parent.busy
-                            icon: icons.edit; variant: "ghost"; implicitHeight: 34
-                            tip: "Rename"
-                            onClicked: { looks.confirmDelete = ""; looks.renameError = ""; looks.renaming = modelData.name }
-                        }
-                        Btn {
-                            visible: !parent.busy
-                            icon: icons.trash; variant: "ghost"; implicitHeight: 34
-                            tip: "Delete"
-                            onClicked: { looks.renaming = ""; looks.confirmDelete = modelData.name }
-                        }
-                        Text { visible: looks.confirmDelete === modelData.name; text: "Delete this look?"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
-                        Btn { visible: looks.confirmDelete === modelData.name; text: "Cancel"; variant: "ghost"; implicitHeight: 34; onClicked: looks.confirmDelete = "" }
-                        Btn { visible: looks.confirmDelete === modelData.name; text: "Delete"; variant: "danger"; implicitHeight: 34; onClicked: { app.deleteProfile(modelData.name); looks.confirmDelete = "" } }
-                    }
-                    Rectangle { visible: index > 0; anchors.top: parent.top; x: 14; width: parent.width - 28; height: 1; color: theme.line }
+                    Text { visible: entry.editing && looks.renameError !== ""; Layout.maximumWidth: 260; text: looks.renameError; color: theme.bad; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
+                    Btn { visible: entry.editing; text: "Cancel"; variant: "ghost"; implicitHeight: 32; onClicked: looks.renaming = "" }
+                    Btn { visible: entry.editing; text: "Rename"; variant: "primary"; implicitHeight: 32; onClicked: looks.rename(entry.p.name, newName.text) }
+                    Chip { visible: entry.p.active && !entry.busy; text: "On now"; accent: true }
+                    Chip { visible: entry.p.startup && !entry.busy; text: "At startup" }
+                    Btn { visible: !entry.busy && !entry.p.active; text: "Apply"; implicitHeight: 32; onClicked: app.applyProfile(entry.p.name) }
+                    Btn { visible: !entry.busy; icon: icons.edit; variant: "ghost"; implicitHeight: 32; tip: "Rename"; onClicked: { looks.confirmDelete = ""; looks.renameError = ""; looks.renaming = entry.p.name } }
+                    Btn { visible: !entry.busy; icon: icons.trash; variant: "ghost"; implicitHeight: 32; tip: "Delete"; onClicked: { looks.renaming = ""; looks.confirmDelete = entry.p.name } }
+                    Text { visible: entry.deleting; text: "Delete this profile?"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                    Btn { visible: entry.deleting; text: "Cancel"; variant: "ghost"; implicitHeight: 32; onClicked: looks.confirmDelete = "" }
+                    Btn { visible: entry.deleting; text: "Delete"; variant: "danger"; implicitHeight: 32; onClicked: { app.deleteProfile(entry.p.name); looks.confirmDelete = "" } }
                 }
             }
         }
-    }
-
-    EmptyState {
-        visible: app.profiles.length === 0
-        icon: icons.looks
-        title: "No saved looks yet"
-        text: "Set your lights the way you like, give it a name above and save it. It'll be one click away from here."
     }
 }

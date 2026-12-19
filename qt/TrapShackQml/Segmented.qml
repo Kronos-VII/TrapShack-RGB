@@ -1,11 +1,15 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
-/* Pill segmented control. options: [{ text, value }] */
-Rectangle {
+/* Tabs in one bar, the open one lit; small: a choice inside a form.
+   options: [{ text, value }] */
+Item {
     id: seg
     property var options: []
     property var current
+    property bool small: false
+    property real wide: small ? 0 : 108     /* the least a tab takes */
     signal picked(var value)
 
     /* Keyboard: one Tab stop, the arrow keys move between the choices */
@@ -19,26 +23,30 @@ Rectangle {
     Keys.onRightPressed: step(1)
     Accessible.role: Accessible.PageTabList
     Accessible.name: chosen >= 0 ? options[chosen].text : ""
-    implicitHeight: 36
-    implicitWidth: row.implicitWidth + 6
-    radius: theme.r
-    color: "transparent"
-    border.color: theme.line
+    implicitHeight: small ? 34 : 44
+    implicitWidth: {
+        var sum = 0
+        for(var i = 0; i < tabs.count; i++) sum += tabs.itemAt(i) ? tabs.itemAt(i).natural : 0
+        return sum
+    }
+    Layout.fillWidth: !small; Layout.minimumWidth: 0; Layout.maximumWidth: implicitWidth
+    opacity: enabled ? 1 : 0.4
 
-    RowLayout {
+    Surface { look: SurfaceArt.Field }
+    Row {
         id: row
-        anchors.centerIn: parent
-        spacing: 2
         Repeater {
+            id: tabs
             model: seg.options
-            Rectangle {
+            Item {
+                id: tab
                 readonly property bool active: seg.current === modelData.value
-                implicitHeight: 30
-                implicitWidth: label.implicitWidth + 28
-                radius: theme.rSmall
-                color: active ? Qt.rgba(1, 1, 1, 0.09) : (m.containsMouse ? theme.hover : "transparent")
-                Behavior on color { ColorAnimation { duration: 100 } }
-                Text { id: label; anchors.centerIn: parent; text: modelData.text; color: parent.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
+                height: seg.height
+                readonly property real natural: Math.max(seg.wide, label.implicitWidth + (seg.small ? 26 : 44))
+                width: natural * (seg.implicitWidth > 0 ? Math.min(1, seg.width / seg.implicitWidth) : 1)
+                Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - 20; anchors.verticalCenter: parent.verticalCenter; color: theme.line }
+                Surface { visible: tab.active; look: SurfaceArt.Active }
+                Text { id: label; anchors.centerIn: parent; width: Math.min(implicitWidth, tab.width - 8); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? 13 : 15; font.weight: Font.DemiBold }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }
         }

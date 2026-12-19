@@ -27,7 +27,6 @@ class TrapShackFanItem : public QQuickPaintedItem
     Q_OBJECT
     Q_PROPERTY(qreal  rpm    MEMBER rpm    NOTIFY Changed)
     Q_PROPERTY(QColor color  MEMBER color  NOTIFY Changed)
-    Q_PROPERTY(int    blades MEMBER blades NOTIFY Changed)
 
 public:
     explicit TrapShackFanItem(QQuickItem* parent = nullptr);
@@ -42,7 +41,6 @@ private:
 
     qreal               rpm     = 0.0;
     QColor              color   = QColor(255, 42, 61);
-    int                 blades  = 7;
     qreal               angle   = 0.0;
     QTimer              timer;
     QElapsedTimer       clock;

@@ -58,6 +58,18 @@ public:
 
     void                    SetAccent(const QColor& color);
 
+    /*-----------------------------------------------------*\
+    | "Match the app to my lighting": on unless turned off. |
+    | The accent you picked stays saved underneath          |
+    \*-----------------------------------------------------*/
+    static bool             MatchLighting();
+    static void             SetMatchLighting(bool on);
+
+    /*-----------------------------------------------------*\
+    | A colour bright enough to read as an accent on black  |
+    \*-----------------------------------------------------*/
+    static QColor           Readable(const QColor& color);
+
     static QVector<TrapShackAccentPreset> Presets();
     static QColor           DefaultAccent();
 
@@ -78,6 +90,14 @@ public:
     void                    ApplyToApplication();
 
     /*-----------------------------------------------------*\
+    | The style sheet only dresses the classic pages, and   |
+    | redoing it takes a moment. With the new interface up  |
+    | it waits until one of them is about to show, drawn in |
+    | the colour the app shows then                         |
+    \*-----------------------------------------------------*/
+    void                    DressClassicPages(const QColor& shown);
+
+    /*-----------------------------------------------------*\
     | Per-user interface settings (INI next to the profiles)|
     \*-----------------------------------------------------*/
     static QSettings*       Settings();
@@ -90,7 +110,9 @@ private:
 
     QString                 BuildStyleSheet() const;
 
-    QColor                  accent;
+    QColor                  accent;         /* yours, saved                  */
+    QColor                  dressed;        /* what the classic pages wear   */
+    bool                    lazy = false;   /* dressed only when shown       */
     QString                 display_family;
     QString                 ui_family;
 };

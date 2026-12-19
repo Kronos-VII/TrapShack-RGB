@@ -34,6 +34,7 @@ private:
     explicit TrapShackSmokeTest(TrapShackWindow* window, const QString& folder);
 
     void                    Run();
+    void                    EveryPage(const QString& prefix);   /* a picture of each, named prefix + page */
     void                    EverySize(const QString& list);
     void                    Step(const QString& name, bool ok, const QString& detail = QString());
     void                    Shot(QWidget* widget, const QString& name);
