@@ -17,9 +17,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 <br>
 
-<img src="docs/media/demo.webp" width="900" alt="TrapShack RGB in action: the lit PC on Home changing with each effect and colour, then the Effects, Colour, Fans and Devices pages">
-
-<sub>▶ <a href="docs/media/trapshack-rgb-demo.mp4">Watch the tour in full quality</a> (23 s). Recorded with "Match the app to my lighting" on.</sub>
+<img src="docs/screenshots/home.png" width="900" alt="The Overview page: temperatures, connected hardware, the cooling curve and the temperature history">
 
 </div>
 
@@ -38,20 +36,20 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/home.png" alt="Home"><br><b>Home.</b> Your PC, lit live by your lighting. Every effect and scene behind one button, with your colour, looks and cooling around it.</td>
-    <td width="50%"><img src="docs/screenshots/lighting.png" alt="Lighting"><br><b>Lighting.</b> Seventeen effects: eight in your colour and nine scenes with their own colours, from Rainbow and Aurora to Dark Matter.</td>
+    <td width="50%"><img src="docs/screenshots/lighting.png" alt="RGB Lighting"><br><b>RGB Lighting.</b> Twenty-six effects and scenes, each with its own moving preview. Pick a color, a speed and a direction, for every device or just one.</td>
+    <td width="50%"><img src="docs/screenshots/fans.png" alt="Fan & Pump"><br><b>Fan & Pump.</b> Presets, live temperatures and a curve you can drag for every fan.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/screens.png" alt="Screens"><br><b>Screens.</b> Lay out your cooler's or case's screen yourself: drag usage, temperatures, a clock and more into place, with a picture or GIF behind.</td>
-    <td><img src="docs/screenshots/fans.png" alt="Cooling"><br><b>Cooling.</b> Presets, live temperatures and a curve for every fan you can drag.</td>
+    <td><img src="docs/screenshots/aio.png" alt="AIO Display"><br><b>AIO Display.</b> Your cooler's screen: ready layouts, your own pictures and GIFs, or a layout you build yourself.</td>
+    <td><img src="docs/screenshots/screens.png" alt="Temperature Display"><br><b>Temperature Display.</b> Lay out a screen inside your case: drag temperatures, a clock, text and your logo into place.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/device.png" alt="A device"><br><b>Any device on its own.</b> Its own effect and colour, a live view of every light, and Paint mode for single LEDs.</td>
-    <td><img src="docs/screenshots/looks.png" alt="Looks"><br><b>Looks.</b> Ready-made looks like Crimson, Ice and Aurora, plus your own saved ones.</td>
+    <td><img src="docs/screenshots/temps.png" alt="Monitoring"><br><b>Monitoring.</b> Temperatures, load, fan and pump speeds over time.</td>
+    <td><img src="docs/screenshots/devices.png" alt="Devices"><br><b>Devices.</b> Everything that was found. Open one for its own effect, color and Paint mode for single LEDs.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/devices.png" alt="Devices"><br><b>Devices.</b> Everything that was found, by type, with a heads-up when another RGB app gets in the way.</td>
-    <td><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings.</b> Accent colour, startup, sync, other RGB apps, updates. Everything saves straight away.</td>
+    <td><img src="docs/screenshots/device.png" alt="One device"><br><b>One device.</b> A live view of every light, with its own color, brightness and speed.</td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings.</b> Accent color, profiles, startup, the background service and updates. Everything saves straight away.</td>
   </tr>
 </table>
 
@@ -81,7 +79,7 @@ The installer spots other RGB apps that are running (L-Connect 3, iCUE, SignalRG
 <details>
 <summary><b>Can I keep Armoury Crate, iCUE or L-Connect?</b></summary>
 <br>
-Two apps driving the same lights will fight. TrapShack RGB tells you when one is running and which of your devices it affects. If you want to keep one, choose Ignore in Settings → Other RGB apps and it won't be flagged again. For an ASUS Ryujin cooler you don't need Armoury Crate: TrapShack runs its pump, fans and screen, and pauses Armoury Crate only while it does (Screens page).
+Two apps driving the same lights will fight. TrapShack RGB tells you when one is running and which of your devices it affects. If you want to keep one, choose Ignore in Settings → Other Apps and it won't be flagged again. For an ASUS Ryujin cooler you don't need Armoury Crate: TrapShack runs its pump, fans and screen, and pauses Armoury Crate only while it does (AIO Display page).
 </details>
 
 <details>
@@ -99,7 +97,7 @@ If the CPU passes 95 °C or the graphics card 88 °C, every fan goes to full spe
 <details>
 <summary><b>Some of my lights don't change</b></summary>
 <br>
-Turn off Windows Dynamic Lighting (Windows Settings → Personalization → Dynamic Lighting → "Use Dynamic Lighting on my devices"), close other RGB apps, then press Rescan on the Devices page. Settings → Devices & advanced → Collect diagnostics puts everything needed for a bug report in one folder.
+Turn off Windows Dynamic Lighting (Windows Settings → Personalization → Dynamic Lighting → "Use Dynamic Lighting on my devices"), close other RGB apps, then press Refresh on the Devices page. Settings → Advanced → Collect diagnostics puts everything needed for a bug report in one folder.
 </details>
 
 ## More
