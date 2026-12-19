@@ -12,6 +12,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QElapsedTimer>
 #include <QStringList>
 #include <QTimer>
 #include "nlohmann/json.hpp"
@@ -46,9 +47,10 @@ private:
     QLabel*                 empty_label     = nullptr;
     QPushButton*            pair_all        = nullptr;
     QStringList             pair_queue;     /* "Pair all": one at a time            */
+    qsizetype               pair_total      = 0;
     QStringList             available_macs;
     QTimer                  refresh_timer;
     std::string             last_dump;
     long long               pending_id      = 0;
-    QString                 pending_text;
+    QElapsedTimer           pending_for;
 };
