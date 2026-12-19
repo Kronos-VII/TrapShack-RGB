@@ -9,20 +9,21 @@
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 
-#include <QConicalGradient>
+#include <QImage>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRadialGradient>
 
 #include <cmath>
+#include <initializer_list>
 
 namespace
 {
     const double PI   = 3.14159265358979;
-    const double THIN = 0.13;                   /* every line, in units of the symbol's radius */
+    const double THIN = 0.085;                  /* every line, in units of the symbol's radius */
 
-    struct Pair { QColor from; QColor to; };
+    using Pair = TrapShackEffectLogoItem::Pair;
 
     QColor Faded(QColor c, double alpha)
     {
@@ -72,6 +73,29 @@ namespace
         return(star);
     }
 
+    /* An arch of light, its ends gone */
+    template<typename Line> void Dome(const Line& line, double x, double half, const QBrush& brush, double width)
+    {
+        QPainterPath arc;
+        const QRectF round(x - half, -0.52, half * 2.0, 1.60);
+        arc.arcMoveTo(round, 168);
+        arc.arcTo(round, 168, -156);
+        line(arc, brush, width);
+    }
+
+    /* Points evenly along, joined by straight lines */
+    QPainterPath Jagged(std::initializer_list<double> heights)
+    {
+        QPainterPath line;
+        int          i = 0;
+        for(double y : heights)
+        {
+            const QPointF at(-1.0 + 2.0 * i / (double)(heights.size() - 1), y);
+            if(i++ == 0) line.moveTo(at); else line.lineTo(at);
+        }
+        return(line);
+    }
+
     QPainterPath SineLine(double y, double height, double phase)
     {
         QPainterPath line;
@@ -107,36 +131,38 @@ void TrapShackEffectLogoItem::paint(QPainter* painter)
     Draw(painter, QRectF(0, 0, width(), height()), effect, color, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0);
 }
 
+/*---------------------------------------------------------*\
+| The symbol over its own light: the same picture blurred   |
+\*---------------------------------------------------------*/
 void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, double t)
 {
     const double side = qMin(area.width(), area.height());
-    const QRectF tile(area.center().x() - side / 2 + 0.5, area.center().y() - side / 2 + 0.5, side - 1, side - 1);
-    const Pair   c    = Colours(effect, color);
+    const double dpr  = p->device() != nullptr ? p->device()->devicePixelRatioF() : 1.0;
+    const int    dots = qMax(1, qRound(side * dpr));
 
+    QImage picture(dots, dots, QImage::Format_ARGB32_Premultiplied);
+    picture.fill(Qt::transparent);
+    QPainter symbol(&picture);
+    symbol.setRenderHint(QPainter::Antialiasing);
+    symbol.translate(dots / 2.0, dots / 2.0);
+    symbol.scale(dots * 0.30, dots * 0.30);
+    symbol.setPen(Qt::NoPen);
+    Symbol(&symbol, effect, Colours(effect, color), t);
+    symbol.end();
+
+    const QRectF at(area.center().x() - side / 2, area.center().y() - side / 2, side, side);
+    const QImage small = picture.scaled(qMax(1, dots / 4), qMax(1, dots / 4), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+                                .scaled(qMax(1, dots / 9), qMax(1, dots / 9), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     p->save();
-    p->setRenderHint(QPainter::Antialiasing);
+    p->setRenderHint(QPainter::SmoothPixmapTransform);
+    p->drawImage(at, small.scaled(dots, dots, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
+    p->drawImage(at, picture);
+    p->restore();
+}
 
-    /*-----------------------------------------------------*\
-    | The tile: near black, a breath of the colour in it    |
-    \*-----------------------------------------------------*/
-    QPainterPath shape;
-    shape.addRoundedRect(tile, side * 0.28, side * 0.28);
-    p->fillPath(shape, QColor(22, 22, 26));
-
-    QRadialGradient breath(tile.center() + QPointF(0, side * 0.1), side * 0.62);
-    breath.setColorAt(0.0, Faded(c.to, 0.26));
-    breath.setColorAt(1.0, Faded(c.to, 0.05));
-    p->fillPath(shape, breath);
-    p->setPen(QPen(QColor(255, 255, 255, 20), 1.0));
-    p->drawPath(shape);
-
-    /*-----------------------------------------------------*\
-    | The symbol, in units of its radius from here on       |
-    \*-----------------------------------------------------*/
-    p->translate(tile.center());
-    p->scale(side * 0.29, side * 0.29);
-    p->setPen(Qt::NoPen);
-
+/* In units of its radius, round the middle */
+void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, double t)
+{
     QLinearGradient ink(QPointF(-0.8, -1), QPointF(0.8, 1));
     ink.setColorAt(0.0, c.from);
     ink.setColorAt(1.0, c.to);
@@ -156,72 +182,65 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
     {
         case EFFECT_BREATHING:
         {
-            const double swell = t > 0 ? 0.5 - 0.5 * std::cos(t * 1.8) : 0.5;
-            disc(QPointF(0, 0), 0.30 + 0.10 * swell, ink);
-            line(circle(QPointF(0, 0), 0.62), Faded(c.to, 0.40 + 0.45 * swell));
-            line(circle(QPointF(0, 0), 0.95), Faded(c.to, 0.12 + 0.28 * swell));
+            const double swell = t > 0 ? 0.5 - 0.5 * std::cos(t * 1.8) : 1.0;
+            Dome(line, 0.0, 1.0, Faded(c.from, 0.35 + 0.65 * swell), 0.13);
             break;
         }
 
         case EFFECT_FLASH:
         {
+            /* Bars of light, tall in the middle, going on and off together */
             const bool   lit = t <= 0 || std::fmod(t, 1.1) < 0.7;
-            QPainterPath bolt;
-            bolt.moveTo(0.20, -1.0); bolt.lineTo(-0.62, 0.16); bolt.lineTo(-0.06, 0.16);
-            bolt.lineTo(-0.20, 1.0); bolt.lineTo(0.62, -0.20); bolt.lineTo(0.06, -0.20);
-            bolt.closeSubpath();
-            p->setOpacity(lit ? 1.0 : 0.35);
-            p->fillPath(bolt, ink);
-            line(bolt, ink, 0.10);
+            const double half[] = { 0.06, 0.20, 0.44, 0.26, 0.62, 0.26, 0.44, 0.20, 0.06 };
+            p->setOpacity(lit ? 1.0 : 0.30);
+            for(int i = 0; i < 9; i++)
+            {
+                QPainterPath bar(QPointF(-0.96 + i * 0.24, -half[i]));
+                bar.lineTo(-0.96 + i * 0.24, half[i]);
+                line(bar, ink);
+            }
             break;
         }
 
         case EFFECT_SPECTRUM:
         {
-            /* A full turn of colour, with the one playing now on it */
-            QConicalGradient wheel(QPointF(0, 0), 90.0);
-            for(int i = 0; i <= 12; i++)
+            /* One light going through every colour */
+            QLinearGradient turn(QPointF(-1, 0), QPointF(1, 0));
+            for(int i = 0; i <= 6; i++)
             {
-                wheel.setColorAt(i / 12.0, QColor::fromHslF((float)((i % 12) / 12.0), 0.85f, 0.64f));
+                const double at = 0.95 - i * 0.13 + t * 0.12;
+                turn.setColorAt(i / 6.0, QColor::fromHslF((float)(at - std::floor(at)), 0.90f, 0.64f));
             }
-            line(circle(QPointF(0, 0), 0.80), wheel, 0.24);
-            const double turn = t * 0.12 - std::floor(t * 0.12);
-            disc(QPointF(0, 0), 0.30, QColor::fromHslF((float)turn, 0.85f, 0.66f));
+            Dome(line, 0.0, 1.0, turn, 0.13);
             break;
         }
 
         case EFFECT_RAINBOW:
         {
-            const double hues[] = { 0.985, 0.11, 0.42, 0.62 };
-            for(int i = 0; i < 4; i++)
+            /* Every colour side by side along a waveform */
+            QLinearGradient band(QPointF(-1, 0), QPointF(1, 0));
+            for(int i = 0; i <= 6; i++)
             {
-                const double r   = 1.0 - i * 0.235;
-                const double hue = std::fmod(hues[i] + t * 0.08, 1.0);
-                QPainterPath arc;
-                arc.arcMoveTo(QRectF(-r, 0.45 - r, r * 2, r * 2), 180);
-                arc.arcTo(QRectF(-r, 0.45 - r, r * 2, r * 2), 180, -180);
-                line(arc, QColor::fromHslF((float)hue, 0.88f, 0.66f), 0.15);
+                const double at = 0.93 + i * 0.14 - t * 0.12;
+                band.setColorAt(i / 6.0, QColor::fromHslF((float)(at - std::floor(at)), 0.90f, 0.64f));
             }
+            line(Jagged({ 0.05, 0.05, -0.18, 0.20, -0.46, 0.40, -0.62, 0.52, -0.40, 0.26, -0.20, 0.05, 0.05 }), band, 0.10);
             break;
         }
 
         case EFFECT_COMET:
         {
-            const double drift = t > 0 ? std::sin(t * 2.2) * 0.07 : 0.0;
-            p->translate(drift, -drift);
-            for(int i = -1; i <= 1; i++)
-            {
-                const double  reach = i == 0 ? 1.50 : 1.02;
-                const QPointF start = QPointF(0.40, -0.40) + QPointF(0.24, 0.24) * i;
-                const QPointF end   = start + QPointF(-reach, reach) * 0.92;
-                QLinearGradient tail(start, end);
-                tail.setColorAt(0.0, c.from);
-                tail.setColorAt(1.0, Faded(c.to, 0.0));
-                QPainterPath path(start);
-                path.lineTo(end);
-                line(path, tail);
-            }
-            disc(QPointF(0.48, -0.48), 0.40, ink);
+            /* A long tail, narrowing away from a bright head */
+            const double drift = t > 0 ? std::sin(t * 2.2) * 0.06 : 0.0;
+            p->translate(drift, -drift * 0.7);
+            QPainterPath tail(QPointF(0.86, -0.56));
+            tail.cubicTo(0.30, -0.50, -0.42, -0.06, -0.90, 0.58);
+            tail.cubicTo(-0.22, 0.24, 0.52, -0.10, 0.86, -0.56);
+            QLinearGradient fade(QPointF(0.86, -0.56), QPointF(-0.90, 0.58));
+            fade.setColorAt(0.0, c.from);
+            fade.setColorAt(1.0, Faded(c.to, 0.10));
+            line(tail, fade, 0.07);
+            disc(QPointF(0.80, -0.50), 0.13, c.from);
             break;
         }
 
@@ -236,27 +255,16 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
 
         case EFFECT_HEARTBEAT:
         {
-            const double beat = t > 0 ? std::pow(qMax(0.0, std::sin(t * 4.2)), 6.0) * 0.10 : 0.0;
-            p->scale(1.0 + beat, 1.0 + beat);
-            QPainterPath heart(QPointF(0, 0.88));
-            heart.cubicTo(-0.55, 0.45, -1.0, 0.10, -1.0, -0.34);
-            heart.cubicTo(-1.0, -0.95, -0.22, -1.02, 0.0, -0.44);
-            heart.cubicTo(0.22, -1.02, 1.0, -0.95, 1.0, -0.34);
-            heart.cubicTo(1.0, 0.10, 0.55, 0.45, 0, 0.88);
-            p->fillPath(heart, Faded(c.to, 0.16));
-            line(heart, ink);
-            QPainterPath pulse(QPointF(-0.60, -0.02));
-            pulse.lineTo(-0.28, -0.02); pulse.lineTo(-0.10, -0.36); pulse.lineTo(0.12, 0.34); pulse.lineTo(0.28, -0.02); pulse.lineTo(0.60, -0.02);
-            line(pulse, ink, 0.11);
+            /* A pulse, strongest on the beat */
+            const double beat = t > 0 ? std::pow(qMax(0.0, std::sin(t * 4.2)), 6.0) : 1.0;
+            p->scale(1.0, 0.82 + 0.18 * beat);
+            line(Jagged({ 0.08, 0.08, 0.08, -0.12, 0.10, -0.78, 0.66, -0.34, 0.22, 0.00, 0.08, 0.08, 0.08 }), Faded(c.from, 0.55 + 0.45 * beat), 0.10);
             break;
         }
 
         case EFFECT_WAVE:
-            for(int i = 0; i < 3; i++)
-            {
-                p->setOpacity(1.0 - i * 0.30);
-                line(SineLine(-0.52 + i * 0.52, 0.20, t * 2.0 + i * 0.5), ink);
-            }
+            line(SineLine(0.0, 0.46, t * 2.6), ink, 0.12);
+            line(SineLine(0.0, 0.26, t * 2.6 + 1.1), Faded(c.to, 0.35), 0.06);
             break;
 
         case EFFECT_SCANNER:
@@ -407,17 +415,48 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
         }
 
         case EFFECT_RIPPLE:
-        {
-            /* A drop in the middle and rings spreading out, fading as they grow */
-            disc(QPointF(0, 0), 0.20, ink);
-            for(int i = 0; i < 2; i++)
+            /* Rings spreading out of the middle, fading as they grow */
+            disc(QPointF(0, 0), 0.10, ink);
+            for(int i = 0; i < 3; i++)
             {
-                const double grow = std::fmod((t > 0 ? t * 0.55 : 0.35) + i * 0.5, 1.0);
-                const double r    = 0.36 + 0.62 * grow;
-                line(circle(QPointF(0, 0), r), Faded(grow < 0.5 ? c.from : c.to, 1.0 - 0.85 * grow), 0.12);
+                const double grow = std::fmod((t > 0 ? t * 0.55 : 0.10) + i / 3.0, 1.0);
+                line(circle(QPointF(0, 0), 0.22 + 0.74 * grow), Faded(grow < 0.5 ? c.from : c.to, 1.0 - 0.85 * grow));
             }
             break;
+
+        case EFFECT_GRADIENT:
+        {
+            /* An arch of light fading away below it */
+            QLinearGradient fall(QPointF(0, -0.52), QPointF(0, 0.45));
+            fall.setColorAt(0.0, Faded(c.from, 0.55));
+            fall.setColorAt(1.0, Faded(c.to, 0.0));
+            const QRectF round(-1.0, -0.52, 2.0, 1.60);
+            QPainterPath under;
+            under.arcMoveTo(round, 168);
+            under.arcTo(round, 168, -156);
+            under.closeSubpath();
+            p->fillPath(under, fall);
+            Dome(line, 0.0, 1.0, ink, 0.13);
+            break;
         }
+
+        case EFFECT_METEOR:
+            /* Three streaks falling the same way, the middle one largest */
+            for(int i = 0; i < 3; i++)
+            {
+                const double  slip = t > 0 ? std::sin(t * 2.4 + i * 2.1) * 0.10 : 0.0;
+                const double  size = i == 1 ? 1.0 : 0.62;
+                const QPointF head(0.66 - i * 0.42 - slip, -0.18 + i * 0.40 - (i == 1 ? 0.30 : 0.0) + slip * 0.7);
+                const QPointF tail = head + QPointF(-1.10, 0.74) * size;
+                QLinearGradient fade(head, tail);
+                fade.setColorAt(0.0, c.from);
+                fade.setColorAt(1.0, Faded(c.to, 0.0));
+                QPainterPath streak(head);
+                streak.lineTo(tail);
+                line(streak, fade, 0.10 * size + 0.02);
+                disc(head, 0.11 * size, c.from);
+            }
+            break;
 
         case EFFECT_CANDLE:
         {
@@ -542,11 +581,20 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
         }
 
         default:
-            /* Static, and any effect added later: one steady light */
-            disc(QPointF(0, 0), 0.52, ink);
-            line(circle(QPointF(0, 0), 0.92), Faded(c.to, 0.45), 0.10);
+        {
+            /* Static, and any effect added later: one steady sweep of light */
+            QPainterPath sweep;
+            sweep.arcMoveTo(QRectF(-0.86, -0.62, 1.72, 1.24), 152);
+            sweep.arcTo(QRectF(-0.86, -0.62, 1.72, 1.24), 152, -196);
+            QLinearGradient along(QPointF(-0.9, 0), QPointF(0.9, 0));
+            along.setColorAt(0.0, Faded(c.to, 0.15));
+            along.setColorAt(0.6, c.to);
+            along.setColorAt(1.0, c.from);
+            line(sweep, along, 0.15);
+            QPainterPath under(QPointF(-0.88, 0.34));
+            under.quadTo(-0.20, 0.10, 0.34, 0.16);
+            line(under, along, 0.07);
             break;
+        }
     }
-
-    p->restore();
 }
