@@ -11,10 +11,10 @@
 #include <QPainter>
 #include <algorithm>
 
-TrapShackPlotLineItem::TrapShackPlotLineItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackPlotLineItem::TrapShackPlotLineItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &TrapShackPlotLineItem::Changed, this, [this]() { update(); });
+    connect(this, &TrapShackPlotLineItem::Changed, this, [this]() { Repaint(); });
 }
 
 void TrapShackPlotLineItem::paint(QPainter* painter)

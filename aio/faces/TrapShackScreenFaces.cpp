@@ -8,10 +8,12 @@
 #include "TrapShackScreenFaces.h"
 #include "TrapShackLogo.h"
 
+#include <QCache>
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QJsonArray>
 #include <QLocale>
+#include <QMutex>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRadialGradient>
@@ -139,7 +141,7 @@ namespace
     }
 
     /* What is behind a face or a layout */
-    void Backdrop(QPainter& p, const QRectF& area, const QColor& accent, const QString& back)
+    void DrawBackdrop(QPainter& p, const QRectF& area, const QColor& accent, const QString& back)
     {
         p.fillRect(area, back == "black" ? QColor(Qt::black) : BACKGROUND);
 
@@ -178,6 +180,30 @@ namespace
         glow.setColorAt(0.0, inner);
         glow.setColorAt(1.0, QColor(0, 0, 0, 0));
         p.fillRect(area, glow);
+    }
+
+    /* Only the readings on it change, so each one is drawn once and kept */
+    void Backdrop(QPainter& p, const QSize& size, const QColor& accent, const QString& back)
+    {
+        static QMutex                  guard;
+        static QCache<QString, QImage> kept(16 * 1024);      /* KB */
+
+        const QString key = QString("%1 %2 %3 %4").arg(size.width()).arg(size.height()).arg(accent.name(), back);
+        QMutexLocker  lock(&guard);
+        if(const QImage* ready = kept.object(key))
+        {
+            p.drawImage(0, 0, *ready);
+            return;
+        }
+
+        QImage image(size, QImage::Format_RGB32);
+        {
+            QPainter painter(&image);
+            painter.setRenderHint(QPainter::Antialiasing);
+            DrawBackdrop(painter, QRectF(QPointF(0, 0), size), accent, back);
+        }
+        p.drawImage(0, 0, image);
+        kept.insert(key, new QImage(image), qMax<qsizetype>(1, image.sizeInBytes() / 1024));
     }
 
     void Ring(QPainter& p, const QPointF& centre, double radius, double thickness, double share, const QColor& color)
@@ -458,7 +484,7 @@ QImage Render(const QString& face, QSize size, bool round, QColor accent, const 
         area.adjust(side * 0.08, side * 0.12, -side * 0.08, -side * 0.08);
     }
 
-    Backdrop(p, QRectF(0, 0, size.width(), size.height()), accent, values.back);
+    Backdrop(p, size, accent, values.back);
 
     if(face == "cpu" || face == "gpu")
     {
@@ -728,7 +754,7 @@ QImage RenderLayout(const QJsonObject& layout, QSize size, bool round, QColor ac
     }
     if(!clear)
     {
-        Backdrop(p, QRectF(0, 0, size.width(), size.height()), accent, layout.value("back").toString());
+        Backdrop(p, size, accent, layout.value("back").toString());
     }
 
     for(const QJsonValue& widget : layout.value("widgets").toArray())

@@ -103,10 +103,10 @@ namespace
     }
 }
 
-TrapShackSurfaceItem::TrapShackSurfaceItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackSurfaceItem::TrapShackSurfaceItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &TrapShackSurfaceItem::Changed, this, [this]() { update(); });
+    connect(this, &TrapShackSurfaceItem::Changed, this, [this]() { Repaint(); });
 }
 
 /* Most of them show nothing of the accent, so a changing one costs them nothing */

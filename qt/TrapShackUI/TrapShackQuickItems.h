@@ -11,8 +11,9 @@
 
 #pragma once
 
+#include "TrapShackPaintedItem.h"
+
 #include <QColor>
-#include <QQuickPaintedItem>
 #include <QTimer>
 #include <QVector>
 #include <QElapsedTimer>
@@ -22,7 +23,7 @@
 | Painted (not a rotated shape) so it clips correctly on    |
 | every renderer, and only ticks while it's moving          |
 \*---------------------------------------------------------*/
-class TrapShackFanItem : public QQuickPaintedItem
+class TrapShackFanItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(qreal  rpm    MEMBER rpm    NOTIFY Changed)
@@ -49,7 +50,7 @@ private:
 /*---------------------------------------------------------*\
 | An effect as an RGB fan shows it: a ring of light         |
 \*---------------------------------------------------------*/
-class TrapShackEffectSwatchItem : public QQuickPaintedItem
+class TrapShackEffectSwatchItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)

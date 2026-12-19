@@ -10,10 +10,11 @@
 
 #pragma once
 
-#include <QColor>
-#include <QQuickPaintedItem>
+#include "TrapShackPaintedItem.h"
 
-class TrapShackLogoItem : public QQuickPaintedItem
+#include <QColor>
+
+class TrapShackLogoItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(Look   look   MEMBER look   NOTIFY Changed)

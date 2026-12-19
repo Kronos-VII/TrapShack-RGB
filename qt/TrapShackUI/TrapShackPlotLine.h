@@ -13,11 +13,12 @@
 
 #pragma once
 
+#include "TrapShackPaintedItem.h"
+
 #include <QColor>
 #include <QList>
-#include <QQuickPaintedItem>
 
-class TrapShackPlotLineItem : public QQuickPaintedItem
+class TrapShackPlotLineItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(QList<qreal> points    MEMBER points    NOTIFY Changed)

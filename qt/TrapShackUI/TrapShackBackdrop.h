@@ -15,9 +15,10 @@
 #pragma once
 
 #include <QColor>
+#include <QImage>
 #include <QQuickPaintedItem>
 #include <QTimer>
-#include <vector>
+#include <memory>
 
 class TrapShackBackdropItem : public QQuickPaintedItem
 {
@@ -32,6 +33,15 @@ public:
     explicit TrapShackBackdropItem(QQuickItem* parent = nullptr);
     void                paint(QPainter* painter) override;
 
+    struct Haze;                                /* the smoke at one size */
+    struct Scene                                /* everything the picture is made from */
+    {
+        QSizeF          size;
+        QColor          ground, side, accent, accent2;
+        qreal           side_width = 0.0;
+        std::shared_ptr<const Haze> haze;       /* made with the picture when the size is new */
+    };
+
 signals:
     void                Changed();
 
@@ -39,12 +49,17 @@ protected:
     void                geometryChange(const QRectF& now, const QRectF& before) override;
 
 private:
+    Scene               Now() const;
+    void                Redraw();
+
     QColor              ground    = QColor(0x0D, 0x0E, 0x11);
     QColor              side      = QColor(0x10, 0x11, 0x15);
     QColor              accent    = QColor(0xEF, 0x17, 0x30);
     QColor              accent2   = QColor(0xEF, 0x17, 0x30);
     qreal               sideWidth = 0.0;
     QTimer              later;
-    QSize               smoke_size;             /* what smoke was made for */
-    std::vector<float>  smoke;                  /* how thick it is, 0 to 1, for every point of the picture */
+    QImage              picture;                /* the last one finished, and what it was made from */
+    Scene               shown;
+    bool                drawing   = false;
+    bool                again     = false;      /* something changed while one was being drawn */
 };

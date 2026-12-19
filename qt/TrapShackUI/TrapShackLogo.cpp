@@ -41,10 +41,10 @@ namespace
     }
 }
 
-TrapShackLogoItem::TrapShackLogoItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackLogoItem::TrapShackLogoItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    connect(this, &TrapShackLogoItem::Changed, this, [this]() { update(); });
+    connect(this, &TrapShackLogoItem::Changed, this, [this]() { Repaint(); });
 }
 
 void TrapShackLogoItem::paint(QPainter* painter)
