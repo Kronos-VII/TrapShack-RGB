@@ -1,16 +1,16 @@
 /*---------------------------------------------------------*\
-| TrapShackPcCompose.cpp                                    |
+| TrapShackArtCompose.cpp                                    |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
 \*---------------------------------------------------------*/
 
-#include "TrapShackPcCompose.h"
+#include "TrapShackArtCompose.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace TrapShackPcCompose
+namespace TrapShackArtCompose
 {
     namespace
     {
@@ -44,8 +44,8 @@ namespace TrapShackPcCompose
         | gets brighter a little white, the way an LED      |
         | behind frosted plastic looks                      |
         \*-------------------------------------------------*/
-        const float DIRECT_GAIN = 1.25f;
-        const float WHITE_LIFT  = 0.08f;
+        const float DIRECT_GAIN = 1.10f;
+        const float WHITE_LIFT  = 0.004f;
 
         inline Rgb Glowing(const Rgb& c)
         {
@@ -53,18 +53,28 @@ namespace TrapShackPcCompose
             float w = WHITE_LIFT * v;
             return(Rgb{ (c.r + w) * DIRECT_GAIN, (c.g + w) * DIRECT_GAIN, (c.b + w) * DIRECT_GAIN });
         }
+
+        /* Black metal under cool studio light */
+        const Rgb METAL = { 1.12f, 1.17f, 1.36f };
+
+        /* How strongly the lights colour what they shine on */
+        const float SPILL = 1.75f;
+
+        /*-------------------------------------------------*\
+        | Very bright light levels off without changing its |
+        | colour: red stays red instead of turning pink     |
+        \*-------------------------------------------------*/
+        const float KNEE = 0.60f;
+
+        inline float Level(float most)
+        {
+            return(most <= KNEE ? 1.0f : (KNEE + (1.0f - KNEE) * (1.0f - std::exp((KNEE - most) / (1.0f - KNEE)))) / most);
+        }
     }
 
-    int ZoneOf(int dev)
+    int ZoneOf(int light, double along)
     {
-        if(dev >= 10 && dev <= 12) return(0);
-        if(dev >= 20 && dev <= 22) return(1);
-        if(dev >= 30 && dev <= 32) return(2);
-        if(dev == 40)              return(3);
-        if(dev == 2)               return(4);
-        if(dev == 50 || dev == 51) return(5);
-        if(dev == 4)               return(6);
-        return(7);
+        return(std::clamp(light, 0, LIGHTS - 1) * 4 + std::clamp((int)(along * 4.0), 0, 3));
     }
 
     Layers Scale(const Layers& in, int width, int height)
@@ -74,6 +84,7 @@ namespace TrapShackPcCompose
         out.height = std::max(1, height);
         const size_t count = (size_t)out.width * (size_t)out.height;
         out.base.assign(count, 0.0f);
+        out.cover.assign(count, 0.0f);
         for(int z = 0; z < ZONES; z++) out.glow[z].assign(count, 0.0f);
         for(int k = 0; k < 2; k++) out.direct[k].assign(count, Direct{});
 
@@ -89,7 +100,7 @@ namespace TrapShackPcCompose
             {
                 const double x0 = x * sx, x1 = (x + 1) * sx;
                 const size_t o = (size_t)y * out.width + x;
-                double total = 0.0, base = 0.0, glow[ZONES] = {};
+                double area = 0.0, total = 0.0, base = 0.0, glow[ZONES] = {};
                 seen.clear();
 
                 /* Every source pixel the new one covers, by how much of it */
@@ -98,9 +109,11 @@ namespace TrapShackPcCompose
                     const double wy = std::min(y1, j + 1.0) - std::max(y0, (double)j);
                     for(int i = (int)x0; i < std::min(in.width, (int)std::ceil(x1)); i++)
                     {
-                        const double w = wy * (std::min(x1, i + 1.0) - std::max(x0, (double)i));
-                        if(w <= 0.0) continue;
                         const size_t s = (size_t)j * in.width + i;
+                        const double part = wy * (std::min(x1, i + 1.0) - std::max(x0, (double)i));
+                        const double w = part * in.cover[s];
+                        area += part;
+                        if(w <= 0.0) continue;
                         total += w;
                         base  += w * in.base[s];
                         for(int z = 0; z < ZONES; z++) glow[z] += w * in.glow[z][s];
@@ -117,7 +130,8 @@ namespace TrapShackPcCompose
                 }
                 if(total <= 0.0) continue;
 
-                out.base[o] = (float)(base / total);
+                out.base[o]  = (float)(base / total);
+                out.cover[o] = (float)(total / area);
                 for(int z = 0; z < ZONES; z++) out.glow[z][o] = (float)(glow[z] / total);
                 std::sort(seen.begin(), seen.end(), [](const Seen& a, const Seen& b) { return(a.w > b.w); });
                 for(int k = 0; k < 2 && k < (int)seen.size(); k++)
@@ -129,7 +143,7 @@ namespace TrapShackPcCompose
         return(out);
     }
 
-    void Compose(const Layers& layers, const Rgb zones[ZONES], const Rgb lights[DEVICES][PLACES], uint32_t* pixels)
+    void Compose(const Layers& layers, const Rgb zones[ZONES], const Rgb lights[LIGHTS][PLACES], uint32_t* pixels)
     {
         const std::vector<uint8_t>& table = SrgbTable();
         const size_t count = (size_t)layers.width * (size_t)layers.height;
@@ -140,12 +154,14 @@ namespace TrapShackPcCompose
 
         for(size_t i = 0; i < count; i++)
         {
+            const float cover = layers.cover[i];
+            if(cover <= 0.0f) { pixels[i] = 0; continue; }
             float b = layers.base[i];
-            float r = b, g = b, bl = b;
+            float r = b * METAL.r, g = b * METAL.g, bl = b * METAL.b;
             for(int k = 0; k < n; k++)
             {
                 const int   z = lit[k];
-                const float v = layers.glow[z][i];
+                const float v = layers.glow[z][i] * SPILL;
                 r  += zones[z].r * v;
                 g  += zones[z].g * v;
                 bl += zones[z].b * v;
@@ -154,12 +170,15 @@ namespace TrapShackPcCompose
             {
                 const Direct& d = layers.direct[k][i];
                 if(d.seen <= 0.0f) continue;
-                Rgb c = Glowing(lights[d.dev % DEVICES][d.place % PLACES]);
+                Rgb c = Glowing(lights[d.dev % LIGHTS][d.place % PLACES]);
                 r  += c.r * d.seen;
                 g  += c.g * d.seen;
                 bl += c.b * d.seen;
             }
-            pixels[i] = 0xFF000000u | (Byte(table, r) << 16) | (Byte(table, g) << 8) | Byte(table, bl);
+            const float level = Level(std::max({ r, g, bl }));
+            const uint32_t a = (uint32_t)(std::min(1.0f, cover) * 255.0f + 0.5f);
+            const auto     part = [a](uint32_t v) { return((v * a + 127) / 255); };
+            pixels[i] = (a << 24) | (part(Byte(table, r * level)) << 16) | (part(Byte(table, g * level)) << 8) | part(Byte(table, bl * level));
         }
     }
 }
