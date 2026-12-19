@@ -50,14 +50,14 @@ ScrollPage {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: 10
             icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
-            value: root.shown(liquid ? app.liquidTemp : root.fanRpm); unit: liquid ? "°C" : "RPM"
+            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
             detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"
         }
         StatCard {
             readonly property bool pump: root.pumps.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: 10
             icon: pump ? icons.fan : icons.gauge; label: pump ? "Pump" : "Memory"
-            value: pump ? root.shown(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
+            value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
             detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"
         }
     }

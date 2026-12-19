@@ -32,7 +32,7 @@ ScrollPage {
             readonly property bool pump: root.pumps.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: 10
             icon: icons.fan; label: pump ? "Pump" : "Fans"
-            value: root.shown(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"
+            value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"
         }
     }
 

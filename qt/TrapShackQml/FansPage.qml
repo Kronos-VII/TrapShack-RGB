@@ -38,7 +38,16 @@ ScrollPage {
 
     readonly property string mode: fan ? (fan.mode === "" ? "preset" : fan.mode) : app.fanPreset === "custom" ? "curve" : "preset"
     readonly property string preset: fan && fan.preset ? fan.preset : app.fanPreset
-    readonly property string source: lead && (fan || mode === "curve") && lead.source !== "" ? lead.source : "cpu"
+    /* The temperatures the shown fans follow, each once. Fans at a fixed speed follow none */
+    readonly property var followed: {
+        var list = fan ? [fan] : root.caseFans.filter(function(f) { return f.mode !== "fixed" && f.mode !== "auto" }), out = []
+        for(var i = 0; i < list.length; i++) { var s = list[i].source || "cpu"; if(out.indexOf(s) < 0) out.push(s) }
+        return out
+    }
+    readonly property bool mixed: followed.length > 1
+    /* Liquid curves have a scale of their own: one curve can't be shaped for both */
+    readonly property bool twoScales: mixed && followed.indexOf("liquid") >= 0
+    readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : mixed ? followed.find(function(s) { return s !== "liquid" }) : followed.length > 0 ? followed[0] : "cpu"
     /* A cooler on the AIO Display page runs with fan control off too */
     readonly property bool adjustable: app.fansEnabled || (fan !== null && fan.ownSwitch === true)
     readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
@@ -61,10 +70,12 @@ ScrollPage {
     readonly property var sources: {
         var list = [{ text: "CPU Temperature", value: "cpu" }, { text: "GPU Temperature", value: "gpu" }, { text: "Hottest of Both", value: "max" }]
         if(app.liquidTemp > 0 || source === "liquid") list.push({ text: "Liquid Temperature", value: "liquid" })
+        if(mixed) list.push({ text: "Mixed", value: "mixed" })
         return list
     }
-    readonly property int sourceIndex: Math.max(0, sources.findIndex(function(s) { return s.value === page.source }))
+    readonly property int sourceIndex: Math.max(0, sources.findIndex(function(s) { return s.value === (page.mixed ? "mixed" : page.source) }))
     function follow(next) {
+        if(next === "mixed") return
         var list = fan ? [fan] : root.caseFans
         for(var i = 0; i < list.length; i++) {
             app.setFanFollow(list[i].id, next)
@@ -223,8 +234,8 @@ ScrollPage {
                 points: page.points
                 fixed: page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? page.fan.fixed : page.mode === "preset" && page.preset === "full" ? 100 : -1
                 liquid: page.source === "liquid"
-                editable: !page.handsOff
-                temp: page.source === "liquid" && !page.onLiquid ? 0 : page.temp
+                editable: !page.handsOff && !page.twoScales
+                temp: page.mixed || (page.source === "liquid" && !page.onLiquid) ? 0 : page.temp
                 percent: page.percent
                 dimmed: page.handsOff
                 onEdited: (pts) => { holding.stop(); page.draftFixed = -1; page.draft = pts }
@@ -234,6 +245,14 @@ ScrollPage {
                 anchors.centerIn: parent
                 text: page.driverOwned ? "The graphics card runs this fan on presets" : "Your motherboard runs " + (page.fan ? "this " + (page.pumpTab ? "pump" : "fan") : "the fans")
                 color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.Medium
+            }
+
+            Text {
+                visible: page.twoScales && !page.handsOff
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.leftMargin: 86; anchors.rightMargin: parent.width * 0.42; anchors.topMargin: 24
+                wrapMode: Text.WordWrap
+                text: "These fans follow different temperatures. Pick one above, or a single fan, to shape a curve."
+                color: theme.text2; font.family: theme.body; font.pixelSize: 14
             }
 
             RowLayout {
@@ -283,9 +302,9 @@ ScrollPage {
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 24; anchors.rightMargin: 20
             spacing: 0
-            Now { icon: icons.fan; title: "Current Speed"; value: root.shown(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
+            Now { icon: icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
             Now { icon: icons.bars; divided: true; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
-            Now { visible: page.width > 760; divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : page.sources[page.sourceIndex].text.replace("Temperature", "Temp").replace(" of Both", "") }
+            Now { visible: page.width > 760; divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : (page.sources[page.sourceIndex] || page.sources[0]).text.replace("Temperature", "Temp").replace(" of Both", "") }
             Text { visible: page.pending && page.width > 900; Layout.rightMargin: 12; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: 13 }
             Btn { visible: page.pending; Layout.rightMargin: 8; text: "Undo"; variant: "ghost"; onClicked: page.drop() }
             Btn { implicitWidth: 150; implicitHeight: 46; text: holding.running ? "Applied" : "Apply"; variant: "primary"; enabled: page.pending; onClicked: page.apply() }

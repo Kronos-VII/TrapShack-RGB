@@ -46,10 +46,10 @@ Item {
     readonly property int pumpRpm: average(pumps, "rpm")
     readonly property int pumpPercent: average(pumps, "percent")
     readonly property real memoryLoad: app.memoryTotal > 0 && app.memoryUsed >= 0 ? app.memoryUsed / app.memoryTotal * 100 : -1
-    /* -1: none of them reports it */
+    /* A stopped fan counts as 0. -1: none of them reports it */
     function average(list, name) {
         var n = 0, sum = 0
-        for(var i = 0; i < list.length; i++) if(list[i][name] > 0) { n++; sum += list[i][name] }
+        for(var i = 0; i < list.length; i++) if(list[i][name] >= 0) { n++; sum += list[i][name] }
         return n > 0 ? Math.round(sum / n) : -1
     }
     function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
@@ -59,6 +59,9 @@ Item {
         { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
     ]
     function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
+    function speed(v) { return v >= 0 ? String(Math.round(v)) : "--" }       /* 0 is a fan standing still */
+    /* A reading of 0 is real for loads and speeds, and none at all for temperatures */
+    function real(key, v) { return v > 0 || (v === 0 && ["cpu", "gpu", "liquid"].indexOf(key) < 0) }
 
     Connections {
         target: app
@@ -88,10 +91,10 @@ Item {
         if(history.length < 2) return out
         var now = history[history.length - 1].t, span = minutes * 60000, first = 0
         while(now - history[first].t > span) first++
-        var step = Math.max(1, Math.ceil((history.length - first) / 240)), load = key === "cpuLoad" || key === "gpuLoad", before = 0
+        var step = Math.max(1, Math.ceil((history.length - first) / 240)), before = 0
         for(var i = first; i < history.length; i += step) {
             var sum = 0, n = 0, end = Math.min(history.length, i + step)
-            for(var k = i; k < end; k++) { var v = history[k][key]; if(v > 0 || (load && v === 0)) { sum += v; n++ } }
+            for(var k = i; k < end; k++) { var v = history[k][key]; if(real(key, v)) { sum += v; n++ } }
             var t = history[end - 1].t, x = 1 - (now - t) / span
             if(before > 0 && t - before > 45000 * step) out.push(x, -1)
             before = t
@@ -104,11 +107,11 @@ Item {
         var lo = Infinity, hi = -Infinity, from = Date.now() - minutes * 60000
         for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
             var v = history[i][key]
-            if(v > 0) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+            if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
         }
         if(lo > hi) return [0, 1]
         var spare = Math.max(0, least - (hi - lo)) / 2 + (hi - lo) * 0.15
-        return [lo - spare, hi + spare]
+        return [Math.max(0, lo - spare), hi + spare]
     }
     function highestOf(key, minutes) {
         var most = 0, from = Date.now() - minutes * 60000

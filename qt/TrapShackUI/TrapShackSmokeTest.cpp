@@ -27,6 +27,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPixmap>
+#include <QSet>
 #include <QImage>
 #include <QJSValue>
 #include <QTextStream>
@@ -340,6 +341,34 @@ void TrapShackSmokeTest::Run()
         Step("diagnostics report", report_text.startsWith("TrapShack RGB") && report_text.contains("Fans: on") && report_text.contains("Devices ("));
         Step("diagnostics report hides the user folder", !report_text.contains(QDir::homePath(), Qt::CaseInsensitive)
                                                        && !report_text.contains(QDir::toNativeSeparators(QDir::homePath()), Qt::CaseInsensitive));
+    }
+
+    /* A stopped pump counts in the average; one without a reading does not */
+    {
+        auto average = [this](const QList<int>& speeds)
+        {
+            QVariantList list;
+            for(int rpm : speeds) list.append(QVariantMap { { "rpm", rpm } });
+            QVariant out;
+            QMetaObject::invokeMethod(window->QuickView()->rootObject(), "average", Q_RETURN_ARG(QVariant, out), Q_ARG(QVariant, QVariant(list)), Q_ARG(QVariant, QString("rpm")));
+            return(out.toInt());
+        };
+        Step("a stopped pump counts in the average", average({ 2000, 0 }) == 1000 && average({ 0 }) == 0);
+        Step("a pump without a reading does not", average({ 2000, -1 }) == 2000 && average({ -1 }) == -1);
+    }
+
+    /* All Fans names the temperature its fans really follow, or says they differ */
+    if(QObject* page = InterfaceItem("fansPage"))
+    {
+        QSet<QString> followed;
+        for(const QVariant& entry : window->Bridge()->Fans())
+        {
+            const QVariantMap fan  = entry.toMap();
+            const QString     mode = fan.value("mode").toString();
+            if(!fan.value("gpu").toBool() && !fan.value("pump").toBool() && mode != "fixed" && mode != "auto") followed.insert(fan.value("source").toString());
+        }
+        Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
+             : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
     }
 
     /* Fan order: a fan moves among fans only, and the order is kept */

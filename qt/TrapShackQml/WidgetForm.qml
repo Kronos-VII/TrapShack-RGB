@@ -59,7 +59,7 @@ ColumnLayout {
             Rectangle { anchors.fill: parent; anchors.margins: 5; radius: 3; color: form.one.colour || form.usual }
         }
         HexField { Layout.fillWidth: true; value: form.one.colour || form.usual; onPicked: (c) => form.ed.paint(String(c)) }
-        Btn { text: "Auto"; variant: "ghost"; implicitWidth: 52; tip: "The layout's own color"; enabled: form.one.color !== undefined; onClicked: form.ed.paint("") }
+        Btn { text: "Auto"; variant: "ghost"; implicitWidth: 52; tip: "The layout's own color"; enabled: form.one.colour !== undefined; onClicked: form.ed.paint("") }
     }
     Flow {
         Layout.fillWidth: true
