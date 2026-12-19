@@ -312,7 +312,7 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
     {
         if(!reply.value("ok").toBool())
         {
-            emit toast(reply.isEmpty() ? QString("The background service didn't answer. Try again in a moment.") : reply.value("error").toString());
+            emit failed(reply.isEmpty() ? QString("The background service didn't answer. Try again in a moment.") : reply.value("error").toString());
         }
         refresh();
         return;
@@ -797,7 +797,7 @@ void TrapShackScreens::SendAnimation(const QString& key, const Chosen& pick)
             }
             if(!problem.isEmpty())
             {
-                emit toast(problem);
+                emit failed(problem);
                 return;
             }
             Queue(QJsonObject { { "cmd", pick.behind ? "behind" : "gif" }, { "key", key }, { "data", QString::fromLatin1(clip.toBase64()) } });

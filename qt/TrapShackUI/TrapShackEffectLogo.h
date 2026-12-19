@@ -11,11 +11,12 @@
 
 #pragma once
 
+#include "TrapShackPaintedItem.h"
+
 #include <QColor>
-#include <QQuickPaintedItem>
 #include <QTimer>
 
-class TrapShackEffectLogoItem : public QQuickPaintedItem
+class TrapShackEffectLogoItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(int    effect  MEMBER effect  NOTIFY Changed)

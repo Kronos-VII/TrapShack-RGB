@@ -27,13 +27,13 @@
 /*---------------------------------------------------------*\
 | Fan                                                       |
 \*---------------------------------------------------------*/
-TrapShackFanItem::TrapShackFanItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackFanItem::TrapShackFanItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
     timer.setInterval(16);
     timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, [this]() { Tick(); });
-    connect(this, &TrapShackFanItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(this, &TrapShackFanItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged, this, [this]() { UpdateTimer(); });
 }
 
@@ -62,7 +62,7 @@ void TrapShackFanItem::Tick()
     qreal elapsed = (qreal)clock.restart();
 
     angle = std::fmod(angle + elapsed * 360.0 / period, 360.0);
-    update();
+    Repaint();
 }
 
 void TrapShackFanItem::paint(QPainter* painter)
@@ -79,14 +79,14 @@ void TrapShackFanItem::paint(QPainter* painter)
 |   out of the black, and drawn as a ring of light. Clean   |
 |   for every effect, including ones added later.           |
 \*---------------------------------------------------------*/
-TrapShackEffectSwatchItem::TrapShackEffectSwatchItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackEffectSwatchItem::TrapShackEffectSwatchItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
     /* A frame at the screen's pace while moving: smooth, never stepping */
     timer.setInterval(16);
     timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
-    connect(this, &TrapShackEffectSwatchItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(&timer, &QTimer::timeout, this, [this]() { Repaint(); });
+    connect(this, &TrapShackEffectSwatchItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
 }
 

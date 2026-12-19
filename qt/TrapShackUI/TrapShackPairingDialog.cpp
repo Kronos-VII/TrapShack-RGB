@@ -22,6 +22,8 @@
 
 using json = nlohmann::json;
 
+static const qint64 ANSWER_WITHIN = 45000;     /* ms: a pairing with its repeats takes far less */
+
 json TrapShackPairingDialog::ReadState()
 {
     SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
@@ -89,6 +91,7 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     connect(pair_all, &QPushButton::clicked, this, [this]()
     {
         pair_queue = available_macs;
+        pair_total = pair_queue.size();
         PairNextQueued();
     });
     footer->addWidget(pair_all, 0, Qt::AlignBottom);
@@ -132,6 +135,7 @@ void TrapShackPairingDialog::SendCommand(const std::string& action, const std::s
     if(action != "watch")
     {
         pending_id = id & 0x7FFFFFFF;
+        pending_for.start();
     }
 
     settings->SetSettings(LianLiWireless::Manager::COMMAND_KEY, cmd);
@@ -165,6 +169,17 @@ void TrapShackPairingDialog::Refresh()
         }
     }
 
+    /*-----------------------------------------------------*\
+    | Nobody answered: let them try again                   |
+    \*-----------------------------------------------------*/
+    if(pending_id != 0 && pending_for.hasExpired(ANSWER_WITHIN))
+    {
+        pending_id = 0;
+        pair_queue.clear();
+        last_dump.clear();
+        status_label->setText(QString("<span style=\"color:%1;\">%2</span>").arg(TrapShackTheme::Warning().name(), "The receiver didn't answer. Unplug it, plug it back in and try again."));
+    }
+
     if(dump == last_dump)
     {
         return;
@@ -189,8 +204,7 @@ void TrapShackPairingDialog::PairNextQueued()
 
         if(available_macs.contains(mac))
         {
-            int done  = available_macs.size() - pair_queue.size();
-            status_label->setText(QString("Pairing device %1 of %2...").arg(done).arg(available_macs.size()));
+            status_label->setText(QString("Pairing device %1 of %2...").arg(pair_total - pair_queue.size()).arg(pair_total));
             SendCommand("pair", mac.toStdString());
             last_dump.clear();
             Refresh();

@@ -124,7 +124,7 @@ signals:
     void                changed();
     void                previewChanged();
     void                preparingChanged();
-    void                toast(QString text);
+    void                failed(QString why);
 
 private:
     /* How a picture lies on a screen */

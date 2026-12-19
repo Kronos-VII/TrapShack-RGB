@@ -50,7 +50,7 @@ Item {
     function pickFile(file, behind) {
         if(!file) return
         var info = screens.choose(key, file, behind)
-        if(!info.ok) { app.toast(info.error); return }
+        if(!info.ok) { app.problem(info.error); return }
         fit = "cover"; zoom = 1
         pick = info
     }

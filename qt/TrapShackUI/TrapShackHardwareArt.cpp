@@ -117,12 +117,12 @@ namespace
     }
 }
 
-TrapShackHardwareArtItem::TrapShackHardwareArtItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackHardwareArtItem::TrapShackHardwareArtItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     timer.setInterval(33);
     timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { stale = true; update(); });
-    connect(this, &TrapShackHardwareArtItem::Changed, this, [this]() { stale = true; UpdateTimer(); update(); });
+    connect(&timer, &QTimer::timeout, this, [this]() { stale = true; Repaint(); });
+    connect(this, &TrapShackHardwareArtItem::Changed, this, [this]() { stale = true; UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,        this, [this]() { UpdateTimer(); });
 }
 
@@ -146,7 +146,7 @@ void TrapShackHardwareArtItem::SetModel(const QString& name)
     }
 
     emit ModelChanged();
-    update();
+    Repaint();
 }
 
 void TrapShackHardwareArtItem::UpdateTimer()
@@ -183,7 +183,7 @@ void TrapShackHardwareArtItem::Prepare(const QSize& size)
             Shared()[key] = made;
             self->layers  = made;
             self->stale   = true;
-            self->update();
+            self->Repaint();
         });
     });
 }

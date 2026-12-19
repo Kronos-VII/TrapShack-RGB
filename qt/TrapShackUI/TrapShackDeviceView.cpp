@@ -886,6 +886,7 @@ bool TrapShackDeviceView::EnsurePerLed()
 
         controller->SetActiveMode(found);
         active = found;
+        RefreshForMode();
         paint_mode_changed = true;
     }
 

@@ -14,17 +14,17 @@
 #pragma once
 
 #include "TrapShackArtCompose.h"
+#include "TrapShackPaintedItem.h"
 
 #include <QColor>
 #include <QImage>
 #include <QMatrix4x4>
 #include <QPolygonF>
-#include <QQuickPaintedItem>
 #include <QSize>
 #include <QTimer>
 #include <memory>
 
-class TrapShackHardwareArtItem : public QQuickPaintedItem
+class TrapShackHardwareArtItem : public TrapShackPaintedItem
 {
     Q_OBJECT
     /* fans, cooler, panel, board, ram, gpu, hub, strip, keyboard or mouse */

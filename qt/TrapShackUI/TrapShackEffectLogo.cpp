@@ -109,12 +109,12 @@ namespace
     }
 }
 
-TrapShackEffectLogoItem::TrapShackEffectLogoItem(QQuickItem* parent) : QQuickPaintedItem(parent)
+TrapShackEffectLogoItem::TrapShackEffectLogoItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
     timer.setInterval(33);
-    connect(&timer, &QTimer::timeout, this, [this]() { update(); });
-    connect(this, &TrapShackEffectLogoItem::Changed, this, [this]() { UpdateTimer(); update(); });
+    connect(&timer, &QTimer::timeout, this, [this]() { Repaint(); });
+    connect(this, &TrapShackEffectLogoItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,       this, [this]() { UpdateTimer(); });
 }
 

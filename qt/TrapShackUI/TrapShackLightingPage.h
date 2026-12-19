@@ -103,7 +103,6 @@ public:
     int                         CurrentBrightness() const { return(state.brightness); }
     int                         CurrentSpeed() const    { return(state.speed); }
     QString                     LookTitle() const       { return(look_title); }
-    QString                     LookDetail() const      { return(look_detail); }
     bool                        IsOn() const;
     void                        SetBrightness(int value);
     void                        Power()                 { TogglePower(); }
@@ -199,7 +198,6 @@ private:
     QButtonGroup*               effect_buttons      = nullptr;
     QSlider*                    brightness_slider   = nullptr;
     QString                     look_title;
-    QString                     look_detail;
     QSlider*                    speed_slider        = nullptr;
     QLabel*                     brightness_value    = nullptr;
     QLabel*                     speed_value         = nullptr;

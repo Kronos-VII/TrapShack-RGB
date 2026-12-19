@@ -177,13 +177,7 @@ QColor  TrapShackBridge::Color() const      { return(window->LightingPage()->Cur
 int     TrapShackBridge::Brightness() const { return(window->LightingPage()->CurrentBrightness()); }
 int     TrapShackBridge::Speed() const      { return(window->LightingPage()->CurrentSpeed()); }
 bool    TrapShackBridge::IsOn() const       { return(window->LightingPage()->IsOn()); }
-QString TrapShackBridge::LookTitle() const  { return(window->LightingPage()->LookTitle()); }
-QString TrapShackBridge::LookDetail() const { return(window->LightingPage()->LookDetail()); }
 
-QString TrapShackBridge::EffectName() const
-{
-    return(QString::fromStdString(TrapShackLighting::Effect(Effect()).name));
-}
 
 bool TrapShackBridge::UsesColor() const { return(TrapShackLighting::Effect(Effect()).uses_color); }
 bool TrapShackBridge::Reverse() const       { return(window->LightingPage()->Reverse()); }
@@ -534,7 +528,11 @@ double TrapShackBridge::MemoryTotal() const { return(Memory(true)); }
 | App                                                       |
 \*---------------------------------------------------------*/
 bool    TrapShackBridge::ServiceOn() const     { return(window->IsServiceMode()); }
-QString TrapShackBridge::Version() const       { return(TrapShackUpdater::CurrentVersion()); }
+QString TrapShackBridge::Version() const
+{
+    const QString version = TrapShackUpdater::CurrentVersion();
+    return(version == "0" ? QString("Development build") : QString("Version ") + version);
+}
 QString TrapShackBridge::UpdateVersion() const { return(window->GetUpdateState() == TrapShackWindow::UPDATE_AVAILABLE ? window->UpdateVersion() : QString()); }
 
 void TrapShackBridge::SetHealth(const QString& text, const QString& action, const QString& second)
@@ -580,8 +578,19 @@ QVariantList TrapShackBridge::Targets() const
     return(list);
 }
 
+/* How many follow the main look, in words */
+QString TrapShackBridge::LitDevices() const
+{
+    int count = 0;
+    for(RGBController* controller : window->Controllers())
+    {
+        count += window->LightingPage()->DeviceIncluded(QString::fromStdString(TrapShackLighting::ControllerKey(controller)));
+    }
+    return(count == 1 ? QString("1 device") : QString("%1 devices").arg(count));
+}
+
 QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
-void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast(QString("Look applied to %1 devices").arg(window->Controllers().size())); }
+void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast("Look applied to " + LitDevices()); }
 void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
 
@@ -732,7 +741,7 @@ void TrapShackBridge::followMainLook()
     emit deviceChanged();
     emit toast(TrapShackNames::Name(view->Controller()) + " follows the main look again");
 }
-void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast(QString("Color applied to %1 devices").arg(window->Controllers().size())); }
+void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast("Color applied to " + LitDevices()); }
 void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
 #undef WITH_VIEW
 void TrapShackBridge::renameDevice(const QString& name)
@@ -744,7 +753,6 @@ void TrapShackBridge::renameDevice(const QString& name)
     emit deviceChanged();
     emit toast(name.trimmed().isEmpty() ? QString("Name reset") : QString("Renamed to %1").arg(name.trimmed()));
 }
-void TrapShackBridge::deviceInfo()                          { window->DevicesPage()->InfoOpenDevice(); }
 
 /*---------------------------------------------------------*\
 | Settings                                                  |
@@ -782,8 +790,7 @@ QVariantMap TrapShackBridge::Settings() const
                             : installed ? QString("Installed but not running. It starts with Windows next time.")
                             : QString("Off. Lighting is only restored while the app is open.");
 
-    QString version = TrapShackUpdater::CurrentVersion();
-    out["version"] = (version == "0") ? QString("Development build") : QString("Version ") + version;
+    out["version"] = Version();
 
     QDateTime last = ini->value("updates/last_check").toDateTime();
     QString   when;
@@ -914,11 +921,13 @@ void TrapShackBridge::checkUpdates()
 void TrapShackBridge::collectDiagnostics()
 {
     QString folder = TrapShackDiagnostics::Collect(window->Controllers());
-    if(!folder.isEmpty())
+    if(folder.isEmpty())
     {
-        emit toast("Diagnostics saved to your Desktop");
-        QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+        emit problem("Couldn't make a folder on your Desktop. Use Copy instead");
+        return;
     }
+    emit toast("Diagnostics saved to your Desktop");
+    QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
 }
 
 void TrapShackBridge::copyDiagnostics()
@@ -1050,26 +1059,6 @@ void TrapShackBridge::finishWelcome(bool service, const QString& fans)
     {
         window->SetServiceEnabled(true);
     }
-}
-
-bool TrapShackBridge::openDeviceKind(const QString& kind)
-{
-    /* The fans picture stands for whatever lights them */
-    QStringList wanted = (kind == "fans") ? QStringList({ "cooler", "strip", "light", "case" })
-                       : (kind == "mouse") ? QStringList({ "mouse", "mousemat" })
-                       : (kind == "strip") ? QStringList({ "strip", "light" }) : QStringList({ kind });
-    int index = 0;
-
-    for(RGBController* controller : window->Controllers())
-    {
-        if(wanted.contains(DeviceKind(controller->GetDeviceType())))
-        {
-            return(window->OpenDeviceAt(index));
-        }
-        index++;
-    }
-
-    return(false);
 }
 
 void TrapShackBridge::minimize()            { window->showMinimized(); }

@@ -265,7 +265,6 @@ private:
     QString                         update_version;     /* newer release found, empty if none */
     QString                         update_url;
     qint64                          update_size         = 0;
-    int                             update_progress     = -1;   /* -1 = not downloading */
     bool                            update_checking     = false;
     QString                         update_notes;
     QString                         update_error;

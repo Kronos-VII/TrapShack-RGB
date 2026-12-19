@@ -35,7 +35,6 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    accentCycles  READ AccentCycles  NOTIFY lookChanged)
     Q_PROPERTY(QJSValue accentPalette READ AccentPaletteScript NOTIFY lookChanged)
     Q_PROPERTY(int     effect      READ Effect      NOTIFY lookChanged)
-    Q_PROPERTY(QString effectName  READ EffectName  NOTIFY lookChanged)
     Q_PROPERTY(QColor  color       READ Color       NOTIFY lookChanged)
     Q_PROPERTY(int     brightness  READ Brightness  NOTIFY lookChanged)
     Q_PROPERTY(int     speed       READ Speed       NOTIFY lookChanged)
@@ -44,8 +43,6 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    isOn        READ IsOn        NOTIFY lookChanged)
     Q_PROPERTY(bool    usesColor   READ UsesColor   NOTIFY lookChanged)
     Q_PROPERTY(bool    usesSpeed   READ UsesSpeed   NOTIFY lookChanged)
-    Q_PROPERTY(QString lookTitle   READ LookTitle   NOTIFY lookChanged)
-    Q_PROPERTY(QString lookDetail  READ LookDetail  NOTIFY lookChanged)
     Q_PROPERTY(QJSValue effects READ EffectsScript     CONSTANT)
     Q_PROPERTY(QJSValue quickColors READ QuickColorsScript CONSTANT)
     Q_PROPERTY(QJSValue recentColors READ RecentColorsScript NOTIFY lookChanged)
@@ -102,7 +99,6 @@ public:
 
     QColor          Accent() const;
     int             Effect() const;
-    QString         EffectName() const;
     QColor          Color() const;
     int             Brightness() const;
     int             Speed() const;
@@ -111,8 +107,6 @@ public:
     bool            IsOn() const;
     bool            UsesColor() const;
     bool            UsesSpeed() const;
-    QString         LookTitle() const;
-    QString         LookDetail() const;
     QVariantList    Effects() const;
     QVariantList    QuickColors() const;
     QStringList     RecentColors() const;
@@ -161,6 +155,7 @@ public:
     QString         HealthAction() const    { return(health_action); }
     QString         HealthSecond() const    { return(health_second); }
     QString         Version() const;
+    QString         LitDevices() const;
     QString         UpdateVersion() const;
 
     /*-----------------------------------------------------*\
@@ -178,7 +173,6 @@ public:
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    setReverse(bool reverse);
     Q_INVOKABLE void    pickColor(const QColor& color);
-    Q_INVOKABLE bool    openDeviceKind(const QString& kind);
 
     /* The open device's page */
     Q_INVOKABLE QStringList deviceLeds() const;
@@ -214,7 +208,6 @@ public:
     Q_INVOKABLE void    renameDevice(const QString& name);
     Q_INVOKABLE void    paintLeds(const QVariantList& leds, const QColor& color);
     Q_INVOKABLE void    followMainLook();
-    Q_INVOKABLE void    deviceInfo();
     Q_INVOKABLE void    deviceAdvanced();
     Q_INVOKABLE void    minimize();
     Q_INVOKABLE void    toggleMaximize();
@@ -258,6 +251,7 @@ signals:
     void            frameChanged();
     void            deviceChanged();
     void            toast(QString text);
+    void            problem(QString text);      /* something that did not work */
     void            settingsChanged();
     void            settingsSectionRequested(QString section);
     void            conflictsChanged();
