@@ -40,6 +40,7 @@ namespace TrapShackScreenFaces
         QDateTime   now;
         bool        fahrenheit = false;     /* how they are shown; the readings are always Celsius */
         bool        clock12    = false;
+        QString     back;                   /* behind a face: "wave", "glow", "colour" or "black" */
 
         bool        operator==(const Values& other) const;    /* as shown: whole degrees, minutes */
     };

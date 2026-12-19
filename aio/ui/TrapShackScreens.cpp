@@ -17,6 +17,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QJSEngine>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMetaObject>
@@ -105,7 +106,7 @@ namespace
             { "key", "0b05-1bcb-sample" }, { "name", "ASUS ROG Ryujin III Extreme" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "AURJ3-S5F9-0104" }, { "control", true }, { "pause_armoury", true }, { "mode", "face" },
             { "face", "temps" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 0 }, { "brightness", 100 },
-            { "fahrenheit", false }, { "clock12", false }, { "off_with_pc", true }, { "screen", screen }, { "pump_floor", 20 }, { "fan_floor", 30 },
+            { "fahrenheit", false }, { "clock12", false }, { "back", "wave" }, { "off_with_pc", true }, { "screen", screen }, { "pump_floor", 20 }, { "fan_floor", 30 },
             { "reading", QJsonObject { { "coolant", 31.4 }, { "pump_rpm", 2290 }, { "fan_rpm", 1240 }, { "pump_percent", 55 }, { "fan_percent", 30 } } },
         };
         QJsonObject white
@@ -120,7 +121,7 @@ namespace
             { "key", "1cbe-0088-sample" }, { "behind", false }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
             { "face", "custom" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
-            { "fahrenheit", false }, { "clock12", false }, { "off_with_pc", true },
+            { "fahrenheit", false }, { "clock12", false }, { "back", "wave" }, { "off_with_pc", true },
             { "screen", QJsonObject { { "width", 480 }, { "height", 1920 }, { "round", false }, { "available", true } } },
         };
         return(QVariantList { extreme.toVariantMap(), turzx.toVariantMap(), white.toVariantMap() });
@@ -156,6 +157,25 @@ TrapShackScreens::~TrapShackScreens()
     }
 }
 
+/* The interface reads the list again before anything connected to the
+   signal runs, so the old one goes first */
+void TrapShackScreens::Tell()
+{
+    coolers_script = QJSValue();
+    emit changed();
+}
+
+QJSValue TrapShackScreens::CoolersScript() const
+{
+    QJSEngine* engine = qjsEngine(this);
+
+    if(coolers_script.isUndefined() && engine != nullptr)
+    {
+        coolers_script = engine->toScriptValue(coolers);
+    }
+    return(coolers_script);
+}
+
 bool TrapShackScreens::Has(bool cools) const
 {
     for(const QVariant& entry : coolers)
@@ -172,6 +192,12 @@ bool TrapShackScreens::Has(bool cools) const
 bool TrapShackScreens::Any() const
 {
     return(reachable ? !coolers.isEmpty() : TrapShackTheme::Settings()->value("screens/any", false).toBool());
+}
+
+QVariantList TrapShackScreens::Backgrounds() const
+{
+    const auto one = [](const char* text, const char* value) { return(QVariant(QVariantMap { { "text", text }, { "value", value } })); };
+    return(QVariantList { one("Waves", "wave"), one("Glow", "glow"), one("Your color", "colour"), one("Black", "black") });
 }
 
 QVariantList TrapShackScreens::Faces() const
@@ -301,7 +327,7 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         {
             TrapShackTheme::Settings()->setValue("screens/any", !coolers.isEmpty());
         }
-        emit changed();
+        Tell();
     }
 
     /* What a picture or GIF looks like on the screen right now */
@@ -346,7 +372,7 @@ void TrapShackScreens::refresh()
         {
             reachable = true;
             coolers   = SampleCoolers();
-            emit changed();
+            Tell();
         }
         return;
     }
@@ -852,7 +878,8 @@ QImage TrapShackScreens::Preview(const QString& id)
         return(shown.value(parts[1]));
     }
 
-    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/... */
+    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/...; the
+       face "template-<n>" is a ready-made layout as it would look */
     if(parts.size() >= 8 && parts[0] == "face")
     {
         QJsonObject cooler = Cooler(parts[2]);
@@ -880,12 +907,15 @@ QImage TrapShackScreens::Preview(const QString& id)
         values.now      = QDateTime::currentDateTime();
         values.fahrenheit = cooler.value("fahrenheit").toBool();
         values.clock12    = cooler.value("clock12").toBool();
+        values.back       = cooler.value("back").toString();
 
-        if(parts[1] == "custom")
+        const bool ready_made = parts[1].startsWith("template-");
+        if(parts[1] == "custom" || ready_made)
         {
             const QSize       size(spec.width, spec.height);
-            const QJsonObject layout = drafts.value(parts[2], cooler.value("layout").toObject());
-            const QImage      under  = behind.value(parts[2]);
+            const QJsonObject layout = ready_made ? Layout(TrapShackScreenFaces::Templates(size).value(parts[1].mid(9).toInt()).toMap())
+                                                  : drafts.value(parts[2], cooler.value("layout").toObject());
+            const QImage      under  = ready_made ? QImage() : behind.value(parts[2]);
             QImage            image  = TrapShackScreenFaces::RenderLayout(layout, size, spec.shape == aio::ScreenShape::Circle, QColor("#" + parts[3]), values, !under.isNull());
 
             std::optional<aio::Frame> fitted = under.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(under), spec, aio::Fit::Cover);

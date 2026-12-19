@@ -428,6 +428,7 @@ int Run(int argc, char* argv[])
             values.now      = QDateTime::currentDateTime();
             values.fahrenheit = settings.value("fahrenheit").toBool();
             values.clock12    = settings.value("clock12").toBool();
+            values.back       = settings.value("back").toString();
 
             if(!Play(entry.second, entry.first, values, now))
             {

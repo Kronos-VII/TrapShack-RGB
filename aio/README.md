@@ -10,13 +10,13 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 | `service` | `TrapShackCoolerHub`: runs inside the background service and is the only owner of each cooler. `TrapShackCoolers` (Windows) finds the coolers, serves the app over `\\.\pipe\TrapShackCoolers`, and starts the screen player only when a screen needs it |
 | `windows` | The real transports: HID through hidapi, and the screens' WinUSB bulk pipes (adapted from killryujin, MIT). JPEG pictures, made by Windows |
 | `faces` | Live faces drawn with QPainter, and `TrapShackRGB.exe --screen-player`, the small process that draws faces and plays GIFs |
-| `ui` | What the app's Screens page talks to, plus the previews it shows |
+| `ui` | What the app's AIO Display and Temperature Display pages talk to, plus the previews it shows |
 | `tests` | Exact-byte tests against fake coolers, run with the address and undefined-behaviour sanitizers (`tests/run_tests.sh`) |
 
 ## Safety rules (only in `guarded.cpp` and `policy.cpp`, never in a driver)
 
 - Nothing is written until the cooler reports a firmware its model trusts (`AURJ…` for the Ryujin III). A cooler that stops answering loses that trust until it answers again.
-- Experimental devices accept no writes until the user switches on control of that device on the Screens page.
+- Experimental devices accept no writes until the user switches on control of that device on its own page.
 - The pump never goes below its floor (20 %), and the fan in the block never below the speed it reliably spins at (30 %).
 - A cooler TrapShack never wrote to is never touched when control ends. One it did drive is handed back to a level set by the liquid temperature: pump 60 % and fan 35 % up to 35 °C, rising to 100 % at 45 °C, and pump 100 % / fan 60 % without a reading. The level follows the liquid while the service runs. When the service stops, it uses the liquid temperature plus 5 °C, and the next start carries on from there if the cooler still runs at that level. With control off, a cooler another program sets is let go of.
 - Frames that come faster than a screen takes them are dropped before any work is done on them. A screen keeps its last frame by itself; once a second the service asks the Ryujin whether it still does, and sends it again only if not.

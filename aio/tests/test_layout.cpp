@@ -55,6 +55,7 @@ TEST(layout_refuses_anything_odd)
     CHECK(!CleanLayout(With("colour", "red")));
     CHECK(!CleanLayout(With("text", std::string(81, 'a'))));
     CHECK(CleanLayout(With("text", "My PC")));
+    CHECK(CleanLayout(With("kind", "logo")));
 
     json many = json::array();
     for(int i = 0; i < 25; i++)
@@ -120,5 +121,7 @@ TEST(layout_styles_backgrounds_and_fonts_are_checked)
     const auto kept = CleanLayout(R"({"back":"black","widgets":[)" + bar + "]}");
     CHECK(kept && kept->find("\"back\":\"black\"") != std::string::npos && kept->find("\"font\":\"clean\"") != std::string::npos && kept->find("\"bar\"") != std::string::npos);
     CHECK(!CleanLayout(R"({"back":"pink","widgets":[]})"));
+    CHECK(CleanLayout(R"({"back":"wave","widgets":[]})").has_value());
+    CHECK(IsBackground("wave") && IsBackground("black") && !IsBackground("pink"));
     CHECK(!CleanLayout(R"({"widgets":[{"kind":"time","x":1,"y":1,"size":30,"font":7}]})"));
 }
