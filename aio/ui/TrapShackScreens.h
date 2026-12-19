@@ -15,6 +15,7 @@
 
 #include <QColor>
 #include <QImage>
+#include <QJSValue>
 #include <QJsonObject>
 #include <QMap>
 #include <QObject>
@@ -33,9 +34,10 @@ class TrapShackScreens : public QObject
 {
     Q_OBJECT
 
-    Q_PROPERTY(QVariantList coolers   READ Coolers   NOTIFY changed)
+    Q_PROPERTY(QJSValue     coolers   READ CoolersScript NOTIFY changed)
     Q_PROPERTY(bool         reachable READ Reachable NOTIFY changed)
     Q_PROPERTY(QVariantList faces     READ Faces     CONSTANT)
+    Q_PROPERTY(QVariantList backgrounds READ Backgrounds CONSTANT)     /* { text, value }: behind a face or layout */
     Q_PROPERTY(QVariantList widgetKinds READ WidgetKinds CONSTANT)
     Q_PROPERTY(bool         any       READ Any       NOTIFY changed)       /* a cooler or screen TrapShack runs is here */
     Q_PROPERTY(bool         cooling   READ Cooling   NOTIFY changed)       /* one of them cools: liquid, pump and fan readings */
@@ -48,12 +50,14 @@ public:
     ~TrapShackScreens();
 
     QVariantList        Coolers() const     { return(coolers); }
+    QJSValue            CoolersScript() const;          /* the same, made for the interface once per change */
     bool                Reachable() const   { return(reachable); }
     bool                Any() const;
     bool                Cooling() const     { return(Has(true)); }
     bool                Monitor() const     { return(Has(false)); }
     int                 Preparing() const   { return(preparing); }
     QVariantList        Faces() const;
+    QVariantList        Backgrounds() const;
     QVariantList        WidgetKinds() const;
     int                 Revision() const    { return(revision); }
 
@@ -69,7 +73,7 @@ public:
     Q_INVOKABLE void    setControl(const QString& key, bool on);
     Q_INVOKABLE void    pauseArmoury(const QString& key, bool on);
     Q_INVOKABLE void    showBuiltIn(const QString& key);
-    /* How its screen sits and looks: turn (0/90/180/270), brightness (20-100), fahrenheit, clock12, off_with_pc */
+    /* How its screen sits and looks: turn (0/90/180/270), brightness (20-100), fahrenheit, clock12, back, off_with_pc */
     Q_INVOKABLE void    setScreen(const QString& key, const QVariantMap& changes);
     Q_INVOKABLE void    showFace(const QString& key, const QString& face, const QColor& accent);
 
@@ -154,6 +158,8 @@ private:
     QJsonObject         Cooler(const QString& key) const;
 
     QVariantList            coolers;
+    void                    Tell();                     /* coolers or reachable changed */
+    mutable QJSValue        coolers_script;
     bool                    reachable   = false;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;

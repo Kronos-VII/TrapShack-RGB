@@ -203,6 +203,7 @@ struct CoolerHub::Cooler
     unsigned int                        brightness      = 100;
     bool                                fahrenheit      = false;
     bool                                clock12         = false;
+    std::string                         back            = "wave";   /* behind the faces */
     bool                                off_with_pc     = true;     /* the screen goes dark when the PC is shut down or sleeps */
     unsigned int                        gif_version     = 0;        /* the player must not keep an older GIF */
     std::string                         layout          = "{\"widgets\":[]}";    /* of their own: the face "custom" */
@@ -474,6 +475,10 @@ void CoolerHub::Restore(Cooler& cooler)
     if(settings.contains("clock12") && settings["clock12"].is_boolean())
     {
         cooler.clock12 = settings["clock12"].get<bool>();
+    }
+    if(settings.contains("back") && settings["back"].is_string() && IsBackground(settings["back"].get<std::string>()))
+    {
+        cooler.back = settings["back"].get<std::string>();
     }
     if(settings.contains("off_with_pc") && settings["off_with_pc"].is_boolean())
     {
@@ -1005,6 +1010,7 @@ void CoolerHub::Save()
             { "brightness", cooler->brightness },
             { "fahrenheit", cooler->fahrenheit },
             { "clock12",    cooler->clock12 },
+            { "back",       cooler->back },
             { "layout",     json::parse(cooler->layout) },
             { "behind",     cooler->behind },
             { "off_with_pc", cooler->off_with_pc },
@@ -1094,6 +1100,7 @@ std::string CoolerHub::Answer(const std::string& request)
                 { "brightness", cooler.brightness },
                 { "fahrenheit", cooler.fahrenheit },
                 { "clock12",   cooler.clock12 },
+                { "back",      cooler.back },
                 { "layout",    json::parse(cooler.layout) },
                 { "behind",    cooler.behind },
                 { "off_with_pc", cooler.off_with_pc },
@@ -1298,7 +1305,9 @@ std::string CoolerHub::Answer(const std::string& request)
         const unsigned int turn       = command.value("turn", cooler->turn);
         const unsigned int brightness = command.value("brightness", cooler->brightness);
 
-        if(!IsTurn(turn) || !IsBrightness(brightness))
+        const std::string back = command.value("back", cooler->back);
+
+        if(!IsTurn(turn) || !IsBrightness(brightness) || !IsBackground(back))
         {
             return(Error("the screen can't be set like that"));
         }
@@ -1307,6 +1316,7 @@ std::string CoolerHub::Answer(const std::string& request)
         cooler->brightness = brightness;
         cooler->fahrenheit = command.value("fahrenheit", cooler->fahrenheit);
         cooler->clock12    = command.value("clock12", cooler->clock12);
+        cooler->back       = back;
         cooler->off_with_pc = command.value("off_with_pc", cooler->off_with_pc);
 
         cooler->ShowAgain();
@@ -1371,6 +1381,7 @@ std::string CoolerHub::PlayerScript(const Temperatures& temperatures)
             { "round",  spec.shape == ScreenShape::Circle },
             { "fahrenheit", cooler.fahrenheit },
             { "clock12", cooler.clock12 },
+            { "back",   cooler.back },
             { "kind",   cooler.mode },
             { "face",   cooler.face },
             { "accent", cooler.accent },

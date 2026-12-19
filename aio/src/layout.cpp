@@ -19,10 +19,10 @@ constexpr size_t kMostWidgets  = 24;
 constexpr size_t kLongestText  = 80;       // bytes
 constexpr int    kSmallest     = 5;        // percent of the shorter side
 
-constexpr std::array<const char*, 12> kKinds{"cpu", "gpu", "cpu_load", "gpu_load", "cpu_temp", "gpu_temp",
-                                             "coolant", "pump", "fan", "time", "date", "text"};
+constexpr std::array<const char*, 13> kKinds{"cpu", "gpu", "cpu_load", "gpu_load", "cpu_temp", "gpu_temp",
+                                             "coolant", "pump", "fan", "time", "date", "text", "logo"};
 constexpr std::array<const char*, 4>  kStyles{"number", "plain", "ring", "bar"};
-constexpr std::array<const char*, 3>  kBacks{"glow", "colour", "black"};
+constexpr std::array<const char*, 4>  kBacks{"wave", "glow", "colour", "black"};
 constexpr std::array<const char*, 2>  kFonts{"modern", "clean"};
 
 template <size_t N>
@@ -67,6 +67,11 @@ void Try(Match& best, double point, double line, double reach)
     }
 }
 } // namespace
+
+bool IsBackground(const std::string& name)
+{
+    return OneOf(json(name), kBacks);
+}
 
 std::optional<std::string> CleanLayout(const std::string& text)
 {

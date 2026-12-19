@@ -599,6 +599,20 @@ TEST(hub_faces_know_the_units_and_the_clock)
     CHECK(screen["fahrenheit"] == true && screen["clock12"] == true);
 }
 
+TEST(hub_keeps_the_background_of_the_faces)
+{
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "cpu"}, {"accent", "#c8102e"}});
+    CHECK(First(rig.hub)["back"] == "wave");
+
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"back", "black"}})["ok"] == true);
+    CHECK(First(rig.hub)["back"] == "black");
+    CHECK(json::parse(rig.hub.PlayerScript({}))["screens"][0]["back"] == "black");
+    CHECK(Ask(rig.hub, {{"cmd", "screen"}, {"key", kKey}, {"back", "pink"}})["ok"] == false);
+    CHECK(First(rig.hub)["back"] == "black");
+}
+
 TEST(hub_tells_what_is_on_the_screen)
 {
     Rig rig;

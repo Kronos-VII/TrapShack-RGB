@@ -120,6 +120,19 @@ int main(){
       c.effect=EFFECT_FOREST; RGBColor f=TrapShackSync::LedColor(c,t,i%3,i,p); if(RGBGetGValue(f)<RGBGetRValue(f) || RGBGetGValue(f)<RGBGetBValue(f)) green=false;
       c.effect=EFFECT_CANDY;  RGBColor y=TrapShackSync::LedColor(c,t,i%3,i,p); if((std::min)({RGBGetRValue(y),RGBGetGValue(y),RGBGetBValue(y)})<40) soft=false; }
     expect(cool,"arctic: blue is always the strongest"); expect(green,"forest: green is always the strongest"); expect(soft,"candy: soft pastels, never a bare primary"); }
+  { TrapShackLightingState a, b; a.color=ToRGBColor(255,0,0); a.speed=50; b=a; b.reverse=true; bool mirrored=true, same=true, opposite=true;
+    for(int e : { EFFECT_RAINBOW, EFFECT_COMET, EFFECT_WAVE, EFFECT_RAIN, EFFECT_OCEAN }){ a.effect=b.effect=e; expect(TrapShackLighting::HasDirection(e),"direction: offered for an effect that travels");
+      for(int i=0;i<60;i++){ float p=(i%16)/16.0f; if(TrapShackSync::LedColor(b,i*0.13,1,i%16,p)!=TrapShackSync::LedColor(a,i*0.13,1,i%16,1.0f-p)) mirrored=false; } }
+    a.effect=b.effect=EFFECT_RIPPLE; for(int i=0;i<60;i++){ if(TrapShackSync::LedColor(b,i*0.13,1,i%16,(i%16)/16.0f)!=TrapShackSync::LedColor(a,i*0.13,1,i%16,(i%16)/16.0f)) same=false; }
+    a.effect=b.effect=EFFECT_CHASE; for(int i=0;i<60;i++){ if(TrapShackSync::LedColor(b,i*0.13,0,0,0.0f)!=TrapShackSync::LedColor(a,-i*0.13,0,0,0.0f)) opposite=false; }
+    expect(mirrored,"direction: the other way is the same effect from the far end"); expect(same && !TrapShackLighting::HasDirection(EFFECT_RIPPLE),"direction: changes nothing for an effect without one"); expect(opposite,"direction: chase marches the other way");
+    TrapShackSync::Config c; c.state.reverse=true; expect(TrapShackSync::ConfigFromJson(TrapShackSync::ConfigToJson(c)).state.reverse,"direction: remembered"); expect(!TrapShackSync::ConfigFromJson(json::object()).state.reverse,"direction: forward when never set"); }
   { int colour=0, scene=0; for(int e=0;e<EFFECT_COUNT;e++){ int g=TrapShackLighting::Effect(e).group; if(g==EFFECT_GROUP_COLOR) colour++; if(g==EFFECT_GROUP_SCENE) scene++; }
-    expect(colour==12 && scene==12,"twelve effects in your colour and twelve scenes, so the rows split evenly"); }
+    expect(colour==14 && scene==12,"fourteen effects in your colour and twelve scenes"); }
+  { TrapShackLightingState g; g.effect=EFFECT_GRADIENT; g.color=ToRGBColor(255,0,0); g.speed=50; bool lit=true; int least=255, most=0;
+    for(int i=0;i<60;i++){ RGBColor c=TrapShackSync::LedColor(g,1.0,0,i,i/60.0f); int b=RGBGetBValue(c); least=(std::min)(least,b); most=(std::max)(most,b); if(RGBGetRValue(c)<90) lit=false; }
+    expect(lit && least<20 && most>150,"gradient: your colour runs into its neighbour and is never dark"); }
+  { TrapShackLightingState m; m.effect=EFFECT_METEOR; m.color=ToRGBColor(255,0,0); m.speed=50; int dark=0, bright=0;
+    for(int i=0;i<40;i++) for(int l=0;l<60;l++){ int v=RGBGetRValue(TrapShackSync::LedColor(m,i*0.11,0,l,l/60.0f)); if(v<40) dark++; if(v>160) bright++; }
+    expect(dark>1200 && bright>20,"meteor: bright heads on a mostly dark strip"); expect(TrapShackLighting::HasDirection(EFFECT_METEOR) && TrapShackLighting::HasDirection(EFFECT_GRADIENT),"meteor and gradient can run the other way"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

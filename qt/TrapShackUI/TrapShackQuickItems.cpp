@@ -6,8 +6,12 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackQuickItems.h"
+#include "TrapShackBackdrop.h"
 #include "TrapShackEffectLogo.h"
-#include "TrapShackPcScene.h"
+#include "TrapShackHardwareArt.h"
+#include "TrapShackLogo.h"
+#include "TrapShackPlotLine.h"
+#include "TrapShackSurface.h"
 #include "TrapShackTheme.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
@@ -63,47 +67,9 @@ void TrapShackFanItem::Tick()
 
 void TrapShackFanItem::paint(QPainter* painter)
 {
-    const qreal size = qMin(width(), height());
-    const QPointF centre(width() / 2.0, height() / 2.0);
-    const qreal r = size / 2.0;
-
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    /* Frame */
-    QColor ring = color;
-    ring.setAlphaF(0.35f);
-    painter->setPen(QPen(ring, 1.5));
-    painter->setBrush(QColor(255, 255, 255, 8));
-    painter->drawEllipse(centre, r - 1.0, r - 1.0);
-
-    /* Blades: swept from the hub out to the rim */
-    QPainterPath blade;
-    blade.moveTo(-0.05 * size, -0.10 * size);
-    blade.quadTo(-0.20 * size, -0.28 * size, -0.10 * size, -0.43 * size);
-    blade.quadTo( 0.06 * size, -0.47 * size,  0.18 * size, -0.39 * size);
-    blade.quadTo( 0.08 * size, -0.26 * size,  0.06 * size, -0.10 * size);
-    blade.closeSubpath();
-
-    QColor fill = color;
-    fill.setAlphaF(0.80f);
-    painter->setPen(Qt::NoPen);
-    painter->setBrush(fill);
-
-    for(int i = 0; i < blades; i++)
-    {
-        painter->save();
-        painter->translate(centre);
-        painter->rotate(angle + i * 360.0 / blades);
-        painter->drawPath(blade);
-        painter->restore();
-    }
-
-    /* Hub */
-    QColor hub_line = color;
-    hub_line.setAlphaF(0.6f);
-    painter->setPen(QPen(hub_line, 1.5));
-    painter->setBrush(QColor(11, 11, 16));
-    painter->drawEllipse(centre, size * 0.13, size * 0.13);
+    painter->translate(width() / 2.0, height() / 2.0);
+    painter->rotate(angle);
+    TrapShackLogoItem::Draw(painter, QRectF(-width() / 2.0, -height() / 2.0, width(), height()), TrapShackLogoItem::Fan, color);
 }
 
 /*---------------------------------------------------------*\
@@ -312,7 +278,11 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackFanItem>("TrapShack",     1, 0, "FanRotor");
     qmlRegisterType<TrapShackEffectSwatchItem>("TrapShack", 1, 0, "EffectSwatch");
     qmlRegisterType<TrapShackEffectLogoItem>("TrapShack", 1, 0, "EffectLogo");
-    qmlRegisterType<TrapShackPcSceneItem>("TrapShack", 1, 0, "PcScene");
+    qmlRegisterType<TrapShackHardwareArtItem>("TrapShack", 1, 0, "HardwareArt");
+    qmlRegisterType<TrapShackPlotLineItem>("TrapShack", 1, 0, "PlotLine");
+    qmlRegisterType<TrapShackSurfaceItem>("TrapShack", 1, 0, "SurfaceArt");
+    qmlRegisterType<TrapShackLogoItem>("TrapShack", 1, 0, "LogoArt");
+    qmlRegisterType<TrapShackBackdropItem>("TrapShack", 1, 0, "Backdrop");
     qmlRegisterType<TrapShackShapeClipItem>("TrapShack", 1, 0, "ShapeClip");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");

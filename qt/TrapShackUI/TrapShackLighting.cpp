@@ -21,22 +21,22 @@ static std::vector<TrapShackEffect> BuildEffects()
     std::vector<TrapShackEffect> effects;
 
     effects.push_back({ EFFECT_STATIC,    "static",    "Static",
-                        "One solid colour on every device.",
+                        "One solid color on every device.",
                         true,  false, -1,
                         { "Direct", "Custom", "Static" } });
 
     effects.push_back({ EFFECT_BREATHING, "breathing", "Breathing",
-                        "Your colour slowly fades in and out.",
+                        "Your color slowly fades in and out.",
                         true,  true,  EFFECT_STATIC,
                         { "Breathing", "Breath", "Breathe", "Pulse", "Pulsing", "Color Pulse", "Fading", "Fade" } });
 
-    effects.push_back({ EFFECT_FLASH,     "flash",     "Flash",
-                        "Your colour blinks on and off.",
+    effects.push_back({ EFFECT_FLASH,     "flash",     "Strobe",
+                        "Your color blinks on and off.",
                         true,  true,  EFFECT_BREATHING,
                         { "Flashing", "Flash", "Blink", "Blinking", "Strobe", "Strobing", "Double Flashing", "Double Flash" } });
 
-    effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Colour Cycle",
-                        "Every device smoothly cycles through all colours.",
+    effects.push_back({ EFFECT_SPECTRUM,  "spectrum",  "Color Cycle",
+                        "Every device smoothly cycles through all colors.",
                         false, true,  EFFECT_STATIC,
                         { "Spectrum Cycle", "Color Cycle", "Colour Cycle", "Spectrum", "Color Shift", "Cycle", "Neon", "Rainbow Cycle", "Color Morph" },
                         EFFECT_GROUP_SCENE });
@@ -48,12 +48,12 @@ static std::vector<TrapShackEffect> BuildEffects()
                         EFFECT_GROUP_SCENE });
 
     effects.push_back({ EFFECT_COMET,     "comet",     "Comet",
-                        "Your colour races along the LEDs.",
+                        "Your color races along the LEDs.",
                         true,  true,  EFFECT_BREATHING,
                         { "Comet", "Meteor", "Chase", "Marquee", "Runway", "Snake" } });
 
     effects.push_back({ EFFECT_STARLIGHT, "starlight", "Starlight",
-                        "Random LEDs twinkle in your colour.",
+                        "Random LEDs twinkle in your color.",
                         true,  true,  EFFECT_BREATHING,
                         { "Starry Night", "Starlight", "Star", "Stars", "Twinkle", "Sparkle", "Raindrop", "Raindrops", "Rain", "Random" } });
 
@@ -68,17 +68,17 @@ static std::vector<TrapShackEffect> BuildEffects()
     | so the sync engine draws them on anything with direct |
     | control; the rest get the closest built-in effect.    |
     \*-----------------------------------------------------*/
-    effects.push_back({ EFFECT_HEARTBEAT, "heartbeat", "Heartbeat",
+    effects.push_back({ EFFECT_HEARTBEAT, "heartbeat", "Pulse",
                         "A double pulse, like a heartbeat.",
                         true,  true,  EFFECT_BREATHING,
                         { "Heartbeat", "Heart Beat" } });
 
     effects.push_back({ EFFECT_WAVE,      "wave",      "Wave",
-                        "Soft waves of your colour roll across the LEDs.",
+                        "Soft waves of your color roll across the LEDs.",
                         true,  true,  EFFECT_BREATHING,
                         { "Color Wave" } });
 
-    effects.push_back({ EFFECT_SCANNER,   "scanner",   "Scanner",
+    effects.push_back({ EFFECT_SCANNER,   "scanner",   "Visor",
                         "A light sweeps back and forth.",
                         true,  true,  EFFECT_COMET,
                         { "Scanner", "Scan", "Visor", "Knight Rider", "Larson" } });
@@ -99,7 +99,7 @@ static std::vector<TrapShackEffect> BuildEffects()
                                 "Orange, rose and purple, slowly blending.",
                                 false, true, EFFECT_BREATHING, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x20, 0x40) };
     TrapShackEffect galaxy  = { EFFECT_GALAXY, "galaxy", "Galaxy",
-                                "Deep space colours with twinkling stars.",
+                                "Deep space colors with twinkling stars.",
                                 false, true, EFFECT_STARLIGHT, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0x80, 0x00, 0xFF) };
     TrapShackEffect dark    = { EFFECT_DARK_MATTER, "darkmatter", "Dark Matter",
                                 "Deep violet swirling slowly, with magenta light and rare sparks.",
@@ -114,22 +114,22 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back(dark);
 
     effects.push_back({ EFFECT_RIPPLE,    "ripple",    "Ripple",
-                        "Pulses of your colour spread out from the middle.",
+                        "Pulses of your color spread out from the middle.",
                         true,  true,  EFFECT_BREATHING,
                         { "Ripple", "Ripples", "Drop", "Water Drop" } });
 
     effects.push_back({ EFFECT_CANDLE,    "candle",    "Candle",
-                        "Your colour flickers gently, like a candle flame.",
+                        "Your color flickers gently, like a candle flame.",
                         true,  true,  EFFECT_BREATHING,
                         { "Candle", "Candlelight", "Flicker" } });
 
-    effects.push_back({ EFFECT_CHASE,     "chase",     "Chase",
+    effects.push_back({ EFFECT_CHASE,     "chase",     "Marquee",
                         "Lights march along in steps, like a marquee sign.",
                         true,  true,  EFFECT_COMET,
                         { "Theater Chase", "Theatre Chase", "Marquee", "Chase" } });
 
     effects.push_back({ EFFECT_RAIN,      "rain",      "Rain",
-                        "Drops of your colour fall along each device.",
+                        "Drops of your color fall along each device.",
                         true,  true,  EFFECT_STARLIGHT,
                         { "Rain", "Raindrop", "Raindrops", "Drip" } });
 
@@ -142,6 +142,16 @@ static std::vector<TrapShackEffect> BuildEffects()
     effects.push_back({ EFFECT_CANDY,  "candy",  "Candy",
                         "Soft pink, mint and lavender, slowly blending.",
                         false, true, EFFECT_SPECTRUM, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x80, 0xD0) });
+
+    effects.push_back({ EFFECT_GRADIENT, "gradient", "Gradient",
+                        "Your color runs smoothly into its neighbour and back.",
+                        true,  true,  EFFECT_BREATHING,
+                        { "Gradient" } });
+
+    effects.push_back({ EFFECT_METEOR,   "meteor",   "Meteor",
+                        "Bright streaks shoot past at their own pace.",
+                        true,  true,  EFFECT_COMET,
+                        { "Meteor", "Meteor Shower", "Shooting Star" } });
 
     /*-----------------------------------------------------*\
     | Devices that play uploaded loops (Lian Li wireless)   |
@@ -188,6 +198,24 @@ int TrapShackLighting::EffectFromKey(const std::string& key)
     }
 
     return(EFFECT_STATIC);
+}
+
+bool TrapShackLighting::HasDirection(int effect_id)
+{
+    switch(effect_id)
+    {
+        case EFFECT_RAINBOW:
+        case EFFECT_COMET:
+        case EFFECT_METEOR:
+        case EFFECT_GRADIENT:
+        case EFFECT_WAVE:
+        case EFFECT_CHASE:
+        case EFFECT_RAIN:
+        case EFFECT_OCEAN:
+            return(true);
+        default:
+            return(false);
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -444,6 +472,11 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     {
         controller->SetModeSpeed((unsigned int)mode,
             Lerp(controller->GetModeSpeedMin((unsigned int)mode), controller->GetModeSpeedMax((unsigned int)mode), state.speed));
+    }
+
+    if((flags & MODE_FLAG_HAS_DIRECTION_LR) && HasDirection(resolved))
+    {
+        controller->SetModeDirection((unsigned int)mode, state.reverse ? MODE_DIRECTION_RIGHT : MODE_DIRECTION_LEFT);
     }
 
     /*-----------------------------------------------------*\

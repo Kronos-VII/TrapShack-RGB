@@ -13,9 +13,12 @@
 #pragma once
 
 #include <QColor>
+#include <QHash>
+#include <QJSValue>
 #include <QObject>
 #include <QRectF>
 #include <QVariantList>
+#include <functional>
 
 class TrapShackWindow;
 
@@ -29,36 +32,37 @@ class TrapShackBridge : public QObject
 
     /* Look */
     Q_PROPERTY(QColor  accent      READ Accent      NOTIFY lookChanged)
-    Q_PROPERTY(QColor  glow        READ Glow        NOTIFY lookChanged)
     Q_PROPERTY(bool    accentCycles  READ AccentCycles  NOTIFY lookChanged)
-    Q_PROPERTY(QVariantList accentPalette READ AccentPalette NOTIFY lookChanged)
+    Q_PROPERTY(QJSValue accentPalette READ AccentPaletteScript NOTIFY lookChanged)
     Q_PROPERTY(int     effect      READ Effect      NOTIFY lookChanged)
     Q_PROPERTY(QString effectName  READ EffectName  NOTIFY lookChanged)
     Q_PROPERTY(QColor  color       READ Color       NOTIFY lookChanged)
     Q_PROPERTY(int     brightness  READ Brightness  NOTIFY lookChanged)
     Q_PROPERTY(int     speed       READ Speed       NOTIFY lookChanged)
+    Q_PROPERTY(bool    reverse     READ Reverse     NOTIFY lookChanged)
+    Q_PROPERTY(bool    usesDirection READ UsesDirection NOTIFY lookChanged)
     Q_PROPERTY(bool    isOn        READ IsOn        NOTIFY lookChanged)
     Q_PROPERTY(bool    usesColor   READ UsesColor   NOTIFY lookChanged)
     Q_PROPERTY(bool    usesSpeed   READ UsesSpeed   NOTIFY lookChanged)
     Q_PROPERTY(QString lookTitle   READ LookTitle   NOTIFY lookChanged)
     Q_PROPERTY(QString lookDetail  READ LookDetail  NOTIFY lookChanged)
-    Q_PROPERTY(QVariantList effects     READ Effects     CONSTANT)
-    Q_PROPERTY(QVariantList quickColors READ QuickColors CONSTANT)
-    Q_PROPERTY(QStringList  recentColors READ RecentColors NOTIFY lookChanged)
-    Q_PROPERTY(QVariantList targets      READ Targets      NOTIFY targetsChanged)
-    Q_PROPERTY(QVariantList quickLooks   READ QuickLooks   CONSTANT)
-    Q_PROPERTY(QVariantList profiles     READ Profiles     NOTIFY profilesChanged)
+    Q_PROPERTY(QJSValue effects READ EffectsScript     CONSTANT)
+    Q_PROPERTY(QJSValue quickColors READ QuickColorsScript CONSTANT)
+    Q_PROPERTY(QJSValue recentColors READ RecentColorsScript NOTIFY lookChanged)
+    Q_PROPERTY(QJSValue targets READ TargetsScript      NOTIFY targetsChanged)
+    Q_PROPERTY(QJSValue quickLooks READ QuickLooksScript   CONSTANT)
+    Q_PROPERTY(QJSValue profiles READ ProfilesScript     NOTIFY profilesChanged)
 
     /* Devices */
-    Q_PROPERTY(QVariantList devices READ Devices NOTIFY devicesChanged)
+    Q_PROPERTY(QJSValue devices READ DevicesScript NOTIFY devicesChanged)
     Q_PROPERTY(int     deviceCount READ DeviceCount NOTIFY devicesChanged)
     Q_PROPERTY(bool    scanning    READ Scanning    NOTIFY devicesChanged)
     Q_PROPERTY(bool    userScan    READ UserScan    NOTIFY devicesChanged)
 
-    Q_PROPERTY(QVariantList peripherals READ Peripherals NOTIFY peripheralsChanged)
+    Q_PROPERTY(QJSValue peripherals READ PeripheralsScript NOTIFY peripheralsChanged)
 
     /* Fans */
-    Q_PROPERTY(QVariantList fans   READ Fans        NOTIFY fansChanged)
+    Q_PROPERTY(QJSValue fans READ FansScript        NOTIFY fansChanged)
     Q_PROPERTY(QString fanPreset   READ FanPreset   NOTIFY fansChanged)
     Q_PROPERTY(bool    fansEnabled READ FansEnabled NOTIFY fansChanged)
     Q_PROPERTY(bool    fanSync     READ FanSync     NOTIFY fansChanged)
@@ -67,6 +71,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(double  cpuLoad     READ CpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuLoad     READ GpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
+    Q_PROPERTY(double  memoryUsed  READ MemoryUsed  NOTIFY fansChanged)     /* GB; -1: unknown */
+    Q_PROPERTY(double  memoryTotal READ MemoryTotal NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
@@ -85,8 +91,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    demo READ Demo CONSTANT)
     Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
     Q_PROPERTY(QVariantMap settings READ Settings NOTIFY settingsChanged)
-    Q_PROPERTY(QVariantList accentPresets READ AccentPresets CONSTANT)
-    Q_PROPERTY(QVariantList conflicts READ Conflicts NOTIFY conflictsChanged)
+    Q_PROPERTY(QJSValue accentPresets READ AccentPresetsScript CONSTANT)
+    Q_PROPERTY(QJSValue conflicts READ ConflictsScript NOTIFY conflictsChanged)
     Q_PROPERTY(bool dynamicLighting READ DynamicLighting CONSTANT)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
@@ -95,12 +101,13 @@ public:
     explicit TrapShackBridge(TrapShackWindow* window);
 
     QColor          Accent() const;
-    QColor          Glow() const;
     int             Effect() const;
     QString         EffectName() const;
     QColor          Color() const;
     int             Brightness() const;
     int             Speed() const;
+    bool            Reverse() const;
+    bool            UsesDirection() const;
     bool            IsOn() const;
     bool            UsesColor() const;
     bool            UsesSpeed() const;
@@ -141,6 +148,8 @@ public:
     double          CpuLoad() const;
     double          GpuLoad() const;
     double          LiquidTemp() const;
+    double          MemoryUsed() const;
+    double          MemoryTotal() const;
     QString         CpuName() const;
     QString         GpuName() const;
     QString         FansProblem() const;
@@ -167,6 +176,7 @@ public:
     Q_INVOKABLE void    applyEffect(int effect);
     Q_INVOKABLE void    setBrightness(int value);
     Q_INVOKABLE void    setSpeed(int value);
+    Q_INVOKABLE void    setReverse(bool reverse);
     Q_INVOKABLE void    pickColor(const QColor& color);
     Q_INVOKABLE bool    openDeviceKind(const QString& kind);
 
@@ -256,6 +266,29 @@ signals:
     void            profilesChanged();
 
 private:
+    /*-----------------------------------------------------*\
+    | The lists, as the interface gets them. A list handed  |
+    | over as a Qt one is asked for again for every single  |
+    | entry looked at, and some take a while to put         |
+    | together: opening Devices paused for seconds. These   |
+    | are made once and kept until their signal             |
+    \*-----------------------------------------------------*/
+    QJSValue        AccentPaletteScript() const;
+    QJSValue        EffectsScript() const;
+    QJSValue        QuickColorsScript() const;
+    QJSValue        RecentColorsScript() const;
+    QJSValue        TargetsScript() const;
+    QJSValue        QuickLooksScript() const;
+    QJSValue        ProfilesScript() const;
+    QJSValue        DevicesScript() const;
+    QJSValue        PeripheralsScript() const;
+    QJSValue        FansScript() const;
+    QJSValue        AccentPresetsScript() const;
+    QJSValue        ConflictsScript() const;
+    QJSValue            Script(const char* name, const std::function<QVariant()>& make) const;
+    void                Tell(void (TrapShackBridge::*changed)());   /* a list changed: every such signal is sent through here */
+
+    mutable QHash<QByteArray, QJSValue> scripts;
     TrapShackWindow*    window;
     bool                scanning = false;
     QString             health_text;

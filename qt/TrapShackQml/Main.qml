@@ -6,8 +6,20 @@ import TrapShack 1.0
 Item {
     id: root
     property string page: "home"
-    readonly property var qmlPages: ["home", "lighting", "devices", "fans", "screens", "temps", "devices-detail", "settings"]
-    property string lightingView: "effects"     /* the Lighting page shows "effects" or "looks" */
+    readonly property var qmlPages: ["home", "lighting", "fans", "aio", "screens", "temps", "devices", "devices-detail", "settings"]
+    property string lightingView: "effects"     /* the open tab of RGB Lighting: effects, colour, zones or advanced */
+
+    /* The side bar, in order; Ctrl+1..7 follow it and Ctrl+, opens Settings */
+    readonly property var sidePages: [
+        { page: "home",     label: "Overview",            icon: icons.home },
+        { page: "lighting", label: "RGB Lighting",        icon: icons.colour },
+        { page: "fans",     label: "Fan & Pump",          icon: icons.fan },
+        { page: "aio",      label: "AIO Display",         icon: icons.screen },
+        { page: "screens",  label: "Temperature Display", icon: icons.barscreen },
+        { page: "temps",    label: "Monitoring",          icon: icons.pulse },
+        { page: "devices",  label: "Devices",             icon: icons.cpu },
+        { page: "settings", label: "Settings",            icon: icons.settings }
+    ]
 
     /* Scanning shows only when it matters: nothing found yet, or a rescan
        you asked for, and only once it has taken longer than a moment.
@@ -16,48 +28,146 @@ Item {
     Timer { interval: 700; running: app.scanning; onTriggered: root.scanLong = true; onRunningChanged: if(!running) root.scanLong = false }
     readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
 
-    /* Temperatures over the last half hour, and the highest each reading
-       has been since the app started, for Temps. Kept here so they
-       survive page changes */
-    property var history: []                    /* { t, cpu, gpu, liquid } */
-    property var highest: ({})                  /* reading name -> highest */
+    /*---------------------------------------------------*\
+    | The last hour of every reading, and the highest each |
+    | has been since the app started. Kept here so they    |
+    | survive page changes; nothing read shows as a gap    |
+    \*---------------------------------------------------*/
+    property var history: []            /* { t, cpu, gpu, liquid, cpuLoad, gpuLoad, memory, fans, pump } */
+    property var highest: ({})          /* reading name -> highest */
     property real lastSample: 0
-    readonly property int historySpan: 30 * 60 * 1000
+    property int refreshSeconds: app.uiSetting("refresh_seconds", 1)      /* between readings while you watch them */
+    property int historyMinutes: app.uiSetting("history_minutes", 30)     /* how far back the charts look */
+
+    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu && !f.pump })
+    readonly property var pumps: app.fans.filter(function(f) { return f.pump })
+    readonly property int fanRpm: average(caseFans, "rpm")
+    readonly property int fanPercent: average(caseFans, "percent")
+    readonly property int pumpRpm: average(pumps, "rpm")
+    readonly property int pumpPercent: average(pumps, "percent")
+    readonly property real memoryLoad: app.memoryTotal > 0 && app.memoryUsed >= 0 ? app.memoryUsed / app.memoryTotal * 100 : -1
+    /* A stopped fan counts as 0. -1: none of them reports it */
+    function average(list, name) {
+        var n = 0, sum = 0
+        for(var i = 0; i < list.length; i++) if(list[i][name] >= 0) { n++; sum += list[i][name] }
+        return n > 0 ? Math.round(sum / n) : -1
+    }
+    function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
+    readonly property var temperatureLines: [
+        { key: "cpu",    name: "CPU",    color: theme.accent, on: true,                value: app.cpuTemp },
+        { key: "gpu",    name: "GPU",    color: theme.second, on: true,                value: app.gpuTemp },
+        { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
+    ]
+    function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
+    function speed(v) { return v >= 0 ? String(Math.round(v)) : "--" }       /* 0 is a fan standing still */
+    /* A reading of 0 is real for loads and speeds, and none at all for temperatures */
+    function real(key, v) { return v > 0 || (v === 0 && ["cpu", "gpu", "liquid"].indexOf(key) < 0) }
+
     Connections {
         target: app
         function onFansChanged() {
             var now = Date.now()
-            if(now - root.lastSample < 1900) return
+            if(now - root.lastSample < root.refreshSeconds * 1000 - 100) return
             root.lastSample = now
+            var sample = { t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp, cpuLoad: app.cpuLoad, gpuLoad: app.gpuLoad,
+                           memory: root.memoryLoad, fans: root.fanRpm, pump: root.pumpRpm }
             var h = root.history.slice()
-            h.push({ t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp })
-            while(h.length > 0 && now - h[0].t > root.historySpan) h.shift()
+            h.push(sample)
+            while(now - h[0].t > 3600000) h.shift()
             root.history = h
             var top = Object.assign({}, root.highest)
             function keep(name, v) { if(v > 0 && !(top[name] >= v)) top[name] = v }
-            keep("cpu", app.cpuTemp); keep("gpu", app.gpuTemp); keep("liquid", app.liquidTemp)
-            keep("cpuLoad", app.cpuLoad); keep("gpuLoad", app.gpuLoad)
-            for(var i = 0; i < app.fans.length; i++) if(app.fans[i].rpm > 0) keep("fan:" + app.fans[i].id, app.fans[i].rpm)
+            for(var key in sample) if(key !== "t") keep(key, sample[key])
+            for(var i = 0; i < app.fans.length; i++) keep("fan:" + app.fans[i].id, app.fans[i].rpm)
             root.highest = top
         }
     }
 
-    /* The last cooler or screen was unplugged */
-    Connections { target: screens; function onChanged() { if(root.page === "screens" && !screens.any) root.go("home") } }
+    /* A reading over the last minutes as chart points (x, y, x, y ... from 0
+       to 1), thinned to what a chart can show. Temperatures of 0 and breaks in
+       the readings are gaps */
+    function series(key, minutes, lo, hi) {
+        var out = []
+        if(history.length < 2) return out
+        var now = history[history.length - 1].t, span = minutes * 60000, first = 0
+        while(now - history[first].t > span) first++
+        var step = Math.max(1, Math.ceil((history.length - first) / 240)), before = 0
+        for(var i = first; i < history.length; i += step) {
+            var sum = 0, n = 0, end = Math.min(history.length, i + step)
+            for(var k = i; k < end; k++) { var v = history[k][key]; if(real(key, v)) { sum += v; n++ } }
+            var t = history[end - 1].t, x = 1 - (now - t) / span
+            if(before > 0 && t - before > 45000 * step) out.push(x, -1)
+            before = t
+            out.push(x, n > 0 ? Math.max(0, Math.min(1, (sum / n - lo) / (hi - lo))) : -1)
+        }
+        return out
+    }
+    /* From a little under its lowest to a little over its highest, at least this far apart */
+    function rangeOf(key, minutes, least) {
+        var lo = Infinity, hi = -Infinity, from = Date.now() - minutes * 60000
+        for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
+            var v = history[i][key]
+            if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+        }
+        if(lo > hi) return [0, 1]
+        var spare = Math.max(0, least - (hi - lo)) / 2 + (hi - lo) * 0.15
+        return [Math.max(0, lo - spare), hi + spare]
+    }
+    function highestOf(key, minutes) {
+        var most = 0, from = Date.now() - minutes * 60000
+        for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) most = Math.max(most, history[i][key])
+        return most
+    }
+
+    /* Coolers have a pump; a screen on its own does not */
+    readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
+    readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
+    function screenSize(cooler) { 
+        if(!cooler.screen) return "Screen"
+        return Math.max(cooler.screen.width, cooler.screen.height) + " \u00d7 " + Math.min(cooler.screen.width, cooler.screen.height)
+    }
+    /* A live face, drawn exactly as the screen shows it. tick asks for a fresh one */
+    function faceSource(cooler, face, tick) {
+        return "image://screens/face/" + face + "/" + cooler.key + "/" + String(app.accent).substring(1)
+             + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
+             + "/" + tick + "/" + (cooler.turn || 0) + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
+    }
+    /* What is connected, in words */
+    function coolerState(cooler) {
+        switch(cooler.state) {
+        case "ready":   return { text: "Connected", shade: theme.good }
+        case "standby": return { text: "Off here", shade: theme.muted }
+        default:        return { text: "Not answering", shade: theme.warn }
+        }
+    }
+
+    /* The picture that stands for a lit device */
+    function pictureOf(device) {
+        switch(device.kind) {
+        case "board": case "ram": case "gpu": case "strip": case "keyboard": case "mouse": return device.kind
+        case "light":    return "strip"
+        case "mousemat": return "mouse"
+        case "laptop":   return "keyboard"
+        case "cooler":   return /ryujin|kraken|aio|liquid|hydro/i.test(device.name) ? "cooler" : "fans"
+        default:         return "hub"
+        }
+    }
 
     function go(p) {
         page = p
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
         updateClassicArea()
     }
-
+    function saveLights() { saveSheet.open() }
     function openLighting(view) { lightingView = view; go("lighting") }
+    signal settingsAsked(string section)
+    function openSettings(section) { app.setUiSetting("settings_section", section); settingsAsked(section); go("settings") }
 
     function updateClassicArea() {
         /* Lines older pages up with the new ones, the same width cap included */
         var pos = contentArea.mapToItem(root, 0, 0)
-        var w = Math.min(contentArea.width - 40, root.pageMax + 72)
-        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height)
+        var w = Math.min(contentArea.width - root.pageMargin * 2, root.pageMax)
+        app.setClassicArea(pos.x + (contentArea.width - w) / 2, pos.y, w, contentArea.height - 12)
     }
 
     /*---------------------------------------------------*\
@@ -76,46 +186,51 @@ Item {
         property real phase: 0
         Timer {
             interval: 80; repeat: true
-            running: theme.cycling && (Qt.application.state === Qt.ApplicationActive || app.demo)
+            running: theme.cycling && root.inFront
             onTriggered: theme.phase = (theme.phase + interval / 18000) % 1
         }
         function flow(p) {
             var list = theme.palette, n = list ? list.length : 0
             /* The palette can change a moment before "cycling" does: never hand back nothing */
             if(n < 2) return app.accent
-            var x = p * n, i = Math.floor(x) % n, f = x - Math.floor(x)
+            var x = (p % 1) * n, i = Math.floor(x) % n, f = x - Math.floor(x)
             var a = list[i], b = list[(i + 1) % n]
             return Qt.rgba(a.r + (b.r - a.r) * f, a.g + (b.g - a.g) * f, a.b + (b.b - a.b) * f, 1)
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
+        /* A step further round the same scene, so its colours sit side by side like an aurora */
+        readonly property color accent2: cycling ? flow(phase + 0.22) : accent
+        /* The second and third line of a chart */
+        readonly property color second: Qt.tint("#FF5C93", tint(0.12))
+        readonly property color third:  "#C9CCD4"
         /* Grounds, darkest first */
-        readonly property color bg0:     "#060606"
-        readonly property color bg1:     "#0F0F12"
-        readonly property color bg2:     "#18181C"
-        readonly property color text:    "#E8E8EC"
-        readonly property color text2:   "#8A8A94"
-        readonly property color muted:   "#71717C"    /* labels: still 4.5:1 on the panels */
-        readonly property color text3:   "#4A4A54"    /* unit suffixes, placeholders, off */
-        readonly property real  r:       8            /* panels and inputs */
-        readonly property real  rSmall:  4
-        readonly property real  rHero:   12
+        readonly property color bg0:     "#09090C"
+        readonly property color bg1:     "#0C0D11"
+        readonly property color bg2:     "#1A1B20"
+        readonly property color panel:   "#101115"
+        readonly property color panelHi: "#17181C"
+        readonly property color well:    "#121318"    /* inputs and charts */
+        readonly property color text:    "#F2F3F5"
+        readonly property color text2:   "#B4B6BE"
+        readonly property color soft:    "#DDDEE3"    /* names at rest: a breath under the text */
+        readonly property color muted:   "#8F929C"    /* labels: still 4.5:1 on the panels */
+        readonly property color text3:   "#5C606A"    /* placeholders, off */
+        readonly property real  r:       8            /* buttons and inputs */
+        readonly property real  rSmall:  6
+        readonly property real  rHero:   12           /* panels */
         /* Status colours: fine, needs a look, problem */
-        readonly property color good:    "#4ADE80"
+        readonly property color good:    "#4CD787"
         readonly property color warn:    "#FBBF24"
         readonly property color bad:     "#F87171"
-        /* Surfaces sit on the page's own black inside a thin line; a faint
-           lift marks hover and a stronger one marks what is selected */
-        readonly property color card:    bg0
-        readonly property color hover:   Qt.rgba(1, 1, 1, 0.03)
-        readonly property color lift:    Qt.rgba(1, 1, 1, 0.06)
-        readonly property color line:    Qt.rgba(1, 1, 1, 0.065)
-        readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.12)
-        /* Segoe UI Variable on Windows 11, the bundled faces elsewhere; every number in Cascadia */
-        readonly property var    families: Qt.fontFamilies()
-        readonly property string display: families.indexOf("Segoe UI Variable Display") >= 0 ? "Segoe UI Variable Display" : "Outfit"
-        readonly property string body:    families.indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text" : "Inter"
-        readonly property string mono:    families.indexOf("Cascadia Code") >= 0 ? "Cascadia Code" : "Consolas"
+        readonly property color hover:   Qt.rgba(1, 1, 1, 0.04)
+        readonly property color lift:    Qt.rgba(1, 1, 1, 0.07)
+        readonly property color grid:    Qt.rgba(1, 1, 1, 0.11)
+        readonly property color line:    Qt.rgba(1, 1, 1, 0.085)
+        readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.20)
+        /* The face Windows itself uses, the bundled one elsewhere */
+        readonly property string body:    Qt.platform.os === "windows" ? "Segoe UI" : "Inter"
+        readonly property string display: body
         function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
     }
 
@@ -129,36 +244,50 @@ Item {
         readonly property string colour:   "M12 3C7.03 3 3 7.03 3 12C3 16.97 7.03 21 12 21C13.1 21 13.6 20.2 13.6 19.4C13.6 18.5 13 18.1 13 17.3C13 16.4 13.7 15.7 14.6 15.7L17 15.7C19.21 15.7 21 13.91 21 11.7C21 7 17 3 12 3ZM7.5 11.5L7.51 11.5M10 7.5L10.01 7.5M15 7.5L15.01 7.5"
         readonly property string looks:    "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"
         readonly property string devices:  "M8 4v3M16 4v3M8 17v3M16 17v3M4 8h3M4 16h3M17 8h3M17 16h3M7 7h10v10H7z"
-        readonly property string fan:      "M12 10.2C12.64 10.2 13.24 10.54 13.56 11.1C13.88 11.66 13.88 12.34 13.56 12.9C13.24 13.46 12.64 13.8 12 13.8C11.01 13.8 10.2 12.99 10.2 12C10.2 11.01 11.01 10.2 12 10.2ZM12 10C12 6 13.2 3.4 16.2 3.4C18.4 3.4 18.4 6.4 15 8.6M14 12C18 12 20.6 13.2 20.6 16.2C20.6 18.4 17.6 18.4 15.4 15M12 14C12 18 10.8 20.6 7.8 20.6C5.6 20.6 5.6 17.6 9 15.4M10 12C6 12 3.4 10.8 3.4 7.8C3.4 5.6 6.4 5.6 8.6 9"
-        readonly property string settings: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"
+        readonly property string fan:      "M12 10.1C13.05 10.1 13.9 10.95 13.9 12C13.9 13.05 13.05 13.9 12 13.9C10.95 13.9 10.1 13.05 10.1 12C10.1 10.95 10.95 10.1 12 10.1ZM10.6 10.4C8 8.6 7.6 3 12 3C16.4 3 16 8.6 13.4 10.4M13.6 10.6C15.4 8 21 7.6 21 12C21 16.4 15.4 16 13.6 13.4M13.4 13.6C16 15.4 16.4 21 12 21C7.6 21 8 15.4 10.6 13.6M10.4 13.4C8.6 16 3 16.4 3 12C3 7.6 8.6 8 10.4 10.6"
+        readonly property string settings: "M12 8.6C13.88 8.6 15.4 10.12 15.4 12C15.4 13.88 13.88 15.4 12 15.4C10.12 15.4 8.6 13.88 8.6 12C8.6 10.12 10.12 8.6 12 8.6ZM10.3 2.9H13.7L14.3 5.5L16.3 6.4L18.6 5L21 7.4L19.6 9.7L20.4 11.6L21.1 13.7L18.9 14.6L18.1 16.4L19.3 18.8L16.9 21.1L14.6 19.7L12.9 20.4L12.2 21.1H10.3L9.7 18.6L7.7 17.7L5.4 19.1L3 16.7L4.4 14.4L3.5 12.4L2.9 10.3L5.5 9.6L6.3 7.6L4.9 5.3L7.3 2.9L9.6 4.3Z"
         readonly property string power:    "M12 3L12 11M6.3 7.3C3.21 10.44 3.24 15.48 6.36 18.58C9.48 21.69 14.52 21.69 17.64 18.58C20.76 15.48 20.79 10.44 17.7 7.3"
-        readonly property string search:   "M11 4C14.87 4 18 7.13 18 11C18 14.87 14.87 18 11 18C7.13 18 4 14.87 4 11C4 7.13 7.13 4 11 4ZM20 20L16.5 16.5"
         readonly property string chevron:  "M6 9l6 6 6-6"
         readonly property string refresh:  "M20 11C19.96 7.19 17.23 3.93 13.48 3.22C9.73 2.52 6.01 4.56 4.58 8.09C3.15 11.63 4.42 15.68 7.61 17.77C10.8 19.87 15.02 19.42 17.7 16.7M20 4L20 11L13 11"
         readonly property string alert:    "M12 8L12 13M12 16.5L12.01 16.5M10.3 3.9L2.4 18C2.05 18.61 2.04 19.37 2.39 19.99C2.74 20.6 3.39 20.99 4.1 21L19.9 21C20.61 20.99 21.26 20.6 21.61 19.99C21.96 19.37 21.95 18.61 21.6 18L13.7 3.9C13.34 3.31 12.69 2.95 12 2.95C11.31 2.95 10.66 3.31 10.3 3.9Z"
-        readonly property string target:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8Z"
-        readonly property string board:    "M4 4h16v16H4zM8 8h4v4H8zM15 8h1M15 12h1M8 16h8"
-        readonly property string ram:      "M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M5 16v2M19 16v2"
+        readonly property string bell:     "M18 9C18 5.7 15.3 3.4 12 3.4C8.7 3.4 6 5.7 6 9C6 15 4 16.5 4 17L20 17C20 16.5 18 15 18 9ZM10 20.2C10.5 20.8 11.2 21.1 12 21.1C12.8 21.1 13.5 20.8 14 20.2"
+        readonly property string pulse:    "M3 12h4l3-8 4 16 3-8h4"
+        readonly property string cpu:      "M6 6h12v12H6zM9.5 9.5h5v5h-5zM9 3v3M12 3v3M15 3v3M9 18v3M12 18v3M15 18v3M3 9h3M3 12h3M3 15h3M18 9h3M18 12h3M18 15h3"
+        readonly property string barscreen: "M3 5h18v12H3zM6.5 8.5h3M6.5 11h5M8 20.5h8"
+        readonly property string clock:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 7L12 12L15.5 14"
+        readonly property string picture:  "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15.5 9L15.51 9"
+        readonly property string letters:  "M5 6V4h14v2M12 4v16M9 20h6"
+        readonly property string gauge:    "M4.2 17A9 9 0 1 1 19.8 17M12 13L16 8"
+        readonly property string bars:     "M5 19v-5M10 19V9M15 19V5M20 19v-9"
+        readonly property string undo:     "M9 7L4 12L9 17M4 12H15C18 12 20 14 20 17V18"
+        readonly property string copy:     "M9 9h11v11H9zM5 15H4V4h11v1"
+        readonly property string info:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
+        readonly property string right:    "M9 6l6 6-6 6"
+        readonly property string up:       "M6 15l6-6 6 6"
+        readonly property string left:     "M15 6l-6 6 6 6"
+        readonly property string arrow:    "M4 12h15M13 6l6 6-6 6"
+        readonly property string arrowBack: "M20 12H5M11 6l-6 6 6 6"
+        readonly property string target:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8Z"
         readonly property string gpu:      "M3 7L21 7L21 17L3 17ZM8.5 9.5C9.88 9.5 11 10.62 11 12C11 13.38 9.88 14.5 8.5 14.5C7.12 14.5 6 13.38 6 12C6 10.62 7.12 9.5 8.5 9.5ZM14 10L18 10M14 14L18 14"
-        readonly property string keyboard: "M3 7h18v10H3zM6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"
-        readonly property string mouse:    "M12 3C15.31 3 18 5.69 18 9L18 15C18 18.31 15.31 21 12 21C8.69 21 6 18.31 6 15L6 9C6 5.69 8.69 3 12 3ZM12 7L12 10"
-        readonly property string strip:    "M3 15c3-6 6-6 9 0s6 6 9 0M6 12h.01M12 15h.01M18 12h.01"
         readonly property string cooler:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 10C13.1 10 14 10.9 14 12C14 13.1 13.1 14 12 14C10.9 14 10 13.1 10 12C10 10.9 10.9 10 12 10ZM12 6L12 10M18 12L14 12M12 18L12 14M6 12L10 12"
-        readonly property string headset:  "M4 15L4 12C4 7.58 7.58 4 12 4C16.42 4 20 7.58 20 12L20 15M4 15L7 15L7 20L4 20ZM17 15L20 15L20 20L17 20Z"
-        readonly property string other:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
         readonly property string minimize: "M6 12h12"
         readonly property string maximize: "M6 6h12v12H6z"
         readonly property string restore:  "M8 8h10v10H8zM6 16V6h10"
         readonly property string close:    "M6 6l12 12M18 6L6 18"
-        readonly property string panel:    "M4 5h16v14H4zM9 5v14"
         readonly property string save:     "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"
         readonly property string edit:     "M4 20h4L19 9l-4-4L4 16zM14 6l4 4"
         readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
         readonly property string check:    "M5 12l5 5 9-10"
         readonly property string drop:     "M12 3C12 3 6 10 6 14C6 17.31 8.69 20 12 20C15.31 20 18 17.31 18 14C18 10 12 3 12 3Z"
-        readonly property string bolt:     "M13 3L5 13h6l-1 8 8-10h-6z"
         readonly property string screen:   "M3 5h18v12H3zM8 21h8M12 17v4"
         readonly property string temp:     "M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0zM12 9v7"
+        readonly property string board:    "M4 4h16v16H4zM8 8h4v4H8zM15 8h1M15 12h1M8 16h8"
+        readonly property string ram:      "M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M5 16v2M19 16v2"
+        readonly property string keyboard: "M3 7h18v10H3zM6 10h1M9 10h1M12 10h1M15 10h1M18 10h0M7 14h10"
+        readonly property string mouse:    "M12 3C15.31 3 18 5.69 18 9L18 15C18 18.31 15.31 21 12 21C8.69 21 6 18.31 6 15L6 9C6 5.69 8.69 3 12 3ZM12 7L12 10"
+        readonly property string strip:    "M3 15c3-6 6-6 9 0s6 6 9 0M6 12h.01M12 15h.01M18 12h.01"
+        readonly property string headset:  "M4 15L4 12C4 7.58 7.58 4 12 4C16.42 4 20 7.58 20 12L20 15M4 15L7 15L7 20L4 20ZM17 15L20 15L20 20L17 20Z"
+        readonly property string other:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
         function device(kind) {
             switch(kind) {
             case "board": return board; case "ram": return ram; case "gpu": return gpu
@@ -169,13 +298,17 @@ Item {
         }
     }
 
-    Rectangle { anchors.fill: parent; color: theme.bg0 }
+    Backdrop {
+        anchors.fill: parent
+        ground: theme.bg0; side: theme.bg1
+        accent: theme.accent; accent2: theme.accent2
+        sideWidth: sidebar.width
+    }
 
-    /* The bar across the top: the pages, status and the window buttons.
-       Its empty parts drag the window */
-    TitleBar {
-        id: titleBar
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+    Sidebar { id: sidebar; anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom }
+    Header {
+        id: header
+        anchors.left: sidebar.right; anchors.right: parent.right; anchors.top: parent.top
     }
 
     /* Rows of tiles or chips stay even everywhere: the most columns, up to what fits, that divide the tiles into equal rows.
@@ -187,39 +320,66 @@ Item {
         return Math.max(1, Math.ceil(count / rows))
     }
 
-    /* Space left under the last card of every page */
-    readonly property real pageFoot: 32
+    /* Space beside and under every page */
+    readonly property real pageMargin: width < 960 ? 16 : 24
+    readonly property real pageFoot: 18
 
     /* On very wide windows pages stop growing at this width and sit in
-       the middle, so cards keep their shape instead of stretching */
-    readonly property real pageMax: 1760
+       the middle, so panels keep their shape instead of stretching */
+    readonly property real pageMax: 1680
 
-    /* Endless motion (pulses, glows) runs only while the app is in front */
+    /* Endless motion runs only while the app is in front */
     readonly property bool inFront: Qt.application.state === Qt.ApplicationActive || app.demo
 
+    /*---------------------------------------------------*\
+    | The pages. Each is made once and kept, so going back |
+    | to one is instant. Shortly after the start the rest  |
+    | are made one after another in spare moments, so a    |
+    | first visit is just as quick                         |
+    \*---------------------------------------------------*/
     Item {
         id: contentArea
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: titleBar.bottom; anchors.bottom: parent.bottom
+        anchors.left: sidebar.right; anchors.right: parent.right
+        anchors.top: header.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
         onHeightChanged: root.updateClassicArea()
-        onYChanged: root.updateClassicArea()
+        onXChanged: root.updateClassicArea()
 
-        Loader {
-            id: pageLoader
-            anchors.fill: parent
-            active: root.qmlPages.indexOf(root.page) >= 0
-            source: !active ? "" : root.page === "devices-detail" ? "DevicePage.qml" : (root.page.charAt(0).toUpperCase() + root.page.slice(1) + "Page.qml")
+        readonly property var files: ({ "home": "HomePage", "lighting": "LightingPage", "fans": "FansPage", "aio": "AioPage", "screens": "ScreensPage",
+                                        "temps": "TempsPage", "devices": "DevicesPage", "devices-detail": "DevicePage", "settings": "SettingsPage" })
+        property int ready: 0
+
+        Repeater {
+            id: pages
+            model: root.qmlPages
+            Loader {
+                id: holder
+                readonly property bool current: root.page === modelData
+                property bool visited: false
+                onCurrentChanged: if(current) visited = true
+                Component.onCompleted: if(current) visited = true
+                anchors.fill: parent
+                active: visited || (index <= contentArea.ready && modelData !== "devices-detail")
+                asynchronous: !current
+                source: contentArea.files[modelData] + ".qml"
+                visible: opacity > 0
+                opacity: current && status === Loader.Ready ? 1 : 0
+                Behavior on opacity { enabled: holder.current; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+            }
         }
-
-        /* Every page is read once shortly after the start, so the first visit is as quick as the next */
         Timer {
-            property var ready: []
-            interval: 1200; running: true
-            onTriggered: ready = ["Lighting", "Devices", "Fans", "Screens", "Temps", "Settings", "Device"].map(function(p) { return Qt.createComponent(p + "Page.qml", Component.Asynchronous) })
+            interval: 250; repeat: true
+            running: contentArea.ready < root.qmlPages.length - 1
+            onTriggered: {
+                var last = pages.itemAt(contentArea.ready)
+                if(!last || !last.active || last.status !== Loader.Loading) contentArea.ready++
+            }
         }
     }
+
+    /* The edge of the window catches the light */
+    Surface { visible: app.customFrame && !app.maximized; look: SurfaceArt.Frame; radius: 8 }
 
     /* Confirmations, near the foot of the window */
     Toasts {
@@ -229,37 +389,52 @@ Item {
         z: 50
     }
 
-
     Connections {
         target: app
         function onPageRequested(p) {
-            /* The app asks for the parts of Lighting by their own names */
-            if(p === "looks" || p === "effects" || p === "colour") { root.lightingView = p === "looks" ? "looks" : "effects"; p = "lighting" }
+            /* The app asks for the parts of RGB Lighting by their own names */
+            if(p === "looks") { root.openSettings("profiles"); return }
+            if(p === "effects" || p === "colour") { root.lightingView = p; p = "lighting" }
             root.page = p
             root.updateClassicArea()
         }
     }
 
-    /* Ctrl+1..6 jump between pages, in the order of the top bar; Ctrl+, opens Settings */
     Repeater {
-        model: ["home", "lighting", "fans", "screens", "devices", "temps"]
-        Item {
-            Shortcut { sequence: "Ctrl+" + (index + 1); enabled: modelData !== "screens" || screens.any; onActivated: root.go(modelData) }
-        }
+        model: root.sidePages
+        Item { Shortcut { sequence: modelData.page === "settings" ? "Ctrl+," : "Ctrl+" + (index + 1); onActivated: root.go(modelData.page) } }
     }
-    Shortcut { sequence: "Ctrl+,"; onActivated: root.go("settings") }
 
-    /* Live fan and temperature readings: quick where they are watched, gentle elsewhere */
+    /* Live readings, coolers and screens too: quick where they are watched, gentle elsewhere */
     Timer {
-        readonly property bool inFront: Qt.application.state === Qt.ApplicationActive
-        interval: root.page === "fans" || root.page === "screens" || root.page === "temps" ? (inFront ? 1000 : 5000) : (inFront ? 3000 : 15000)
+        readonly property bool front: Qt.application.state === Qt.ApplicationActive
+        readonly property bool watched: ["home", "fans", "aio", "screens", "temps"].indexOf(root.page) >= 0
+        interval: watched ? (front ? root.refreshSeconds * 1000 : 5000) : (front ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true
-        onTriggered: app.pollFans()
+        onTriggered: { app.pollFans(); screens.refresh() }
     }
 
     Component.onCompleted: updateClassicArea()
+
+    /* The lights as they are, kept under a name */
+    Sheet {
+        id: saveSheet
+        title: "Save as a profile"
+        subtitle: "Keeps the lights as they are now, so they are one click away in the list at the top."
+        property string problem: ""
+        function open() { problem = ""; opacity = 1; var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
+        function save() { problem = app.saveProfile(profileName.text); if(problem === "") close() }
+        Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
+        Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: saveSheet.close() }
+            Btn { text: "Save"; variant: "primary"; onClicked: saveSheet.save() }
+        }
+    }
 
     /* Once, for everyone: why a keyboard or mouse stopped following along.
        The setup guide, when it shows, sits on top of it */

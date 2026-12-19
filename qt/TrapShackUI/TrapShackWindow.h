@@ -168,6 +168,8 @@ public:
     void                            SetLaunchAtLogin(bool enabled);
     bool                            KeepInTray();
     void                            SetKeepInTray(bool enabled);
+    bool                            ShowsTrayIcon();
+    void                            SetShowsTrayIcon(bool enabled);
 
     TrapShackLightingPage*          LightingPage() { return(lighting_page); }
     TrapShackDevicesPage*           DevicesPage()  { return(devices_page); }

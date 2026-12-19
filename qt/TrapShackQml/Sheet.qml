@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
 /* A focused panel over the app with the page dimmed behind it.
    Put content in it; close() or a click outside dismisses it */
@@ -25,14 +26,12 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: sheet.close() }
     }
 
-    Rectangle {
+    Card {
         id: panel
         anchors.centerIn: parent
         width: sheet.panelWidth
         height: col.implicitHeight + 48
-        radius: theme.rHero
-        color: theme.bg1
-        border.color: theme.lineHi
+        look: SurfaceArt.Solid
         scale: 0.96 + 0.04 * sheet.opacity
         MouseArea { anchors.fill: parent }
 
@@ -47,9 +46,9 @@ Item {
                     Layout.fillWidth: true
                     spacing: 4
                     Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: 22; font.weight: Font.Bold }
-                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.2 }
                 }
-                RoundIcon { Layout.alignment: Qt.AlignTop; icon: "M7 7l10 10M17 7L7 17"; tip: "Close"; onClicked: sheet.close() }
+                Btn { Layout.alignment: Qt.AlignTop; icon: icons.close; variant: "ghost"; tip: "Close"; onClicked: sheet.close() }
             }
             ColumnLayout { id: body; Layout.fillWidth: true; spacing: 14 }
         }

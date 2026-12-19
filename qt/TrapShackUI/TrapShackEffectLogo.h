@@ -23,6 +23,8 @@ class TrapShackEffectLogoItem : public QQuickPaintedItem
     Q_PROPERTY(bool   animate MEMBER animate NOTIFY Changed)
 
 public:
+    struct Pair { QColor from; QColor to; };    /* the colours a symbol runs between */
+
     explicit TrapShackEffectLogoItem(QQuickItem* parent = nullptr);
     void                paint(QPainter* painter) override;
 
@@ -33,6 +35,7 @@ signals:
     void                Changed();
 
 private:
+    static void         Symbol(QPainter* painter, int effect, const Pair& colours, double t);
     void                UpdateTimer();
 
     int                 effect  = 0;

@@ -1,6 +1,7 @@
 import QtQuick
+import TrapShack 1.0
 
-Rectangle {
+Item {
     id: toggle
     /* Read out by screen readers: the title of the row it sits in, unless given */
     property string name: {
@@ -21,16 +22,17 @@ Rectangle {
     Accessible.checked: toggle.checked
     property bool checked: false
     signal toggled(bool on)
-    width: 40; height: 22; radius: 11
-    color: checked ? theme.accent : theme.bg2
-    border.color: checked ? "transparent" : theme.lineHi
-    Behavior on color { ColorAnimation { duration: 100 } }
+    width: 50; height: 28
+    implicitWidth: 50; implicitHeight: 28
+
+    Surface { look: toggle.checked ? SurfaceArt.Primary : SurfaceArt.Button; radius: 14; hovered: area.containsMouse }
+    Rectangle { visible: toggle.checked; anchors.fill: parent; radius: 14; color: theme.tint(0.55) }
     Rectangle {
-        width: 16; height: 16; radius: 8; y: 3
+        width: 22; height: 22; radius: 11; y: 3
         x: toggle.checked ? toggle.width - width - 3 : 3
         color: toggle.checked ? "#FFFFFF" : theme.text2
-        Behavior on x { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
-    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: toggle.toggled(!toggle.checked) }
-    FocusRing { round: 11 }
+    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: toggle.toggled(!toggle.checked) }
+    FocusRing { round: 14 }
 }

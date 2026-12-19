@@ -1,0 +1,43 @@
+/*---------------------------------------------------------*\
+| TrapShackLogo.h                                           |
+|                                                           |
+|   The TrapShack RGB logo, drawn: a white seven blade fan  |
+|   on black, in a ring of light or on its rounded square   |
+|                                                           |
+|   This file is part of the TrapShack RGB project          |
+|   SPDX-License-Identifier: GPL-2.0-or-later               |
+\*---------------------------------------------------------*/
+
+#pragma once
+
+#include <QColor>
+#include <QQuickPaintedItem>
+
+class TrapShackLogoItem : public QQuickPaintedItem
+{
+    Q_OBJECT
+    Q_PROPERTY(Look   look   MEMBER look   NOTIFY Changed)
+    Q_PROPERTY(QColor accent MEMBER accent NOTIFY Changed)
+
+public:
+    enum Look
+    {
+        Ring,           /* in the app: a broken ring of light round it  */
+        Square,         /* the app's icon                               */
+        Fan             /* only the blades                              */
+    };
+    Q_ENUM(Look)
+
+    explicit TrapShackLogoItem(QQuickItem* parent = nullptr);
+    void                paint(QPainter* painter) override;
+
+    /* In the middle of area */
+    static void         Draw(QPainter* painter, const QRectF& area, Look look, const QColor& accent);
+
+signals:
+    void                Changed();
+
+private:
+    Look                look    = Ring;
+    QColor              accent  = QColor(0xEF, 0x17, 0x30);
+};

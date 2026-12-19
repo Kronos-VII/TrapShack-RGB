@@ -2,17 +2,36 @@
     <qresource prefix="/">
         <file>images/logo.png</file>
         <file>images/logo_small.png</file>
-        <file>images/logo_mark.png</file>
-        <file>images/pc/base.png</file>
-        <file>images/pc/emit.png</file>
-        <file>images/pc/glow_0.png</file>
-        <file>images/pc/glow_1.png</file>
-        <file>images/pc/glow_2.png</file>
-        <file>images/pc/glow_3.png</file>
-        <file>images/pc/glow_4.png</file>
-        <file>images/pc/glow_5.png</file>
-        <file>images/pc/glow_6.png</file>
-        <file>images/pc/glow_7.png</file>
+        <file>images/hw/fans/base.png</file>
+        <file>images/hw/fans/glow.png</file>
+        <file>images/hw/fans/emit.png</file>
+        <file>images/hw/cooler/base.png</file>
+        <file>images/hw/cooler/glow.png</file>
+        <file>images/hw/cooler/emit.png</file>
+        <file>images/hw/panel/base.png</file>
+        <file>images/hw/panel/glow.png</file>
+        <file>images/hw/panel/emit.png</file>
+        <file>images/hw/board/base.png</file>
+        <file>images/hw/board/glow.png</file>
+        <file>images/hw/board/emit.png</file>
+        <file>images/hw/ram/base.png</file>
+        <file>images/hw/ram/glow.png</file>
+        <file>images/hw/ram/emit.png</file>
+        <file>images/hw/gpu/base.png</file>
+        <file>images/hw/gpu/glow.png</file>
+        <file>images/hw/gpu/emit.png</file>
+        <file>images/hw/hub/base.png</file>
+        <file>images/hw/hub/glow.png</file>
+        <file>images/hw/hub/emit.png</file>
+        <file>images/hw/strip/base.png</file>
+        <file>images/hw/strip/glow.png</file>
+        <file>images/hw/strip/emit.png</file>
+        <file>images/hw/keyboard/base.png</file>
+        <file>images/hw/keyboard/glow.png</file>
+        <file>images/hw/keyboard/emit.png</file>
+        <file>images/hw/mouse/base.png</file>
+        <file>images/hw/mouse/glow.png</file>
+        <file>images/hw/mouse/emit.png</file>
         <file>fonts/TrapShackRGB.ttf</file>
     </qresource>
 </RCC>

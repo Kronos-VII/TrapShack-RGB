@@ -84,7 +84,7 @@ QWidget* TrapShackDevicesPage::BuildListView()
     QWidget*        page    = new QWidget(this);
     QVBoxLayout*    body    = TrapShackUi::MakeScrollPage(page);
     QHBoxLayout*    header  = TrapShackUi::MakePageHeader(body, "Devices",
-                                "Everything TrapShack RGB found on this PC. Open a device for its own effects, colour and LED counts.");
+                                "Everything TrapShack RGB found on this PC. Open a device for its own effects, color and LED counts.");
 
     /*-----------------------------------------------------*\
     | The count already shows on the Devices tab badge and  |
@@ -515,7 +515,6 @@ void TrapShackDevicesPage::OpenDevice(RGBController* controller)
 
     views->setCurrentIndex(1);
 
-    window->MarkLightingDirty();
     emit DeviceOpened();
 }
 
@@ -587,8 +586,6 @@ void TrapShackDevicesPage::CloseDevice()
         \*-------------------------------------------------*/
         delete device_view;
         device_view = nullptr;
-
-        window->ScheduleBootSave();
     }
 
     open_controller = nullptr;

@@ -1,24 +1,25 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import TrapShack 1.0
 
 /* Rounded dropdown in the app style. model: [{ text, value }] */
 ComboBox {
     id: box
     property real menuWidth: Math.max(width, 170)
+    property string icon: ""
     textRole: "text"
     valueRole: "value"
-    implicitHeight: 36
+    implicitHeight: 38
     implicitWidth: 150
     font.family: theme.body
-    font.pixelSize: 13
+    font.pixelSize: 14
 
-    background: Rectangle {
-        radius: theme.r
-        color: box.hovered || box.popup.visible ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(1, 1, 1, 0.05)
-        border.color: box.popup.visible ? theme.lineHi : theme.line
+    background: Item {
+        Surface { look: SurfaceArt.Button; hovered: box.hovered; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
     }
     contentItem: Text {
-        leftPadding: 12; rightPadding: 30
+        leftPadding: box.icon !== "" ? 36 : 12; rightPadding: 30
+        Icon { visible: box.icon !== ""; x: 11; anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: 18; stroke: 1.6; color: theme.text }
         text: box.displayText
         color: theme.text
         font: box.font
@@ -27,7 +28,7 @@ ComboBox {
     }
     indicator: Icon {
         x: box.width - width - 10; y: (box.height - height) / 2
-        path: icons.chevron; size: 14; stroke: 2.2; color: theme.text2
+        path: icons.chevron; size: 16; stroke: 2; color: theme.text
         rotation: box.popup.visible ? 180 : 0
         Behavior on rotation { NumberAnimation { duration: 140 } }
     }
@@ -39,20 +40,20 @@ ComboBox {
         contentItem: Text {
             text: modelData.text
             color: box.currentIndex === index ? theme.accent : theme.text
-            font.family: theme.body; font.pixelSize: 13
+            font.family: theme.body; font.pixelSize: 14
             font.weight: box.currentIndex === index ? Font.DemiBold : Font.Normal
-            verticalAlignment: Text.AlignVCenter
+            verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
         }
         background: Rectangle {
-            radius: 8
-            color: parent.highlighted ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+            radius: theme.rSmall
+            color: parent.highlighted ? theme.lift : "transparent"
         }
     }
     popup: Popup {
         y: box.height + 6
         width: box.menuWidth
         padding: 4
-        implicitHeight: contentItem.implicitHeight + 8
+        implicitHeight: Math.min(380, contentItem.implicitHeight + 8)
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight
@@ -61,8 +62,8 @@ ComboBox {
         }
         background: Rectangle {
             radius: theme.r
-            color: theme.bg1
-            border.color: Qt.rgba(1, 1, 1, 0.12)
+            color: theme.bg2
+            border.color: theme.lineHi
         }
         enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 } }
     }

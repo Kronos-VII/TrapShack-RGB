@@ -42,6 +42,8 @@ enum TrapShackEffectId
     EFFECT_ARCTIC,
     EFFECT_FOREST,
     EFFECT_CANDY,
+    EFFECT_GRADIENT,
+    EFFECT_METEOR,
     EFFECT_COUNT
 };
 
@@ -82,6 +84,7 @@ struct TrapShackLightingState
     RGBColor                    color       = ToRGBColor(0xFF, 0x00, 0x00);
     int                         brightness  = 100;  /* 0-100 */
     int                         speed       = 50;   /* 0-100 */
+    bool                        reverse     = false;    /* moving effects run the other way */
 };
 
 class TrapShackLighting
@@ -96,6 +99,12 @@ public:
     static const std::vector<TrapShackEffect>&  Effects();
     static const TrapShackEffect&               Effect(int effect_id);
     static int                                  EffectFromKey(const std::string& key);
+
+    /*-----------------------------------------------------*\
+    | Whether an effect travels along the LEDs, so running  |
+    | it the other way looks different                      |
+    \*-----------------------------------------------------*/
+    static bool                                 HasDirection(int effect_id);
 
     /*-----------------------------------------------------*\
     | Find the hardware mode a device should use for an     |

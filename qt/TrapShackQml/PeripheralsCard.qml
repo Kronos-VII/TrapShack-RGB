@@ -32,12 +32,12 @@ Card {
         anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 22
         spacing: 0
 
-        Text { text: "Keyboards & mice"; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
+        Heading { text: "Keyboards & mice" }
         Text {
             Layout.fillWidth: true; Layout.topMargin: 6
             wrapMode: Text.WordWrap; lineHeight: 1.2
             text: "Off until you switch one on: TrapShack doesn't open it or send it anything. Mousepads, headsets, keypads, game controllers and laptop keyboards too."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            color: theme.text2; font.family: theme.body; font.pixelSize: 14
         }
 
         Repeater {
@@ -48,7 +48,7 @@ Card {
             visible: card.here.length === 0
             Layout.topMargin: 14
             text: "None that TrapShack supports is plugged in."
-            color: theme.muted; font.family: theme.body; font.pixelSize: 13
+            color: theme.muted; font.family: theme.body; font.pixelSize: 14
         }
 
         Btn {

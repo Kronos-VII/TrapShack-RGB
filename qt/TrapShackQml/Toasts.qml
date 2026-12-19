@@ -44,7 +44,7 @@ Item {
                         color: theme.bg2
                         Icon { anchors.centerIn: parent; path: icons.check; size: 12; stroke: 2.2; color: theme.text }
                     }
-                    Text { text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.Medium }
+                    Text { text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium }
                 }
             }
             Timer { running: true; interval: 2600; onTriggered: { for(var i = 0; i < items.count; i++) if(items.get(i).serial === model.serial) { items.remove(i); break } } }

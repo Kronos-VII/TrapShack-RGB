@@ -16,6 +16,9 @@ namespace aio
 // or nothing if anything in it is unknown or out of range.
 std::optional<std::string> CleanLayout(const std::string& text);
 
+// Whether a face or layout can have this behind it: wave, glow, colour or black
+bool IsBackground(const std::string& name);
+
 // A widget on the screen: its centre and size, in pixels
 struct Box
 {

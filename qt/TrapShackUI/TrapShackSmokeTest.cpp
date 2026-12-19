@@ -27,7 +27,9 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPixmap>
+#include <QSet>
 #include <QImage>
+#include <QJSValue>
 #include <QTextStream>
 #include <QTimer>
 
@@ -164,7 +166,8 @@ void TrapShackSmokeTest::ScrollDown(const QString& name)
 }
 
 /*---------------------------------------------------------*\
-| The main pages, in the order of the top bar               |
+| The main pages, in the order of the side bar. The window  |
+| has no number for the ones only the new interface has     |
 \*---------------------------------------------------------*/
 namespace
 {
@@ -172,16 +175,35 @@ namespace
     {
         { TrapShackWindow::PAGE_HOME,     "home"     },
         { TrapShackWindow::PAGE_LIGHTING, "lighting" },
-        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
+        { TrapShackWindow::PAGE_PROFILES, "looks"    },
         { TrapShackWindow::PAGE_FANS,     "fans"     },
-        { TrapShackWindow::PAGE_PROFILES, "profiles" },
+        { -1,                             "aio"      },
+        { -1,                             "screens"  },
+        { -1,                             "temps"    },
+        { TrapShackWindow::PAGE_DEVICES,  "devices"  },
         { TrapShackWindow::PAGE_SETTINGS, "settings" },
     };
 }
 
+void TrapShackSmokeTest::EveryPage(const QString& prefix)
+{
+    for(const auto& p : pages)
+    {
+        if(p.page >= 0)
+        {
+            window->NavigateTo(p.page);
+        }
+        else
+        {
+            emit window->Bridge()->pageRequested(p.name);
+        }
+        Shot(window, prefix + p.name);
+    }
+}
+
 /*---------------------------------------------------------*\
 | TRAPSHACK_SMOKE_SIZES=900x620,3840x2160,...: every page,  |
-| the screens page and a device's page at each size. Sizes  |
+| the foot of Fan & Pump and a device's page at each size. Sizes  |
 | are real screen pixels, so with display scaling the       |
 | window is smaller in the app's own units, as on a PC.     |
 \*---------------------------------------------------------*/
@@ -205,19 +227,11 @@ void TrapShackSmokeTest::EverySize(const QString& list)
         Settle(600);
 
         QString tag = QString("%1x%2").arg(width).arg(height);
-        for(const auto& p : pages)
-        {
-            window->NavigateTo(p.page);
-            Shot(window, QString("%1-%2").arg(tag, p.name));
-        }
+        EveryPage(tag + "-");
 
         window->NavigateTo(TrapShackWindow::PAGE_FANS);
         ScrollDown("fansPage");
         Shot(window, tag + "-fans-bottom");
-
-        emit window->Bridge()->pageRequested("screens");
-        Settle(800);
-        Shot(window, tag + "-screens");
 
         window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
         if(window->OpenDeviceAt(0))
@@ -240,7 +254,7 @@ void TrapShackSmokeTest::Run()
     }
     else
     {
-        window->resize(1200, 790);
+        window->resize(1280, 800);
     }
     window->show();
 
@@ -296,29 +310,29 @@ void TrapShackSmokeTest::Run()
     /*-----------------------------------------------------*\
     | Every page                                            |
     \*-----------------------------------------------------*/
-    for(const auto& p : pages)
+    EveryPage("page-");
+
+    /* Every tab of RGB Lighting */
+    window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+    for(const char* tab : { "effects", "zones", "advanced", "colour" })
     {
-        window->NavigateTo(p.page);
-        Shot(window, QString("page-%1").arg(p.name));
+        window->QuickView()->rootObject()->setProperty("lightingView", tab);
+        Shot(window, QString("page-lighting-%1").arg(tab));
     }
 
-    /* Change on Home's effect card opens every effect and scene on Lighting */
-    window->NavigateTo(TrapShackWindow::PAGE_HOME);
-    Settle(400);
+    /* Once made, a page opens at once */
     {
-        QObject* card = InterfaceItem("homeEffect");
-        Step("effect card on Home", card != nullptr);
-        if(card != nullptr)
+        QObject* root = window->QuickView()->rootObject();
+        qint64   most = 0;
+        for(const char* page : { "devices", "home", "fans", "aio", "screens", "temps", "settings", "lighting", "devices" })
         {
-            QObject* root = window->QuickView()->rootObject();
-            root->setProperty("lightingView", "looks");
-            QMetaObject::invokeMethod(card, "actionClicked");
-            Settle(400);
-            QString page = root->property("page").toString();
-            QString view = root->property("lightingView").toString();
-            Step("Change opens the effects on Lighting", page == "lighting" && view == "effects", page + " " + view);
-            Shot(window, "page-lighting-effects");
+            QElapsedTimer took;
+            took.start();
+            QMetaObject::invokeMethod(root, "go", Q_ARG(QVariant, QString(page)));
+            QApplication::processEvents(QEventLoop::AllEvents, 20);
+            most = qMax(most, took.elapsed());
         }
+        Step("pages open at once", most < 400, QString("%1 ms at most").arg(most));
     }
 
     /* The diagnostics report: fans and devices in, the user folder out */
@@ -327,6 +341,34 @@ void TrapShackSmokeTest::Run()
         Step("diagnostics report", report_text.startsWith("TrapShack RGB") && report_text.contains("Fans: on") && report_text.contains("Devices ("));
         Step("diagnostics report hides the user folder", !report_text.contains(QDir::homePath(), Qt::CaseInsensitive)
                                                        && !report_text.contains(QDir::toNativeSeparators(QDir::homePath()), Qt::CaseInsensitive));
+    }
+
+    /* A stopped pump counts in the average; one without a reading does not */
+    {
+        auto average = [this](const QList<int>& speeds)
+        {
+            QVariantList list;
+            for(int rpm : speeds) list.append(QVariantMap { { "rpm", rpm } });
+            QVariant out;
+            QMetaObject::invokeMethod(window->QuickView()->rootObject(), "average", Q_RETURN_ARG(QVariant, out), Q_ARG(QVariant, QVariant(list)), Q_ARG(QVariant, QString("rpm")));
+            return(out.toInt());
+        };
+        Step("a stopped pump counts in the average", average({ 2000, 0 }) == 1000 && average({ 0 }) == 0);
+        Step("a pump without a reading does not", average({ 2000, -1 }) == 2000 && average({ -1 }) == -1);
+    }
+
+    /* All Fans names the temperature its fans really follow, or says they differ */
+    if(QObject* page = InterfaceItem("fansPage"))
+    {
+        QSet<QString> followed;
+        for(const QVariant& entry : window->Bridge()->Fans())
+        {
+            const QVariantMap fan  = entry.toMap();
+            const QString     mode = fan.value("mode").toString();
+            if(!fan.value("gpu").toBool() && !fan.value("pump").toBool() && mode != "fixed" && mode != "auto") followed.insert(fan.value("source").toString());
+        }
+        Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
+             : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
     }
 
     /* Fan order: a fan moves among fans only, and the order is kept */
@@ -340,6 +382,18 @@ void TrapShackSmokeTest::Run()
         QString second = fans.size() > 1 ? fans[1].toMap().value("id").toString() : QString();
         bridge->moveFan(second, -1);
         Step("move a fan up", !second.isEmpty() && first() == second, first());
+        QStringList wanted, shown;
+        for(const QVariant& fan : bridge->Fans())
+        {
+            const QVariantMap entry = fan.toMap();
+            if(!entry.value("gpu").toBool() && !entry.value("pump").toBool()) wanted.append(entry.value("id").toString());
+        }
+        const QJSValue case_fans = window->QuickView()->rootObject()->property("caseFans").value<QJSValue>();
+        for(int i = 0; i < case_fans.property("length").toInt(); i++)
+        {
+            shown.append(case_fans.property(i).property("id").toString());
+        }
+        Step("the interface has the new order at once", !wanted.isEmpty() && shown == wanted, shown.join(' '));
         bridge->moveFan(second, 1);
         Step("move it back down", first() == top, first());
     }
@@ -347,8 +401,14 @@ void TrapShackSmokeTest::Run()
     /* Coolers and screens (sample coolers: no service in a screenshot run) */
     {
         emit window->Bridge()->pageRequested("screens");
-        Settle(1500);
-        Shot(window, "page-screens");
+        Settle(500);
+        if(QObject* page = InterfaceItem("screensPage"))
+        {
+            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("templates")));
+            Shot(window, "page-screens-templates");
+            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("canvas")));
+            Settle(500);
+        }
 
         /* The layout editor, on the sample Turzx */
         QObject* editor = InterfaceItem("layoutEditor");
@@ -360,14 +420,7 @@ void TrapShackSmokeTest::Run()
             int moved = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
             QMetaObject::invokeMethod(editor, "undo");
             int back  = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
-            Step("move a widget and undo it", moved == 710 && back == 730, QString("%1, %2").arg(moved).arg(back));
-
-            /* The card it is in, at the top of the window */
-            if(QObject* page = InterfaceItem("screensPage"))
-            {
-                QQuickItem* content = page->property("contentItem").value<QQuickItem*>();
-                page->setProperty("contentY", qobject_cast<QQuickItem*>(editor)->mapToItem(content, QPointF(0, 0)).y() - 120);
-            }
+            Step("move a widget and undo it", moved == 480 && back == 500, QString("%1, %2").arg(moved).arg(back));
             Shot(window, "page-screens-editor");
         }
     }
@@ -386,7 +439,9 @@ void TrapShackSmokeTest::Run()
 
     /* Another accent colour: everything that was red follows it */
     {
-        QColor original = TrapShackTheme::Get()->Accent();
+        const QColor original = TrapShackTheme::Get()->Accent();
+        const bool   followed = TrapShackTheme::MatchLighting();
+        TrapShackTheme::SetMatchLighting(false);
         TrapShackTheme::Get()->SetAccent(QColor(43, 140, 255));
         window->NavigateTo(TrapShackWindow::PAGE_HOME);
         Settle(800);
@@ -395,25 +450,27 @@ void TrapShackSmokeTest::Run()
         Shot(window, "accent-fans");
         window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
         Shot(window, "accent-devices");
+        TrapShackTheme::SetMatchLighting(followed);
         TrapShackTheme::Get()->SetAccent(original);
         Settle(600);
     }
 
-    /* "Match the app to my lighting": your colour becomes the accent, one too dark to read does not */
+    /* "Match the app to my lighting": your colour becomes the accent, one too dark to read is lifted */
     {
         TrapShackLightingPage* lighting = window->LightingPage();
-        const bool             followed = TrapShackLightingPage::AccentFollowsLighting();
-        const QColor           original = TrapShackTheme::Get()->Accent();
-        lighting->SetAccentFollowsLighting(true);
+        const bool             followed = TrapShackTheme::MatchLighting();
+        TrapShackTheme::SetMatchLighting(true);
         lighting->ApplyEffectId(EFFECT_STATIC);
         lighting->ApplyQuickColor(QColor(0, 200, 255));
         Settle(400);
-        Step("matching the lighting takes its colour", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
+        Step("matching the lighting takes its colour", window->Bridge()->Accent() == TrapShackTheme::Readable(QColor(0, 200, 255)), window->Bridge()->Accent().name());
         lighting->ApplyQuickColor(QColor(20, 10, 40));
         Settle(400);
-        Step("a colour too dark to read keeps the last accent", TrapShackTheme::Get()->Accent() == QColor(0, 200, 255), TrapShackTheme::Get()->Accent().name());
-        lighting->SetAccentFollowsLighting(followed);
-        TrapShackTheme::Get()->SetAccent(original);
+        Step("a colour too dark to read is lifted", window->Bridge()->Accent().valueF() > 0.8, window->Bridge()->Accent().name());
+        lighting->ApplyQuickColor(QColor(255, 0, 0));
+        Settle(400);
+        Step("plain red is TrapShack's own red", window->Bridge()->Accent() == TrapShackTheme::DefaultAccent(), window->Bridge()->Accent().name());
+        TrapShackTheme::SetMatchLighting(followed);
         Settle(400);
     }
 
@@ -462,11 +519,7 @@ void TrapShackSmokeTest::Run()
             window->resize(size);
             Settle(600);
             QString tag = QString("small-%1x%2").arg(size.width()).arg(size.height());
-            for(const auto& p : pages)
-            {
-                window->NavigateTo(p.page);
-                Shot(window, QString("%1-%2").arg(tag, p.name));
-            }
+            EveryPage(tag + "-");
 
             window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
             ScrollDown("devicesPage");
@@ -519,7 +572,7 @@ void TrapShackSmokeTest::Run()
     Shot(window, "page-settings-apps");
     if(window->Bridge() != nullptr)
     {
-        for(const char* section : { "startup", "lighting", "fans", "coolers", "devices", "about" })
+        for(const char* section : { "general", "profiles", "startup", "service", "hardware", "updates", "advanced", "about" })
         {
             emit window->Bridge()->settingsSectionRequested(section);
             Settle(300);
@@ -766,9 +819,8 @@ void TrapShackSmokeTest::RecordDemo()
     TrapShackLightingPage* lighting = window->LightingPage();
 
     /* The app matches the lighting for the tour, Rainbow included */
-    bool   followed = TrapShackLightingPage::AccentFollowsLighting();
-    QColor accent   = TrapShackTheme::Get()->Accent();
-    lighting->SetAccentFollowsLighting(true);
+    const bool followed = TrapShackTheme::MatchLighting();
+    TrapShackTheme::SetMatchLighting(true);
 
     window->NavigateTo(TrapShackWindow::PAGE_HOME);
     lighting->ApplyEffectId(EFFECT_STATIC);
@@ -822,8 +874,7 @@ void TrapShackSmokeTest::RecordDemo()
     }
     Step("demo recorded", demo_frame > 20, QString("%1 frames").arg(demo_frame));
 
-    lighting->SetAccentFollowsLighting(followed);
-    TrapShackTheme::Get()->SetAccent(accent);
+    TrapShackTheme::SetMatchLighting(followed);
 }
 
 void TrapShackSmokeTest::Finish(int code)

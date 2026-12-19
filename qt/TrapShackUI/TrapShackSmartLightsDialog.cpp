@@ -35,7 +35,7 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
 
     layout->addWidget(TrapShackUi::MakeLabel("Smart lights", "PageTitle", this));
 
-    QLabel* intro = TrapShackUi::MakeLabel("Light strips and room lights on your network take the same colours and effects as your PC.", "PageSubtitle", this);
+    QLabel* intro = TrapShackUi::MakeLabel("Light strips and room lights on your network take the same colors and effects as your PC.", "PageSubtitle", this);
     intro->setWordWrap(true);
     layout->addWidget(intro);
     layout->addSpacing(14);

@@ -1,5 +1,7 @@
 # Polish checklist
 
+> Written for the design before December 2026: page and file names have changed since.
+
 The working list for the "make it feel finished" pass. Each item is ticked
 with one line on what changed, or marked **Blocked** with why. Items that can
 only be proven on real hardware say so: a fake device passing a test is not

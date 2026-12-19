@@ -1,0 +1,111 @@
+import QtQuick
+import TrapShack 1.0
+
+/* A fan curve: speed against temperature. With editable on, any point can
+   be dragged; edited(points) says so. The dot is where it runs now */
+ChartFrame {
+    id: chart
+    property var points: []                 /* [{ t, p }] */
+    property bool editable: false
+    property bool liquid: false             /* liquid sits far below the CPU, so it gets its own scale */
+    property real fixed: -1                 /* a flat speed instead of a curve */
+    property bool dashed: false
+    property real temp: 0
+    property real percent: -1
+    property bool dimmed: false
+    signal edited(var points)
+
+    readonly property real tMin: 20
+    readonly property real tMax: liquid ? 60 : 100
+    function ax(t) { return Math.max(0, Math.min(1, (t - tMin) / (tMax - tMin))) }
+    ys: [0, 20, 40, 60, 80, 100].map(function(p) { return { at: p / 100, text: p + " %" } })
+    xs: (liquid ? [20, 30, 40, 50, 60] : [20, 30, 40, 50, 60, 70, 80, 90, 100]).map(function(t) { return { at: chart.ax(t), text: t + " °C" } })
+
+    PlotLine {
+        anchors.fill: parent
+        opacity: chart.dimmed ? 0.3 : 1
+        color: theme.accent
+        lineWidth: 3; fill: 0.72; dashed: chart.dashed
+        points: {
+            if(chart.fixed >= 0) return [0, chart.fixed / 100, 1, chart.fixed / 100]
+            var p = chart.points, out = []
+            if(!p || p.length === 0) return out
+            out.push(0, p[0].p / 100)
+            for(var i = 0; i < p.length; i++) out.push(chart.ax(p[i].t), p[i].p / 100)
+            out.push(1, p[p.length - 1].p / 100)
+            return out
+        }
+    }
+
+    /* Now */
+    Rectangle {
+        visible: chart.temp > 0 && !chart.dimmed
+        x: chart.ax(chart.temp) * parent.width; width: 1; height: parent.height; color: theme.lineHi
+        Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+    }
+    Item {
+        id: here
+        visible: chart.temp > 0 && chart.percent >= 0 && !chart.dimmed
+        x: chart.ax(chart.temp) * parent.width
+        y: (1 - Math.min(100, chart.percent) / 100) * parent.height
+        Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+        Rectangle { anchors.centerIn: parent; width: 18; height: 18; radius: 9; color: theme.tint(0.28) }
+        Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: theme.accent; border.color: theme.text; border.width: 1 }
+        Bubble {
+            visible: chart.editable
+            /* Over the dot, or under it near the top */
+            y: here.y > 44 ? -height - 14 : 16
+            x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
+            text: Math.round(chart.temp) + " °C  ·  " + Math.round(chart.percent) + " %"
+        }
+    }
+
+    /* Points */
+    Repeater {
+        model: chart.fixed >= 0 || chart.dimmed || !chart.points ? 0 : chart.points.length
+        Item {
+            id: handle
+            readonly property var pt: chart.points[index] || { t: 20, p: 0 }
+            x: chart.ax(pt.t) * parent.width; y: (1 - pt.p / 100) * parent.height
+            Rectangle {
+                anchors.centerIn: parent
+                width: grab.containsMouse || grab.pressed ? 18 : 14; height: width; radius: width / 2
+                color: "#FFFFFF"; border.color: theme.accent; border.width: 2.5
+                Behavior on width { NumberAnimation { duration: 100 } }
+            }
+            MouseArea {
+                id: grab
+                x: -14; y: -14; width: 28; height: 28
+                enabled: chart.editable
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: Qt.SizeAllCursor
+                onPositionChanged: (m) => {
+                    if(!pressed) return
+                    var plot = handle.parent, at = mapToItem(plot, m.x, m.y)
+                    var pts = chart.points.map(function(p) { return { t: p.t, p: p.p } })
+                    var lo = index > 0 ? pts[index - 1].t + 2 : chart.tMin
+                    var hi = index < pts.length - 1 ? pts[index + 1].t - 2 : chart.tMax
+                    pts[index] = { t: Math.round(Math.max(lo, Math.min(hi, chart.tMin + at.x / plot.width * (chart.tMax - chart.tMin)))),
+                                   p: Math.round(Math.max(0, Math.min(100, (1 - at.y / plot.height) * 100))) }
+                    chart.edited(pts)
+                }
+            }
+            Bubble {
+                visible: grab.containsMouse || grab.pressed
+                z: 2
+                y: handle.y > 44 ? -height - 14 : 16
+                x: Math.max(-handle.x, Math.min(handle.parent.width - handle.x - width, -width / 2))
+                text: Math.round(handle.pt.t) + " °C  ·  " + Math.round(handle.pt.p) + " %"
+            }
+        }
+    }
+
+    component Bubble: Rectangle {
+        property string text
+        width: words.implicitWidth + 16; height: 24; radius: 6
+        color: theme.bg2; border.color: theme.lineHi
+        Text { id: words; anchors.centerIn: parent; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
+    }
+}

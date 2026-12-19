@@ -295,15 +295,15 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 
     if(geometry.isEmpty() || !restoreGeometry(geometry))
     {
-        resize(1200, 790);
+        resize(1280, 800);
 
         QScreen* screen = QGuiApplication::primaryScreen();
 
         if(screen != nullptr)
         {
             QRect available = screen->availableGeometry();
-            int   width     = (std::min)(1200, available.width() - 40);
-            int   height    = (std::min)(790,  available.height() - 40);
+            int   width     = (std::min)(1280, available.width() - 40);
+            int   height    = (std::min)(800,  available.height() - 40);
 
             resize(std::max(width, minimumWidth()), (std::max)(height, minimumHeight()));
             move(available.center() - rect().center());
@@ -518,7 +518,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
 
     QQuickWidget* view = new QQuickWidget(host);
     view->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    view->setClearColor(QColor(0x0D, 0x0D, 0x10));
+    view->setClearColor(TrapShackTheme::Window());
     view->rootContext()->setContextProperty("app", bridge);
 
     /* Coolers and screens: their page, and previews of what each screen will show */
@@ -560,6 +560,9 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
 
     quick = view;
 
+    /* From here the classic pages are dressed when one is opened, not on every colour change */
+    TrapShackTheme::Get()->DressClassicPages(QColor());
+
     connect(this, &TrapShackWindow::DetectionStateChanged, bridge, [this](bool running, int, QString) { bridge->SetScanning(running); });
 
     /* Back from a device's page: the new device list again */
@@ -595,6 +598,7 @@ void TrapShackWindow::ShowClassicPage(const QString& page)
         return;
     }
 
+    TrapShackTheme::Get()->DressClassicPages(bridge->Accent());
     page_stack->setCurrentIndex(pages.value(page));
     nav_buttons[pages.value(page)]->setChecked(true);
     page_stack->show();
@@ -691,6 +695,8 @@ void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::fun
 
     panel_closed = on_close;
     panel_return = return_page;
+
+    TrapShackTheme::Get()->DressClassicPages(bridge->Accent());
 
     page_stack->addWidget(panel);
     page_stack->setCurrentWidget(panel);
@@ -830,7 +836,7 @@ QWidget* TrapShackWindow::BuildSidebar()
     \*-----------------------------------------------------*/
 
     nav_buttons[PAGE_HOME]     = new TrapShackNavButton(TrapShackRGBFont::pc_case,            "Home",        sidebar);
-    nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Colour",      sidebar);
+    nav_buttons[PAGE_LIGHTING] = new TrapShackNavButton(TrapShackRGBFont::bulb,               "Color",      sidebar);
     nav_buttons[PAGE_EFFECTS]  = new TrapShackNavButton(TrapShackRGBFont::ledstrip,           "Effects",     sidebar);
     nav_buttons[PAGE_PROFILES] = new TrapShackNavButton(TrapShackRGBFont::virtual_controller, "Looks",       sidebar);
     nav_buttons[PAGE_DEVICES]  = new TrapShackNavButton(TrapShackRGBFont::controller,         "Devices",     sidebar);
@@ -1121,8 +1127,8 @@ void TrapShackWindow::ApplyWindowChrome()
     \*-----------------------------------------------------*/
     HWND        hwnd        = (HWND)winId();
     BOOL        dark        = TRUE;
-    COLORREF    caption     = RGB(0x0E, 0x0E, 0x11);
-    COLORREF    border      = RGB(0x26, 0x26, 0x2D);
+    COLORREF    caption     = RGB(0x0D, 0x0E, 0x11);
+    COLORREF    border      = RGB(0x3A, 0x12, 0x1B);
     COLORREF    text_color  = RGB(0xF3, 0xF3, 0xF6);
 
     DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark,       sizeof(dark));
@@ -1261,7 +1267,7 @@ void TrapShackWindow::UpdateTrayMenu()
     /*-----------------------------------------------------*\
     | Quick colours                                         |
     \*-----------------------------------------------------*/
-    QMenu* colors_menu = tray_menu->addMenu("Quick colours");
+    QMenu* colors_menu = tray_menu->addMenu("Quick colors");
 
     struct QuickColor { const char* name; QColor color; };
 
@@ -1298,7 +1304,7 @@ void TrapShackWindow::UpdateTrayVisibility()
         return;
     }
 
-    if(KeepInTray() || started_minimized)
+    if(ShowsTrayIcon() || started_minimized)
     {
         tray_icon->show();
     }
@@ -2528,8 +2534,8 @@ void TrapShackWindow::UpdateHealth(bool tick)
                 text   = (alert == "pump_stopped")
                        ? QString("%1's pump has stopped, so your CPU is barely cooled. Save your work and check the pump's cable.").arg(name)
                        : QString("%1's liquid is running hot. Check its radiator fans are spinning and nothing blocks the air.").arg(name);
-                action = "Open Screens";
-                run    = [this]() { if(bridge) emit bridge->pageRequested("screens"); };
+                action = "Open AIO Display";
+                run    = [this]() { if(bridge) emit bridge->pageRequested("aio"); };
             }
         }
     }
@@ -3070,6 +3076,20 @@ bool TrapShackWindow::KeepInTray()
 void TrapShackWindow::SetKeepInTray(bool enabled)
 {
     TrapShackTheme::Settings()->setValue("behavior/keep_in_tray", enabled);
+    TrapShackTheme::Settings()->sync();
+
+    UpdateTrayVisibility();
+}
+
+/* A window that closes to the tray always has its icon there */
+bool TrapShackWindow::ShowsTrayIcon()
+{
+    return(KeepInTray() || TrapShackTheme::Settings()->value("behavior/tray_icon", false).toBool());
+}
+
+void TrapShackWindow::SetShowsTrayIcon(bool enabled)
+{
+    TrapShackTheme::Settings()->setValue("behavior/tray_icon", enabled);
     TrapShackTheme::Settings()->sync();
 
     UpdateTrayVisibility();

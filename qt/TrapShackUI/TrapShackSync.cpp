@@ -143,6 +143,7 @@ Config ConfigFromJson(const json& j)
     config.state.color          = (RGBColor)j.value("color", (unsigned int)ToRGBColor(0xFF, 0x00, 0x00));
     config.state.brightness     = (std::max)(0, (std::min)(100, j.value("brightness", 100)));
     config.state.speed          = (std::max)(0, (std::min)(100, j.value("speed", 50)));
+    config.state.reverse        = j.value("reverse", false);
 
     if(j.contains("excluded") && j["excluded"].is_array())
     {
@@ -167,6 +168,7 @@ json ConfigToJson(const Config& config)
     j["color"]      = (unsigned int)config.state.color;
     j["brightness"] = config.state.brightness;
     j["speed"]      = config.state.speed;
+    j["reverse"]    = config.state.reverse;
     j["excluded"]   = config.excluded;
     return(j);
 }
@@ -307,6 +309,13 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
     const double s      = (std::max)(0, (std::min)(100, state.speed)) / 100.0;
     const double bright = (std::max)(0, (std::min)(100, state.brightness)) / 100.0;
     const RGBColor base = state.color;
+    const bool     back = state.reverse && TrapShackLighting::HasDirection(state.effect);
+
+    /* The other way: the same effect seen from the far end of the LEDs */
+    if(back)
+    {
+        position = 1.0f - position;
+    }
 
     switch(state.effect)
     {
@@ -535,7 +544,7 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
         {
             /* Every third LED lit, stepping along; the step softens a little so it glides */
             double rate = Lerp(2.0, 14.0, s);
-            double step = Frac((led_index - t * rate) / 3.0 + device_index * 0.34);
+            double step = Frac((led_index + (back ? t : -t) * rate) / 3.0 + device_index * 0.34);
             double k    = (step < 1.0 / 3.0) ? 1.0 : (std::max)(0.0, 1.0 - (step - 1.0 / 3.0) * 9.0);
             return(Scale(base, bright * (0.02 + 0.98 * k)));
         }
@@ -593,6 +602,38 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
                                               ToRGBColor(0xB0, 0x80, 0xFF), ToRGBColor(0xFF, 0xB0, 0x70) };
             double rate = Lerp(0.15, 1.5, s);
             return(Scale(Palette(stops, 4, position * 0.7 + t * 0.05 * rate + device_index * 0.15), bright));
+        }
+
+        case EFFECT_GRADIENT:
+        {
+            /* The neighbour leans a third of the way round the colour wheel */
+            const auto near_by = [](double own, double next) { return((unsigned char)std::lround((std::min)(255.0, own * 0.45 + next * 0.75))); };
+            const double   r = RGBGetRValue(base), g = RGBGetGValue(base), b = RGBGetBValue(base);
+            const RGBColor neighbour = ToRGBColor(near_by(r, g), near_by(g, b), near_by(b, r));
+            const double   period    = Lerp(14.0, 2.5, s);
+            const double   k         = 0.5 - 0.5 * std::cos(2.0 * PI * (position - t / period + device_index * 0.12));
+            return(Scale(Mix(base, neighbour, k), bright));
+        }
+
+        case EFFECT_METEOR:
+        {
+            /* Two streaks per device, each with its own pace and a long tail that breaks up */
+            const double rate = Lerp(0.22, 1.3, s);
+            double       k    = 0.0;
+            for(unsigned int m = 0; m < 2; m++)
+            {
+                const uint32_t h    = Hash(device_index * 72689u + m * 39119u + 11u);
+                const double   head = 1.9 * Frac(t * rate * (0.75 + (h & 0xFF) / 500.0) + ((h >> 8) & 0xFFFF) / 65535.0) - 0.1;
+                const double   gone = head - position;
+                if(gone < 0.0 || gone > 0.45)
+                {
+                    continue;
+                }
+                const double   fade = 1.0 - gone / 0.45;
+                const double   dust = 0.55 + 0.45 * Noise(led_index * 1.7 + t * 9.0);
+                k = (std::max)(k, fade * fade * fade * (gone < 0.06 ? 1.0 : dust));
+            }
+            return(Scale(base, bright * k));
         }
 
         default:
