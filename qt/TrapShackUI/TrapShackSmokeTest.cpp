@@ -585,7 +585,9 @@ void TrapShackSmokeTest::Run()
         Settle(600);
         Shot(window, "welcome");
         emit window->Bridge()->welcomeDismissRequested();
+        Step("the version is in words", window->Bridge()->Version().contains(' '), window->Bridge()->Version());
         emit window->Bridge()->toast("Look applied to 7 devices");
+        emit window->Bridge()->problem("The background service didn't answer. Try again in a moment.");
         Settle(500);
         Shot(window, "toast");
     }
@@ -725,9 +727,19 @@ void TrapShackSmokeTest::Run()
         Step("renamed profile stays the startup look", window->StartupProfile() == "Smoke Test Renamed", QString::fromStdString(window->StartupProfile()));
         Step("rename refuses an empty name", !window->RenameProfile("Smoke Test Renamed", "  ", &error) && !error.isEmpty());
 
-        window->DeleteProfile("Smoke Test Renamed");
+        /* Only the capitals: one file on Windows, so the look must not go with its old name */
+        renamed = window->RenameProfile("Smoke Test Renamed", "SMOKE test renamed", &error);
+        Settle(500);
+        Step("rename only the capitals", renamed && exists("SMOKE test renamed") && !exists("Smoke Test Renamed")
+             && !TrapShackWindow::SavedLook("SMOKE test renamed").isEmpty(), error);
+        window->SaveCurrentAsProfile("smoke TEST renamed", &error);
+        Settle(500);
+        Step("saving it in other capitals updates it", exists("SMOKE test renamed") && !exists("smoke TEST renamed"), error);
+        Step("a name Windows can't keep is refused", !window->SaveCurrentAsProfile("???", &error) && !window->SaveCurrentAsProfile("a \"b\"", &error));
+
+        window->DeleteProfile("SMOKE test renamed");
         Settle(300);
-        Step("delete profile", !exists("Smoke Test Renamed"));
+        Step("delete profile", !exists("SMOKE test renamed"));
     }
 
     /*-----------------------------------------------------*\

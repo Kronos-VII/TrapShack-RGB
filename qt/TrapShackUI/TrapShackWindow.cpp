@@ -52,6 +52,7 @@
 #include "ResourceManager.h"
 #include "NetworkClient.h"
 #include "SettingsManager.h"
+#include "StringUtils.h"
 
 #include <QApplication>
 #include <QDateTime>
@@ -525,7 +526,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     screens = new TrapShackScreens(this);
     view->rootContext()->setContextProperty("screens", screens);
     view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
-    connect(screens, &TrapShackScreens::toast, bridge, &TrapShackBridge::toast);
+    connect(screens, &TrapShackScreens::failed, bridge, &TrapShackBridge::problem);
     connect(screens, &TrapShackScreens::changed, this, [this]() { UpdateHealth(); });
 
     /* Interface warnings (bad bindings and the like) go to the log, and the
@@ -2132,6 +2133,8 @@ void TrapShackWindow::ApplyProfile(const std::string& name)
 /*---------------------------------------------------------*\
 | Why a look can't have this name ("" when it can)          |
 \*---------------------------------------------------------*/
+static QString LookFile(const std::string& name) { return(QString::fromStdString(StringUtils::make_filename(name)).trimmed().toLower()); }
+
 static QString LookNameProblem(const QString& name)
 {
     if(name.isEmpty())
@@ -2142,6 +2145,12 @@ static QString LookNameProblem(const QString& name)
     if(name.length() > 48)
     {
         return("Keep the name under 48 characters.");
+    }
+
+    /* Each look is a file: most signs are left out of its name, and Windows takes no quotation marks */
+    if(LookFile(name.toStdString()).isEmpty() || name.contains('"'))
+    {
+        return("Use letters and numbers in the name.");
     }
 
     if(TrapShackWindow::IsBootProfile(name.toStdString()))
@@ -2167,6 +2176,15 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
     {
         if(error) *error = "No devices found yet, so there is nothing to save.";
         return(false);
+    }
+
+    /* "gaming" over "Gaming" is the same file: the look keeps the name it has */
+    for(const std::string& existing : UserProfiles())
+    {
+        if(LookFile(existing) == LookFile(name.toStdString()))
+        {
+            name = QString::fromStdString(existing);
+        }
     }
 
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
@@ -2213,8 +2231,7 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
 
     for(const std::string& existing : UserProfiles())
     {
-        if(QString::fromStdString(existing).compare(name, Qt::CaseInsensitive) == 0
-        && existing != old_name)
+        if(LookFile(existing) == LookFile(name.toStdString()) && existing != old_name)
         {
             if(error) *error = QString("You already have a look called %1.").arg(QString::fromStdString(existing));
             return(false);
@@ -2229,16 +2246,39 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
         return(false);
     }
 
-    profile["profile_name"] = name.toStdString();
-
     NetworkClient* client = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
 
-    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    auto store = [&](const std::string& as)
     {
-        client->ProfileManager_UploadProfile(profile.dump());
+        profile["profile_name"] = as;
+        if(client != nullptr && client->GetSupportsProfileManagerAPI())
+        {
+            client->ProfileManager_UploadProfile(profile.dump());
+        }
+        else
+        {
+            profile_manager->SaveProfileFromJSON(profile);
+        }
+        return(profile_manager->ReadProfileJSON(as).contains("controllers"));
+    };
+
+    /*-----------------------------------------------------*\
+    | Only the capitals changed: on Windows both names are  |
+    | the same file, so the old one has to go first         |
+    \*-----------------------------------------------------*/
+    const bool same_file = LookFile(old_name) == LookFile(name.toStdString());
+
+    if(same_file)
+    {
+        profile_manager->DeleteProfile(old_name);
     }
-    else if(!profile_manager->SaveProfileFromJSON(profile))
+
+    if(!store(name.toStdString()))
     {
+        if(same_file)
+        {
+            store(old_name);
+        }
         if(error) *error = "The renamed look couldn't be saved.";
         return(false);
     }
@@ -2256,7 +2296,10 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
         SetStartupProfile(name.toStdString());
     }
 
-    profile_manager->DeleteProfile(old_name);
+    if(!same_file)
+    {
+        profile_manager->DeleteProfile(old_name);
+    }
     TrapShackTheme::Settings()->remove(LookKey(old_name));
     TrapShackTheme::Settings()->sync();
 
@@ -2512,11 +2555,6 @@ void TrapShackWindow::UpdateHealth(bool tick)
     std::function<void()>   run_second;
 
     /*-----------------------------------------------------*\
-    | 0. An update being downloaded                         |
-    \*-----------------------------------------------------*/
-    (void)update_progress;
-
-    /*-----------------------------------------------------*\
     | 0. A cooler's pump stopped or its liquid runs hot:    |
     |    the one thing here that can hurt the PC            |
     \*-----------------------------------------------------*/
@@ -2645,7 +2683,7 @@ void TrapShackWindow::UpdateHealth(bool tick)
         run    = [this]() { ShowUpdate(); };
     }
 
-    health_signature = (id == "updating") ? id : id + QStringLiteral("\n") + text;
+    health_signature = id + QStringLiteral("\n") + text;
 
     if(id.isEmpty() || health_signature == health_dismissed)
     {

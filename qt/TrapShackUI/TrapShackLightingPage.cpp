@@ -263,8 +263,7 @@ void TrapShackLightingPage::UpdateHero()
     hero_detail->setText(details.join(QString("   ·   ")));
     power_button->setText((state.effect == EFFECT_OFF) ? QString("Turn on") : QString("Turn off"));
 
-    look_title  = title;
-    look_detail = details.join(QString("   ·   "));
+    look_title = title;
     emit LookChanged();
 }
 
@@ -1227,6 +1226,7 @@ QVariantMap TrapShackLightingPage::ExportLook() const
     look["speed"]       = state.speed;
     look["reverse"]     = state.reverse;
     look["sync"]        = sync_enabled;
+    look["excluded"]    = QStringList(excluded_devices.begin(), excluded_devices.end());
     return(look);
 }
 
@@ -1249,6 +1249,16 @@ void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
     state.speed      = qBound(0, look.value("speed", 50).toInt(), 100);
     state.reverse    = look.value("reverse", false).toBool();
     sync_enabled     = look.value("sync", sync_enabled).toBool();
+
+    /* A device painted on its own when the look was saved is on its own again */
+    if(look.contains("excluded"))
+    {
+        const QStringList excluded = look.value("excluded").toStringList();
+        excluded_devices = QSet<QString>(excluded.begin(), excluded.end());
+        RebuildDeviceChips();
+        UpdateSupportNotes();
+        emit TargetsChanged();
+    }
 
     SelectEffect(state.effect);
     if(color.isValid())

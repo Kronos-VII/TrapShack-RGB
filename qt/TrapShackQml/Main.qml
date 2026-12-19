@@ -425,14 +425,16 @@ Item {
         subtitle: "Keeps the lights as they are now, so they are one click away in the list at the top."
         property string problem: ""
         function open() { problem = ""; opacity = 1; var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
+        readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
         function save() { problem = app.saveProfile(profileName.text); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d looks like now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
         Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: saveSheet.close() }
-            Btn { text: "Save"; variant: "primary"; onClicked: saveSheet.save() }
+            Btn { text: saveSheet.taken ? "Replace" : "Save"; variant: "primary"; onClicked: saveSheet.save() }
         }
     }
 
