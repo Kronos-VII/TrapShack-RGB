@@ -56,8 +56,8 @@ ScrollPage {
             anchors.left: picture.right; anchors.leftMargin: 24; anchors.right: follow.visible ? follow.left : parent.right; anchors.rightMargin: 20
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
-            Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: 22; font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
+            Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
             StatusDot { text: "Connected"; shade: theme.good }
         }
         Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
@@ -68,7 +68,7 @@ ScrollPage {
         readonly property bool narrow: page.width < 760
         Layout.fillWidth: true
         columns: narrow ? 1 : 2
-        columnSpacing: 16; rowSpacing: 14
+        columnSpacing: theme.gap; rowSpacing: theme.gap
 
         /* Live: every zone in its real shape */
         Card {
@@ -97,7 +97,7 @@ ScrollPage {
                     visible: page.painting
                     Layout.fillWidth: true
                     spacing: 6
-                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: 14; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                     Repeater {
                         model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
                         ColorDot { swatch: modelData; size: 20; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
@@ -128,13 +128,13 @@ ScrollPage {
                         width: 132; height: 132; radius: 66
                         color: page.average
                         border.color: Qt.rgba(1, 1, 1, 0.14)
-                        Behavior on color { ColorAnimation { duration: 90 } }
+                        Behavior on color { ColorAnimation { duration: theme.quick } }
                     }
                     Text {
                         visible: parent.dark
                         anchors.centerIn: parent
                         text: "Lights off"
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold
+                        color: theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
                     }
                 }
                 Repeater {
@@ -144,15 +144,15 @@ ScrollPage {
                         spacing: 10
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
+                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
+                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                             Btn { visible: page.painting; Layout.leftMargin: 8; implicitHeight: 28; text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
                         }
                         ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; painting: page.painting; onPaint: (i) => page.paint([i]) }
                         Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: theme.line }
                     }
                 }
-                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
             }
         }
 
@@ -186,10 +186,10 @@ ScrollPage {
                         }
                     }
                 }
-                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
 
                 Label { text: "Color" }
-                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true
@@ -222,7 +222,7 @@ ScrollPage {
         }
     }
 
-    component Label: Text { color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+    component Label: Text { color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
     component Amount: RowLayout {
         id: amount
         property string title
@@ -232,7 +232,7 @@ ScrollPage {
         spacing: 10
         Label { Layout.preferredWidth: 78; text: amount.title }
         AccentSlider { Layout.fillWidth: true; value: amount.value; Accessible.name: amount.title; onMoved2: (v) => amount.moved(v) }
-        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: amount.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.features: { "tnum": 1 } }
+        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: amount.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
     }
 
     /* Rename, in the app */
@@ -252,7 +252,7 @@ ScrollPage {
                 placeholderText: page.d.originalName || ""
                 placeholderTextColor: theme.muted
                 color: theme.text
-                font.family: theme.body; font.pixelSize: 15
+                font.family: theme.body; font.pixelSize: 14
                 background: null
                 selectByMouse: true
                 maximumLength: 48
@@ -281,7 +281,7 @@ ScrollPage {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 16
-                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 14 }
+                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
                 Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
             }
         }

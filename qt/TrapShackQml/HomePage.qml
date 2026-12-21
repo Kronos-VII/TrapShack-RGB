@@ -6,7 +6,6 @@ import QtQuick.Layouts
    over time */
 ScrollPage {
     id: page
-    spacing: 14
     objectName: "homePage"
 
     /* Everything connected, the parts people look for first */
@@ -35,7 +34,7 @@ ScrollPage {
     GridLayout {
         Layout.fillWidth: true
         columns: page.width < 900 ? 2 : 4
-        columnSpacing: 14; rowSpacing: 14
+        columnSpacing: theme.gap; rowSpacing: theme.gap
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: 10
             icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
@@ -65,8 +64,8 @@ ScrollPage {
     Card {
         id: connected
         Layout.fillWidth: true
-        implicitHeight: 222
-        Heading { id: title; x: 20; y: 13; text: "Connected Hardware" }
+        implicitHeight: 212
+        Heading { id: title; x: 16; y: 14; text: "Connected Hardware" }
         Item {
             anchors.right: parent.right; anchors.rightMargin: 12; y: 8
             width: count.implicitWidth + 16; height: 32
@@ -74,14 +73,14 @@ ScrollPage {
                 id: count
                 anchors.centerIn: parent
                 spacing: 8
-                Text { text: root.scanShown ? "Looking for devices…" : page.hardware.length + (page.hardware.length === 1 ? " Device" : " Devices"); color: theme.soft; font.family: theme.body; font.pixelSize: 15 }
-                Rectangle { visible: page.hardware.length > 0; width: 10; height: 10; radius: 5; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
+                Text { text: root.scanShown ? "Looking for devices…" : page.hardware.length + (page.hardware.length === 1 ? " Device" : " Devices"); color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
+                Rectangle { visible: page.hardware.length > 0; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
             }
             Clickable { id: cm; name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
         }
         RowLayout {
-            anchors.fill: parent; anchors.margins: 10; anchors.topMargin: 48
-            spacing: 10
+            anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 46
+            spacing: theme.gap
             Repeater {
                 model: Math.min(page.columns, page.hardware.length)
                 HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
@@ -91,14 +90,14 @@ ScrollPage {
             visible: page.hardware.length === 0
             anchors.centerIn: parent
             text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+            color: theme.text2; font.family: theme.body; font.pixelSize: 13
         }
     }
 
     GridLayout {
         Layout.fillWidth: true
         columns: page.width < 900 ? 1 : 2
-        columnSpacing: 14; rowSpacing: 14
+        columnSpacing: theme.gap; rowSpacing: theme.gap
         readonly property real tall: Math.max(288, page.room - y)
 
         /* The preset, where it puts the fans, and where they are on it now */
@@ -111,10 +110,10 @@ ScrollPage {
             readonly property string source: own ? own.source || "cpu" : "cpu"
             readonly property var presets: [{ text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom", value: "custom" }]
             readonly property bool works: app.fansProblem === "" && app.fans.length > 0
-            Heading { x: 20; y: 13; text: "Cooling Profile" }
+            Heading { x: 16; y: 14; text: "Cooling Profile" }
             Dropdown {
-                anchors.right: parent.right; anchors.rightMargin: 12; y: 10
-                implicitWidth: 146; implicitHeight: 36
+                anchors.right: parent.right; anchors.rightMargin: 12; y: 8
+                implicitWidth: 146; implicitHeight: 32
                 enabled: app.fansEnabled && cooling.works; opacity: enabled ? 1 : 0.4
                 Accessible.name: "Cooling profile"
                 readonly property int at: cooling.presets.findIndex(function(p) { return p.value === app.fanPreset })
@@ -123,7 +122,7 @@ ScrollPage {
                 onActivated: (i) => { app.setFanPreset(cooling.presets[i].value); currentIndex = Qt.binding(function() { return at }) }
             }
             CurveEditor {
-                anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 54; anchors.bottomMargin: 60
+                anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 50; anchors.bottomMargin: 58
                 points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, "cpu") : []
                 fixed: app.fanPreset === "full" ? 100 : -1
                 liquid: cooling.source === "liquid"
@@ -140,13 +139,14 @@ ScrollPage {
             }
             RowLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.margins: 14
+                id: buttons
+                anchors.margins: 12
                 spacing: 8
                 enabled: app.fansEnabled && cooling.works
                 Repeater {
                     model: cooling.presets.filter(function(p) { return p.value !== "full" })
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: 10; text: modelData.text; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: 10; text: modelData.text; icon: buttons.width >= 420 ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
                 }
             }
         }
@@ -154,25 +154,25 @@ ScrollPage {
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 10
             implicitHeight: parent.tall
-            Heading { x: 20; y: 13; text: "Temperature History" }
-            SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 10 }
+            Heading { x: 16; y: 14; text: "Temperature History" }
+            SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 8 }
             HistoryChart {
-                anchors.fill: parent; anchors.margins: 14; anchors.topMargin: 54; anchors.bottomMargin: 46
+                anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 50; anchors.bottomMargin: 42
                 minutes: span.minutes; ceiling: 100
                 lines: root.temperatureLines
             }
             Row {
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 15; anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 28
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 14; anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 24
                 Repeater {
                     model: root.temperatureLines.length
                     Row {
                         readonly property var line: root.temperatureLines[index]
                         visible: line.on
                         spacing: 8
-                        Rectangle { width: 16; height: 16; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: parent.line.color }
-                        Text { text: parent.line.name; color: theme.soft; font.family: theme.body; font.pixelSize: 15 }
-                        Text { text: Math.round(app[parent.line.key + "Temp"]) + " °C"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                        Rectangle { width: 10; height: 10; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: parent.line.color }
+                        Text { text: parent.line.name; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
+                        Text { text: Math.round(app[parent.line.key + "Temp"]) + " °C"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                     }
                 }
             }

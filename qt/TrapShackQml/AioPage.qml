@@ -6,7 +6,6 @@ import TrapShack 1.0
    screen, how the screen sits, and what to put on it */
 ScrollPage {
     id: page
-    spacing: 14
     objectName: "aioPage"
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.aios; active: root.page === "aio" }
 
@@ -54,7 +53,7 @@ ScrollPage {
         visible: desk.cooler !== null
         Layout.fillWidth: true
         Layout.preferredHeight: Math.max(320, side.least, page.room - y - page.under)
-        spacing: 16
+        spacing: theme.gap
         Card {
             visible: !page.placing && !page.editing
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -85,6 +84,6 @@ ScrollPage {
         onPicked: (v) => page.open(v)
     }
     ScreenCarousel { id: strip; visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
-    WidgetShelf { id: shelf; visible: page.editing; editor: editor.item }
+    WidgetShelf { id: shelf; implicitHeight: strip.implicitHeight; visible: page.editing; editor: editor.item }
     ScreenApply { id: applies; visible: desk.hasScreen && !page.placing; desk: page.deskRef }
 }

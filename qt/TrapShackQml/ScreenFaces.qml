@@ -23,7 +23,7 @@ Card {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
             policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-            contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.lineHi }
+            contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
         }
         ColumnLayout {
             id: all
@@ -33,7 +33,7 @@ Card {
             GridLayout {
                 Layout.fillWidth: true
                 columns: root.evenColumns(faces.list.length, faces.columns)
-                columnSpacing: 14; rowSpacing: 14
+                columnSpacing: theme.gap; rowSpacing: theme.gap
                 Repeater {
                     model: faces.list.length
                     ScreenThumb {
@@ -50,7 +50,7 @@ Card {
             GridLayout {
                 Layout.fillWidth: true
                 columns: root.evenColumns(faces.starts.length, faces.columns)
-                columnSpacing: 14; rowSpacing: 14
+                columnSpacing: theme.gap; rowSpacing: theme.gap
                 Repeater {
                     model: faces.starts.length
                     ScreenThumb {

@@ -30,7 +30,7 @@ Item {
             Layout.fillWidth: true; Layout.bottomMargin: 8
             wrapMode: Text.WordWrap
             text: "None yet. Set your lights the way you like and save them: they're one click away from then on."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+            color: theme.text2; font.family: theme.body; font.pixelSize: 13
         }
         Repeater {
             model: app.profiles.length
@@ -47,7 +47,7 @@ Item {
                     anchors.fill: parent
                     spacing: 8
                     Icon { path: icons.looks; size: 18; color: entry.p.active ? theme.accent : theme.text2 }
-                    Text { visible: !entry.editing; Layout.fillWidth: true; Layout.leftMargin: 6; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.Medium; elide: Text.ElideRight }
+                    Text { visible: !entry.editing; Layout.fillWidth: true; Layout.leftMargin: 6; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight }
                     Field {
                         id: newName
                         visible: entry.editing
@@ -65,7 +65,7 @@ Item {
                     Btn { visible: !entry.busy && !entry.p.active; text: "Apply"; implicitHeight: 32; onClicked: app.applyProfile(entry.p.name) }
                     Btn { visible: !entry.busy; icon: icons.edit; variant: "ghost"; implicitHeight: 32; tip: "Rename"; onClicked: { looks.confirmDelete = ""; looks.renameError = ""; looks.renaming = entry.p.name } }
                     Btn { visible: !entry.busy; icon: icons.trash; variant: "ghost"; implicitHeight: 32; tip: "Delete"; onClicked: { looks.renaming = ""; looks.confirmDelete = entry.p.name } }
-                    Text { visible: entry.deleting; text: "Delete this profile?"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                    Text { visible: entry.deleting; text: "Delete this profile?"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                     Btn { visible: entry.deleting; text: "Cancel"; variant: "ghost"; implicitHeight: 32; onClicked: looks.confirmDelete = "" }
                     Btn { visible: entry.deleting; text: "Delete"; variant: "danger"; implicitHeight: 32; onClicked: { app.deleteProfile(entry.p.name); looks.confirmDelete = "" } }
                 }

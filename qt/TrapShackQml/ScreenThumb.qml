@@ -25,6 +25,6 @@ Item {
             Icon { visible: thumb.source === ""; anchors.centerIn: parent; path: thumb.icon; size: 32; stroke: 1.3; color: theme.text }
         }
     }
-    Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: thumb.on ? 7 : 0; text: thumb.title; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+    Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: thumb.on ? 7 : 0; text: thumb.title; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
     Clickable { id: tm; name: thumb.title; round: theme.r; anchors.fill: parent; onClicked: thumb.clicked() }
 }

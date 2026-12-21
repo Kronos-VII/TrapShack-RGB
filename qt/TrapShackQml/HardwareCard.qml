@@ -19,7 +19,7 @@ Card {
         readonly property bool hung: model === "cooler"
         x: card.tall ? 14 : 10; y: hung ? 1 : card.tall ? 12 : 6
         width: card.tall ? parent.width - 28 : Math.round(parent.width * (hung ? 0.64 : 0.60))
-        height: hung && !card.tall ? Math.min(parent.height - 12, width / 1.5) : parent.height - y - (card.tall ? 100 : 6)
+        height: hung && !card.tall ? Math.min(parent.height - 12, width / 1.5) : parent.height - y - (card.tall ? 88 : 6)
         /* The fans leave room round them for their light */
         scale: model === "fans" ? (card.tall ? 1.1 : 1.14) : 1
         model: card.part ? card.part.picture : ""
@@ -27,18 +27,18 @@ Card {
         tick: root.history.length
     }
     Column {
-        x: card.tall ? 24 : Math.round(parent.width * 0.60) + 16
+        x: card.tall ? 18 : Math.round(parent.width * 0.60) + 16
         width: parent.width - x - (card.tall ? 48 : 4)
-        y: card.tall ? parent.height - height - 16 : (parent.height - height) / 2
-        spacing: card.tall ? 2 : 5
-        Text { width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: card.tall ? 18 : 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
-        Text { width: parent.width; text: card.part ? card.part.detail : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
+        y: card.tall ? parent.height - height - 14 : (parent.height - height) / 2
+        spacing: card.tall ? 2 : 4
+        Text { width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: card.tall ? 15 : 14; font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { width: parent.width; text: card.part ? card.part.detail : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
         StatusDot { text: card.state.text; shade: card.state.shade }
     }
-    Icon { visible: card.tall; anchors.right: parent.right; anchors.rightMargin: 18; anchors.bottom: parent.bottom; anchors.bottomMargin: 36; path: icons.right; size: 26; stroke: 1.8; color: theme.text }
+    Icon { anchors.right: parent.right; anchors.rightMargin: card.tall ? 14 : 8; anchors.bottom: parent.bottom; anchors.bottomMargin: card.tall ? 32 : 8; path: icons.right; size: card.tall ? 20 : 16; stroke: 1.8; color: cm.containsMouse ? theme.text : theme.muted }
     Clickable {
         id: cm
-        name: card.part ? card.part.name : ""; round: theme.rHero; anchors.fill: parent
+        name: card.part ? card.part.name : ""; round: theme.rTile; anchors.fill: parent
         onClicked: card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
     }
     Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : ""; delay: 600 }

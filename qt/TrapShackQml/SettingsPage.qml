@@ -36,11 +36,11 @@ Item {
         width: Math.min(parent.width - root.pageMargin * 2, root.pageMax)
         x: (parent.width - width) / 2; y: 8
         height: parent.height - root.pageFoot - 8
-        spacing: 16
+        spacing: theme.gap
 
         Card {
             id: list
-            Layout.preferredWidth: page.width < 860 ? 180 : 232
+            Layout.preferredWidth: page.width < 860 ? 170 : 208
             Layout.fillHeight: true
             ColumnLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -53,11 +53,11 @@ Item {
                         readonly property bool sel: page.section === modelData.id
                         Layout.fillWidth: true
                         /* All of them fit, however low the window */
-                        implicitHeight: Math.min(50, (list.height - 16) / page.sections.length - 4)
-                        Surface { visible: item.sel; look: SurfaceArt.Active }
+                        implicitHeight: Math.min(42, (list.height - 16) / page.sections.length - 4)
+                        Surface { visible: opacity > 0; opacity: item.sel ? 1 : 0; look: SurfaceArt.Nav; Behavior on opacity { NumberAnimation { duration: theme.move } } }
                         Rectangle { visible: !item.sel && sm.containsMouse; anchors.fill: parent; radius: theme.r; color: theme.hover }
-                        Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: 23; stroke: 1.5; color: item.sel || sm.containsMouse ? theme.text : theme.soft }
-                        Text { x: 60; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                        Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: 20; stroke: 1.7; color: item.sel || sm.containsMouse ? theme.text : theme.soft }
+                        Text { x: 46; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: 14; font.weight: item.sel ? Font.DemiBold : Font.Medium; elide: Text.ElideRight }
                         Clickable { id: sm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: page.show(modelData.id) }
                     }
                 }
@@ -77,7 +77,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {
                     policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.lineHi }
+                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
                 }
                 ColumnLayout {
                     id: sec
@@ -134,7 +134,7 @@ Item {
                                         anchors.centerIn: parent; width: 28; height: 28; radius: 14
                                         color: modelData.color; border.color: Qt.rgba(1, 1, 1, 0.14)
                                         scale: am.containsMouse ? 1.1 : 1
-                                        Behavior on scale { NumberAnimation { duration: 100 } }
+                                        Behavior on scale { NumberAnimation { duration: theme.quick } }
                                     }
                                     Clickable { name: modelData.name; round: 14; id: am; anchors.fill: parent; onClicked: app.setAccent(modelData.color) }
                                     Tip { visible: am.containsMouse; text: modelData.name; delay: 400 }
@@ -203,7 +203,7 @@ Item {
                             Layout.fillWidth: true; Layout.topMargin: 14; Layout.bottomMargin: 8
                             wrapMode: Text.WordWrap
                             text: "Other RGB apps running now. Choose Ignore on one you want to keep and it won't be flagged again."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.2
+                            color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2
                         }
                         SettingRow {
                             visible: app.dynamicLighting
@@ -232,8 +232,8 @@ Item {
                                 color: "transparent"; border.color: theme.line
                                 Icon { anchors.centerIn: parent; path: icons.check; size: 24; stroke: 2; color: theme.text }
                             }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: 17; font.weight: Font.Bold }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                         }
                     }
 
@@ -273,8 +273,8 @@ Item {
                                     Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 24; font.weight: Font.Bold }
                                     Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 24; font.weight: Font.Bold }
                                 }
-                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
-                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
+                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
                             }
                         }
                     }
@@ -300,7 +300,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Rectangle { width: 36; height: 36; radius: 18; color: accentSheet.pick; border.color: theme.lineHi }
-            Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: accentSheet.close() }
             Btn { text: "Use color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
         }

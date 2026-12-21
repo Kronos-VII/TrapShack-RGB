@@ -16,10 +16,10 @@ RowLayout {
         readonly property real each: (width - spacing * (Math.min(fit, count) - 1)) / Math.max(1, Math.min(fit, count))
         function slide(way) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + way * (each + spacing))) }
         Layout.fillWidth: true; implicitHeight: 134
-        orientation: ListView.Horizontal; clip: true; spacing: 18
+        orientation: ListView.Horizontal; clip: true; spacing: 12
         boundsBehavior: Flickable.StopAtBounds
         model: row.faces.length
-        Behavior on contentX { enabled: !strip.moving; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on contentX { enabled: !strip.moving; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
         delegate: ScreenThumb {
             readonly property var entry: row.faces[index] || ({ text: "", value: "" })
             width: strip.each; height: 134
