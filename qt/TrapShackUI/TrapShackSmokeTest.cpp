@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <QApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -369,6 +370,36 @@ void TrapShackSmokeTest::Run()
         }
         Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
              : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
+    }
+
+    /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
+    emit window->Bridge()->pageRequested("temps");
+    Settle(400);
+    if(QObject* chart = InterfaceItem("readings"))
+    {
+        QObject*       root    = window->QuickView()->rootObject();
+        const QVariant history = root->property("history");
+        const double   now     = (double)QDateTime::currentMSecsSinceEpoch();
+        const double   wide    = chart->property("minutes").toInt() * 60000.0;
+        const auto     sample  = [&](double back, double cpu) { return(QVariant(QVariantMap{ { "t", now - back * wide }, { "cpu", cpu } })); };
+        const auto     cpu_at  = [&](double at)
+        {
+            QVariant found;
+            QMetaObject::invokeMethod(chart, "nearest", Q_RETURN_ARG(QVariant, found), Q_ARG(QVariant, at));
+            if(found.canConvert<QJSValue>())
+            {
+                found = found.value<QJSValue>().toVariant();
+            }
+            return(found.toMap().value("sample").toMap().value("cpu", -1.0).toDouble());
+        };
+        root->setProperty("history", QVariantList{ sample(0.5, 40.0), sample(0.499, 50.0), sample(0.0, 60.0) });
+        Step("the chart reads the nearest sample", cpu_at(0.5) == 40.0 && cpu_at(0.501) == 50.0 && cpu_at(1.0) == 60.0);
+        Step("the chart reads nothing in a break", cpu_at(0.75) == -1.0 && cpu_at(0.1) == -1.0);
+        root->setProperty("history", history);
+    }
+    else
+    {
+        Step("the chart reads the nearest sample", false, "no chart");
     }
 
     /* Fan order: a fan moves among fans only, and the order is kept */
