@@ -3,7 +3,7 @@ import QtQuick
 /* How far back a chart looks; the same choice on every page */
 Dropdown {
     readonly property int minutes: root.historyMinutes
-    implicitWidth: 138; implicitHeight: 36
+    implicitWidth: 138; implicitHeight: 32
     Accessible.name: "Time shown"
     model: [5, 15, 30, 60].map(function(m) { return { text: m === 60 ? "1 Hour" : m + " Minutes", value: m } })
     currentIndex: [5, 15, 30, 60].indexOf(minutes)

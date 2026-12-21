@@ -9,13 +9,13 @@ ComboBox {
     property string icon: ""
     textRole: "text"
     valueRole: "value"
-    implicitHeight: 38
+    implicitHeight: 36
     implicitWidth: 150
     font.family: theme.body
     font.pixelSize: 14
 
     background: Item {
-        Surface { look: SurfaceArt.Button; hovered: box.hovered; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
+        Surface { look: SurfaceArt.Button; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
     }
     contentItem: Text {
         leftPadding: box.icon !== "" ? 36 : 12; rightPadding: 30
@@ -30,7 +30,7 @@ ComboBox {
         x: box.width - width - 10; y: (box.height - height) / 2
         path: icons.chevron; size: 16; stroke: 2; color: theme.text
         rotation: box.popup.visible ? 180 : 0
-        Behavior on rotation { NumberAnimation { duration: 140 } }
+        Behavior on rotation { NumberAnimation { duration: theme.move } }
     }
     delegate: ItemDelegate {
         width: box.popup.width - 8
@@ -65,6 +65,6 @@ ComboBox {
             color: theme.bg2
             border.color: theme.lineHi
         }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 } }
+        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: theme.move; easing.type: Easing.OutCubic } }
     }
 }

@@ -20,8 +20,8 @@ Rectangle {
     signal clicked()
     width: 46; height: 40
     color: hot ? (danger ? "#C42B1C" : Qt.rgba(1, 1, 1, 0.07)) : "transparent"
-    Behavior on color { ColorAnimation { duration: 90 } }
-    Icon { anchors.centerIn: parent; path: btn.icon; size: 19; stroke: 1.7; color: "#FFFFFF" }
+    Behavior on color { ColorAnimation { duration: theme.quick } }
+    Icon { anchors.centerIn: parent; path: btn.icon; size: 18; stroke: 1.5; color: theme.text }
     Tip { visible: tip !== "" && m.containsMouse; text: tip; delay: 600 }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; onClicked: btn.clicked() }
     FocusRing { round: 0 }

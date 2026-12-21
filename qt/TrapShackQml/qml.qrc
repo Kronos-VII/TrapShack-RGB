@@ -49,6 +49,7 @@
         <file>ScrollPage.qml</file>
         <file>Segmented.qml</file>
         <file>SettingRow.qml</file>
+        <file>Slashes.qml</file>
         <file>SettingsPage.qml</file>
         <file>Sheet.qml</file>
         <file>Shimmer.qml</file>

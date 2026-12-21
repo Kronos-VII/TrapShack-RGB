@@ -99,16 +99,12 @@ namespace
                 const float bx = Cloud(px, py, 11u) - 0.5f, by = Cloud(px, py, 47u) - 0.5f;
                 const float k  = std::clamp((Cloud(px + bx * 2.6f, py + by * 2.6f, 83u) - 0.34f) / 0.34f, 0.0f, 1.0f);
                 const float edges = std::pow(std::abs((float)x / w - 0.5f) * 2.0f, 3.0f) * 0.5f + std::pow(down, 4.0f) * 0.5f;
-                haze->grey[(size_t)y * w + x] = k * k * (15.0f - 6.0f * down);
-                haze->tint[(size_t)y * w + x] = k * k * edges * 0.075f;
+                haze->grey[(size_t)y * w + x] = k * k * (8.0f - 3.0f * down);
+                haze->tint[(size_t)y * w + x] = k * k * edges * 0.030f;
             }
         }
         return(haze);
     }
-
-    /* Where the streak of light leaves the line over the service, and where it meets the edge */
-    QPointF Bend(const Scene& scene) { return(QPointF(scene.side_width * 0.70, scene.size.height() - FOOT)); }
-    QPointF Far(const Scene& scene)  { return(QPointF(scene.side_width, scene.size.height() - FOOT - scene.side_width * 0.30 * 0.78)); }
 
     /* The soft part of it, at half size. Takes a while, so never on the interface's thread once there is one to show */
     QImage Draw(const Scene& scene)
@@ -133,38 +129,30 @@ namespace
         lift.setColorAt(0.14, QColor(255, 255, 255, 3));
         lift.setColorAt(1.00, QColor(255, 255, 255, 0));
         p.fillRect(page, lift);
-        Glow(p, page, QPointF(S, H + 20), 260, accent, 0.10);
-        Glow(p, page, QPointF(W + 30, H * 0.45), 190, scene.accent2, 0.07);
+        Glow(p, page, QPointF(W + 40, H + 40), 420, scene.accent2, 0.10);
 
-        /* The side bar: a step up, then red light rising from its foot */
+        /* The side bar: a step up */
         p.fillRect(bar, scene.side);
-        p.setClipRect(bar);
-        const QPointF bend = Bend(scene), far = Far(scene);
-        QLinearGradient rise(QPointF(0, H - 260), QPointF(0, H));
-        rise.setColorAt(0.0, Faded(accent, 0.0));
-        rise.setColorAt(1.0, Faded(accent, 0.06));
-        p.fillRect(bar, rise);
-        Glow(p, bar, QPointF(S * 0.78, H + 8), 104, accent, 0.95);
-        p.setClipping(false);
         p.end();
 
-        /* A streak of light climbs from the line over the service to the edge,
-           its glow mostly above it and fading with the distance */
-        const QPointF along = far - bend;
-        const qreal   length = std::hypot(along.x(), along.y());
-        const QPointF dir = along / length, off(dir.y(), -dir.x());
-        const int     right = std::min(w, (int)(S / 2.0));
-        for(int y = std::max(0, (int)(H - FOOT - 260.0) / 2); y < h; y++)
+        /* Two folds of the accent, like silk, climb from its foot to the edge.
+           Each is brightest along its crest and fades below it */
+        struct Fold { qreal foot, rise, bend, soft, light; };
+        const Fold folds[] = { { 6.0, 236.0, 2.3, 52.0, 0.44 }, { -34.0, 150.0, 2.9, 34.0, 0.26 } };
+        const int  right   = std::min(w, (int)(S / 2.0));
+        for(int y = std::max(0, (int)(H - 270.0) / 2); y < h; y++)
         {
             QRgb* row = reinterpret_cast<QRgb*>(picture.scanLine(y));
             for(int x = 0; x < right; x++)
             {
-                const QPointF at = QPointF(x * 2.0 + 1.0, y * 2.0 + 1.0) - bend;
-                const qreal   s  = QPointF::dotProduct(at, dir), n = QPointF::dotProduct(at, off);
-                const qreal   on = s >= 0.0 ? 0.72 + 0.28 * std::min(1.0, s / length) : 0.72 * std::exp(-s * s / 220.0);
-                const qreal   k  = on * (n >= 0.0 ? 0.78 * std::exp(-n / 17.0) + 0.20 * std::exp(-n / 52.0)
-                                                  : 0.34 * std::exp(n / 12.0)  + 0.13 * std::exp(n / 60.0));
-                const auto    lit = [k](int under, int light) { return(under + (int)(k * light * (255 - under) / 255.0)); };
+                const qreal along = (x * 2.0 + 1.0) / S;
+                qreal       k     = 0.0;
+                for(const Fold& fold : folds)
+                {
+                    const qreal under = y * 2.0 + 1.0 - (H - fold.foot - fold.rise * std::pow(along, fold.bend));
+                    k += fold.light * std::pow(along, 1.6) * (under >= 0.0 ? std::exp(-under / fold.soft) : std::exp(under / 2.2));
+                }
+                const auto lit = [k](int below, int light) { return(below + (int)(std::min(k, 1.0) * light * (255 - below) / 255.0)); };
                 row[x] = qRgb(lit(qRed(row[x]), accent.red()), lit(qGreen(row[x]), accent.green()), lit(qBlue(row[x]), accent.blue()));
             }
         }
@@ -281,29 +269,13 @@ void TrapShackBackdropItem::paint(QPainter* painter)
     }
 
     const qreal   W = width(), H = height(), S = sideWidth;
-    const Scene   now = Now();
-    const QPointF bend = Bend(now), far = Far(now);
-    const QColor& light = shown.accent;
-
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter->drawImage(QRectF(0, 0, W, H), picture);
 
-    /* The fine lines, at full size */
-    painter->setRenderHint(QPainter::Antialiasing, true);
-    QLinearGradient climb(bend, far);
-    climb.setColorAt(0.0, Faded(light.lighter(112), 0.55));
-    climb.setColorAt(1.0, Faded(light.lighter(130), 1.0));
-    painter->setPen(QPen(climb, 1.6));
-    painter->drawLine(bend, far);
-    QLinearGradient level(QPointF(24, 0), bend);
-    level.setColorAt(0.0, QColor(255, 255, 255, 0));
-    level.setColorAt(0.5, QColor(255, 255, 255, 70));
-    level.setColorAt(1.0, Faded(light.lighter(112), 0.55));
-    painter->setPen(QPen(level, 1.0));
-    painter->drawLine(QPointF(24, bend.y()), bend);
-    QLinearGradient wall(QPointF(0, 0), QPointF(0, H));
-    wall.setColorAt(0.0, QColor(255, 255, 255, 10));
-    wall.setColorAt(0.5, QColor(255, 255, 255, 26));
-    wall.setColorAt(1.0, Faded(light, 0.30));
-    painter->fillRect(QRectF(S - 1, 0, 1, H), wall);
+    /* The fine lines, at full size: over the service, and down the side bar's edge */
+    QLinearGradient level(QPointF(24, 0), QPointF(S - 24, 0));
+    level.setColorAt(0.0, QColor(255, 255, 255, 30));
+    level.setColorAt(1.0, QColor(255, 255, 255, 12));
+    painter->fillRect(QRectF(24, H - FOOT, S - 48, 1), level);
+    painter->fillRect(QRectF(S - 1, 0, 1, H), QColor(255, 255, 255, 16));
 }

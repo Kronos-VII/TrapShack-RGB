@@ -8,7 +8,7 @@ import TrapShack 1.0
    (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 100
+    height: 80
 
     readonly property var titles: ({
         "home":     ["Overview", "System status, temperature and connected devices."],
@@ -37,23 +37,27 @@ Item {
     Column {
         anchors.left: parent.left; anchors.leftMargin: root.pageMargin + 4
         anchors.right: parent.right; anchors.rightMargin: root.pageMargin
-        y: 17
-        spacing: 2
-        Text { width: parent.width - row.width - 16; text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: bar.width < 900 ? 28 : 32; font.weight: Font.Bold; elide: Text.ElideRight }
-        Text { width: parent.width; visible: text !== ""; text: bar.now[1]; color: theme.text2; font.family: theme.body; font.pixelSize: 15; font.italic: true; elide: Text.ElideRight }
+        y: 14
+        spacing: 1
+        Row {
+            spacing: 10
+            Slashes { size: 18; anchors.verticalCenter: parent.verticalCenter }
+            Text { width: Math.min(implicitWidth, bar.width - row.width - root.pageMargin * 2 - 48); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: 26; font.weight: Font.Bold; elide: Text.ElideRight }
+        }
+        Text { width: parent.width - row.width - 16; visible: text !== ""; text: bar.now[1]; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
     }
 
     RowLayout {
         id: row
         anchors.right: parent.right; anchors.rightMargin: app.customFrame ? 6 : root.pageMargin
-        y: 21
+        y: 18
         spacing: 4
         onWidthChanged: Qt.callLater(bar.report)
 
         Dropdown {
             id: profile
             Layout.preferredWidth: bar.width < 760 ? 138 : bar.width < 900 ? 160 : 216
-            Layout.rightMargin: 14
+            Layout.rightMargin: 8
             icon: icons.looks
             Accessible.name: "Profile"
             readonly property int active: app.profiles.findIndex(function(p) { return p.active })
@@ -67,13 +71,13 @@ Item {
             }
         }
         Tool { id: save; boxed: true; icon: icons.save;  tip: "Save these lights as a profile"; onClicked: root.saveLights() }
-        Rectangle { Layout.leftMargin: 12; Layout.rightMargin: 4; implicitWidth: 1; implicitHeight: 26; color: theme.line }
+        Rectangle { Layout.leftMargin: 8; Layout.rightMargin: 4; implicitWidth: 1; implicitHeight: 24; color: theme.line }
         Tool {
             id: bell
             icon: icons.bell
             tip: bar.news ? "Something needs a look" : "Nothing new"
             onClicked: news.opened ? news.close() : news.open()
-            Rectangle { visible: bar.news; x: parent.width - 14; y: 5; width: 9; height: 9; radius: 4.5; color: theme.accent; border.color: theme.bg0 }
+            Rectangle { visible: bar.news; x: parent.width - 14; y: 6; width: 8; height: 8; radius: 4; color: theme.accent; border.color: theme.bg0 }
 
             Popup {
                 id: news
@@ -81,7 +85,7 @@ Item {
                 width: 360; padding: 20
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                 background: Rectangle { radius: theme.rHero; color: theme.bg2; border.color: theme.lineHi }
-                enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 130 } }
+                enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: theme.move } }
                 contentItem: ColumnLayout {
                     spacing: 16
                     ColumnLayout {
@@ -132,10 +136,10 @@ Item {
         property string tip
         property bool boxed: false
         signal clicked()
-        implicitWidth: 38; implicitHeight: 38
-        Surface { visible: tool.boxed; look: SurfaceArt.Button; hovered: tm.containsMouse }
+        implicitWidth: 36; implicitHeight: 36
+        Surface { visible: tool.boxed; look: SurfaceArt.Button; hovered: tm.containsMouse; pressed: tm.pressed }
         Rectangle { visible: !tool.boxed; anchors.fill: parent; radius: theme.r; color: tm.containsMouse ? theme.lift : "transparent" }
-        Icon { anchors.centerIn: parent; path: tool.icon; size: tool.boxed ? 21 : 24; stroke: 1.6; color: theme.text }
+        Icon { anchors.centerIn: parent; path: tool.icon; size: 20; stroke: 1.6; color: theme.text }
         Clickable { id: tm; name: tool.tip; round: theme.r; anchors.fill: parent; onClicked: tool.clicked() }
         Tip { visible: tm.containsMouse; text: tool.tip; delay: 400 }
     }

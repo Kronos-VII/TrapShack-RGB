@@ -31,7 +31,7 @@ Item {
         color: dot.swatch
         border.color: Qt.rgba(1, 1, 1, 0.14)
         scale: m.containsMouse ? 1.1 : 1
-        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: theme.quick; easing.type: Easing.OutCubic } }
     }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dot.picked(dot.swatch) }
     FocusRing { round: dot.width / 2 }

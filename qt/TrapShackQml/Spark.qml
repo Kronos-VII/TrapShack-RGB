@@ -8,6 +8,6 @@ PlotLine {
     property real hi: 100
     points: root.series(series, 5, lo, hi)
     color: theme.accent
-    lineWidth: 2.2
-    fill: 0.30
+    lineWidth: 2
+    fill: 0.18
 }
