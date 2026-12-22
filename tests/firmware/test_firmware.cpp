@@ -95,6 +95,15 @@ int main()
     Check("small letters",                          WiredIn({ "usb\\vid_0cf2&pid_a101\\6&1" }) == 1);
     Check("other devices don't count",              WiredIn({ "USB\\VID_0CF2&PID_5130\\6&1", "USB\\VID_1234&PID_A101\\6&1", "USB\\ROOT_HUB30\\4&1", "" }) == 0);
 
+    Check("an ASUS cooler is updated by Armoury",   RouteOfCooler("0b05-1bcb-1") == ROUTE_ARMOURY && RouteOfCooler("0B05-1ADA-1") == ROUTE_ARMOURY);
+    Check("no route for a maker that isn't known",  RouteOfCooler("1cbe-0088-1") == ROUTE_NONE && RouteOfCooler("") == ROUTE_NONE);
+    Check("Armoury Crate's window",                 IsWindowOf(ROUTE_ARMOURY, "ArmouryCrate.exe") && IsWindowOf(ROUTE_ARMOURY, "armourycrate.EXE"));
+    Check("its helpers run on without it",          !IsWindowOf(ROUTE_ARMOURY, "ArmouryCrate.Service.exe") && !IsWindowOf(ROUTE_ARMOURY, "asus_framework.exe")
+                                                    && !IsWindowOf(ROUTE_ARMOURY, "ArmouryCrate.UserSessionHelper.exe"));
+    Check("L-Connect, but not its service",         IsWindowOf(ROUTE_LCONNECT, "L-Connect 3.exe") && !IsWindowOf(ROUTE_LCONNECT, "L-Connect-Service.exe"));
+    Check("neither is the other",                   !IsWindowOf(ROUTE_LCONNECT, "ArmouryCrate.exe") && !IsWindowOf(ROUTE_ARMOURY, "L-Connect 3.exe"));
+    Check("Lian Li's tool isn't looked for",        !IsWindowOf(ROUTE_TOOL, "ArmouryCrate.exe") && !IsWindowOf(ROUTE_NONE, "L-Connect 3.exe"));
+
     std::string version;
     const Hub   before = Make(0xA101, "v1.0");
     Check("updated",                                OutcomeOf(before, { Make(0xA101, "v1.7") }, version) == OUTCOME_UPDATED && version == "v1.7");

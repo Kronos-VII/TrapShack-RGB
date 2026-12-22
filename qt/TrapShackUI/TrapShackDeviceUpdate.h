@@ -1,7 +1,8 @@
 /*---------------------------------------------------------*\
 | TrapShackDeviceUpdate.h                                   |
 |                                                           |
-|   Guides you through a maker's own firmware update tool.  |
+|   Guides you through a maker's own firmware update tool,  |
+|   or through its app, open just for the update.           |
 |   TrapShack never writes firmware itself.                 |
 |                                                           |
 |   While the tool writes to a controller nothing else may  |
@@ -30,8 +31,9 @@ namespace TrapShackDeviceUpdate
 {
     struct Session
     {
-        TrapShackFirmware::Hub  hub;                /* the controller as it was */
+        TrapShackFirmware::Hub  hub;                /* the device as it was */
         bool                    service = false;    /* the background service was running */
+        TrapShackFirmware::Route route  = TrapShackFirmware::ROUTE_TOOL;
     };
 
     /*-----------------------------------------------------*\
@@ -56,12 +58,13 @@ public:
     {
         std::function<QString()>                                let_go;         /* off the interface thread; what went wrong, or empty */
         std::function<bool()>                                   hands_off;      /* still nothing of TrapShack has the devices */
-        std::function<void()>                                   open_page;
+        std::function<bool()>                                   still_open;     /* the maker's app */
+        std::function<void(const QString&)>                     open_page;
         std::function<std::vector<TrapShackFirmware::Hub>()>    read;           /* off the interface thread */
         std::function<void()>                                   reopen;
     };
 
-    TrapShackDeviceUpdateDialog(const TrapShackFirmware::Hub& hub, const Actions& actions, QWidget* parent = nullptr);
+    TrapShackDeviceUpdateDialog(const TrapShackDeviceUpdate::Session& session, const Actions& actions, QWidget* parent = nullptr);
 
     void                        LetGo();
     void                        Guide();
@@ -79,9 +82,11 @@ private:
     void                        Show(State state, const QString& headline, const QString& text);
     void                        Watch();
     void                        Reopen();
+    bool                        SureNothingRuns();
     void                        Result(const std::vector<TrapShackFirmware::Hub>& now);
 
     TrapShackFirmware::Hub      hub;
+    TrapShackFirmware::Route    route;
     Actions                     actions;
     State                       state = STATE_LETTING_GO;
 

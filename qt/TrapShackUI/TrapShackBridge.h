@@ -32,6 +32,7 @@ class TrapShackBridge : public QObject
     mutable bool         conflicts_valid = false;
     std::vector<TrapShackFirmware::Hub> hubs;       /* as last read */
     bool                 firmware_reading = false;
+    QStringList          cooler_versions;             /* as last shown */
     Q_OBJECT
 
     /* Look */
@@ -104,6 +105,7 @@ class TrapShackBridge : public QObject
 public:
     explicit TrapShackBridge(TrapShackWindow* window);
     QVariantList    Firmware() const;
+    void            CoolersChanged();
 
     QColor          Accent() const;
     int             Effect() const;
@@ -248,8 +250,8 @@ public:
     Q_INVOKABLE void    setClassicArea(qreal x, qreal y, qreal width, qreal height);
     Q_INVOKABLE void    pollFans();
     Q_INVOKABLE void    readFirmware();
-    Q_INVOKABLE QString firmwareObstacle() const;               /* what has to be done before an update; "" when nothing */
-    Q_INVOKABLE QString updateFirmware(const QString& path);    /* closes the app for the guide; else why not */
+    Q_INVOKABLE QString firmwareObstacle(const QString& route) const;              /* what has to be done before an update; "" when nothing */
+    Q_INVOKABLE QString updateFirmware(const QString& id);      /* closes the app for the guide; else why not */
 
 signals:
     void            lookChanged();

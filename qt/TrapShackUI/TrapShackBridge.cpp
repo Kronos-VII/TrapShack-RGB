@@ -1049,9 +1049,9 @@ void TrapShackBridge::readFirmware()
 QVariantList TrapShackBridge::Firmware() const
 {
     QVariantList list;
-    auto add = [&list](const QString& name, const QString& standing, const QString& text, const QString& page = QString(), const QString& update = QString())
+    auto add = [&list](const QString& name, const QString& standing, const QString& text, const QString& page = QString(), const QString& update = QString(), const QString& route = "tool")
     {
-        list.append(QVariantMap({ { "name", name }, { "standing", standing }, { "text", text }, { "page", page }, { "update", update } }));
+        list.append(QVariantMap({ { "name", name }, { "standing", standing }, { "text", text }, { "page", page }, { "update", update }, { "route", route } }));
     };
 
     /* Wired Lian Li controllers, which Lian Li lists versions for */
@@ -1086,8 +1086,18 @@ QVariantList TrapShackBridge::Firmware() const
         const QString     firmware = cooler.value("firmware").toString();
         if(cooler.contains("pump_floor"))
         {
-            add(cooler.value("name").toString(), "unknown", (firmware.isEmpty() ? QString("Its version can't be read right now.") : QString("Has %1.").arg(firmware))
-                + " TrapShack knows of no published version to compare with. Updates come through the maker's own app.");
+            const QString name    = cooler.value("name").toString();
+            const QString key     = cooler.value("key").toString();
+            const bool    armoury = TrapShackFirmware::RouteOfCooler(key.toStdString()) == TrapShackFirmware::ROUTE_ARMOURY;
+            const QString before  = TrapShackTheme::Settings()->value("firmware_visit/" + key).toString();
+            const QString has     = firmware.isEmpty() ? QString("Its version can't be read right now.")
+                                  : before.isEmpty()   ? QString("Has %1.").arg(firmware)
+                                  : before == firmware ? QString("Still has %1, as before you opened Armoury Crate.").arg(firmware)
+                                                       : QString("Has %1. It had %2 before you opened Armoury Crate.").arg(firmware, before);
+
+            add(name, "unknown", has + (armoury ? " ASUS publishes no list to compare with; Armoury Crate can look for a newer one."
+                                                : " TrapShack knows of no published version to compare with. Updates come through the maker's own app."),
+                QString(), armoury ? key : QString(), armoury ? "armoury" : "tool");
         }
     }
 
@@ -1113,62 +1123,107 @@ QVariantList TrapShackBridge::Firmware() const
     }
     if(wireless > 0)
     {
-        add("Lian Li wireless fans", "unknown", "Their version can't be read here. Lian Li's page has the files; updates go through L-Connect 3.", page);
+        add("Lian Li wireless fans", "unknown", "Their version can't be read here. L-Connect 3 can look for a newer one.", QString(), "wireless", "lconnect");
     }
 
     return(list);
 }
 
-QString TrapShackBridge::firmwareObstacle() const
+/* The page shows a cooler's version as soon as the service has read it */
+void TrapShackBridge::CoolersChanged()
 {
-    const int wired = TrapShackSmokeTest::Enabled() ? (int)hubs.size() : TrapShackFirmware::WiredNow();
-
-    if(wired < 1)
+    QStringList versions;
+    for(const QVariant& cooler : window->Screens()->Coolers())
     {
-        return("TrapShack can't tell which Lian Li controllers are connected. Refresh the list and try again.");
+        versions += cooler.toMap().value("key").toString() + " " + cooler.toMap().value("firmware").toString();
     }
-    if(wired > 1)
+    if(versions != cooler_versions)
     {
-        return("Lian Li says to connect only the controller you update. Turn off the PC, unplug the USB cables of your other Lian Li controllers, then come back here.");
+        cooler_versions = versions;
+        Tell(&TrapShackBridge::firmwareChanged);
+    }
+}
+
+QString TrapShackBridge::firmwareObstacle(const QString& route) const
+{
+    if(route == "tool")
+    {
+        const int wired = TrapShackSmokeTest::Enabled() ? (int)hubs.size() : TrapShackFirmware::WiredNow();
+
+        if(wired < 1)
+        {
+            return("TrapShack can't tell which Lian Li controllers are connected. Refresh the list and try again.");
+        }
+        if(wired > 1)
+        {
+            return("Lian Li says to connect only the controller you update. Turn off the PC, unplug the USB cables of your other Lian Li controllers, then come back here.");
+        }
     }
 
     QStringList names;
     for(const TrapShackConflicts::App& app : TrapShackConflicts::Running({ "Lian Li" }))
     {
-        if(app.id == "lconnect" || app.id == "signalrgb" || app.id == "openrgb")
+        if((app.id == "lconnect" && route != "lconnect") || app.id == "signalrgb" || app.id == "openrgb")
         {
             names.append(app.name);
         }
     }
     if(!names.isEmpty())
     {
-        return("Close " + names.join(" and ") + " first, also next to the clock. It would talk to the controller during the update.");
+        return("Close " + names.join(" and ") + " first, also next to the clock. It could talk to the device during the update.");
     }
     if(window->ServiceInstalled() && !window->IsServiceMode())
     {
-        return("The background service isn't answering, so TrapShack can't be sure it lets go of the controller. Restart the PC and try again.");
+        return("The background service isn't answering, so TrapShack can't be sure it lets go of the device. Restart the PC and try again.");
     }
     return(QString());
 }
 
-QString TrapShackBridge::updateFirmware(const QString& path)
+QString TrapShackBridge::updateFirmware(const QString& id)
 {
     /* What is connected now, not when the page opened */
     hubs = ReadHubs();
     Tell(&TrapShackBridge::firmwareChanged);
 
-    const auto hub = std::find_if(hubs.begin(), hubs.end(), [&path](const TrapShackFirmware::Hub& one) { return(one.path == path.toStdString()); });
+    const QVariantList list = Firmware();
+    const auto         row  = std::find_if(list.begin(), list.end(), [&id](const QVariant& one) { return(!id.isEmpty() && one.toMap().value("update").toString() == id); });
 
-    if(hub == hubs.end() || TrapShackFirmware::StandingOf(*hub) != TrapShackFirmware::STANDING_OLDER)
+    if(row == list.end())
     {
-        return("That controller isn't there any more. Refresh the list.");
+        return("That device isn't there any more. Refresh the list.");
     }
-    const QString obstacle = firmwareObstacle();
+
+    const QVariantMap device   = row->toMap();
+    const QString     route    = device.value("route").toString();
+    const QString     obstacle = firmwareObstacle(route);
     if(!obstacle.isEmpty())
     {
         return(obstacle);
     }
-    if(!TrapShackDeviceUpdate::Save({ *hub, window->IsServiceMode() }))
+
+    TrapShackDeviceUpdate::Session session;
+    session.service = window->IsServiceMode();
+
+    if(route == "tool")
+    {
+        session.hub       = *std::find_if(hubs.begin(), hubs.end(), [&id](const TrapShackFirmware::Hub& one) { return(one.path == id.toStdString()); });
+    }
+    else
+    {
+        session.route     = route == "armoury" ? TrapShackFirmware::ROUTE_ARMOURY : TrapShackFirmware::ROUTE_LCONNECT;
+        session.hub.model = device.value("name").toString().toStdString();
+        session.hub.path  = id.toStdString();
+
+        for(const QVariant& cooler : window->Screens() ? window->Screens()->Coolers() : QVariantList())
+        {
+            if(cooler.toMap().value("key").toString() == id)
+            {
+                session.hub.version = cooler.toMap().value("firmware").toString().toStdString();
+            }
+        }
+    }
+
+    if(!TrapShackDeviceUpdate::Save(session))
     {
         return("TrapShack couldn't get ready for the update. Nothing was changed.");
     }
