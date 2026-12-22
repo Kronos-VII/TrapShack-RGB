@@ -861,6 +861,8 @@ void TrapShackSmokeTest::Run()
              QString::number(looked.size()));
         Step("with its brightness, and the layout made for it", looked.size() == 2 && looked[0].toMap().value("brightness").toInt() == 100
              && looked[1].toMap().value("layout").toByteArray().contains("widgets"));
+        Step("and a copy of the picture behind it, only where there is one", looked.size() == 2 && looked[1].toMap().value("kept").toString().size() == 32
+             && !looked[0].toMap().contains("kept"));
         Step("and the page says what it holds", [this]()
         {
             for(const QVariant& entry : window->Bridge()->Profiles())
@@ -874,6 +876,8 @@ void TrapShackSmokeTest::Run()
         Step("a profile of only the lights holds nothing else", !TrapShackWindow::SavedLook("Smoke Test").contains("fans")
              && !TrapShackWindow::SavedLook("Smoke Test").contains("screens"));
         window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
+        const QVariantList newer = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
+        Step("saving again keeps a new copy", newer.size() == 2 && newer[1].toMap().value("kept") != looked.value(1).toMap().value("kept"));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
 

@@ -2236,8 +2236,15 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
     {
         look["fans"] = fans;
     }
+    const QVariantList replaced = SavedLook(name.toStdString()).value("screens").toList();
+
     TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
+
+    if(screens != nullptr)
+    {
+        screens->ForgetLook(replaced);
+    }
 
     emit ProfilesChanged();
     return(true);
@@ -2354,6 +2361,11 @@ void TrapShackWindow::DeleteProfile(const std::string& name)
     }
 
     bool was_startup = (StartupProfile() == name);
+
+    if(screens != nullptr)
+    {
+        screens->ForgetLook(SavedLook(name).value("screens").toList());
+    }
 
     profile_manager->DeleteProfile(name);
     TrapShackTheme::Settings()->remove(LookKey(name));

@@ -554,6 +554,100 @@ TEST(hub_plays_a_picture_behind_a_layout)
     CHECK(!json::parse(rig.hub.PlayerScript({}))["screens"][0].contains("behind"));
 }
 
+TEST(hub_keeps_what_a_screen_shows_for_a_profile)
+{
+    const std::string          first(32, 'a'), second(32, 'b'), third(32, 'c');
+    const std::vector<uint8_t> gif   = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
+    const std::vector<uint8_t> other = {'G', 'I', 'F', '8', '9', 'a', 4, 5, 6, 7};
+    const auto keep   = [](const std::string& name) { return json{{"cmd", "keep"}, {"key", kKey}, {"name", name}}; };
+    const auto recall = [](const std::string& name) { return json{{"cmd", "recall"}, {"key", kKey}, {"name", name}}; };
+
+    Rig rig;
+    rig.On();
+    CHECK(Ask(rig.hub, keep(first))["ok"] == false);        // its own animation: nothing to keep
+
+    // A GIF, then another one, and the first is back
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+    CHECK(Ask(rig.hub, keep(first))["ok"] == true);
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(other)}});
+    const auto version = json::parse(rig.hub.PlayerScript({}))["screens"][0]["gif_version"];
+    CHECK(Ask(rig.hub, recall(first))["ok"] == true);
+    CHECK(First(rig.hub)["mode"] == "gif" && std::filesystem::file_size(rig.folder.path / (std::string(kKey) + ".gif")) == gif.size());
+    CHECK(json::parse(rig.hub.PlayerScript({}))["screens"][0]["gif_version"] != version);
+
+    // A picture
+    rig.Show();
+    CHECK(Ask(rig.hub, keep(second))["ok"] == true);
+    Ask(rig.hub, {{"cmd", "builtin"}, {"key", kKey}});
+    rig.Second();
+    const auto shown = rig.platform.hid->shown;
+    CHECK(Ask(rig.hub, recall(second))["ok"] == true);
+    rig.Second();
+    CHECK(First(rig.hub)["mode"] == "picture" && rig.platform.hid->shown == shown + 1 && rig.platform.bulk->writes.back()[0] == 200);
+
+    // What is behind a layout comes back without changing what is chosen
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "custom"}, {"layout", {{"widgets", json::array()}}}});
+    CHECK(Ask(rig.hub, keep(third))["ok"] == false);        // nothing behind it
+    Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+    CHECK(Ask(rig.hub, keep(third))["ok"] == true);
+    Ask(rig.hub, {{"cmd", "behind"}, {"key", kKey}, {"data", ""}});
+    CHECK(Ask(rig.hub, recall(third))["ok"] == true);
+    CHECK(First(rig.hub)["mode"] == "face" && First(rig.hub)["behind"] == true);
+
+    // Also after a restart, until its profile is gone; the cooler need not be there for that
+    CoolerHub again(rig.platform, rig.folder.path);
+    CHECK(Ask(again, {{"cmd", "drop"}, {"name", second}})["ok"] == true);
+    again.Rescan();
+    CHECK(Ask(again, recall(first))["ok"] == true);
+    CHECK(Ask(again, recall(second))["ok"] == false);
+    CHECK(First(again)["mode"] == "gif");
+}
+
+TEST(hub_a_new_colour_never_changes_what_is_chosen)
+{
+    const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
+
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "face"}, {"key", kKey}, {"face", "temps"}, {"accent", "#c8102e"}});
+    CHECK(Ask(rig.hub, {{"cmd", "accent"}, {"key", kKey}, {"accent", "#00ff00"}})["ok"] == true);
+    CHECK(First(rig.hub)["accent"] == "#00ff00" && First(rig.hub)["face"] == "temps");
+    CHECK(Ask(rig.hub, {{"cmd", "accent"}, {"key", kKey}, {"accent", "green"}})["ok"] == false);
+
+    // The app asked while a face was up, and a GIF got there first
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+    CHECK(Ask(rig.hub, {{"cmd", "accent"}, {"key", kKey}, {"accent", "#0000ff"}})["ok"] == true);
+    CHECK(First(rig.hub)["mode"] == "gif" && First(rig.hub)["accent"] == "#0000ff");
+}
+
+TEST(hub_keeps_only_under_names_it_gave_and_not_without_end)
+{
+    const std::vector<uint8_t> gif = {'G', 'I', 'F', '8', '9', 'a', 1, 2, 3};
+
+    Rig rig;
+    rig.On();
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+
+    for(const std::string& name : {std::string(), std::string("nul"), std::string("../") + std::string(29, 'a'), std::string(31, 'a'), std::string(33, 'a'), std::string(32, 'g')})
+    {
+        for(const char* cmd : {"keep", "recall", "drop"})
+        {
+            CHECK(Ask(rig.hub, {{"cmd", cmd}, {"key", kKey}, {"name", name}})["ok"] == false);
+        }
+    }
+    CHECK(!std::filesystem::exists(rig.folder.path / "kept"));
+
+    unsigned int kept = 0;
+    for(unsigned int i = 0; i < 150; i++)
+    {
+        std::string name = std::to_string(i);
+        name.insert(0, 32 - name.size(), '0');
+        kept += Ask(rig.hub, {{"cmd", "keep"}, {"key", kKey}, {"name", name}})["ok"] == true;
+    }
+    CHECK(kept == 100);
+    CHECK(First(rig.hub)["mode"] == "gif");
+}
+
 TEST(hub_the_screen_can_be_turned_and_dimmed)
 {
     Rig rig;

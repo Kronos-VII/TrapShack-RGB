@@ -113,13 +113,14 @@ public:
     Q_INVOKABLE void        followAccent(const QColor& accent);
 
     /*-----------------------------------------------------*\
-    | Looks remember each screen it runs: the built-in      |
-    | animation, a live face or a layout of the user's own, |
-    | with its background and brightness. A picture or GIF  |
-    | stays as it is (the Look would have to carry the file)|
+    | Looks remember what each screen it runs shows, with   |
+    | its background and brightness. The service keeps a    |
+    | copy of a picture or GIF, "kept" is its name; it      |
+    | stays until ForgetLook                                |
     \*-----------------------------------------------------*/
-    QVariantList            ForLook() const;
+    QVariantList            ForLook();
     void                    RestoreLook(const QVariantList& saved);
+    void                    ForgetLook(const QVariantList& saved);
 
 signals:
     void                changed();

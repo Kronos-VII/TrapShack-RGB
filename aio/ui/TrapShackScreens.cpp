@@ -24,6 +24,7 @@
 #include <QPainter>
 #include <QSettings>
 #include <QUrl>
+#include <QUuid>
 
 #include <utility>
 #include <vector>
@@ -118,7 +119,7 @@ namespace
         };
         QJsonObject turzx
         {
-            { "key", "1cbe-0088-sample" }, { "behind", false }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
+            { "key", "1cbe-0088-sample" }, { "behind", true }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
             { "face", "custom" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
             { "fahrenheit", false }, { "clock12", false }, { "back", "wave" }, { "off_with_pc", true },
@@ -267,8 +268,10 @@ void TrapShackScreens::Run()
 
         std::string answer;
 #ifdef _WIN32
-        /* An animation is megabytes to hand over and save */
-        answer = TrapShackCoolers::Transact(QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString(), request.contains("data") ? 20000 : 1500);
+        /* An animation is megabytes to hand over, save or copy */
+        const QString cmd  = request.value("cmd").toString();
+        const bool    slow = request.contains("data") || cmd == "keep" || cmd == "recall";
+        answer = TrapShackCoolers::Transact(QJsonDocument(request).toJson(QJsonDocument::Compact).toStdString(), slow ? 20000 : 1500);
 #endif
         QJsonObject reply = QJsonDocument::fromJson(QByteArray::fromStdString(answer)).object();
 
@@ -358,8 +361,8 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         if(accent.isValid() && cooler.value("control").toBool() && cooler.value("mode").toString() == "face"
         && QColor(cooler.value("accent").toString()) != accent)
         {
-            /* Not a new choice: a GIF being made for it still goes on */
-            Queue(QJsonObject { { "cmd", "face" }, { "key", cooler.value("key").toString() }, { "face", cooler.value("face").toString() }, { "accent", accent.name(QColor::HexRgb) } });
+            /* Not a new choice: a GIF on its way to it still goes on */
+            Queue(QJsonObject { { "cmd", "accent" }, { "key", cooler.value("key").toString() }, { "accent", accent.name(QColor::HexRgb) } });
         }
     }
 }
@@ -506,7 +509,7 @@ void TrapShackScreens::showFace(const QString& key, const QString& face, const Q
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
 }
 
-QVariantList TrapShackScreens::ForLook() const
+QVariantList TrapShackScreens::ForLook()
 {
     QVariantList saved;
 
@@ -515,13 +518,20 @@ QVariantList TrapShackScreens::ForLook() const
         const QVariantMap cooler = entry.toMap();
         const QString     mode   = cooler.value("mode").toString();
 
-        if(cooler.value("control").toBool() && (mode == "builtin" || mode == "face"))
+        if(cooler.value("control").toBool() && !mode.isEmpty())
         {
+            const bool  own = mode == "face" && cooler.value("face").toString() == "custom";
             QVariantMap screen { { "key", cooler.value("key") }, { "mode", mode }, { "face", cooler.value("face") },
                                  { "brightness", cooler.value("brightness") }, { "back", cooler.value("back") } };
-            if(mode == "face" && screen.value("face").toString() == "custom")
+            if(own)
             {
                 screen["layout"] = QJsonDocument(QJsonObject::fromVariantMap(cooler.value("layout").toMap())).toJson(QJsonDocument::Compact);
+            }
+            if(mode == "picture" || mode == "gif" || (own && cooler.value("behind").toBool()))
+            {
+                const QString name = QUuid::createUuid().toString(QUuid::Id128);
+                screen["kept"] = name;
+                Queue(QJsonObject { { "cmd", "keep" }, { "key", screen.value("key").toString() }, { "name", name } });
             }
             saved.append(screen);
         }
@@ -538,13 +548,8 @@ void TrapShackScreens::RestoreLook(const QVariantList& saved)
         const QString     key    = screen.value("key").toString();
 
         /* Only a cooler that is here and switched on */
-        bool here = false;
-        for(const QVariant& cooler : coolers)
-        {
-            here = here || (cooler.toMap().value("key").toString() == key && cooler.toMap().value("control").toBool());
-        }
-
-        if(!here)
+        const QJsonObject cooler = Cooler(key);
+        if(!cooler.value("control").toBool())
         {
             continue;
         }
@@ -561,6 +566,13 @@ void TrapShackScreens::RestoreLook(const QVariantList& saved)
 
         const QColor        colour = accent.isValid() ? accent : TrapShackTheme::DefaultAccent();
         const QJsonDocument layout = QJsonDocument::fromJson(screen.value("layout").toByteArray());
+        const QString       kept   = screen.value("kept").toString();
+
+        if(!kept.isEmpty())
+        {
+            Supersede(key, layout.isObject());
+            Queue(QJsonObject { { "cmd", "recall" }, { "key", key }, { "name", kept } });
+        }
 
         if(screen.value("mode").toString() == "builtin")
         {
@@ -568,12 +580,32 @@ void TrapShackScreens::RestoreLook(const QVariantList& saved)
         }
         else if(layout.isObject())
         {
+            if(!kept.isEmpty())
+            {
+                Queue(QJsonObject { { "cmd", "behind" }, { "key", key } });      /* for the preview */
+            }
+            else if(cooler.value("behind").toBool())
+            {
+                removeBehind(key);
+            }
             drawLayout(key, layout.object().toVariantMap());
             showLayout(key, colour);
         }
-        else
+        else if(screen.value("mode").toString() == "face")
         {
             showFace(key, screen.value("face").toString(), colour);
+        }
+    }
+}
+
+void TrapShackScreens::ForgetLook(const QVariantList& saved)
+{
+    for(const QVariant& entry : saved)
+    {
+        const QString kept = entry.toMap().value("kept").toString();
+        if(!kept.isEmpty())
+        {
+            Queue(QJsonObject { { "cmd", "drop" }, { "name", kept } });
         }
     }
 }

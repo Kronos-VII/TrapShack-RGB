@@ -456,7 +456,7 @@ Item {
             SettingRow { title: "Lights"; text: "Effect, colors and brightness of every device."; Chip { text: "Always" } }
             SettingRow {
                 visible: screens.any
-                title: "Screens"; text: "Layout, background and brightness, not pictures."
+                title: "Screens"; text: "What each one shows, its background and brightness."
                 Toggle { checked: saveSheet.withScreens; onToggled: (on) => saveSheet.withScreens = on }
             }
             SettingRow {
