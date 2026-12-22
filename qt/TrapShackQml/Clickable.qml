@@ -6,7 +6,7 @@ import QtQuick
 Item {
     id: c
     property string name: ""
-    property real round: 12
+    property real round: px(15)
     property alias containsMouse: m.containsMouse
     property alias pressed: m.pressed
     property alias cursorShape: m.cursorShape

@@ -134,6 +134,8 @@ public:
 
     QString                         ApplyProfile(const std::string& name);      /* what it couldn't bring back, in words; "" when all of it */
     bool                            SaveCurrentAsProfile(const std::string& name, QString* error, bool with_screens = true, bool with_fans = false);
+    QVariantList                    OnlyIn(const std::string& name, const QVariantList& screens);
+    std::string                     CopyProfile(const std::string& name, QString* error);
     bool                            RenameProfile(const std::string& old_name, const std::string& name, QString* error);
     static QVariantMap              SavedLook(const std::string& name);
     void                            DeleteProfile(const std::string& name);

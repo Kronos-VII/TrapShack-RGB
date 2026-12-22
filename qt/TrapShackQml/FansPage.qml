@@ -112,10 +112,10 @@ ScrollPage {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
-        Segmented { wide: 160; options: [ { text: "Fan Control", value: "fans" }, { text: "Pump Control", value: "pump" } ]; current: page.tab; onPicked: (v) => page.tab = v }
+        spacing: px(15)
+        Segmented { wide: px(205); options: [ { text: "Fan Control", value: "fans" }, { text: "Pump Control", value: "pump" } ]; current: page.tab; onPicked: (v) => page.tab = v }
         Item { Layout.fillWidth: true }
-        Text { text: app.fansEnabled ? "TrapShack runs your fans" : "Your motherboard runs the fans"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        Text { text: app.fansEnabled ? "TrapShack runs your fans" : "Your motherboard runs the fans"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
         Toggle { name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) }
     }
 
@@ -123,18 +123,18 @@ ScrollPage {
     Card {
         visible: app.fansProblem !== "" || app.fansNote !== ""
         Layout.fillWidth: true
-        implicitHeight: note.implicitHeight + 28
+        implicitHeight: note.implicitHeight + px(36)
         edge: Qt.alpha(theme.warn, 0.4)
         RowLayout {
             id: note
-            anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 16; y: 14
-            spacing: 12
-            Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: 18; color: theme.warn }
+            anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: px(20); anchors.rightMargin: px(20); y: px(18)
+            spacing: px(15)
+            Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: px(23); color: theme.warn }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 3
-                Text { visible: app.fansProblem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem !== "" ? app.fansProblemText : app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                spacing: px(4)
+                Text { visible: app.fansProblem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem !== "" ? app.fansProblemText : app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             }
         }
     }
@@ -152,17 +152,17 @@ ScrollPage {
         visible: page.channels.length > 0
         Layout.fillWidth: true
         spacing: theme.gap
-        readonly property real tall: Math.max(420, list.implicitHeight + 24, page.room - y - theme.gap - 88)
+        readonly property real tall: Math.max(px(538), list.implicitHeight + px(31), page.room - y - theme.gap - px(113))
 
         Card {
-            Layout.preferredWidth: page.width < 900 ? 226 : 264
+            Layout.preferredWidth: page.width < px(1152) ? px(289) : px(338)
             implicitHeight: split.tall
             ColumnLayout {
                 id: list
                 readonly property bool roomy: page.channels.length <= 3
-                anchors.fill: parent; anchors.margins: 8
+                anchors.fill: parent; anchors.margins: px(10)
                 spacing: 2
-                Heading { Layout.leftMargin: 8; Layout.topMargin: 8; Layout.bottomMargin: 10; text: page.pumpTab ? "Pumps" : "Fan Channels" }
+                Heading { Layout.leftMargin: px(10); Layout.topMargin: px(10); Layout.bottomMargin: px(13); text: page.pumpTab ? "Pumps" : "Fan Channels" }
                 FanRow {
                     visible: !page.pumpTab
                     Layout.fillWidth: true
@@ -187,9 +187,9 @@ ScrollPage {
                 Item { Layout.fillHeight: true }
                 RowLayout {
                     visible: !page.pumpTab && root.caseFans.length > 1
-                    Layout.fillWidth: true; Layout.leftMargin: 8; Layout.rightMargin: 4; Layout.bottomMargin: 4
+                    Layout.fillWidth: true; Layout.leftMargin: px(10); Layout.rightMargin: px(5); Layout.bottomMargin: px(5)
                     Text {
-                        Layout.fillWidth: true; text: "Match fan speeds"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight
+                        Layout.fillWidth: true; text: "Match fan speeds"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight
                         HoverHandler { id: over }
                         Tip { visible: over.hovered; text: "Slows faster fans to the slowest, so they sound like one" }
                     }
@@ -207,20 +207,20 @@ ScrollPage {
 
             RowLayout {
                 id: head
-                anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 16
-                y: 8; height: 36
-                spacing: 4
-                Slashes { visible: !shape.renaming; size: 11 }
+                anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: px(20); anchors.rightMargin: px(20)
+                y: px(10); height: px(46)
+                spacing: px(5)
+                Slashes { visible: !shape.renaming; size: px(14) }
                 Text {
                     visible: !shape.renaming
-                    Layout.leftMargin: 4; Layout.maximumWidth: 260
+                    Layout.leftMargin: px(5); Layout.maximumWidth: px(333)
                     text: page.fan ? page.fan.name : "Fan Curve"
-                    color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold; elide: Text.ElideRight
+                    color: theme.text; font.family: theme.body; font.pixelSize: px(21); font.weight: Font.DemiBold; elide: Text.ElideRight
                 }
                 Field {
                     id: nameField
                     visible: shape.renaming
-                    Layout.preferredWidth: 240
+                    Layout.preferredWidth: px(307)
                     maximumLength: 40
                     placeholderText: page.fan ? page.fan.autoName : ""
                     Accessible.name: "Fan name. Empty gives its own name back"
@@ -237,7 +237,7 @@ ScrollPage {
                 Dropdown {
                     visible: page.mode === "preset" || page.mode === "curve"
                     enabled: !page.handsOff && !(page.fan === null && page.preset === "full"); opacity: enabled ? 1 : 0.4
-                    implicitWidth: 206
+                    implicitWidth: px(264)
                     Accessible.name: "Temperature it follows"
                     model: page.sources
                     currentIndex: page.sourceIndex
@@ -247,7 +247,7 @@ ScrollPage {
 
             CurveEditor {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.bottom: fixedRow.visible ? fixedRow.top : choices.top
-                anchors.margins: 16; anchors.topMargin: 12
+                anchors.margins: px(20); anchors.topMargin: px(15)
                 points: page.points
                 fixed: page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? page.fan.fixed : page.mode === "preset" && page.preset === "full" ? 100 : -1
                 liquid: page.source === "liquid"
@@ -262,23 +262,23 @@ ScrollPage {
                 visible: page.handsOff
                 anchors.centerIn: parent
                 text: page.driverOwned ? "The graphics card runs this fan on presets" : "Your motherboard runs " + (page.fan ? "this " + (page.pumpTab ? "pump" : "fan") : "the fans")
-                color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
+                color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
             }
 
             Text {
                 visible: page.twoScales && !page.handsOff
-                anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.leftMargin: 86; anchors.rightMargin: parent.width * 0.42; anchors.topMargin: 24
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.leftMargin: px(110); anchors.rightMargin: parent.width * 0.42; anchors.topMargin: px(31)
                 wrapMode: Text.WordWrap
                 text: "These fans follow different temperatures. Pick one above, or a single fan, to shape a curve."
-                color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
             }
 
             RowLayout {
                 id: fixedRow
                 visible: page.mode === "fixed"
-                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: choices.top; anchors.margins: 20; anchors.bottomMargin: 12
-                spacing: 14
-                Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: choices.top; anchors.margins: px(26); anchors.bottomMargin: px(15)
+                spacing: px(18)
+                Text { text: "Speed"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                 AccentSlider {
                     id: fixedSlider
                     Layout.fillWidth: true
@@ -288,14 +288,14 @@ ScrollPage {
                     onPressedChanged: page.held = false
                     Binding on value { when: !fixedSlider.pressed; value: page.draftFixed >= 0 ? page.draftFixed : page.fan ? page.fan.fixed : 50 }
                 }
-                Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: Math.round(fixedSlider.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+                Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: Math.round(fixedSlider.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
             }
 
             /* All fans, and a cooler's pump and fan: a preset. Any other fan: who runs it */
             RowLayout {
                 id: choices
-                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 16
-                spacing: 8
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: px(20)
+                spacing: px(10)
                 enabled: page.adjustable
                 readonly property bool presets: page.fan === null || page.coolerKey !== ""
                 Repeater {
@@ -303,8 +303,8 @@ ScrollPage {
                          : choices.presets   ? [ { t: "Silent", v: "quiet" }, { t: "Balanced", v: "balanced" }, { t: "Performance", v: "performance" }, { t: "Own curve", v: "curve" }, { t: "Fixed", v: "fixed" } ]
                          : [ { t: "Follow preset", v: "preset" }, { t: "Own curve", v: "curve" }, { t: "Fixed", v: "fixed" }, { t: "Motherboard", v: "auto" } ]
                     Choice {
-                        Layout.fillWidth: true; Layout.preferredWidth: 10
-                        text: modelData.t; icon: choices.presets && choices.width >= 560 ? icons.preset(modelData.v) : ""
+                        Layout.fillWidth: true; Layout.preferredWidth: px(13)
+                        text: modelData.t; icon: choices.presets && choices.width >= px(717) ? icons.preset(modelData.v) : ""
                         on: page.fan === null ? app.fanPreset === modelData.v : page.mode === modelData.v || (choices.presets && page.mode === "preset" && page.preset === modelData.v)
                         onClicked: if(!on) page.choose(modelData.v)
                     }
@@ -317,21 +317,21 @@ ScrollPage {
     Card {
         visible: page.channels.length > 0
         Layout.fillWidth: true
-        implicitHeight: 88
+        implicitHeight: px(113)
         RowLayout {
-            anchors.fill: parent; anchors.leftMargin: 24; anchors.rightMargin: 20
+            anchors.fill: parent; anchors.leftMargin: px(31); anchors.rightMargin: px(26)
             spacing: 0
             Now { icon: icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
             Now { icon: icons.bars; divided: true; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
             Now { visible: page.width > (page.strayed ? 900 : 760); divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : (page.sources[page.sourceIndex] || page.sources[0]).text.replace("Temperature", "Temp").replace(" of Both", "") }
-            Text { visible: page.pending && page.width > 1100; Layout.rightMargin: 12; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: 13 }
-            Btn { visible: page.strayed; Layout.rightMargin: 4; text: "Back to preset"; tip: "Gives your curve the shape of " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it"; variant: "ghost"; onClicked: page.change(page.presetShape, -1, false) }
-            Btn { visible: page.pending; Layout.rightMargin: 8; text: "Undo"; tip: "Takes back the last change"; variant: "ghost"; onClicked: page.undo() }
-            Btn { implicitWidth: 128; implicitHeight: 40; text: holding.running ? "Applied" : "Apply"; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
+            Text { visible: page.pending && page.width > px(1408); Layout.rightMargin: px(15); text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: px(17) }
+            Btn { visible: page.strayed; Layout.rightMargin: px(5); text: "Back to preset"; tip: "Gives your curve the shape of " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it"; variant: "ghost"; onClicked: page.change(page.presetShape, -1, false) }
+            Btn { visible: page.pending; Layout.rightMargin: px(10); text: "Undo"; tip: "Takes back the last change"; variant: "ghost"; onClicked: page.undo() }
+            Btn { implicitWidth: px(164); implicitHeight: px(51); text: holding.running ? "Applied" : "Apply"; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
         }
     }
 
-    component Small: Btn { variant: "ghost"; implicitHeight: 30; implicitWidth: 30 }
+    component Small: Btn { variant: "ghost"; implicitHeight: px(38); implicitWidth: px(38) }
     component Now: RowLayout {
         id: now
         property string icon
@@ -339,22 +339,22 @@ ScrollPage {
         property string value
         property string unit
         property bool divided: false        /* a line before it */
-        Layout.fillWidth: true; Layout.preferredWidth: 10
-        spacing: 14
-        Rectangle { visible: now.divided; implicitWidth: 1; implicitHeight: 44; Layout.rightMargin: 8; color: theme.line }
+        Layout.fillWidth: true; Layout.preferredWidth: px(13)
+        spacing: px(18)
+        Rectangle { visible: now.divided; implicitWidth: 1; implicitHeight: px(56); Layout.rightMargin: px(10); color: theme.line }
         Item {
-            implicitWidth: 44; implicitHeight: 44
-            Surface { look: SurfaceArt.Tile; radius: 22 }
-            Icon { anchors.centerIn: parent; path: now.icon; size: 24; stroke: 1.5; color: theme.text }
+            implicitWidth: px(56); implicitHeight: px(56)
+            Surface { look: SurfaceArt.Tile; radius: px(28) }
+            Icon { anchors.centerIn: parent; path: now.icon; size: px(31); stroke: 1.5; color: theme.text }
         }
         Column {
             Layout.fillWidth: true
             spacing: 1
-            Text { text: now.title; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
+            Text { text: now.title; color: theme.soft; font.family: theme.body; font.pixelSize: px(17) }
             Row {
-                spacing: 5
-                Text { id: v; text: now.value; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
-                Text { anchors.baseline: v.baseline; visible: now.value !== "--"; text: now.unit; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                spacing: px(6)
+                Text { id: v; text: now.value; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                Text { anchors.baseline: v.baseline; visible: now.value !== "--"; text: now.unit; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             }
         }
     }

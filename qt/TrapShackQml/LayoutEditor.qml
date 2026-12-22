@@ -21,7 +21,7 @@ RowLayout {
     readonly property var one: chosen >= 0 && chosen < widgets.length ? widgets[chosen] : null
     readonly property var boxes: screens.widgetBoxes(key, widgets)
 
-    spacing: 10
+    spacing: px(13)
     property real zoom: 1                   /* 1: the whole screen fits */
 
     /* Liquid, pump and cooler fan only where something reads them */
@@ -71,14 +71,14 @@ RowLayout {
     function add(kind) {
         if(widgets.length >= 24) return
         remember()
-        widgets = widgets.concat([{ kind: kind, style: "number", x: 500, y: 500, size: kind === "date" ? 12 : kind === "logo" ? 50 : kindOf(kind).ring ? 40 : 24 }])
+        widgets = widgets.concat([{ kind: kind, style: "number", x: px(640), y: px(640), size: kind === "date" ? px(15) : kind === "logo" ? px(64) : kindOf(kind).ring ? px(51) : px(31) }])
         chosen = widgets.length - 1
         send()
     }
     function copy() {
         if(!one || widgets.length >= 24) return
         remember()
-        widgets = widgets.concat([Object.assign({}, one, { x: Math.min(1000, one.x + 30), y: Math.min(1000, one.y + 60) })])
+        widgets = widgets.concat([Object.assign({}, one, { x: Math.min(px(1280), one.x + px(38)), y: Math.min(px(1280), one.y + px(77)) })])
         chosen = widgets.length - 1
         send()
     }
@@ -91,7 +91,7 @@ RowLayout {
         send()
     }
     function nudge(dx, dy) {
-        if(one) change({ x: Math.max(0, Math.min(1000, one.x + dx)), y: Math.max(0, Math.min(1000, one.y + dy)) })
+        if(one) change({ x: Math.max(0, Math.min(px(1280), one.x + dx)), y: Math.max(0, Math.min(px(1280), one.y + dy)) })
     }
 
     /* The kinds in groups, and the readings in each */
@@ -115,10 +115,10 @@ RowLayout {
 
     /* Tools down the left */
     Card {
-        Layout.fillHeight: true; Layout.preferredWidth: 56
+        Layout.fillHeight: true; Layout.preferredWidth: px(72)
         Column {
-            x: 6; y: 8
-            spacing: 4
+            x: px(8); y: px(10)
+            spacing: px(5)
             Tool { icon: icons.undo; tip: "Undo  (Ctrl+Z)"; enabled: editor.past.length > 0; onClicked: editor.undo() }
             Tool { icon: icons.letters; tip: "Add text"; enabled: editor.widgets.length < 24; onClicked: editor.add("text") }
             Tool { icon: icons.picture; tip: "Picture or GIF behind"; onClicked: editor.desk.pickFile(screens.browse(), true) }
@@ -131,7 +131,7 @@ RowLayout {
     /* The screen on the canvas */
     Card {
         Layout.fillWidth: true; Layout.fillHeight: true
-        Layout.minimumHeight: 240
+        Layout.minimumHeight: px(307)
         edge: theme.lineHi
         Flickable {
             id: table
@@ -141,7 +141,7 @@ RowLayout {
             readonly property real high: Math.round(editor.desk.panelHeight * fit * editor.zoom)
             anchors.fill: parent; anchors.margins: 1
             clip: true
-            contentWidth: Math.max(width, wide + 56); contentHeight: Math.max(height, high + 40)
+            contentWidth: Math.max(width, wide + px(72)); contentHeight: Math.max(height, high + px(51))
             boundsBehavior: Flickable.StopAtBounds
             interactive: editor.zoom > 1
             Repeater { model: Math.ceil(table.contentWidth / 48); Rectangle { x: index * 48; width: 1; height: table.contentHeight; color: theme.grid; opacity: 0.45 } }
@@ -190,7 +190,7 @@ RowLayout {
                             border.color: on ? theme.accent : (grab.containsMouse ? Qt.rgba(1, 1, 1, 0.35) : "transparent")
                             Repeater {
                                 model: piece.on ? 4 : 0
-                                Rectangle { x: (index % 2) * piece.width - 3; y: Math.floor(index / 2) * piece.height - 3; width: 6; height: 6; radius: 1; color: theme.text; border.color: theme.accent }
+                                Rectangle { x: (index % 2) * piece.width - px(4); y: Math.floor(index / 2) * piece.height - px(4); width: px(8); height: px(8); radius: 1; color: theme.text; border.color: theme.accent }
                             }
                             MouseArea {
                                 id: grab
@@ -233,5 +233,5 @@ RowLayout {
         }
     }
 
-    component Tool: Btn { variant: "ghost"; implicitWidth: 44; implicitHeight: 44 }
+    component Tool: Btn { variant: "ghost"; implicitWidth: px(56); implicitHeight: px(56) }
 }

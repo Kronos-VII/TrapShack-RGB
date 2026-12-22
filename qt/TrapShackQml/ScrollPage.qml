@@ -8,22 +8,22 @@ Flickable {
     id: flick
     default property alias content: column.data
     property real spacing: theme.gap
-    readonly property real room: height - root.pageFoot - 8
+    readonly property real room: height - root.pageFoot - column.y
     contentWidth: width
-    contentHeight: column.implicitHeight + root.pageFoot + 8
+    contentHeight: column.implicitHeight + root.pageFoot + column.y
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     interactive: contentHeight > height + 1
     ScrollBar.vertical: ScrollBar {
         bottomPadding: root.pageFoot
         policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
+        contentItem: Rectangle { implicitWidth: px(5); radius: 2; color: theme.thumb }
     }
     ColumnLayout {
         id: column
         parent: flick.contentItem
         width: Math.min(flick.width - root.pageMargin * 2, root.pageMax)
-        x: (flick.width - width) / 2; y: 8
+        x: (flick.width - width) / 2; y: px(root.page === "home" ? 18 : 13)
         spacing: flick.spacing
     }
 }

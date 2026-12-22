@@ -16,9 +16,9 @@ Item {
     property string icon
     property string tip: ""
     signal clicked()
-    implicitWidth: 36; implicitHeight: 44
+    implicitWidth: px(46); implicitHeight: px(56)
     opacity: enabled ? 1 : 0.35
-    Icon { anchors.centerIn: parent; path: btn.icon; size: 22; stroke: 1.8; color: m.containsMouse ? theme.text : theme.soft }
+    Icon { anchors.centerIn: parent; path: btn.icon; size: px(28); stroke: 1.8; color: m.containsMouse ? theme.text : theme.soft }
     Tip { visible: tip !== "" && m.containsMouse; text: tip; delay: 400 }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; enabled: btn.enabled; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
     FocusRing { round: theme.r }

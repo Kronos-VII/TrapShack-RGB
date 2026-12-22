@@ -58,7 +58,7 @@ ScrollPage {
         Card {
             visible: !page.editing
             Layout.fillWidth: true; Layout.fillHeight: true
-            look: SurfaceArt.Scene
+            look: SurfaceArt.Panel
             HardwarePicture {
                 /* The hoses run off the top of the card */
                 x: 1; y: 1; width: parent.width - 2; height: Math.min(parent.height - 2, width / 1.5)
@@ -72,20 +72,20 @@ ScrollPage {
             visible: active
             sourceComponent: LayoutEditor { desk: page.deskRef; key: desk.key }
         }
-        LayoutPanel { id: side; Layout.preferredWidth: page.width < 860 ? 268 : 312; Layout.fillHeight: true; desk: page.deskRef; faces: page.layouts; editor: editor.item }
+        LayoutPanel { id: side; Layout.preferredWidth: page.width < px(1101) ? px(343) : px(399); Layout.fillHeight: true; desk: page.deskRef; faces: page.layouts; editor: editor.item }
     }
 
     Segmented {
         id: tabs
         objectName: "aioTabs"
         visible: desk.hasScreen
-        wide: Math.min(168, (page.width - 8) / 4)
+        wide: Math.min(px(215), (page.width - px(10)) / 4)
         options: [ { text: "Layouts", value: "layouts" }, { text: "Media", value: "media" }, { text: "System Monitors", value: "monitors" }, { text: "Custom", value: "custom" } ]
         current: page.tab
         onPicked: (v) => page.open(v)
     }
-    ScreenMedia { visible: page.placing; desk: page.deskRef; implicitHeight: Math.max(184, Math.min(page.below, 360)) }
-    ScreenCarousel { id: strip; tall: Math.max(134, Math.min(page.below - applies.implicitHeight - page.spacing, 200)); visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
-    WidgetShelf { id: shelf; implicitHeight: 134; visible: page.editing; editor: editor.item }
+    ScreenMedia { visible: page.placing; desk: page.deskRef; implicitHeight: Math.max(px(236), Math.min(page.below, px(461))) }
+    ScreenCarousel { id: strip; tall: Math.max(px(172), Math.min(page.below - applies.implicitHeight - page.spacing, px(256))); visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
+    WidgetShelf { id: shelf; implicitHeight: px(172); visible: page.editing; editor: editor.item }
     ScreenApply { id: applies; visible: desk.hasScreen && !page.placing; desk: page.deskRef }
 }

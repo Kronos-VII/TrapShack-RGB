@@ -128,13 +128,13 @@ void TrapShackEffectLogoItem::UpdateTimer()
 
 void TrapShackEffectLogoItem::paint(QPainter* painter)
 {
-    Draw(painter, QRectF(0, 0, width(), height()), effect, color, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0);
+    Draw(painter, QRectF(0, 0, width(), height()), effect, color, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0, plain);
 }
 
 /*---------------------------------------------------------*\
 | The symbol over its own light: the same picture blurred   |
 \*---------------------------------------------------------*/
-void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, double t)
+void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, double t, bool plain)
 {
     const double side = qMin(area.width(), area.height());
     const double dpr  = p->device() != nullptr ? p->device()->devicePixelRatioF() : 1.0;
@@ -148,9 +148,20 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
     symbol.scale(dots * 0.30, dots * 0.30);
     symbol.setPen(Qt::NoPen);
     Symbol(&symbol, effect, Colours(effect, color), t);
+    if(plain)
+    {
+        symbol.resetTransform();
+        symbol.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        symbol.fillRect(picture.rect(), color);
+    }
     symbol.end();
 
     const QRectF at(area.center().x() - side / 2, area.center().y() - side / 2, side, side);
+    if(plain)
+    {
+        p->drawImage(at, picture);
+        return;
+    }
     const QImage small = picture.scaled(qMax(1, dots / 4), qMax(1, dots / 4), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
                                 .scaled(qMax(1, dots / 9), qMax(1, dots / 9), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     p->save();

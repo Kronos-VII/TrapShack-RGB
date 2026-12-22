@@ -25,6 +25,7 @@ public:
     {
         Ring,           /* in the app: a broken ring of light round it  */
         Square,         /* the app's icon                               */
+        Badge,          /* beside the name: a square outline of light   */
         Fan             /* only the blades                              */
     };
     Q_ENUM(Look)
@@ -40,5 +41,5 @@ signals:
 
 private:
     Look                look    = Ring;
-    QColor              accent  = QColor(0xEF, 0x17, 0x30);
+    QColor              accent  = QColor(0xE6, 0x00, 0x12);
 };

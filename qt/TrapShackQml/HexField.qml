@@ -10,7 +10,7 @@ Field {
     onValueChanged: follow()
     onActiveFocusChanged: follow()
     Component.onCompleted: follow()
-    implicitWidth: 104
+    implicitWidth: px(133)
     font.capitalization: Font.AllUppercase
     maximumLength: 7
     Accessible.name: "Color code"

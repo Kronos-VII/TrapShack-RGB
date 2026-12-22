@@ -12,37 +12,37 @@ Card {
     property var editor: null               /* the LayoutEditor, while one is open */
     readonly property bool widget: editor !== null && editor.one !== null
     /* The height that shows all of it, up to what any window has */
-    readonly property real least: Math.min(400, (widget ? form.implicitHeight : whole.implicitHeight) + 68)
+    readonly property real least: Math.min(px(512), (widget ? form.implicitHeight : whole.implicitHeight) + px(87))
 
-    Heading { x: 16; y: 14; text: panel.widget ? "Properties" : "Display Settings" }
-    Rectangle { x: 16; y: 46; width: parent.width - 32; height: 1; color: theme.line }
+    Heading { x: px(20); y: px(18); text: panel.widget ? "Properties" : "Display Settings" }
+    Rectangle { x: px(20); y: px(59); width: parent.width - px(41); height: 1; color: theme.line }
 
     Flickable {
         id: flick
-        x: 1; y: 47; width: parent.width - 2; height: parent.height - 48
-        contentHeight: (panel.widget ? form.implicitHeight : whole.implicitHeight) + 20
+        x: 1; y: px(60); width: parent.width - 2; height: parent.height - px(61)
+        contentHeight: (panel.widget ? form.implicitHeight : whole.implicitHeight) + px(26)
         interactive: contentHeight > height + 1
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         onContentHeightChanged: returnToBounds()
         ScrollBar.vertical: ScrollBar {
             policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-            contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
+            contentItem: Rectangle { implicitWidth: px(5); radius: 2; color: theme.thumb }
         }
         ColumnLayout {
             id: whole
             visible: !panel.widget
-            x: 15; y: 10; width: flick.width - 30
-            spacing: 8
-            Text { visible: panel.editor !== null; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+            x: px(19); y: px(13); width: flick.width - px(38)
+            spacing: px(10)
+            Text { visible: panel.editor !== null; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
             RowLayout {
                 visible: panel.editor !== null && !panel.editor.cooler.behind
                 Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: "Background"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+                Text { Layout.fillWidth: true; text: "Background"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
                 Dropdown {
                     id: backs
-                    implicitHeight: 32
-                    Layout.preferredWidth: Math.min(156, panel.width - 130)
+                    implicitHeight: px(41)
+                    Layout.preferredWidth: Math.min(px(200), panel.width - px(166))
                     Accessible.name: "Background"
                     readonly property int at: panel.editor ? panel.editor.backs.findIndex(function(b) { return b.value === panel.editor.back }) : 0
                     model: panel.editor ? panel.editor.backs : []
@@ -57,7 +57,7 @@ Card {
             id: form
             active: panel.widget
             visible: active
-            x: 19; y: 8; width: flick.width - 38
+            x: px(24); y: px(10); width: flick.width - px(49)
             sourceComponent: WidgetForm { ed: panel.editor }
         }
     }

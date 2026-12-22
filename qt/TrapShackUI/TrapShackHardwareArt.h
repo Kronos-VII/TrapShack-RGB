@@ -27,7 +27,7 @@
 class TrapShackHardwareArtItem : public TrapShackPaintedItem
 {
     Q_OBJECT
-    /* fans, cooler, panel, board, ram, gpu, hub, strip, keyboard or mouse */
+    /* fans, cooler, pump, panel, pc, board, ram, gpu, hub, strip, keyboard or mouse */
     Q_PROPERTY(QString model     READ Model WRITE SetModel NOTIFY ModelChanged)
     Q_PROPERTY(qreal  aspect     READ Aspect               NOTIFY ModelChanged)
     Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)
@@ -35,6 +35,7 @@ class TrapShackHardwareArtItem : public TrapShackPaintedItem
     Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
+    Q_PROPERTY(qreal  rounded    MEMBER rounded    NOTIFY Changed)
 
 public:
     explicit TrapShackHardwareArtItem(QQuickItem* parent = nullptr);
@@ -65,6 +66,8 @@ private:
     QString             model;
     qreal               aspect      = 1.6;
     QPolygonF           screen;             /* its corners, as parts of the picture */
+    QList<QPolygonF>    hubs;               /* for each fan with a logo: its middle, right and top */
+    qreal               rounded     = 0.0;  /* above 0 the picture fills its place, with corners this round */
     int                 effect      = 0;
     QColor              color       = QColor(255, 0, 0);
     int                 brightness  = 100;

@@ -12,13 +12,13 @@ ColumnLayout {
     /* A face of the app's own: your layouts bring their own background */
     readonly property bool readyMade: desk.hasScreen && desk.tab === "face" && desk.face !== "custom"
     Layout.fillWidth: true
-    spacing: 4
+    spacing: px(5)
 
     Row_ {
         visible: form.desk.devices.length > 1
         label: "Display"; wide: true
         Dropdown {
-            implicitHeight: 32
+            implicitHeight: px(41)
             Layout.fillWidth: true
             Accessible.name: "Which one"
             readonly property int at: Math.max(0, form.desk.devices.findIndex(function(c) { return c.key === form.desk.key }))
@@ -31,7 +31,7 @@ ColumnLayout {
         visible: form.desk.hasScreen && form.faces.length > 0
         label: "Layout"; wide: true
         Dropdown {
-            implicitHeight: 32
+            implicitHeight: px(41)
             Layout.fillWidth: true
             Accessible.name: "Layout"
             readonly property int at: form.desk.tab === "builtin" ? form.faces.length - 1 : form.desk.tab === "face" ? form.faces.findIndex(function(f) { return f.value === form.desk.face }) : -1
@@ -45,7 +45,7 @@ ColumnLayout {
         visible: form.readyMade
         label: "Background"; wide: true
         Dropdown {
-            implicitHeight: 32
+            implicitHeight: px(41)
             Layout.fillWidth: true
             Accessible.name: "Background"
             readonly property int at: Math.max(0, screens.backgrounds.findIndex(function(b) { return b.value === form.c.back }))
@@ -55,9 +55,9 @@ ColumnLayout {
         }
     }
     RowLayout {
-        Layout.fillWidth: true; Layout.preferredHeight: 32
-        spacing: 10
-        Text { text: "Brightness"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+        Layout.fillWidth: true; Layout.preferredHeight: px(41)
+        spacing: px(13)
+        Text { text: "Brightness"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
         AccentSlider {
             id: light
             Layout.fillWidth: true
@@ -67,13 +67,13 @@ ColumnLayout {
             /* Follows the screen, except while it is being dragged */
             Binding on value { when: !light.pressed && !lightSend.running; value: form.c.brightness || 100 }
         }
-        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: Math.round(light.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+        Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: Math.round(light.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
         Timer { id: lightSend; interval: 200; onTriggered: screens.setScreen(form.desk.key, { brightness: Math.round(light.value) }) }
     }
     Row_ {
         label: "Rotation"; wide: true
         Dropdown {
-            implicitHeight: 32
+            implicitHeight: px(41)
             Layout.fillWidth: true
             Accessible.name: "Rotation"
             model: [0, 90, 180, 270].map(function(t) { return { text: t + "°", value: t } })
@@ -119,12 +119,12 @@ ColumnLayout {
         property bool wide: false           /* its control fills a column */
         default property alias control: slot.data
         Layout.fillWidth: true
-        spacing: 12
+        spacing: px(15)
         Text {
-            Layout.fillWidth: true; Layout.preferredWidth: 10
-            text: line.label; color: theme.text; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+            text: line.label; color: theme.text; font.family: theme.body; font.pixelSize: px(18); elide: Text.ElideRight
             HoverHandler { id: over }
-            Tip { visible: line.hint !== "" && over.hovered; text: line.hint; width: 280 }
+            Tip { visible: line.hint !== "" && over.hovered; text: line.hint; width: px(358) }
         }
         RowLayout { id: slot; Layout.fillWidth: line.wide; Layout.preferredWidth: line.wide ? form.field : implicitWidth; Layout.maximumWidth: line.wide ? form.field : implicitWidth; Layout.alignment: Qt.AlignRight }
     }

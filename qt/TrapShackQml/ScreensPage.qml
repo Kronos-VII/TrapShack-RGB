@@ -42,7 +42,7 @@ ScrollPage {
         id: work
         visible: desk.cooler !== null
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(540, side.least, page.room - y)
+        Layout.preferredHeight: Math.max(px(691), side.least, page.room - y)
         spacing: theme.gap
 
         ColumnLayout {
@@ -50,17 +50,17 @@ ScrollPage {
             spacing: theme.gap
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: px(13)
                 Segmented {
-                    wide: page.width < 900 ? 96 : 108
+                    wide: page.width < px(1152) ? px(123) : px(138)
                     options: [ { text: "Canvas", value: "canvas" }, { text: "Templates", value: "templates" }, { text: "Media", value: "media" } ]
                     current: page.tab
                     onPicked: (v) => page.open(v)
                 }
                 Item { Layout.fillWidth: true }
-                Text { visible: page.width > 900; text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
+                Text { visible: page.width > px(1152); text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: px(17) }
                 Dropdown {
-                    Layout.preferredWidth: 184; Layout.minimumWidth: 110; Layout.fillWidth: page.width < 900
+                    Layout.preferredWidth: px(236); Layout.minimumWidth: px(141); Layout.fillWidth: page.width < px(1152)
                     Accessible.name: "Which display"
                     readonly property int at: Math.max(0, root.bars.findIndex(function(c) { return c.key === desk.key }))
                     model: root.bars.map(function(c) { return { text: "Panel (" + root.screenSize(c) + ")", value: c.key } })
@@ -70,7 +70,7 @@ ScrollPage {
                 Dropdown {
                     id: zoom
                     visible: page.tab === "canvas"
-                    implicitWidth: 100
+                    implicitWidth: px(128)
                     Accessible.name: "Zoom"
                     model: [ { text: "100%", value: 1 }, { text: "150%", value: 1.5 }, { text: "200%", value: 2 }, { text: "300%", value: 3 } ]
                 }
@@ -94,6 +94,6 @@ ScrollPage {
             WidgetShelf { visible: page.tab === "canvas"; editor: canvas.item }
             ScreenApply { visible: page.tab !== "media"; desk: page.deskRef }
         }
-        LayoutPanel { id: side; Layout.preferredWidth: page.width < 900 ? 232 : 252; Layout.fillHeight: true; desk: page.deskRef; editor: canvas.item }
+        LayoutPanel { id: side; Layout.preferredWidth: page.width < px(1152) ? px(297) : px(323); Layout.fillHeight: true; desk: page.deskRef; editor: canvas.item }
     }
 }

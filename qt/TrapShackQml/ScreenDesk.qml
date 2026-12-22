@@ -102,7 +102,7 @@ Item {
     /* Switching on an Experimental device: what that means, once */
     Sheet {
         id: confirmSheet
-        panelWidth: 540
+        panelWidth: px(691)
         title: desk.screenOnly ? "Let TrapShack run this screen?" : "Let TrapShack control this cooler?"
         subtitle: desk.cooler ? desk.cooler.name : ""
 
@@ -118,14 +118,14 @@ Item {
             ]
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
-                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; implicitWidth: 6; implicitHeight: 6; radius: 3; color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                spacing: px(13)
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: px(9); implicitWidth: px(8); implicitHeight: px(8); radius: px(4); color: theme.accent }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
             }
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 8
+            Layout.topMargin: px(10)
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
             Btn { text: "Switch on"; variant: "primary"; onClicked: { screens.setControl(desk.key, true); confirmSheet.close() } }

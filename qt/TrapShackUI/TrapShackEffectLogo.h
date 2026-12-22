@@ -22,6 +22,7 @@ class TrapShackEffectLogoItem : public TrapShackPaintedItem
     Q_PROPERTY(int    effect  MEMBER effect  NOTIFY Changed)
     Q_PROPERTY(QColor color   MEMBER color   NOTIFY Changed)
     Q_PROPERTY(bool   animate MEMBER animate NOTIFY Changed)
+    Q_PROPERTY(bool   plain   MEMBER plain   NOTIFY Changed)
 
 public:
     struct Pair { QColor from; QColor to; };    /* the colours a symbol runs between */
@@ -30,7 +31,7 @@ public:
     void                paint(QPainter* painter) override;
 
     /* t: seconds into the movement; 0 is the still picture */
-    static void         Draw(QPainter* painter, const QRectF& area, int effect, const QColor& color, double t);
+    static void         Draw(QPainter* painter, const QRectF& area, int effect, const QColor& color, double t, bool plain = false);
 
 signals:
     void                Changed();
@@ -42,5 +43,6 @@ private:
     int                 effect  = 0;
     QColor              color   = QColor(200, 16, 46);
     bool                animate = false;
+    bool                plain   = false;    /* only its lines, in color, with no light round them */
     QTimer              timer;
 };

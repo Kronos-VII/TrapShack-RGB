@@ -8,21 +8,22 @@ import TrapShack 1.0
    (Windows does the moving and snapping) */
 Item {
     id: bar
-    height: 80
+    height: px(81)
 
     readonly property var titles: ({
-        "home":     ["Overview", "System status, temperature and connected devices."],
-        "lighting": ["RGB Lighting", "Customize lighting effects, colors and device synchronization."],
-        "fans":     ["Fan & Pump", "Control fan curves, pump speed and cooling profiles."],
-        "aio":      ["AIO Display", "Customize the screen on your liquid cooler."],
-        "screens":  ["Temperature Display", "Design and customize your external temperature display."],
-        "temps":    ["Monitoring", "Real-time system performance, temperatures and sensors."],
-        "devices":  ["Devices", "Manage and view all connected RGB and cooling devices."],
-        "devices-detail": ["Devices", "One device: its own effect, colors and zones."],
-        "settings": ["Settings", "Application, appearance and hardware configuration."]
+        "home":     ["Overview", "System status & performance"],
+        "lighting": ["RGB Lighting", "Lighting control & customization"],
+        "fans":     ["Fan & Pump", "Cooling control & performance"],
+        "aio":      ["AIO Display", "Customize your AIO LCD display"],
+        "screens":  ["Temperature Display", "Custom display layout & visualization"],
+        "temps":    ["Monitoring", "Real-time system telemetry"],
+        "devices":  ["Devices", "Connected hardware & control"],
+        "devices-detail": ["Devices", "One device: effect, colors & zones"],
+        "profiles": ["Profiles", "Everything as you like it, one click away"],
+        "settings": ["Settings", "Application, appearance & hardware"]
     })
     readonly property var now: titles[root.page] || ["Advanced", ""]
-    readonly property bool news: app.healthText !== "" || app.updateVersion !== ""
+    readonly property int news: (app.healthText !== "" ? 1 : 0) + (app.updateVersion !== "" ? 1 : 0)
 
     function rectOf(item) {
         if(!item || !item.visible) return [0, 0, 0, 0]
@@ -34,31 +35,24 @@ Item {
     onXChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
 
-    Column {
-        anchors.left: parent.left; anchors.leftMargin: root.pageMargin + 4
-        anchors.right: parent.right; anchors.rightMargin: root.pageMargin
-        y: 14
-        spacing: 1
-        Row {
-            spacing: 10
-            Slashes { size: 18; anchors.verticalCenter: parent.verticalCenter }
-            Text { width: Math.min(implicitWidth, bar.width - row.width - root.pageMargin * 2 - 48); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: 26; font.weight: Font.Bold; elide: Text.ElideRight }
-        }
-        Text { width: parent.width - row.width - 16; visible: text !== ""; text: bar.now[1]; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
-    }
+    ShellArt { anchors.fill: parent; part: ShellArt.Header; accent: theme.bright; unit: root.unit }
+
+    Slashes { x: px(33); y: px(25); size: px(27) }
+    Text { x: px(84); y: px(27) - height / 2; width: Math.min(implicitWidth, row.x - x - px(16)); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: px(32); font.weight: Font.Bold; elide: Text.ElideRight }
+    Text { x: px(86); y: px(51); width: row.x - x - px(16); text: bar.now[1]; color: theme.text2; font.family: theme.body; font.pixelSize: px(13); font.capitalization: Font.AllUppercase; font.weight: Font.Medium; font.letterSpacing: px(3.4); elide: Text.ElideRight }
 
     RowLayout {
         id: row
-        anchors.right: parent.right; anchors.rightMargin: app.customFrame ? 6 : root.pageMargin
-        y: 18
-        spacing: 4
+        anchors.right: parent.right; anchors.rightMargin: app.customFrame ? px(6) : root.pageMargin
+        y: px(38) - height / 2
+        spacing: 0
         onWidthChanged: Qt.callLater(bar.report)
 
         Dropdown {
             id: profile
-            Layout.preferredWidth: bar.width < 760 ? 138 : bar.width < 900 ? 160 : 216
-            Layout.rightMargin: 8
-            icon: icons.looks
+            Layout.preferredWidth: bar.width < px(1000) ? px(180) : px(243); implicitHeight: px(47)
+            Layout.rightMargin: px(23)
+            icon: icons.layers; iconSize: px(28)
             Accessible.name: "Profile"
             readonly property int active: app.profiles.findIndex(function(p) { return p.active })
             model: app.profiles.map(function(p) { return { text: p.name, value: p.name } }).concat([{ text: "Manage profiles…", value: "" }])
@@ -66,65 +60,69 @@ Item {
             displayText: active >= 0 ? app.profiles[active].name : "No profile on"
             onActivated: (i) => {
                 var name = model[i].value
-                if(name === "") root.openSettings("profiles"); else app.applyProfile(name)
+                if(name === "") root.go("profiles"); else app.applyProfile(name)
                 currentIndex = Qt.binding(function() { return active })
             }
         }
         Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a profile"; onClicked: root.saveLights() }
-        Rectangle { Layout.leftMargin: 8; Layout.rightMargin: 4; implicitWidth: 1; implicitHeight: 24; color: theme.line }
+        
         Tool {
             id: bell
             icon: icons.bell
-            tip: bar.news ? "Something needs a look" : "Nothing new"
+            tip: bar.news > 0 ? "Something needs a look" : "Nothing new"
             onClicked: news.opened ? news.close() : news.open()
-            Rectangle { visible: bar.news; x: parent.width - 14; y: 6; width: 8; height: 8; radius: 4; color: theme.accent; border.color: theme.bg0 }
+            Layout.leftMargin: px(20)
+            Rectangle {
+                visible: bar.news > 0; x: parent.width - px(20); y: 0; width: px(16); height: width; radius: width / 2; color: theme.bright
+                Text { anchors.centerIn: parent; text: bar.news; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: px(11); font.weight: Font.DemiBold }
+            }
 
             Popup {
                 id: news
-                y: bell.height + 8; x: bell.width - width
-                width: 360; padding: 20
+                y: bell.height + px(10); x: bell.width - width
+                width: px(460); padding: px(24)
                 closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                 background: Rectangle { radius: theme.rHero; color: theme.bg2; border.color: theme.lineHi }
                 enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: theme.move } }
                 contentItem: ColumnLayout {
-                    spacing: 16
+                    spacing: px(20)
                     ColumnLayout {
                         visible: app.healthText !== ""
                         Layout.fillWidth: true
-                        spacing: 12
+                        spacing: px(15)
                         RowLayout {
-                            spacing: 12
-                            Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: 18; color: theme.warn }
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+                            spacing: px(15)
+                            Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: px(23); color: theme.warn }
+                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
                         }
                         RowLayout {
                             Layout.alignment: Qt.AlignRight
-                            spacing: 8
-                            Btn { text: "Hide"; variant: "ghost"; implicitHeight: 32; onClicked: { app.healthDismiss(); news.close() } }
-                            Btn { visible: app.healthSecond !== ""; text: app.healthSecond; implicitHeight: 32; onClicked: { app.healthRunSecond(); news.close() } }
-                            Btn { visible: app.healthAction !== ""; text: app.healthAction; variant: "primary"; implicitHeight: 32; onClicked: { app.healthRun(); news.close() } }
+                            spacing: px(10)
+                            Btn { text: "Hide"; variant: "ghost"; implicitHeight: px(42); onClicked: { app.healthDismiss(); news.close() } }
+                            Btn { visible: app.healthSecond !== ""; text: app.healthSecond; implicitHeight: px(42); onClicked: { app.healthRunSecond(); news.close() } }
+                            Btn { visible: app.healthAction !== ""; text: app.healthAction; variant: "primary"; implicitHeight: px(42); onClicked: { app.healthRun(); news.close() } }
                         }
                     }
                     Rectangle { visible: app.healthText !== "" && app.updateVersion !== ""; Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
                     RowLayout {
                         visible: app.updateVersion !== ""
                         Layout.fillWidth: true
-                        spacing: 12
-                        Icon { path: icons.refresh; size: 18; color: theme.accent }
-                        Text { Layout.fillWidth: true; text: "Version " + app.updateVersion + " is ready"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
-                        Btn { text: "See it"; variant: "primary"; implicitHeight: 32; onClicked: { app.showUpdate(); news.close() } }
+                        spacing: px(15)
+                        Icon { path: icons.refresh; size: px(23); color: theme.accent }
+                        Text { Layout.fillWidth: true; text: "Version " + app.updateVersion + " is ready"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                        Btn { text: "See it"; variant: "primary"; implicitHeight: px(42); onClicked: { app.showUpdate(); news.close() } }
                     }
                     RowLayout {
-                        visible: !bar.news
-                        spacing: 12
-                        Icon { path: icons.check; size: 18; color: theme.good }
-                        Text { text: "Everything is running as it should."; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                        visible: bar.news === 0
+                        spacing: px(15)
+                        Icon { path: icons.check; size: px(23); color: theme.good }
+                        Text { text: "Everything is running as it should."; color: theme.text2; font.family: theme.body; font.pixelSize: px(18) }
                     }
                 }
             }
         }
 
-        Item { visible: app.customFrame; implicitWidth: 6 }
+        Rectangle { visible: app.customFrame; Layout.leftMargin: px(11); Layout.rightMargin: px(7); implicitWidth: 1; implicitHeight: px(32); color: Qt.rgba(1, 1, 1, 0.17) }
         WindowButton { id: minBtn; visible: app.customFrame; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
         WindowButton { id: maxBtn; visible: app.customFrame; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }
         WindowButton { id: closeBtn; visible: app.customFrame; tip: "Close"; icon: icons.close; danger: true; onClicked: app.closeWindow() }
@@ -136,10 +134,10 @@ Item {
         property string tip
         property bool boxed: false
         signal clicked()
-        implicitWidth: 36; implicitHeight: 36
+        implicitWidth: px(50); implicitHeight: px(47)
         Surface { visible: tool.boxed; look: SurfaceArt.Button; hovered: tm.containsMouse; pressed: tm.pressed }
         Rectangle { visible: !tool.boxed; anchors.fill: parent; radius: theme.r; color: tm.containsMouse ? theme.lift : "transparent" }
-        Icon { anchors.centerIn: parent; path: tool.icon; size: 20; stroke: 1.6; color: theme.text }
+        Icon { anchors.centerIn: parent; path: tool.icon; size: px(27); stroke: 1.7; color: theme.text }
         Clickable { id: tm; name: tool.tip; round: theme.r; anchors.fill: parent; onClicked: tool.clicked() }
         Tip { visible: tm.containsMouse; text: tool.tip; delay: 400 }
     }

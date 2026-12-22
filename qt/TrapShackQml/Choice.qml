@@ -10,18 +10,18 @@ Item {
     property string tip: ""
     property bool on: false
     signal clicked()
-    implicitHeight: 36
-    implicitWidth: face.implicitWidth + 28
+    implicitHeight: px(42)
+    implicitWidth: face.implicitWidth + px(36)
     opacity: enabled ? 1 : 0.4
-    Surface { look: choice.on ? SurfaceArt.Active : SurfaceArt.Button; hovered: cm.containsMouse; pressed: cm.pressed }
+    Surface { look: choice.on ? SurfaceArt.Bright : SurfaceArt.Button; hovered: cm.containsMouse; pressed: cm.pressed }
     Row {
         id: face
         anchors.centerIn: parent
-        spacing: 7
-        opacity: choice.on || cm.containsMouse ? 1 : 0.86
-        Icon { visible: choice.icon !== ""; anchors.verticalCenter: parent.verticalCenter; path: choice.icon; size: choice.text === "" ? 20 : 15; stroke: 1.8; color: theme.text }
-        Text { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: choice.text; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
+        spacing: px(11)
+        opacity: choice.on || cm.containsMouse ? 1 : 0.94
+        Icon { visible: choice.icon !== ""; anchors.verticalCenter: parent.verticalCenter; path: choice.icon; size: choice.text === "" ? px(27) : px(26); stroke: 1.6; color: theme.text }
+        Text { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: choice.text; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.letterSpacing: -0.2 }
     }
     Clickable { id: cm; name: choice.name; round: theme.r; anchors.fill: parent; onClicked: choice.clicked() }
-    Tip { visible: choice.tip !== "" && cm.containsMouse; text: choice.tip; width: 260; delay: 500 }
+    Tip { visible: choice.tip !== "" && cm.containsMouse; text: choice.tip; width: px(333); delay: 500 }
 }

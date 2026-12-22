@@ -35,7 +35,7 @@ ChartFrame {
     }
     readonly property real low: span.low
     readonly property real high: span.high
-    gutter: unit === " RPM" ? 82 : 58
+    gutter: unit === " RPM" ? px(105) : px(74)
     ys: { var out = [], n = span.steps; for(var i = 0; i <= n; i++) out.push({ at: i / n, text: Math.round(low + (high - low) * i / n) + unit }); return out }
     function ago(m) { return m === 0 ? "Now" : "-" + (minutes % 6 === 0 ? m + "m" : m.toFixed(1) + "m") }
     readonly property var last: root.history.length > 0 ? root.history[root.history.length - 1].t : Date.now()
@@ -72,14 +72,14 @@ ChartFrame {
     Rectangle {
         visible: chart.picked !== null
         readonly property real at: chart.picked ? chart.picked.at * parent.width : 0
-        x: at + 12 + width > parent.width ? at - 12 - width : at + 12; y: 8
-        width: told.implicitWidth + 20; height: told.implicitHeight + 14; radius: theme.rSmall
+        x: at + px(15) + width > parent.width ? at - px(15) - width : at + px(15); y: px(10)
+        width: told.implicitWidth + px(26); height: told.implicitHeight + px(18); radius: theme.rSmall
         color: theme.bg2; border.color: theme.lineHi
         Column {
             id: told
-            x: 10; y: 7
+            x: px(13); y: px(9)
             spacing: 2
-            Text { text: chart.picked ? Qt.formatTime(new Date(chart.picked.sample.t), "hh:mm:ss") : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
+            Text { text: chart.picked ? Qt.formatTime(new Date(chart.picked.sample.t), "hh:mm:ss") : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
             Repeater {
                 model: chart.lines.length
                 Row {
@@ -87,9 +87,9 @@ ChartFrame {
                     readonly property var line: chart.lines[index]
                     readonly property real value: chart.picked ? chart.picked.sample[line.key] : -1
                     visible: line.on
-                    spacing: 7
+                    spacing: px(9)
                     LineKey { anchors.verticalCenter: parent.verticalCenter; line: entry.line }
-                    Text { text: root.real(entry.line.key, entry.value) ? Math.round(entry.value) + chart.unit : "--"; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                    Text { text: root.real(entry.line.key, entry.value) ? Math.round(entry.value) + chart.unit : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                 }
             }
         }
@@ -98,6 +98,6 @@ ChartFrame {
         anchors.centerIn: parent
         visible: root.history.length < 2
         text: "Collecting readings…"
-        color: theme.muted; font.family: theme.body; font.pixelSize: 13
+        color: theme.muted; font.family: theme.body; font.pixelSize: px(17)
     }
 }

@@ -7,6 +7,7 @@
 
 #include "TrapShackBridge.h"
 #include "TrapShackDeviceUpdate.h"
+#include "TrapShackEyedropper.h"
 #include "TrapShackGlowPreview.h"
 #include <QClipboard>
 #include <QGuiApplication>
@@ -581,6 +582,16 @@ void TrapShackBridge::SetHealth(const QString& text, const QString& action, cons
 void TrapShackBridge::applyColor(const QColor& color)   { window->LightingPage()->ApplyQuickColor(color); }
 void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()->ApplyEffectId(effect); }
 void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
+void TrapShackBridge::pickFromScreen()
+{
+    if(eyedropper == nullptr)
+    {
+        eyedropper = new TrapShackEyedropper(this);
+        connect(eyedropper, &TrapShackEyedropper::Picked, this, &TrapShackBridge::applyColor);
+    }
+    eyedropper->Start();
+}
+
 void TrapShackBridge::pickColor(const QColor& color)    { window->LightingPage()->PickColorLive(color); }
 void TrapShackBridge::setTarget(const QString& key, bool included) { window->LightingPage()->SetDeviceIncluded(key, included); }
 QStringList TrapShackBridge::RecentColors() const       { return(window->LightingPage()->RecentColors()); }
@@ -625,6 +636,13 @@ void TrapShackBridge::applyProfile(const QString& name)
 }
 
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
+
+void TrapShackBridge::copyProfile(const QString& name)
+{
+    QString           error;
+    const std::string copy = window->CopyProfile(name.toStdString(), &error);
+    emit toast(copy.empty() ? error : QString("%1 saved").arg(QString::fromStdString(copy)));
+}
 
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
 {

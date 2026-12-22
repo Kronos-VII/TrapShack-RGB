@@ -6,10 +6,10 @@ import TrapShack 1.0
 ColumnLayout {
     id: form
     property var ed                         /* the LayoutEditor */
-    readonly property var one: ed && ed.one ? ed.one : ({ kind: "text", style: "number", size: 5, x: 0, y: 0 })
+    readonly property var one: ed && ed.one ? ed.one : ({ kind: "text", style: "number", size: px(6), x: 0, y: 0 })
     readonly property var group: ed ? ed.group : null
     readonly property color usual: one.kind === "logo" ? theme.accent : theme.text
-    spacing: 8
+    spacing: px(10)
 
     Labelled {
         label: "Widget"
@@ -54,25 +54,25 @@ ColumnLayout {
     Labelled {
         label: "Color"
         Item {
-            implicitWidth: 38; implicitHeight: 38
+            implicitWidth: px(49); implicitHeight: px(49)
             Surface { look: SurfaceArt.Button }
-            Rectangle { anchors.fill: parent; anchors.margins: 5; radius: 3; color: form.one.colour || form.usual }
+            Rectangle { anchors.fill: parent; anchors.margins: px(6); radius: px(4); color: form.one.colour || form.usual }
         }
         HexField { Layout.fillWidth: true; value: form.one.colour || form.usual; onPicked: (c) => form.ed.paint(String(c)) }
-        Btn { text: "Auto"; variant: "ghost"; implicitWidth: 52; tip: "The layout's own color"; enabled: form.one.colour !== undefined; onClicked: form.ed.paint("") }
+        Btn { text: "Auto"; variant: "ghost"; implicitWidth: px(67); tip: "The layout's own color"; enabled: form.one.colour !== undefined; onClicked: form.ed.paint("") }
     }
     Flow {
         Layout.fillWidth: true
-        spacing: 5
+        spacing: px(6)
         Repeater {
             model: app.quickColors.length
             Rectangle {
                 readonly property string shade: String(app.quickColors[index].color)
                 readonly property bool on: (form.one.colour || "").toUpperCase() === shade.toUpperCase()
-                width: 18; height: 18; radius: 9
+                width: px(23); height: px(23); radius: px(12)
                 color: shade
                 border.color: on ? "#FFFFFF" : theme.line; border.width: on ? 2 : 1
-                Clickable { name: "Color " + parent.shade; round: 9; anchors.fill: parent; onClicked: form.ed.paint(parent.shade) }
+                Clickable { name: "Color " + parent.shade; round: px(12); anchors.fill: parent; onClicked: form.ed.paint(parent.shade) }
             }
         }
     }
@@ -106,8 +106,8 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true; Layout.topMargin: 2
-        spacing: 10
-        Text { text: "Size"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+        spacing: px(13)
+        Text { text: "Size"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
         AccentSlider {
             id: size
             Layout.fillWidth: true
@@ -117,13 +117,13 @@ ColumnLayout {
             onMoved2: (v) => form.ed.set({ size: v })
             Binding on value { when: !size.pressed; value: form.one.size }
         }
-        Text { Layout.preferredWidth: 24; horizontalAlignment: Text.AlignRight; text: Math.round(form.one.size); color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+        Text { Layout.preferredWidth: px(31); horizontalAlignment: Text.AlignRight; text: Math.round(form.one.size); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
     }
     Labelled {
         label: "Position"
-        Text { text: "X"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+        Text { text: "X"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
         Place { axis: "x"; length: form.ed ? form.ed.desk.panelWidth : 1 }
-        Text { text: "Y"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
+        Text { text: "Y"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
         Place { axis: "y"; length: form.ed ? form.ed.desk.panelHeight : 1 }
         Spots { }
     }
@@ -133,9 +133,9 @@ ColumnLayout {
         property string label
         default property alias control: slot.data
         Layout.fillWidth: true
-        spacing: 3
-        Text { text: labelled.label; color: theme.text; font.family: theme.body; font.pixelSize: 13 }
-        RowLayout { id: slot; Layout.fillWidth: true; spacing: 8 }
+        spacing: px(4)
+        Text { text: labelled.label; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+        RowLayout { id: slot; Layout.fillWidth: true; spacing: px(10) }
     }
     /* The nine usual spots */
     component Spots: Grid {
@@ -143,7 +143,7 @@ ColumnLayout {
         Repeater {
             model: ["Top left", "Top middle", "Top right", "Middle left", "Center", "Middle right", "Bottom left", "Bottom middle", "Bottom right"]
             Rectangle {
-                width: 13; height: 12; radius: 2
+                width: px(17); height: px(15); radius: 2
                 color: spot.containsMouse ? theme.accent : theme.lineHi
                 Clickable { id: spot; name: modelData; round: 2; anchors.fill: parent; onClicked: form.ed.change(screens.place(form.ed.key, form.one, index % 3, Math.floor(index / 3))) }
                 Tip { visible: spot.containsMouse; text: modelData; delay: 300 }
@@ -155,7 +155,7 @@ ColumnLayout {
         id: place
         property string axis
         property int length
-        Layout.fillWidth: true; Layout.preferredWidth: 40
+        Layout.fillWidth: true; Layout.preferredWidth: px(51)
         horizontalAlignment: Text.AlignHCenter
         Accessible.name: "Position " + axis.toUpperCase()
         validator: IntValidator { bottom: 0; top: 9999 }

@@ -69,6 +69,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QScreen>
+#include <QSet>
 #include <QSettings>
 #include <QStackedWidget>
 #include <QStyle>
@@ -301,7 +302,7 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 
     /*-----------------------------------------------------*\
     | Window size: remember the last one, otherwise pick a  |
-    | comfortable size centred on the screen                |
+    | comfortable size in the middle of the screen          |
     \*-----------------------------------------------------*/
     setMinimumSize(860, 600);
 
@@ -317,15 +318,13 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 
     if(geometry.isEmpty() || !restoreGeometry(geometry))
     {
-        resize(1280, 800);
-
         QScreen* screen = QGuiApplication::primaryScreen();
 
         if(screen != nullptr)
         {
             QRect available = screen->availableGeometry();
-            int   width     = (std::min)(1280, available.width() - 40);
-            int   height    = (std::min)(800,  available.height() - 40);
+            int   width     = (std::min)(1653, available.width() - 40);
+            int   height    = (std::min)(930,  available.height() - 40);
 
             resize(std::max(width, minimumWidth()), (std::max)(height, minimumHeight()));
             move(available.center() - rect().center());
@@ -2185,6 +2184,27 @@ static QString LookNameProblem(const QString& name)
     return(QString());
 }
 
+/*---------------------------------------------------------*\
+| Of a profile's screens, the ones whose picture no other   |
+| profile shows: a copy shares its pictures with the first  |
+\*---------------------------------------------------------*/
+QVariantList TrapShackWindow::OnlyIn(const std::string& name, const QVariantList& screens)
+{
+    QSet<QString> elsewhere;
+    for(const std::string& other : UserProfiles())
+    {
+        if(LookFile(other) == LookFile(name)) continue;
+        for(const QVariant& screen : SavedLook(other).value("screens").toList()) elsewhere << screen.toMap().value("kept").toString();
+    }
+
+    QVariantList only;
+    for(const QVariant& screen : screens)
+    {
+        if(!elsewhere.contains(screen.toMap().value("kept").toString())) only << screen;
+    }
+    return(only);
+}
+
 bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error, bool with_screens, bool with_fans)
 {
     QString name    = QString::fromStdString(raw_name).trimmed();
@@ -2243,11 +2263,65 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
 
     if(screens != nullptr)
     {
-        screens->ForgetLook(replaced, look.value("screens").toList());
+        screens->ForgetLook(OnlyIn(name.toStdString(), replaced), look.value("screens").toList());
     }
 
     emit ProfilesChanged();
     return(true);
+}
+
+/* Writes a profile that was read, under a name; true when it is there afterwards */
+static bool StoreProfile(nlohmann::json profile, const std::string& name)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+    NetworkClient*  client          = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
+
+    profile["profile_name"] = name;
+    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    {
+        client->ProfileManager_UploadProfile(profile.dump());
+    }
+    else
+    {
+        profile_manager->SaveProfileFromJSON(profile);
+    }
+    return(profile_manager->ReadProfileJSON(name).contains("controllers"));
+}
+
+/*---------------------------------------------------------*\
+| The same profile again, screens and fans included, under  |
+| a free name. The new name, or empty with the reason why   |
+\*---------------------------------------------------------*/
+std::string TrapShackWindow::CopyProfile(const std::string& name, QString* error)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+    nlohmann::json  profile         = (profile_manager != nullptr) ? profile_manager->ReadProfileJSON(name) : nlohmann::json();
+
+    if(!profile.is_object() || !profile.contains("controllers"))
+    {
+        if(error) *error = "That profile couldn't be read, so it wasn't copied.";
+        return("");
+    }
+
+    const std::vector<std::string> all   = UserProfiles();
+    const auto                     taken = [&all](const std::string& as)
+    {
+        return(std::any_of(all.begin(), all.end(), [&as](const std::string& existing) { return(LookFile(existing) == LookFile(as)); }));
+    };
+    std::string copy = name + " copy";
+    for(int i = 2; taken(copy); i++) copy = name + " copy " + std::to_string(i);
+
+    if(!StoreProfile(profile, copy))
+    {
+        if(error) *error = "The copy couldn't be saved.";
+        return("");
+    }
+
+    const QVariant look = TrapShackTheme::Settings()->value(LookKey(name));
+    if(look.isValid()) TrapShackTheme::Settings()->setValue(LookKey(copy), look);
+
+    emit ProfilesChanged();
+    return(copy);
 }
 
 /*---------------------------------------------------------*\
@@ -2290,21 +2364,7 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
         return(false);
     }
 
-    NetworkClient* client = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
-
-    auto store = [&](const std::string& as)
-    {
-        profile["profile_name"] = as;
-        if(client != nullptr && client->GetSupportsProfileManagerAPI())
-        {
-            client->ProfileManager_UploadProfile(profile.dump());
-        }
-        else
-        {
-            profile_manager->SaveProfileFromJSON(profile);
-        }
-        return(profile_manager->ReadProfileJSON(as).contains("controllers"));
-    };
+    auto store = [&](const std::string& as) { return(StoreProfile(profile, as)); };
 
     /*-----------------------------------------------------*\
     | Only the capitals changed: on Windows both names are  |
@@ -2364,7 +2424,7 @@ void TrapShackWindow::DeleteProfile(const std::string& name)
 
     if(screens != nullptr)
     {
-        screens->ForgetLook(SavedLook(name).value("screens").toList());
+        screens->ForgetLook(OnlyIn(name, SavedLook(name).value("screens").toList()));
     }
 
     profile_manager->DeleteProfile(name);

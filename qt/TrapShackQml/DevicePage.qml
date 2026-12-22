@@ -32,7 +32,7 @@ ScrollPage {
     /* Back and actions */
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
+        spacing: px(10)
         Btn { text: "All Devices"; icon: icons.left; onClicked: root.go("devices") }
         Item { Layout.fillWidth: true }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
@@ -43,29 +43,29 @@ ScrollPage {
     /* Who it is, as it is lit */
     Card {
         Layout.fillWidth: true
-        implicitHeight: 120
+        implicitHeight: px(154)
         HardwarePicture {
             id: picture
-            x: 10; y: 8; width: 190; height: parent.height - 16
+            x: px(13); y: px(10); width: px(243); height: parent.height - px(20)
             model: page.d.kind ? root.pictureOf(page.d) : ""
             screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
             effect: 0
             color: page.average
         }
         Column {
-            anchors.left: picture.right; anchors.leftMargin: 24; anchors.right: follow.visible ? follow.left : parent.right; anchors.rightMargin: 20
+            anchors.left: picture.right; anchors.leftMargin: px(31); anchors.right: follow.visible ? follow.left : parent.right; anchors.rightMargin: px(26)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 5
-            Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
+            spacing: px(6)
+            Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight }
             StatusDot { text: "Connected"; shade: theme.good }
         }
-        Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
+        Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: px(26); anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
     }
 
     GridLayout {
         id: body
-        readonly property bool narrow: page.width < 760
+        readonly property bool narrow: page.width < px(973)
         Layout.fillWidth: true
         columns: narrow ? 1 : 2
         columnSpacing: theme.gap; rowSpacing: theme.gap
@@ -74,12 +74,12 @@ ScrollPage {
         Card {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
-            implicitHeight: Math.max(liveCol.implicitHeight + 40, body.narrow ? 0 : page.room - body.y)
+            implicitHeight: Math.max(liveCol.implicitHeight + px(51), body.narrow ? 0 : page.room - body.y)
             ColumnLayout {
                 id: liveCol
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 20
-                spacing: 16
+                anchors.margins: px(26)
+                spacing: px(20)
                 RowLayout {
                     Layout.fillWidth: true
                     Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
@@ -96,23 +96,23 @@ ScrollPage {
                 RowLayout {
                     visible: page.painting
                     Layout.fillWidth: true
-                    spacing: 6
-                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
+                    spacing: px(8)
+                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); Layout.fillWidth: true; elide: Text.ElideRight }
                     Repeater {
                         model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
-                        ColorDot { swatch: modelData; size: 20; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
+                        ColorDot { swatch: modelData; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
                     }
-                    Btn { icon: icons.power; implicitHeight: 32; tip: "Off: paint lights dark"; onClicked: page.brush = "#000000" }
-                    Btn { text: "Fill All"; implicitHeight: 32; onClicked: page.paint(page.range(0, page.d.leds || 0)) }
+                    Btn { icon: icons.power; implicitHeight: px(41); tip: "Off: paint lights dark"; onClicked: page.brush = "#000000" }
+                    Btn { text: "Fill All"; implicitHeight: px(41); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                 }
                 /* Big glow for devices with only a few lights */
                 Item {
                     visible: page.few && !page.painting
                     Layout.fillWidth: true
-                    Layout.preferredHeight: page.painting ? 0 : 260
+                    Layout.preferredHeight: page.painting ? 0 : px(333)
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 250; height: 250; radius: 125
+                        width: px(320); height: px(320); radius: px(160)
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
                             GradientStop { position: 0.5; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.10) }
@@ -125,7 +125,7 @@ ScrollPage {
                     Rectangle {
                         anchors.centerIn: parent
                         opacity: parent.dark ? 0.35 : 1
-                        width: 132; height: 132; radius: 66
+                        width: px(169); height: px(169); radius: px(84)
                         color: page.average
                         border.color: Qt.rgba(1, 1, 1, 0.14)
                         Behavior on color { ColorAnimation { duration: theme.quick } }
@@ -134,51 +134,51 @@ ScrollPage {
                         visible: parent.dark
                         anchors.centerIn: parent
                         text: "Lights off"
-                        color: theme.text2; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
+                        color: theme.text2; font.family: theme.body; font.pixelSize: px(17); font.weight: Font.DemiBold
                     }
                 }
                 Repeater {
                     model: page.d.zones || []
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 10
+                        spacing: px(13)
                         RowLayout {
                             Layout.fillWidth: true
-                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
-                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
-                            Btn { visible: page.painting; Layout.leftMargin: 8; implicitHeight: 28; text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
+                            Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
+                            Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
+                            Btn { visible: page.painting; Layout.leftMargin: px(10); implicitHeight: px(36); text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
                         }
                         ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; painting: page.painting; onPaint: (i) => page.paint([i]) }
-                        Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: 6; height: 1; color: theme.line }
+                        Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: px(8); height: 1; color: theme.line }
                     }
                 }
-                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                Text { visible: (page.d.zones || []).length === 0; text: "This device has no lights to show."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             }
         }
 
         /* Its own effect and colour */
         Card {
-            Layout.preferredWidth: body.narrow ? -1 : 320
+            Layout.preferredWidth: body.narrow ? -1 : px(410)
             Layout.fillWidth: body.narrow
             Layout.alignment: Qt.AlignTop
-            implicitHeight: Math.max(ctlCol.implicitHeight + 40, body.narrow ? 0 : page.room - body.y)
+            implicitHeight: Math.max(ctlCol.implicitHeight + px(51), body.narrow ? 0 : page.room - body.y)
             ColumnLayout {
                 id: ctlCol
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 20
-                spacing: 9
+                anchors.margins: px(26)
+                spacing: px(12)
 
                 Heading { text: "Effect Settings" }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
-                    columnSpacing: 8; rowSpacing: 8
+                    columnSpacing: px(10); rowSpacing: px(10)
                     Repeater {
                         model: page.d.modes || []
                         Choice {
-                            Layout.fillWidth: true; Layout.preferredWidth: 10
-                            implicitHeight: 36
+                            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+                            implicitHeight: px(46)
                             text: modelData.name
                             tip: modelData.flash ? "Saved on the device itself, so it stays on with the PC off" : ""
                             on: page.d.mode === modelData.index
@@ -186,24 +186,24 @@ ScrollPage {
                         }
                     }
                 }
-                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
 
                 Label { text: "Color" }
-                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 156
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: px(200); Layout.preferredHeight: px(200)
                     value: page.d.color || "#FF0000"
                     onPicked: (c) => app.setDeviceColor(c)
                 }
                 Flow {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: px(5)
                     Repeater {
                         model: app.quickColors
-                        ColorDot { swatch: modelData.color; size: 20; current: Qt.colorEqual(page.d.color || "transparent", modelData.color); onPicked: (c) => app.setDeviceColor(c) }
+                        ColorDot { swatch: modelData.color; current: Qt.colorEqual(page.d.color || "transparent", modelData.color); onPicked: (c) => app.setDeviceColor(c) }
                     }
                 }
 
@@ -212,8 +212,8 @@ ScrollPage {
 
                 Btn {
                     visible: page.d.takesColor === true
-                    Layout.fillWidth: true; Layout.topMargin: 4
-                    implicitHeight: 42
+                    Layout.fillWidth: true; Layout.topMargin: px(5)
+                    implicitHeight: px(54)
                     variant: "primary"
                     text: "Use on Every Device"
                     onClicked: app.deviceColorEverywhere()
@@ -222,17 +222,17 @@ ScrollPage {
         }
     }
 
-    component Label: Text { color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+    component Label: Text { color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
     component Amount: RowLayout {
         id: amount
         property string title
         property int value
         signal moved(int v)
         Layout.fillWidth: true
-        spacing: 10
-        Label { Layout.preferredWidth: 78; text: amount.title }
+        spacing: px(13)
+        Label { Layout.preferredWidth: px(100); text: amount.title }
         AccentSlider { Layout.fillWidth: true; value: amount.value; Accessible.name: amount.title; onMoved2: (v) => amount.moved(v) }
-        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: amount.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+        Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: amount.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
     }
 
     /* Rename, in the app */
@@ -243,16 +243,16 @@ ScrollPage {
         subtitle: "Give it a name you'll recognise. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: 46; radius: theme.r
+            implicitHeight: px(59); radius: theme.r
             color: Qt.rgba(1, 1, 1, 0.05)
             border.color: renameField.activeFocus ? theme.accent : theme.line
             TextField {
                 id: renameField
-                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
+                anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(18)
                 placeholderText: page.d.originalName || ""
                 placeholderTextColor: theme.muted
                 color: theme.text
-                font.family: theme.body; font.pixelSize: 14
+                font.family: theme.body; font.pixelSize: px(18)
                 background: null
                 selectByMouse: true
                 maximumLength: 48
@@ -273,21 +273,21 @@ ScrollPage {
     Sheet {
         id: infoSheet
         parent: page.parent ? page.parent : page
-        panelWidth: 560
+        panelWidth: px(717)
         title: "Device info"
         subtitle: page.d.title || ""
         Repeater {
             model: page.d.details || []
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 16
-                Text { Layout.preferredWidth: 110; Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: 13 }
-                Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
+                spacing: px(20)
+                Text { Layout.preferredWidth: px(141); Layout.alignment: Qt.AlignTop; text: modelData.label; color: theme.muted; font.family: theme.body; font.pixelSize: px(17) }
+                Text { Layout.fillWidth: true; text: modelData.value; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium; wrapMode: Text.WrapAnywhere }
             }
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 6
+            Layout.topMargin: px(8)
             Item { Layout.fillWidth: true }
             Btn {
                 text: "Copy all"

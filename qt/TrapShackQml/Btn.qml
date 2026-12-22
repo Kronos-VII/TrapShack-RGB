@@ -29,11 +29,11 @@ Item {
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
 
-    implicitHeight: 36
+    implicitHeight: px(46)
     opacity: enabled ? 1 : 0.4
-    implicitWidth: row.implicitWidth + (btn.text === "" ? 20 : 32)
+    implicitWidth: row.implicitWidth + (btn.text === "" ? px(26) : px(41))
 
-    Surface { visible: btn.variant === "primary" || btn.variant === "secondary"; look: btn.variant === "primary" ? SurfaceArt.Primary : SurfaceArt.Button; hovered: mouse.containsMouse; pressed: mouse.pressed }
+    Surface { visible: btn.variant === "primary" || btn.variant === "secondary"; look: btn.variant === "primary" ? SurfaceArt.Bright : SurfaceArt.Button; hovered: mouse.containsMouse; pressed: mouse.pressed }
     Rectangle {
         visible: btn.variant === "ghost" || btn.variant === "danger"
         anchors.fill: parent; radius: theme.r
@@ -45,13 +45,13 @@ Item {
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 8
-        Icon { visible: btn.icon !== ""; path: btn.icon; size: btn.text === "" ? 21 : 16; stroke: btn.text === "" ? 1.6 : 2; color: btn.ink }
+        spacing: px(10)
+        Icon { visible: btn.icon !== ""; path: btn.icon; size: btn.text === "" ? px(27) : px(20); stroke: btn.text === "" ? 1.6 : 2; color: btn.ink }
         Text {
             visible: btn.text !== ""
             text: btn.text
             color: btn.ink
-            font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+            font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold
         }
     }
 

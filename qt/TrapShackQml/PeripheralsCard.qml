@@ -17,7 +17,7 @@ Card {
     }
     readonly property var others: expanded && brand !== "" ? all.filter(function(p) { return p.brand === card.brand && !p.on && !p.found }) : []
 
-    implicitHeight: col.implicitHeight + 40
+    implicitHeight: col.implicitHeight + px(51)
 
     component PeripheralRow: SettingRow {
         property var entry
@@ -29,15 +29,15 @@ Card {
     ColumnLayout {
         id: col
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-        anchors.leftMargin: 26; anchors.rightMargin: 26; anchors.topMargin: 22
+        anchors.leftMargin: px(33); anchors.rightMargin: px(33); anchors.topMargin: px(28)
         spacing: 0
 
         Heading { text: "Keyboards & mice" }
         Text {
-            Layout.fillWidth: true; Layout.topMargin: 6
+            Layout.fillWidth: true; Layout.topMargin: px(8)
             wrapMode: Text.WordWrap; lineHeight: 1.2
             text: "Off until you switch one on: TrapShack doesn't open it or send it anything. Mousepads, headsets, keypads, game controllers and laptop keyboards too."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
         }
 
         Repeater {
@@ -46,26 +46,26 @@ Card {
         }
         Text {
             visible: card.here.length === 0
-            Layout.topMargin: 14
+            Layout.topMargin: px(18)
             text: "None that TrapShack supports is plugged in."
-            color: theme.muted; font.family: theme.body; font.pixelSize: 13
+            color: theme.muted; font.family: theme.body; font.pixelSize: px(17)
         }
 
         Btn {
-            Layout.topMargin: 14
-            implicitHeight: 34
+            Layout.topMargin: px(18)
+            implicitHeight: px(44)
             text: card.expanded ? "Show less" : "Show other brands"
             onClicked: card.expanded = !card.expanded
         }
 
         Flow {
             visible: card.expanded
-            Layout.fillWidth: true; Layout.topMargin: 14
-            spacing: 8
+            Layout.fillWidth: true; Layout.topMargin: px(18)
+            spacing: px(10)
             Repeater {
                 model: card.expanded ? card.brands : []
                 Btn {
-                    implicitHeight: 32
+                    implicitHeight: px(41)
                     text: modelData
                     variant: card.brand === modelData ? "primary" : "secondary"
                     onClicked: card.brand = card.brand === modelData ? "" : modelData

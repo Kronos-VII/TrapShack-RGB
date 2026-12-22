@@ -20,14 +20,14 @@ ScrollPage {
 
     RowLayout {
         Layout.fillWidth: true
-        spacing: 12
+        spacing: px(15)
         Text {
             Layout.fillWidth: true
             /* How many, and how many of them need a look */
             readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length
             text: root.scanShown ? "Looking for hardware…"
                 : page.parts.length === 0 ? "" : page.parts.length + (page.parts.length === 1 ? " device found" : " devices found") + (silent > 0 ? "  \u00b7  " + silent + " not answering" : "")
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight
         }
         Btn { text: "Device updates"; variant: "ghost"; onClicked: root.openSettings("firmware") }
         Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() }
@@ -41,29 +41,29 @@ ScrollPage {
         columnSpacing: theme.gap; rowSpacing: theme.gap
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: 248; radius: theme.rHero; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: px(317); radius: theme.rHero; opacity: 1 - index * 0.12 }
         }
     }
 
     Card {
         visible: page.parts.length > 0
         Layout.fillWidth: true
-        implicitHeight: Math.max(cards.implicitHeight + 24, page.room - y - (extra.visible ? extra.implicitHeight + page.spacing : 0))
+        implicitHeight: Math.max(cards.implicitHeight + px(31), page.room - y - (extra.visible ? extra.implicitHeight + page.spacing : 0))
         GridLayout {
             id: cards
             readonly property int fit: Math.max(1, Math.floor((page.width - 60) / 290))
             readonly property int lines: Math.ceil(page.parts.length / columns)
-            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 12
+            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: px(15); y: px(15)
             columns: Math.min(fit, Math.max(3, page.parts.length >= fit ? fit : page.parts.length))
             columnSpacing: theme.gap; rowSpacing: theme.gap
             Repeater {
                 model: page.parts.length
-                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 248; tall: true; part: page.parts[index] || null }
+                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: px(358); implicitHeight: px(317); tall: true; part: page.parts[index] || null }
             }
             /* The last row keeps its shape */
             Repeater {
                 model: cards.lines * cards.columns - page.parts.length
-                Item { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 1 }
+                Item { Layout.fillWidth: true; Layout.preferredWidth: px(358); implicitHeight: 1 }
             }
         }
     }

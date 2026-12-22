@@ -7,7 +7,7 @@ Card {
     id: media
     property var desk
     Layout.fillWidth: true
-    implicitHeight: 184
+    implicitHeight: px(236)
 
     readonly property var pick: desk.pick
     /* A comfortable size, however large the window. A long bar lies over its controls, any other shape beside them */
@@ -18,10 +18,10 @@ Card {
     Rectangle {
         id: frame
         objectName: "mediaFrame"
-        x: media.bar ? Math.round((media.width - width) / 2) : 20
-        y: Math.round((media.height - height - (media.bar ? controls.implicitHeight + 20 : 0)) / 2)
+        x: media.bar ? Math.round((media.width - width) / 2) : px(26)
+        y: Math.round((media.height - height - (media.bar ? controls.implicitHeight + px(26) : 0)) / 2)
         width: Math.round(media.desk.panelWidth * media.scale_); height: Math.round(media.desk.panelHeight * media.scale_)
-        radius: media.desk.hasScreen && media.desk.cooler.screen.round ? width / 2 : 4
+        radius: media.desk.hasScreen && media.desk.cooler.screen.round ? width / 2 : px(5)
         color: "#050506"
         border.color: drop.containsDrag ? theme.accent : theme.lineHi
         border.width: drop.containsDrag ? 2 : 1
@@ -61,12 +61,12 @@ Card {
         Column {
             visible: still.status !== Image.Ready
             anchors.centerIn: parent
-            spacing: 8
-            Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.picture; size: 26; stroke: 1.5; color: theme.text2 }
+            spacing: px(10)
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.picture; size: px(33); stroke: 1.5; color: theme.text2 }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: drop.containsDrag ? "Drop to preview" : media.desk.mode !== "file" ? "Drop a picture or GIF here" : media.desk.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture"
-                color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
             }
         }
         DropArea {
@@ -80,36 +80,36 @@ Card {
 
     ColumnLayout {
         id: controls
-        x: media.bar ? frame.x : frame.x + frame.width + 24
-        y: media.bar ? frame.y + frame.height + 20 : Math.round((media.height - implicitHeight) / 2)
-        width: media.bar ? Math.max(frame.width, 420) : Math.min(560, media.width - x - 20)
-        spacing: 10
+        x: media.bar ? frame.x : frame.x + frame.width + px(31)
+        y: media.bar ? frame.y + frame.height + px(26) : Math.round((media.height - implicitHeight) / 2)
+        width: media.bar ? Math.max(frame.width, px(538)) : Math.min(px(717), media.width - x - px(26))
+        spacing: px(13)
         Text {
             Layout.fillWidth: true; elide: Text.ElideRight
             text: media.pick ? media.pick.name : media.desk.mode !== "file" ? "Your own picture or GIF" : media.desk.cooler.mode === "gif" ? "Your GIF is on the screen" : "Your picture is on the screen"
-            color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+            color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold
         }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             text: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
                 : media.pick ? media.pick.detail + (media.pick.gif ? ", at a speed it can show" : "") + ". Drag it to move it, scroll to zoom."
                 : media.desk.blocked !== "" ? media.desk.blocked : "Any size works: TrapShack makes it fit this screen."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 12
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
         }
         RowLayout {
             visible: media.pick !== null
             Layout.fillWidth: true
-            spacing: 14
+            spacing: px(18)
             Segmented {
                 small: true
                 options: [ { text: "Fill", value: "cover" }, { text: "Show it all", value: "contain" }, { text: "Blurred sides", value: "blur" } ]
                 current: media.desk.fit
                 onPicked: (v) => { media.desk.fit = v; media.desk.zoom = 1; screens.setFit(media.desk.key, v) }
             }
-            Text { text: "Zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+            Text { text: "Zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             AccentSlider {
                 id: zoom
-                Layout.fillWidth: true; Layout.maximumWidth: 240
+                Layout.fillWidth: true; Layout.maximumWidth: px(307)
                 from: 1; to: 4; stepSize: 0
                 Accessible.name: "Zoom"
                 onMoved2: { media.desk.zoom = value; screens.setZoom(media.desk.key, value) }
@@ -118,7 +118,7 @@ Card {
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: 10
+            spacing: px(13)
             Btn { text: media.pick || media.desk.mode === "file" ? "Choose another" : "Choose a picture or GIF"; variant: media.pick || media.desk.mode === "file" ? "secondary" : "primary"; onClicked: media.desk.pickFile(screens.browse(), media.pick !== null && media.pick.behind === true) }
             Btn {
                 visible: media.pick !== null

@@ -318,12 +318,14 @@ void TrapShackSmokeTest::Run()
     \*-----------------------------------------------------*/
     EveryPage("page-");
 
-    /* Every tab of RGB Lighting */
+    /* What reaches the devices, over RGB Lighting */
     window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
-    for(const char* tab : { "effects", "zones", "advanced", "colour" })
+    if(QObject* more = window->QuickView()->rootObject()->findChild<QObject*>("lightingMore"))
     {
-        window->QuickView()->rootObject()->setProperty("lightingView", tab);
-        Shot(window, QString("page-lighting-%1").arg(tab));
+        QMetaObject::invokeMethod(more, "open");
+        Settle(400);
+        Shot(window, "page-lighting-advanced");
+        QMetaObject::invokeMethod(more, "close");
     }
 
     /* A favorite effect comes first, and goes back to its place */
@@ -954,6 +956,15 @@ void TrapShackSmokeTest::Run()
         Settle(500);
         Step("saving it in other capitals updates it", exists("SMOKE test renamed") && !exists("smoke TEST renamed"), error);
         Step("a name Windows can't keep is refused", !window->SaveCurrentAsProfile("???", &error) && !window->SaveCurrentAsProfile("a \"b\"", &error));
+
+        /* A copy has everything the first one has, and each gets a name of its own */
+        const std::string copy = window->CopyProfile("SMOKE test renamed", &error), again = window->CopyProfile("SMOKE test renamed", &error);
+        Settle(500);
+        Step("copy profile", copy == "SMOKE test renamed copy" && again == "SMOKE test renamed copy 2" && exists(copy) && exists(again)
+             && TrapShackWindow::SavedLook(copy) == TrapShackWindow::SavedLook("SMOKE test renamed"), error);
+        Step("a profile that isn't there can't be copied", window->CopyProfile("Smoke Test Nowhere", &error).empty() && !error.isEmpty());
+        window->DeleteProfile(copy);
+        window->DeleteProfile(again);
 
         window->DeleteProfile("SMOKE test renamed");
         Settle(300);

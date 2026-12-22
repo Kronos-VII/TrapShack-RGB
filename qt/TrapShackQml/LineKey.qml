@@ -1,14 +1,14 @@
 import QtQuick
 
-/* A bit of a chart's line beside its name: { color, dashed } */
+/* The colour of a chart's line beside its name: { color, dashed } */
 Item {
     id: key
     property var line
-    implicitWidth: 16; implicitHeight: 4
-    Rectangle { visible: !key.line.dashed; anchors.fill: parent; radius: 2; color: key.line.color }
-    Row {
+    implicitWidth: px(17); implicitHeight: px(17)
+    Rectangle { visible: !key.line.dashed; anchors.fill: parent; radius: px(4); color: key.line.color }
+    Column {
         visible: key.line.dashed === true
-        spacing: 4
-        Repeater { model: 2; Rectangle { width: 6; height: 4; radius: 2; color: key.line.color } }
+        spacing: px(3)
+        Repeater { model: 2; Rectangle { width: key.width; height: px(7); radius: px(2); color: key.line.color } }
     }
 }

@@ -24,22 +24,22 @@ Item {
     property int lastPainted: -1
     function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? theme.bg2 : c }
 
-    implicitHeight: shape === "ring" ? 170 : shape === "matrix" ? grid.implicitHeight : shape === "single" ? 64 : strip.implicitHeight
+    implicitHeight: shape === "ring" ? px(218) : shape === "matrix" ? grid.implicitHeight : shape === "single" ? px(82) : strip.implicitHeight
 
     /* Strip */
     Flow {
         id: strip
         visible: zone.shape === "linear"
         width: parent.width
-        spacing: 6
+        spacing: px(8)
         Repeater {
             model: zone.shape === "linear" ? zone.count : 0
             Rectangle {
                 readonly property int ledIndex: zone.start + index
-                width: zone.painting ? 18 : 14; height: width; radius: width / 2
+                width: zone.painting ? px(23) : px(18); height: width; radius: width / 2
                 color: zone.led(index)
                 border.color: Qt.rgba(1, 1, 1, 0.10)
-                Rectangle { anchors.centerIn: parent; width: 22; height: 22; radius: 11; z: -1; color: zone.led(index); opacity: 0.18 }
+                Rectangle { anchors.centerIn: parent; width: px(28); height: px(28); radius: px(14); z: -1; color: zone.led(index); opacity: 0.18 }
             }
         }
     }
@@ -49,16 +49,16 @@ Item {
         id: ring
         visible: zone.shape === "ring"
         anchors.horizontalCenter: parent.horizontalCenter
-        width: 170; height: 170
-        Rectangle { anchors.centerIn: parent; width: 112; height: 112; radius: 56; color: theme.bg0; border.color: theme.line }
+        width: px(218); height: px(218)
+        Rectangle { anchors.centerIn: parent; width: px(143); height: px(143); radius: px(72); color: theme.bg0; border.color: theme.line }
         Repeater {
             model: zone.shape === "ring" ? zone.count : 0
             Rectangle {
                 readonly property int ledIndex: zone.start + index
                 readonly property real a: 2 * Math.PI * index / zone.count - Math.PI / 2
-                width: Math.max(6, Math.min(16, 420 / zone.count)); height: width; radius: width / 2
-                x: 85 + Math.cos(a) * 72 - width / 2
-                y: 85 + Math.sin(a) * 72 - height / 2
+                width: Math.max(px(8), Math.min(px(20), 420 / zone.count)); height: width; radius: width / 2
+                x: px(109) + Math.cos(a) * 72 - width / 2
+                y: px(109) + Math.sin(a) * 72 - height / 2
                 color: zone.led(index)
                 border.color: Qt.rgba(1, 1, 1, 0.10)
             }
@@ -72,7 +72,7 @@ Item {
         readonly property int cols: zone.info && zone.info.w ? zone.info.w : 1
         readonly property real cell: Math.max(8, Math.min(26, (zone.width - (cols - 1) * 4) / cols))
         columns: cols
-        spacing: 4
+        spacing: px(5)
         Repeater {
             model: zone.shape === "matrix" && zone.info.map ? zone.info.map : []
             Rectangle {
@@ -88,10 +88,10 @@ Item {
     Rectangle {
         id: single
         visible: zone.shape === "single"
-        width: 48; height: 48; radius: 24
+        width: px(61); height: px(61); radius: px(31)
         color: zone.led(0)
         border.color: Qt.rgba(1, 1, 1, 0.14)
-        Rectangle { anchors.centerIn: parent; width: 64; height: 64; radius: 32; z: -1; color: zone.led(0); opacity: 0.18 }
+        Rectangle { anchors.centerIn: parent; width: px(82); height: px(82); radius: px(41); z: -1; color: zone.led(0); opacity: 0.18 }
     }
 
     MouseArea {

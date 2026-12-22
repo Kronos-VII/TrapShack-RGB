@@ -7,11 +7,11 @@ Card {
     id: shelf
     property var editor: null
     Layout.fillWidth: true
-    implicitHeight: 126
-    Heading { x: 16; y: 12; text: "Widgets" }
+    implicitHeight: px(161)
+    Heading { x: px(20); y: px(15); text: "Widgets" }
     RowLayout {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 42; height: 72
-        spacing: 8
+        anchors.left: parent.left; anchors.right: parent.right; anchors.margins: px(15); y: px(54); height: px(92)
+        spacing: px(10)
         Repeater {
             model: shelf.editor ? shelf.editor.groups.length : 0
             Kind {
@@ -33,13 +33,13 @@ Card {
         property string tip
         property bool on: false
         signal clicked()
-        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
+        Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13)
         Surface { look: kind.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse }
-        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 12; path: kind.icon; size: 24; stroke: 1.6; color: theme.text }
+        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: px(15); path: kind.icon; size: px(31); stroke: 1.6; color: theme.text }
         Text {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 4; y: 46
+            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: px(5); y: px(59)
             horizontalAlignment: Text.AlignHCenter
-            text: kind.title; color: theme.text; font.family: theme.body; font.pixelSize: kind.width < 66 ? 10 : kind.width < 80 ? 11 : 12; font.weight: Font.DemiBold
+            text: kind.title; color: theme.text; font.family: theme.body; font.pixelSize: kind.width < px(86) ? px(13) : kind.width < px(104) ? px(14) : px(16); font.weight: Font.DemiBold
         }
         Clickable { id: wm; name: "Add " + kind.title; round: theme.r; anchors.fill: parent; onClicked: kind.clicked() }
         Tip { visible: wm.containsMouse; text: kind.tip; delay: 500 }

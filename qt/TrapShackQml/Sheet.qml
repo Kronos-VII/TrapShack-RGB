@@ -8,7 +8,7 @@ Item {
     id: sheet
     property string title
     property string subtitle: ""
-    property real panelWidth: 460
+    property real panelWidth: px(589)
     default property alias content: body.data
     signal closed()
     anchors.fill: parent
@@ -30,27 +30,27 @@ Item {
         id: panel
         anchors.centerIn: parent
         width: sheet.panelWidth
-        height: col.implicitHeight + 48
-        look: SurfaceArt.Solid
+        height: col.implicitHeight + px(61)
+        look: SurfaceArt.Panel
         scale: 0.96 + 0.04 * sheet.opacity
         MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             id: col
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-            anchors.margins: 24
-            spacing: 16
+            anchors.margins: px(31)
+            spacing: px(20)
             RowLayout {
                 Layout.fillWidth: true
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 4
-                    Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
-                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                    spacing: px(5)
+                    Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.Bold }
+                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
                 }
                 Btn { Layout.alignment: Qt.AlignTop; icon: icons.close; variant: "ghost"; tip: "Close"; onClicked: sheet.close() }
             }
-            ColumnLayout { id: body; Layout.fillWidth: true; spacing: 14 }
+            ColumnLayout { id: body; Layout.fillWidth: true; spacing: px(18) }
         }
     }
 }

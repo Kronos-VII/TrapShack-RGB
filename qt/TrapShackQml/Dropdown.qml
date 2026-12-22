@@ -5,21 +5,22 @@ import TrapShack 1.0
 /* Rounded dropdown in the app style. model: [{ text, value }] */
 ComboBox {
     id: box
-    property real menuWidth: Math.max(width, 170)
+    property real menuWidth: Math.max(width, px(218))
     property string icon: ""
+    property real iconSize: px(23)
     textRole: "text"
     valueRole: "value"
-    implicitHeight: 36
-    implicitWidth: 150
+    implicitHeight: px(46)
+    implicitWidth: px(192)
     font.family: theme.body
-    font.pixelSize: 14
+    font.pixelSize: px(18); font.letterSpacing: -0.2
 
     background: Item {
         Surface { look: SurfaceArt.Button; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
     }
     contentItem: Text {
-        leftPadding: box.icon !== "" ? 36 : 12; rightPadding: 30
-        Icon { visible: box.icon !== ""; x: 11; anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: 18; stroke: 1.6; color: theme.text }
+        leftPadding: box.icon !== "" ? px(26) + box.iconSize * 1.35 : px(18); rightPadding: px(40)
+        Icon { visible: box.icon !== ""; x: px(20); anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: box.iconSize; stroke: 1.6; color: theme.text }
         text: box.displayText
         color: theme.text
         font: box.font
@@ -27,20 +28,20 @@ ComboBox {
         elide: Text.ElideRight
     }
     indicator: Icon {
-        x: box.width - width - 10; y: (box.height - height) / 2
-        path: icons.chevron; size: 16; stroke: 2; color: theme.text
+        x: box.width - width - px(14); y: (box.height - height) / 2
+        path: icons.chevron; size: px(20); stroke: 2; color: theme.text
         rotation: box.popup.visible ? 180 : 0
         Behavior on rotation { NumberAnimation { duration: theme.move } }
     }
     delegate: ItemDelegate {
-        width: box.popup.width - 8
-        x: 4
-        height: 34
+        width: box.popup.width - px(10)
+        x: px(5)
+        height: px(44)
         highlighted: box.highlightedIndex === index
         contentItem: Text {
             text: modelData.text
             color: box.currentIndex === index ? theme.accent : theme.text
-            font.family: theme.body; font.pixelSize: 14
+            font.family: theme.body; font.pixelSize: px(18)
             font.weight: box.currentIndex === index ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
         }
@@ -50,10 +51,10 @@ ComboBox {
         }
     }
     popup: Popup {
-        y: box.height + 6
+        y: box.height + px(8)
         width: box.menuWidth
-        padding: 4
-        implicitHeight: Math.min(380, contentItem.implicitHeight + 8)
+        padding: px(5)
+        implicitHeight: Math.min(px(486), contentItem.implicitHeight + px(10))
         contentItem: ListView {
             clip: true
             implicitHeight: contentHeight

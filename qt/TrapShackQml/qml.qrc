@@ -32,11 +32,17 @@
         <file>Icon.qml</file>
         <file>LayoutEditor.qml</file>
         <file>LayoutPanel.qml</file>
+        <file>ProfileTools.qml</file>
+        <file>BarTitle.qml</file>
+        <file>CheckMark.qml</file>
+        <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
         <file>LightingSettings.qml</file>
-        <file>LogoMark.qml</file>
         <file>Main.qml</file>
+        <file>PanelHead.qml</file>
         <file>PeripheralsCard.qml</file>
+        <file>ProfilesPage.qml</file>
+        <file>Ray.qml</file>
         <file>SavedLooks.qml</file>
         <file>ScreenApply.qml</file>
         <file>ScreenCarousel.qml</file>

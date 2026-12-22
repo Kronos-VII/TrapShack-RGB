@@ -8,6 +8,12 @@
         <file>images/hw/cooler/base.png</file>
         <file>images/hw/cooler/glow.png</file>
         <file>images/hw/cooler/emit.png</file>
+        <file>images/hw/pump/base.png</file>
+        <file>images/hw/pump/glow.png</file>
+        <file>images/hw/pump/emit.png</file>
+        <file>images/hw/pc/base.png</file>
+        <file>images/hw/pc/glow.png</file>
+        <file>images/hw/pc/emit.png</file>
         <file>images/hw/panel/base.png</file>
         <file>images/hw/panel/glow.png</file>
         <file>images/hw/panel/emit.png</file>

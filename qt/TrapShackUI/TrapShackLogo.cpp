@@ -82,6 +82,17 @@ void TrapShackLogoItem::Draw(QPainter* p, const QRectF& area, Look look, const Q
         p->drawRoundedRect(square.adjusted(0.011, 0.011, -0.011, -0.011), 0.45, 0.45);
         disc = 0.89;
     }
+    else if(look == Badge)
+    {
+        const QRectF square(-0.92, -0.92, 1.84, 1.84);
+        QLinearGradient light(QPointF(0, -1), QPointF(0, 1));
+        light.setColorAt(0.0, Mixed(accent, 0.06));
+        light.setColorAt(1.0, Dark(accent, 0.90));
+        p->setPen(QPen(light, 0.155));
+        p->setBrush(QColor(0x04, 0x04, 0x05));
+        p->drawRoundedRect(square, 0.52, 0.52);
+        disc = 0.80;
+    }
     else if(look == Ring)
     {
         disc = 0.82;
@@ -94,7 +105,7 @@ void TrapShackLogoItem::Draw(QPainter* p, const QRectF& area, Look look, const Q
         for(int i = 0; i < 4; i++) p->drawArc(round, (6 + i * 90) * 16, 78 * 16);
     }
 
-    if(look != Fan)
+    if(look != Fan && look != Badge)
     {
         p->setPen(Qt::NoPen);
         p->setBrush(QColor(0x05, 0x05, 0x07));
@@ -103,7 +114,7 @@ void TrapShackLogoItem::Draw(QPainter* p, const QRectF& area, Look look, const Q
 
     QLinearGradient white(QPointF(0, -1), QPointF(0, 1));
     white.setColorAt(0.0, look == Fan ? accent : QColor(0xFF, 0xFF, 0xFF));
-    white.setColorAt(1.0, look == Fan ? accent : QColor(0xDD, 0xDE, 0xE3));
+    white.setColorAt(1.0, look == Fan ? accent : QColor(0xB4, 0xB5, 0xB8));
     QPainterPath       fan;
     const QPainterPath blade = Blade();
     for(int i = 0; i < BLADES; i++) fan.addPath(QTransform().rotate(i * 360.0 / BLADES).map(blade));

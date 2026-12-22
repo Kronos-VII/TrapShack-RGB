@@ -6,12 +6,14 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackQuickItems.h"
-#include "TrapShackBackdrop.h"
+#include "TrapShackColorWheel.h"
+#include "TrapShackShellArt.h"
 #include "TrapShackEffectLogo.h"
 #include "TrapShackHardwareArt.h"
 #include "TrapShackLogo.h"
 #include "TrapShackPlotLine.h"
 #include "TrapShackSurface.h"
+#include "TrapShackWordmark.h"
 #include "TrapShackTheme.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
@@ -282,7 +284,9 @@ void TrapShackQuick::Register()
     qmlRegisterType<TrapShackPlotLineItem>("TrapShack", 1, 0, "PlotLine");
     qmlRegisterType<TrapShackSurfaceItem>("TrapShack", 1, 0, "SurfaceArt");
     qmlRegisterType<TrapShackLogoItem>("TrapShack", 1, 0, "LogoArt");
-    qmlRegisterType<TrapShackBackdropItem>("TrapShack", 1, 0, "Backdrop");
+    qmlRegisterType<TrapShackShellArtItem>("TrapShack", 1, 0, "ShellArt");
+    qmlRegisterType<TrapShackColorWheelItem>("TrapShack", 1, 0, "ColorWheel");
+    qmlRegisterType<TrapShackWordmarkItem>("TrapShack", 1, 0, "WordmarkArt");
     qmlRegisterType<TrapShackShapeClipItem>("TrapShack", 1, 0, "ShapeClip");
 
     QFontDatabase::addApplicationFont(":/qml/fonts/Inter.ttf");

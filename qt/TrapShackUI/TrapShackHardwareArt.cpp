@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QImageReader>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPointer>
 #include <QQuickWindow>
 #include <QStringList>
@@ -26,13 +27,14 @@ using namespace TrapShackArtCompose;
 
 namespace
 {
-    /* Where the logo sits on the three hubs, as parts of the picture */
-    const QRectF HUBS[] =
+    /* Places written with the picture, as parts of its width and height */
+    QPolygonF Places(const QImageReader& reader, const char* name)
     {
-        QRectF(182 / 880.0, 174.5 / 400.0, 58 / 880.0, 66 / 400.0),
-        QRectF(449.5 / 880.0, 170 / 400.0, 50 / 880.0, 60 / 400.0),
-        QRectF(675.5 / 880.0, 168 / 400.0, 40 / 880.0, 54 / 400.0)
-    };
+        QPolygonF         places;
+        const QStringList at = reader.text(QLatin1String(name)).split(' ', Qt::SkipEmptyParts);
+        for(int i = 0; i + 1 < at.size(); i += 2) places << QPointF(at[i].toDouble(), at[i + 1].toDouble());
+        return(places);
+    }
 
     float Linear(int byte)
     {
@@ -63,7 +65,8 @@ namespace
         Layers layers;
         QImage base(Picture(model, "base")), seen(Picture(model, "emit")), glow(Picture(model, "glow"));
         if(base.isNull() || seen.isNull() || glow.isNull()) return(layers);
-        const float scale = glow.text(QStringLiteral("scale")).toFloat();
+        const float scale   = glow.text(QStringLiteral("scale")).toFloat();
+        const bool  squared = !seen.text(QStringLiteral("squared")).isEmpty();     /* faint light is kept finer than strong */
         base = base.convertToFormat(QImage::Format_ARGB32);
         seen = seen.convertToFormat(QImage::Format_RGB888);
         glow = glow.convertToFormat(QImage::Format_Grayscale8);
@@ -86,7 +89,7 @@ namespace
                 const uchar* p  = light + x * 3;
                 layers.base[i]      = Linear(qRed(row[x]));
                 layers.cover[i]     = qAlpha(row[x]) / 255.0f;
-                layers.direct[0][i] = Direct{ p[0], (uint8_t)(p[1] * PLACES / 256), p[2] / 255.0f };
+                layers.direct[0][i] = Direct{ p[0], (uint8_t)(p[1] * PLACES / 256), squared ? p[2] * p[2] / 65025.0f : p[2] / 255.0f };
             }
         }
 
@@ -138,12 +141,10 @@ void TrapShackHardwareArtItem::SetModel(const QString& name)
     const QSize  size = reader.size();
     if(!size.isEmpty()) aspect = (qreal)size.width() / size.height();
 
-    screen.clear();
-    const QStringList at = reader.text(QStringLiteral("screen")).split(' ', Qt::SkipEmptyParts);
-    if(at.size() == 8)
-    {
-        for(int i = 0; i < 8; i += 2) screen << QPointF(at[i].toDouble(), at[i + 1].toDouble());
-    }
+    screen = Places(reader, "screen");
+    hubs.clear();
+    const QPolygonF middles = Places(reader, "hubs");
+    for(int i = 0; i + 2 < middles.size(); i += 3) hubs << QPolygonF({ middles[i], middles[i + 1], middles[i + 2] });
 
     emit ModelChanged();
     Repaint();
@@ -228,10 +229,10 @@ void TrapShackHardwareArtItem::Light()
     stale = false;
 }
 
-/* The picture keeps its shape, in the middle */
+/* The picture keeps its shape, in the middle: inside its place, or filling it */
 QRectF TrapShackHardwareArtItem::Area(qreal width, qreal height) const
 {
-    const qreal w = std::min(width, height * aspect), h = w / aspect;
+    const qreal w = rounded > 0.0 ? std::max(width, height * aspect) : std::min(width, height * aspect), h = w / aspect;
     return(QRectF((width - w) / 2.0, (height - h) / 2.0, w, h));
 }
 
@@ -246,19 +247,31 @@ void TrapShackHardwareArtItem::paint(QPainter* painter)
     if(frame.isNull()) return;
 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
-    painter->drawImage(area, frame);
-
-    if(model == QLatin1String("fans"))
+    if(rounded > 0.0)
     {
-        for(const QRectF& hub : HUBS)
-        {
-            const QRectF at(area.x() + hub.x() * area.width(), area.y() + hub.y() * area.height(), hub.width() * area.width(), hub.height() * area.height());
-            painter->save();
-            painter->translate(at.center());
-            painter->scale(at.width() / at.height(), 1.0);
-            TrapShackLogoItem::Draw(painter, QRectF(-at.height() / 2.0, -at.height() / 2.0, at.height(), at.height()), TrapShackLogoItem::Fan, QColor(0xF2, 0xF3, 0xF5));
-            painter->restore();
-        }
+        QBrush       fill(frame);
+        QTransform   onto;
+        QPainterPath place;
+        onto.translate(area.x(), area.y());
+        onto.scale(area.width() / frame.width(), area.height() / frame.height());
+        fill.setTransform(onto);
+        place.addRoundedRect(QRectF(0.0, 0.0, width(), height()), rounded, rounded);
+        painter->setRenderHint(QPainter::Antialiasing, true);
+        painter->fillPath(place, fill);
+    }
+    else
+    {
+        painter->drawImage(area, frame);
+    }
+
+    for(const QPolygonF& hub : hubs)
+    {
+        const auto   on    = [&area](const QPointF& p) { return(QPointF(area.x() + p.x() * area.width(), area.y() + p.y() * area.height())); };
+        const QPointF middle = on(hub[0]), right = on(hub[1]) - middle, top = on(hub[2]) - middle;
+        painter->save();
+        painter->setTransform(QTransform(right.x(), right.y(), -top.x(), -top.y(), middle.x(), middle.y()), true);
+        TrapShackLogoItem::Draw(painter, QRectF(-1.0, -1.0, 2.0, 2.0), TrapShackLogoItem::Fan, QColor(0xF2, 0xF3, 0xF5));
+        painter->restore();
     }
 }
 
