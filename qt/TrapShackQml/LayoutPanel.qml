@@ -12,7 +12,7 @@ Card {
     property var editor: null               /* the LayoutEditor, while one is open */
     readonly property bool widget: editor !== null && editor.one !== null
     /* The height that shows all of it, up to what any window has */
-    readonly property real least: Math.min(400, (widget ? form.implicitHeight : whole.implicitHeight) + 72)
+    readonly property real least: Math.min(400, (widget ? form.implicitHeight : whole.implicitHeight) + 68)
 
     Heading { x: 16; y: 14; text: panel.widget ? "Properties" : "Display Settings" }
     Rectangle { x: 16; y: 46; width: parent.width - 32; height: 1; color: theme.line }
@@ -20,7 +20,7 @@ Card {
     Flickable {
         id: flick
         x: 1; y: 47; width: parent.width - 2; height: parent.height - 48
-        contentHeight: (panel.widget ? form.implicitHeight : whole.implicitHeight) + 24
+        contentHeight: (panel.widget ? form.implicitHeight : whole.implicitHeight) + 20
         interactive: contentHeight > height + 1
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -32,7 +32,7 @@ Card {
         ColumnLayout {
             id: whole
             visible: !panel.widget
-            x: 15; y: 12; width: flick.width - 30
+            x: 15; y: 10; width: flick.width - 30
             spacing: 8
             Text { visible: panel.editor !== null; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
             RowLayout {
