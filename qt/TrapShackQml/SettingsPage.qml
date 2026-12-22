@@ -36,8 +36,8 @@ Item {
 
     RowLayout {
         width: Math.min(parent.width - root.pageMargin * 2, root.pageMax)
-        x: (parent.width - width) / 2; y: px(10)
-        height: parent.height - root.pageFoot - px(10)
+        x: (parent.width - width) / 2; y: px(13)
+        height: parent.height - root.pageFoot - px(13)
         spacing: theme.gap
 
         Card {
@@ -155,7 +155,7 @@ Item {
                             Toggle { checked: page.s.ownTitleBar === true; onToggled: (on) => app.setSetting("ownTitleBar", on) } }
                     }
 
-                    SavedLooks { visible: page.section === "profiles"; plain: true; Layout.fillWidth: true }
+                    SavedLooks { visible: page.section === "profiles"; Layout.fillWidth: true }
 
                     Section {
                         visible: page.section === "startup"

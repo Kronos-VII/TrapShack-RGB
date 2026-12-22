@@ -129,10 +129,12 @@ Item {
         return Math.max(cooler.screen.width, cooler.screen.height) + " \u00d7 " + Math.min(cooler.screen.width, cooler.screen.height)
     }
     /* A live face, drawn exactly as the screen shows it. tick asks for a fresh one */
-    function faceSource(cooler, face, tick) {
+    readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card", value: "card" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
+    readonly property var widgetFonts: [ { text: "Segoe UI", value: "segoe" }, { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
+    function faceSource(cooler, face, tick, back) {
         return "image://screens/face/" + face + "/" + cooler.key + "/" + String(app.accent).substring(1)
              + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
-             + "/" + tick + "/" + (cooler.turn || 0) + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
+             + "/" + (back || cooler.back || "") + "/" + tick + "/" + (cooler.turn || 0) + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
     }
     /* What is connected, in words */
     function coolerState(cooler) {
@@ -300,6 +302,34 @@ Item {
             case "quiet": return leaf; case "balanced": return gauge; case "performance": return rocket; case "full": return wind
             default: return sliders }
         }
+        readonly property string eye:      "M1.6 12C4 7.4 7.6 5.2 12 5.2C16.4 5.2 20 7.4 22.4 12C20 16.6 16.4 18.8 12 18.8C7.6 18.8 4 16.6 1.6 12ZM12 8.6A3.4 3.4 0 1 1 12 15.4A3.4 3.4 0 1 1 12 8.6"
+        readonly property string eyeOff:   "M1.6 12C4 7.4 7.6 5.2 12 5.2C16.4 5.2 20 7.4 22.4 12C20 16.6 16.4 18.8 12 18.8C7.6 18.8 4 16.6 1.6 12ZM4 20L20 4"
+        readonly property string grip:     "M9 5.5V5.51M15 5.5V5.51M9 12V12.01M15 12V12.01M9 18.5V18.51M15 18.5V18.51"
+        readonly property string menu:     "M3 6H21M3 12H21M3 18H21"
+        readonly property string minus:    "M4.5 12H19.5"
+        readonly property string plusRound: "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2M12 7.4V16.6M7.4 12H16.6"
+        readonly property string play:     "M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2M9.8 7.8L16.6 12L9.8 16.2Z"
+        readonly property string playPlain: "M6.5 3.6L20 12L6.5 20.4Z"
+        readonly property string gif:      "M2 4.4H22V19.6H2ZM9.6 9.8C9 9.2 8.4 9 7.6 9C6 9 5 10.2 5 12C5 13.8 6 15 7.6 15C8.6 15 9.6 14.6 9.6 13.8V12.2H7.8M12.6 9V15M19 9H15.6V15M15.6 12H18.4"
+        readonly property string logo:     "M7.2 2.2H16.8A5 5 0 0 1 21.8 7.2V16.8A5 5 0 0 1 16.8 21.8H7.2A5 5 0 0 1 2.2 16.8V7.2A5 5 0 0 1 7.2 2.2ZM12 12C9 11 8.4 8 10 5.6M12 12C11.4 8.8 14 7 16.8 7.6M12 12C14.6 10 17.6 11.4 18.2 14.2M12 12C14.6 14 14 17 11.6 18.6M12 12C10 14.8 6.8 14.8 5.4 12.4"
+        readonly property string redo:     "M15 7L20 12L15 17M20 12H9C6 12 4 14 4 17V18"
+        readonly property string arrowUp:   "M12 20V4M5.6 10.4L12 4L18.4 10.4"
+        readonly property string arrowDown: "M12 4V20M5.6 13.6L12 20L18.4 13.6"
+        readonly property string frame:    "M3 3H21V21H3ZM12 3V21M3 12H21"
+        readonly property string fit:      "M2.6 8V2.6H8M16 2.6H21.4V8M21.4 16V21.4H16M8 21.4H2.6V16M8.6 8.6H15.4V15.4H8.6Z"
+        readonly property string pointer:  "M5 3L19.4 11.4L12.8 13L9.4 19Z"
+        readonly property string moveAll:  "M12 2V22M2 12H22M9 5L12 2L15 5M9 19L12 22L15 19M5 9L2 12L5 15M19 9L22 12L19 15"
+        readonly property string textLeft:  "M3 5H21M3 9.7H15M3 14.3H21M3 19H12"
+        readonly property string textMiddle: "M3 5H21M6 9.7H18M3 14.3H21M7.5 19H16.5"
+        readonly property string textRight: "M3 5H21M9 9.7H21M3 14.3H21M12 19H21"
+        readonly property string alignLeft:   "M3 3V21M7 8H19M7 16H14"
+        readonly property string alignCenter: "M12 3V21M6 8H18M8.5 16H15.5"
+        readonly property string alignRight:  "M21 3V21M5 8H17M10 16H17"
+        readonly property string alignTop:    "M3 3H21M8 7V19M16 7V14"
+        readonly property string alignMiddle: "M3 12H21M8 6V18M16 8.5V15.5"
+        readonly property string alignBottom: "M3 21H21M8 5V17M16 10V17"
+        readonly property string toFront:  "M4 12L12 4L20 12M8 19L12 15L16 19"
+        readonly property string toBack:   "M4 12L12 20L20 12M8 5L12 9L16 5"
         readonly property string minimize: "M6 12h12"
         readonly property string maximize: "M6 6h12v12H6z"
         readonly property string restore:  "M8 8h10v10H8zM6 16V6h10"
@@ -350,15 +380,6 @@ Item {
         part: tall ? ShellArt.HomeBanner : ShellArt.Banner
         accent: theme.bright; unit: root.unit; radius: theme.rHero
         Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"
-    }
-
-    /* Rows of tiles or chips stay even everywhere: the most columns, up to what fits, that divide the tiles into equal rows.
-       A count with no such split (a prime) falls back to rows as even as can be */
-    function evenColumns(count, fit) {
-        for(var c = Math.min(count, fit); c > 1; c--)
-            if(count % c === 0 && c * 2 > Math.min(count, fit)) return c
-        var rows = Math.ceil(count / Math.max(1, fit))
-        return Math.max(1, Math.ceil(count / rows))
     }
 
     /* Space beside and under every page */

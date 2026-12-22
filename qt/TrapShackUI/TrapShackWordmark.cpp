@@ -150,6 +150,12 @@ void TrapShackWordmarkItem::paint(QPainter* painter)
     Draw(painter, QRectF(0, 0, width(), height()), setting, accent);
 }
 
+qreal TrapShackWordmarkItem::Shape(Setting setting)
+{
+    const QRectF whole = setting == OneLine ? NAME.united(INITIALS) : NAME.adjusted(0, 0, 0, UNDER);
+    return(whole.width() / whole.height());
+}
+
 void TrapShackWordmarkItem::Draw(QPainter* p, const QRectF& area, Setting setting, const QColor& accent)
 {
     const bool          upright  = setting == Upright;

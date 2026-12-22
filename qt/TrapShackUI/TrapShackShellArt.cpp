@@ -205,8 +205,8 @@ namespace
         }
         b.Mirror(false);
         const float line = h - 24.0f;
-        b.Beam({ w / 2 - 288, line }, { w / 2 + 288, line }, { 0.5f, 0.24f, 0.24f, 15.0f, 1.0f, 1.0f, 0 });
-        b.Pool({ w / 2, line + 6 }, 250, 34, 0.42f);
+        b.Beam({ w / 2 - 288, line }, { w / 2 + 288, line }, { 0.5f, 0.30f, 0.30f, 19.0f, 1.0f, 1.0f, 0 });
+        b.Pool({ w / 2, line + 6 }, 270, 36, 0.60f);
         b.Pool({ w / 2 - 66, 0 }, 170, 9, 0.42f);
     }
 

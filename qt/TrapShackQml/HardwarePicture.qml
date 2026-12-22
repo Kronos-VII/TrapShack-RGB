@@ -6,6 +6,7 @@ import TrapShack 1.0
 Item {
     id: pic
     property string model
+    default property alias over: face.data      /* lies on the screen, in its shape */
     property var screen: null           /* the cooler or bar in screens.coolers */
     property string source: ""          /* on its screen instead of what it has now */
     property int tick: 0

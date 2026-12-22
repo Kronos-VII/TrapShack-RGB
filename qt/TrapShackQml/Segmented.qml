@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import TrapShack 1.0
 
 /* Tabs in one bar, the open one lit; small: a choice inside a form.
-   options: [{ text, value }] */
+   options: [{ text, value, icon }], the icon only where there is one */
 Item {
     id: seg
     property var options: []
@@ -42,11 +42,12 @@ Item {
                 id: tab
                 readonly property bool active: seg.current === modelData.value
                 height: seg.height
-                readonly property real natural: Math.max(seg.wide, label.implicitWidth + (seg.small ? 26 : 44))
+                readonly property real natural: Math.max(seg.wide, label.implicitWidth + (modelData.icon ? px(45) : 0) + (seg.small ? px(26) : px(44)))
                 width: natural * (seg.implicitWidth > 0 ? Math.min(1, seg.width / seg.implicitWidth) : 1)
-                Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - px(26); anchors.verticalCenter: parent.verticalCenter; color: theme.line }
+                Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - px(22); anchors.verticalCenter: parent.verticalCenter; color: theme.line }
                 Surface { visible: opacity > 0; opacity: tab.active ? 1 : 0; look: SurfaceArt.Bright; Behavior on opacity { NumberAnimation { duration: theme.move } } }
-                Text { id: label; anchors.centerIn: parent; width: Math.min(implicitWidth, tab.width - px(10)); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? px(17) : px(20); font.weight: Font.DemiBold }
+                Icon { visible: modelData.icon !== undefined; anchors.right: label.left; anchors.rightMargin: px(12); anchors.verticalCenter: parent.verticalCenter; path: modelData.icon || ""; size: px(31); stroke: 1.5; color: theme.text }
+                Text { id: label; anchors.centerIn: parent; anchors.horizontalCenterOffset: modelData.icon ? px(22) : 0; width: Math.min(implicitWidth, tab.width - px(modelData.icon ? 55 : 10)); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? px(17) : px(20); font.weight: Font.DemiBold }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }
         }

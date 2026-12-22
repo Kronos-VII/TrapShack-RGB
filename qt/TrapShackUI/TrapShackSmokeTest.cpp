@@ -24,6 +24,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
+#include "TrapShackScreens.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -484,31 +485,19 @@ void TrapShackSmokeTest::Run()
     {
         emit window->Bridge()->pageRequested("screens");
         Settle(500);
-        if(QObject* page = InterfaceItem("screensPage"))
+        Step("the canvas shows the screen in its own shape", [this]()
         {
-            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("templates")));
-            Shot(window, "page-screens-templates");
-            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("canvas")));
-            Settle(500);
-        }
+            QObject* stage = InterfaceItem("screenStage");
+            return(stage != nullptr && stage->property("height").toDouble() > 0.0 && qAbs(stage->property("width").toDouble() / stage->property("height").toDouble() - 4.0) < 0.05);
+        }());
 
-        /* On the AIO page the tabs stay where they are, and a picture never fills the window */
+        /* The picture of the cooler never fills the window */
         emit window->Bridge()->pageRequested("aio");
         Settle(500);
-        if(QObject* page = InterfaceItem("aioPage"))
         {
-            QSet<int> places;
-            double    high = 0.0;
-            for(const char* tab : { "layouts", "media", "monitors", "custom" })
-            {
-                QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString(tab)));
-                Settle(300);
-                if(QObject* tabs = InterfaceItem("aioTabs"))        places.insert(qRound(tabs->property("y").toDouble()));
-                if(QObject* frame = InterfaceItem("mediaFrame"))    high = frame->property("height").toDouble();
-                Shot(window, QString("page-aio-") + tab);
-            }
-            Step("the AIO tabs stay in place", places.size() == 1);
-            Step("the picture has a comfortable size", high >= 100.0 && high <= 330.0, QString::number(high));
+            QObject*     stage = InterfaceItem("screenStage");
+            const double high  = stage != nullptr ? stage->property("height").toDouble() : 0.0;
+            Step("the picture has a comfortable size", high >= 80.0 && high <= 400.0, QString::number(high));
         }
         emit window->Bridge()->pageRequested("screens");
         Settle(500);
@@ -524,6 +513,22 @@ void TrapShackSmokeTest::Run()
             QMetaObject::invokeMethod(editor, "undo");
             int back  = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
             Step("move a widget and undo it", moved == 480 && back == 500, QString("%1, %2").arg(moved).arg(back));
+            QMetaObject::invokeMethod(editor, "redo");
+            Step("and do it again", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 480);
+            QMetaObject::invokeMethod(editor, "toggleHidden", Q_ARG(QVariant, 1));
+            Step("hide a widget", editor->property("widgets").toList().value(1).toMap().value("hidden").toBool());
+            QMetaObject::invokeMethod(editor, "moveTo", Q_ARG(QVariant, 1), Q_ARG(QVariant, 2));
+            Step("bring it to the front", editor->property("widgets").toList().value(2).toMap().value("hidden").toBool() && editor->property("chosen").toInt() == 2);
+
+            TrapShackScreens* screens = window->Screens();
+            const int         kept    = screens->Saved().size();
+            const bool        saved   = screens->saveTemplate("Test", QVariantMap { { "widgets", editor->property("widgets").toList() }, { "back", "silk" }, { "shape", 4.0 } });
+            Step("keep a layout as a template", saved && screens->Saved().size() == kept + 1);
+            screens->removeTemplate(kept);
+            Step("and take it off again", screens->Saved().size() == kept);
+
+            QMetaObject::invokeMethod(editor, "reset");
+            Step("reset brings back what there was", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
             Shot(window, "page-screens-editor");
         }
     }

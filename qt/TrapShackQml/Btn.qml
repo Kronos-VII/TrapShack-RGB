@@ -9,6 +9,7 @@ Item {
     property string icon: ""
     property string variant: "secondary"   // primary | secondary | ghost | danger
     property string tip: ""                 // shown on hover; also the name read out for icon-only buttons
+    property real iconSize: text === "" ? px(27) : px(20)
     readonly property bool hovered: mouse.containsMouse
     signal clicked()
 
@@ -46,7 +47,7 @@ Item {
         id: row
         anchors.centerIn: parent
         spacing: px(10)
-        Icon { visible: btn.icon !== ""; path: btn.icon; size: btn.text === "" ? px(27) : px(20); stroke: btn.text === "" ? 1.6 : 2; color: btn.ink }
+        Icon { visible: btn.icon !== ""; path: btn.icon; size: btn.iconSize; stroke: btn.iconSize > px(20) ? 1.6 : 2; color: btn.ink }
         Text {
             visible: btn.text !== ""
             text: btn.text

@@ -1,25 +1,20 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
-/* Temperature Display: the screen in the case. Draw its layout on the canvas,
-   start from a ready-made one, or give it a picture or GIF */
+/* Temperature Display: draw the layout of the screen in the case on the
+   canvas, from the library beside it or a template */
 ScrollPage {
     id: page
     objectName: "screensPage"
     readonly property var deskRef: desk
+    readonly property var editRef: draft
+    readonly property real gap: px(14)
+    readonly property real tall: Math.max(px(430), room - px(150) - px(58) - gap * 2 - 1 - (notice.visible ? notice.height + spacing : 0))
+    spacing: gap
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.bars; active: root.page === "screens" }
-
-    property string shown: ""
-    /* The open tab: what the screen shows, until another is picked */
-    readonly property string tab: desk.pick ? "media" : shown !== "" ? shown : desk.tab === "file" ? "media" : desk.tab === "face" && desk.face === "custom" ? "canvas" : "templates"
-    function open(v) {
-        shown = v
-        if(v === "canvas") desk.look("face", "custom")
-        else if(v === "media") desk.look("file", "")
-        else desk.settled()
-    }
-    readonly property var faces: screens.faces.filter(function(f) { return f.id !== "custom" && (f.id !== "cooler" || screens.cooling) })
-                                              .map(function(f) { return { text: f.title, value: f.id } }).concat([{ text: "Off", value: "" }])
+    LayoutDraft { id: draft; parent: page.parent || page; startChosen: true; desk: page.deskRef }
+    ScreenSheets { id: sheets; desk: page.deskRef; ed: page.editRef }
 
     EmptyState {
         visible: !screens.reachable
@@ -36,64 +31,130 @@ ScrollPage {
         text: "TrapShack runs the Turzx 8.8\" screen today, and more are on the way. Plugged one in just now? It shows up within 30 seconds."
     }
 
-    ScreenNotice { desk: page.deskRef }
+    ScreenNotice { id: notice; desk: page.deskRef }
 
     RowLayout {
-        id: work
         visible: desk.cooler !== null
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(px(691), side.least, page.room - y)
-        spacing: theme.gap
-
+        spacing: page.gap
         ColumnLayout {
-            Layout.fillWidth: true; Layout.fillHeight: true
-            spacing: theme.gap
+            Layout.fillWidth: true
+            spacing: page.gap
             RowLayout {
+                Layout.fillWidth: true; Layout.preferredHeight: page.tall; Layout.maximumHeight: page.tall
+                spacing: page.gap
+                Card {
+                    Layout.preferredWidth: px(230); Layout.fillHeight: true
+                    PanelHead { id: shelf; text: "Widget Library"; icon: icons.layers; size: px(21) }
+                    GridLayout {
+                        x: px(16); y: shelf.height + px(12); width: parent.width - px(28); height: Math.min(parent.height - y - px(12), px(520))
+                        columns: 2; columnSpacing: px(9); rowSpacing: px(9)
+                        Repeater {
+                            model: [
+                                { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "card" },
+                                { title: "Usage", icon: icons.gauge, kind: "cpu_load", look: "ring" },
+                                { title: "Clock", icon: icons.clock, kind: "time" },
+                                { title: "Image", icon: icons.picture, tip: "A picture behind the widgets" },
+                                { title: "GIF", icon: icons.gif, tip: "A GIF that plays behind the widgets" },
+                                { title: "Text", icon: icons.letters, kind: "text" },
+                                { title: "Graph", icon: icons.bars, kind: "cpu_load", look: "graph" },
+                                screens.cooling ? { title: "Fan Speed", icon: icons.fan, kind: "fan" } : { title: "CPU", icon: icons.cpu, kind: "cpu", tip: "Its usage and temperature in one line" },
+                                screens.cooling ? { title: "Pump Speed", icon: icons.gauge, kind: "pump" } : { title: "GPU", icon: icons.gpu, kind: "gpu", tip: "Its usage and temperature in one line" },
+                                { title: "Logo", icon: icons.logo, kind: "wordmark" }
+                            ]
+                            PartTile {
+                                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13)
+                                title: modelData.title; icon: modelData.icon; tip: modelData.tip || ""
+                                enabled: !modelData.kind || !draft.full
+                                on: draft.one !== null && modelData.kind !== undefined && (modelData.look === "graph" ? draft.one.style === "graph"
+                                    : draft.one.style !== "graph" && draft.group !== null && draft.group.kinds.indexOf(modelData.kind) >= 0 && (!draft.group.add || modelData.kind !== "gpu" || draft.one.kind === "gpu"))
+                                onClicked: if(modelData.kind) draft.add(modelData.kind, modelData.look); else desk.pickFile(screens.browse(), true)
+                            }
+                        }
+                    }
+                }
+                CanvasEditor { id: canvas; Layout.fillWidth: true; Layout.fillHeight: true; desk: page.deskRef; ed: page.editRef; gridShown: grid.on }
+            }
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: px(13)
-                Segmented {
-                    wide: page.width < px(1152) ? px(123) : px(138)
-                    options: [ { text: "Canvas", value: "canvas" }, { text: "Templates", value: "templates" }, { text: "Media", value: "media" } ]
-                    current: page.tab
-                    onPicked: (v) => page.open(v)
-                }
-                Item { Layout.fillWidth: true }
-                Text { visible: page.width > px(1152); text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: px(17) }
-                Dropdown {
-                    Layout.preferredWidth: px(236); Layout.minimumWidth: px(141); Layout.fillWidth: page.width < px(1152)
-                    Accessible.name: "Which display"
-                    readonly property int at: Math.max(0, root.bars.findIndex(function(c) { return c.key === desk.key }))
-                    model: root.bars.map(function(c) { return { text: "Panel (" + root.screenSize(c) + ")", value: c.key } })
-                    currentIndex: at
-                    onActivated: (i) => { desk.selKey = model[i].value; currentIndex = Qt.binding(function() { return at }) }
-                }
-                Dropdown {
-                    id: zoom
-                    visible: page.tab === "canvas"
-                    implicitWidth: px(128)
-                    Accessible.name: "Zoom"
-                    model: [ { text: "100%", value: 1 }, { text: "150%", value: 1.5 }, { text: "200%", value: 2 }, { text: "300%", value: 3 } ]
-                }
+                columns: page.width < px(1100) ? 1 : 2; columnSpacing: page.gap; rowSpacing: page.gap
+                TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 598; implicitHeight: px(150); below: true; group: "system"; desk: page.deskRef; ed: page.editRef }
+                MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 454; implicitHeight: px(150); below: true; desk: page.deskRef; ed: page.editRef }
             }
-            Loader {
-                id: canvas
-                Layout.fillWidth: true; Layout.fillHeight: true
-                active: desk.cooler !== null && page.tab === "canvas"
-                visible: active
-                property int startWith: -1
-                onLoaded: if(startWith >= 0) { item.startFrom(startWith); startWith = -1 }
-                sourceComponent: LayoutEditor { desk: page.deskRef; key: desk.key; zoom: [1, 1.5, 2, 3][zoom.currentIndex] || 1 }
-            }
-            ScreenFaces {
-                visible: page.tab === "templates"
-                Layout.fillWidth: true; Layout.fillHeight: true
-                desk: page.deskRef; list: page.faces
-                onStartFrom: (i) => { canvas.startWith = i; page.open("canvas") }
-            }
-            ScreenMedia { visible: page.tab === "media"; Layout.fillHeight: true; desk: page.deskRef }
-            WidgetShelf { visible: page.tab === "canvas"; editor: canvas.item }
-            ScreenApply { visible: page.tab !== "media"; desk: page.deskRef }
         }
-        LayoutPanel { id: side; Layout.preferredWidth: page.width < px(1152) ? px(297) : px(323); Layout.fillHeight: true; desk: page.deskRef; editor: canvas.item }
+        Card {
+            Layout.preferredWidth: px(275); Layout.fillHeight: true
+            look: SurfaceArt.PanelLit
+            PanelHead { id: props; text: desk.pick ? "Your picture" : draft.one ? "Properties" : "Display Settings"; icon: icons.sliders }
+            Flickable {
+                id: flick
+                x: px(10); y: props.height + px(3); width: parent.width - px(20); height: parent.height - y - px(8)
+                contentHeight: form.implicitHeight; clip: true
+                interactive: contentHeight > height + 1
+                boundsBehavior: Flickable.StopAtBounds
+                onContentHeightChanged: returnToBounds()
+                ColumnLayout {
+                    id: form
+                    width: flick.width
+                    spacing: px(7)
+                    Text {
+                        visible: desk.pick !== null
+                        Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap
+                        text: desk.pick ? desk.pick.detail + (desk.pick.gif ? ", at a speed it can show" : "") + ". Drag it on the canvas to move it, scroll to zoom." : ""
+                        color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
+                    }
+                    WidgetForm { visible: draft.one !== null && !desk.pick; Layout.fillWidth: true; desk: page.deskRef; ed: page.editRef }
+                    ScreenSettings { visible: draft.one === null && !desk.pick; Layout.fillWidth: true; Layout.margins: px(8); brief: true; desk: page.deskRef }
+                    Text { visible: draft.one === null && !desk.pick; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Card {
+                        visible: !desk.pick
+                        Layout.fillWidth: true; implicitHeight: px(42)
+                        look: SurfaceArt.Tile; hovered: am.containsMouse
+                        Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: icons.settings; size: px(25); stroke: 1.6; color: theme.text }
+                        Text { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: "Advanced"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                        Icon { anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(20); stroke: 2; color: theme.text }
+                        Clickable { id: am; name: "Advanced: all settings of this display"; round: theme.rTile; anchors.fill: parent; onClicked: sheets.settings() }
+                    }
+                }
+            }
+        }
+    }
+
+    Card {
+        visible: desk.cooler !== null
+        Layout.fillWidth: true; implicitHeight: px(58)
+        RowLayout {
+            anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(10)
+            spacing: px(12)
+            Icon { path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
+            Text { text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+            PickOne {
+                Layout.preferredWidth: px(258); Layout.leftMargin: px(8); implicitHeight: px(38)
+                name: "Which display"
+                options: root.bars.map(function(c, i) { return { text: (root.bars.length > 1 ? "Display " + (i + 1) : "Temp Display") + " (" + root.screenSize(c) + ")", value: c.key } }); value: desk.key
+                onChose: (v) => desk.selKey = v
+            }
+            Rectangle { Layout.leftMargin: px(4); implicitWidth: 1; implicitHeight: px(34); color: theme.line }
+            Tick { id: live; text: "Live Preview"; on: desk.live; tip: "The preview follows your readings, once a second"; onClicked: desk.live = !desk.live }
+            Tick { id: grid; property bool shown: false; text: "Show Grid"; on: shown; onClicked: shown = !shown }
+            Tick { text: "Snap to Grid"; on: draft.grid; tip: "Otherwise widgets snap to each other and the middle"; onClicked: draft.grid = !draft.grid }
+            Item { Layout.fillWidth: true }
+            Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(134); implicitHeight: px(40); onClicked: sheets.preview() }
+            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face" && !desk.pick; onClicked: sheets.save() }
+            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.apply() }
+        }
+    }
+
+    component Tick: Item {
+        id: tick
+        property string text
+        property string tip: ""
+        property bool on
+        signal clicked()
+        implicitWidth: words.x + words.implicitWidth + px(8); implicitHeight: px(38)
+        CheckMark { x: px(4); anchors.verticalCenter: parent.verticalCenter; on: tick.on }
+        Text { id: words; x: px(37); anchors.verticalCenter: parent.verticalCenter; text: tick.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+        Clickable { id: cm; name: tick.text; round: theme.rSmall; anchors.fill: parent; onClicked: tick.clicked(); Accessible.role: Accessible.CheckBox; Accessible.checkable: true; Accessible.checked: tick.on }
+        Tip { visible: tick.tip !== "" && cm.containsMouse; text: tick.tip }
     }
 }

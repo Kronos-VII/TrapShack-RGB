@@ -13,18 +13,20 @@ Card {
     property string series              /* a reading kept in root.history */
     property real least: unit === "RPM" ? 200 : 8              /* a change smaller than this stays small */
     property bool hot: false
+    readonly property bool slim: width < px(300)        /* the line goes beside the detail, under the value */
     look: SurfaceArt.Stat
     implicitHeight: px(109)
 
     Item {
         id: badge
-        x: px(20); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -px(7)
+        x: px(card.slim ? 18 : 20); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -px(7)
         width: px(63); height: px(61)
         Surface { look: SurfaceArt.Badge; radius: px(12) }
         Icon { anchors.centerIn: parent; path: card.icon; size: px(39); stroke: 1.5; color: theme.text }
     }
     Column {
-        x: px(112); anchors.verticalCenter: parent.verticalCenter
+        id: words
+        x: px(card.slim ? 100 : 112); anchors.verticalCenter: parent.verticalCenter
         spacing: -px(2)
         Text { text: card.label; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium }
         Row {
@@ -32,16 +34,16 @@ Card {
             Text { id: number; text: card.value; color: card.hot ? theme.bright : theme.text; font.family: theme.display; font.pixelSize: px(33); font.weight: Font.Bold; font.features: { "tnum": 1 } }
             Text { anchors.baseline: number.baseline; visible: card.value !== "--"; text: card.unit; color: theme.text; font.family: theme.body; font.pixelSize: card.unit.length > 2 ? px(18) : px(26) }
         }
-        Text { text: card.detail; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+        Text { id: small; text: card.detail; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
     }
     Spark {
         readonly property var range: root.rangeOf(card.series, 5, card.least)
         anchors.right: parent.right; anchors.rightMargin: px(15)
-        anchors.bottom: parent.bottom; anchors.bottomMargin: px(28)
-        width: Math.max(0, Math.min(px(94), card.width - (card.unit.length > 2 ? px(268) : px(232)))); height: px(28)
+        anchors.bottom: parent.bottom; anchors.bottomMargin: px(card.slim ? 13 : 28)
+        width: card.slim ? Math.min(px(68), card.width - words.x - small.implicitWidth - px(21)) : Math.max(0, Math.min(px(94), card.width - (card.unit.length > 2 ? px(268) : px(232)))); height: px(card.slim ? 18 : 28)
         visible: card.series !== "" && width > px(40)
         series: card.series; lo: range[0]; hi: range[1]
-        lineWidth: px(4)
+        lineWidth: px(card.slim ? 3 : 4)
         fill: 0
     }
 }

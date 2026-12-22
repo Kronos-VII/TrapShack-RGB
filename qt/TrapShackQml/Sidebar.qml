@@ -73,14 +73,14 @@ Item {
                 x: side.compact ? (parent.width - size) / 2 : px(22)
                 anchors.verticalCenter: parent.verticalCenter
                 path: modelData.icon; size: px(32); stroke: 1.6
-                color: nav.active || nm.containsMouse ? "#FFFFFF" : theme.soft
+                color: "#FFFFFF"; opacity: nav.active || nm.containsMouse ? 1 : 0.94
             }
             Text {
                 visible: !side.compact
                 x: px(81); width: parent.width - x - px(2); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1
                 text: modelData.label
-                color: nav.active || nm.containsMouse ? "#FFFFFF" : theme.soft
-                font.family: theme.body; font.pixelSize: px(18); font.letterSpacing: -0.2
+                color: "#FFFFFF"; opacity: nav.active || nm.containsMouse ? 1 : 0.94
+                font.family: theme.body; font.pixelSize: px(18); font.letterSpacing: -0.35
             }
             Clickable { id: nm; name: modelData.label; round: theme.r; anchors.fill: parent; onClicked: root.go(modelData.page) }
             Tip { visible: side.compact && nm.containsMouse; text: modelData.label; delay: 300 }

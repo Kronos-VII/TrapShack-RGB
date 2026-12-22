@@ -4,12 +4,12 @@ import QtQuick
 Row {
     property alias text: words.text
     property string icon: ""
-    property real size: px(23)
+    property real size: px(22)
     height: px(30)
     spacing: px(13)
     Accessible.role: Accessible.Heading
     Accessible.name: text
     Slashes { size: px(22); visible: words.text !== "" && icon === ""; anchors.verticalCenter: parent.verticalCenter }
     Icon { visible: icon !== ""; path: icon; size: px(28); stroke: 1.6; color: theme.text; anchors.verticalCenter: parent.verticalCenter }
-    Text { id: words; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1; color: theme.text; font.family: theme.display; font.pixelSize: parent.size; font.weight: Font.Bold }
+    Text { id: words; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1; color: theme.text; font.family: theme.display; font.pixelSize: parent.size; font.weight: parent.icon === "" ? Font.Bold : Font.DemiBold }
 }

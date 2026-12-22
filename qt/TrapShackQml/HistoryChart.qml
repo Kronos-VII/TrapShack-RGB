@@ -9,8 +9,6 @@ ChartFrame {
     property string unit: " °C"
     property real ceiling: 0            /* 0: as high as the readings need */
     property bool zoom: false           /* only the part of the scale the readings use */
-    /* By the clock instead of how long ago */
-    property bool clock: false
     /* Whole steps round the readings, so the scale holds still while they wander */
     readonly property var span: {
         if(ceiling > 0) return { low: 0, high: ceiling, steps: 5 }
@@ -38,8 +36,7 @@ ChartFrame {
     gutter: unit === " RPM" ? px(105) : px(74)
     ys: { var out = [], n = span.steps; for(var i = 0; i <= n; i++) out.push({ at: i / n, text: Math.round(low + (high - low) * i / n) + unit }); return out }
     function ago(m) { return m === 0 ? "Now" : "-" + (minutes % 6 === 0 ? m + "m" : m.toFixed(1) + "m") }
-    readonly property var last: root.history.length > 0 ? root.history[root.history.length - 1].t : Date.now()
-    xs: { var out = []; for(var i = 0; i <= 6; i++) { var m = minutes * (6 - i) / 6; out.push({ at: i / 6, text: clock ? Qt.formatTime(new Date(last - m * 60000), "hh:mm") : ago(m) }) } return out }
+    xs: { var out = []; for(var i = 0; i <= 6; i++) { var m = minutes * (6 - i) / 6; out.push({ at: i / 6, text: ago(m) }) } return out }
 
     Repeater {
         model: chart.lines.length
@@ -47,8 +44,8 @@ ChartFrame {
             anchors.fill: parent
             visible: chart.lines[index].on
             color: chart.lines[index].color
-            lineWidth: 2
-            fill: index === 0 ? 0.16 : 0
+            lineWidth: px(3)
+            fill: chart.lines[index].dashed ? 0 : 0.22
             dashed: chart.lines[index].dashed === true
             points: visible ? root.series(chart.lines[index].key, chart.minutes, chart.low, chart.high) : []
         }

@@ -15,37 +15,48 @@ Item {
 
     /* Live faces redraw once a second; they wear the app's accent colour */
     property int tick: 0
+    property bool live: true                /* off: the readings in the preview stand still */
     onActiveChanged: if(active) screens.followAccent(app.accent)
     Component.onCompleted: if(active) screens.followAccent(app.accent)
     Connections { target: app; enabled: desk.active; function onLookChanged() { screens.followAccent(app.accent) } }
-    Timer { interval: root.inFront ? 1000 : 5000; repeat: true; running: desk.active; onTriggered: desk.tick++ }
+    Timer { interval: root.inFront ? 1000 : 5000; repeat: true; running: desk.active && desk.live; onTriggered: desk.tick++ }
 
     /* What is being looked at: "builtin", "face" or "file", and which face */
     property string want: ""
     property string wantFace: ""
+    property string wantBack: ""            /* behind a ready-made face; empty: as it is */
     /* A picture or GIF picked but not sent yet: what screens.choose() said */
     property var pick: null
     property string fit: "cover"
     property real zoom: 1
-    onKeyChanged: { want = ""; wantFace = ""; pick = null }
+    onKeyChanged: { settled(); if(pick) pick = null }
 
     readonly property string mode: !cooler ? "" : cooler.mode === "picture" || cooler.mode === "gif" ? "file" : cooler.mode
     readonly property string tab: pick ? (pick.behind ? "face" : "file") : want || mode
     readonly property string face: wantFace || (cooler && cooler.face) || "temps"
+    readonly property string back: wantBack || (cooler && cooler.back) || "wave"
     readonly property bool unsent: screens.revision >= 0 && cooler !== null && screens.unsent(key)
     readonly property bool waiting: cooler !== null && differs()
     function differs() {
         if(pick || tab === "file") return false
-        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" && unsent)))
+        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" ? unsent : back !== cooler.back)))
     }
-    function settled() { want = ""; wantFace = "" }
-    onCoolerChanged: if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom") settled()
+    function settled() { want = ""; wantFace = ""; wantBack = "" }
+    onCoolerChanged: if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom" && (wantBack === "" || wantBack === cooler.back)) settled()
     function look(tab, face) { if(pick) dropPick(); want = tab; wantFace = face }
     function show() {
         if(tab === "builtin") screens.showBuiltIn(key)
         else if(face === "custom") screens.showLayout(key, app.accent)
-        else screens.showFace(key, face, app.accent)
+        else {
+            if(back !== cooler.back) screens.setScreen(key, { back: back })
+            screens.showFace(key, face, app.accent)
+        }
     }
+    /* One button for all of it: the picture on its way, or what is looked at */
+    readonly property bool sendable: pick ? (screenUsable || pick.behind === true) && !(pick.gif && screens.preparing >= 0) : waiting && screenUsable
+    function apply() { if(pick) sendPick(); else show() }
+    readonly property string news: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
+        : blocked !== "" ? blocked : pick || waiting ? "Only a preview until you apply it." : hasScreen ? "This is on the screen now." : ""
 
     function pickFile(file, behind) {
         if(!file) return
@@ -54,9 +65,16 @@ Item {
         fit = "cover"; zoom = 1
         pick = info
     }
+    /* The same file, behind the layout or on its own */
+    function pickAgain(behind) {
+        var was = { fit: fit, zoom: zoom }
+        pickFile(String(pick.path), behind)
+        fit = was.fit; zoom = was.zoom
+        screens.setFit(key, fit); screens.setZoom(key, zoom)
+    }
     function dropPick() { pick = null; screens.forget(key) }
     function sendPick() {
-        if(!pick.behind) { want = "file"; wantFace = "" }
+        want = pick.behind ? "face" : "file"; wantFace = pick.behind ? "custom" : ""
         pick = null
         screens.send(key)
     }
@@ -90,7 +108,7 @@ Item {
     readonly property int panelWidth: hasScreen ? (sideways ? cooler.screen.height : cooler.screen.width) : 320
     readonly property int panelHeight: hasScreen ? (sideways ? cooler.screen.width : cooler.screen.height) : 240
 
-    function faceSource(name) { return cooler ? root.faceSource(cooler, name, tick) : "" }
+    function faceSource(name) { return cooler ? root.faceSource(cooler, name, tick, back) : "" }
     /* What the picture of the screen shows; empty when there is nothing to draw */
     readonly property string source: !cooler ? ""
         : pick ? "image://screens/chosen/" + key + "/" + screens.revision

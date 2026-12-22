@@ -34,6 +34,7 @@ public:
     void                paint(QPainter* painter) override;
 
     /* As large as fits in the middle of area. It keeps its shape */
+    static qreal        Shape(Setting setting);         /* its width in heights */
     static void         Draw(QPainter* painter, const QRectF& area, Setting setting, const QColor& accent);
 
 signals:

@@ -2,169 +2,189 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-/* The chosen widget: what it shows, how it looks and where it sits */
+/* The chosen part of a layout: what it shows, how it looks and where it is */
 ColumnLayout {
     id: form
-    property var ed                         /* the LayoutEditor */
-    readonly property var one: ed && ed.one ? ed.one : ({ kind: "text", style: "number", size: px(6), x: 0, y: 0 })
-    readonly property var group: ed ? ed.group : null
-    readonly property color usual: one.kind === "logo" ? theme.accent : theme.text
-    spacing: px(10)
+    property var desk
+    property var ed                         /* the LayoutDraft */
+    property string open: ""                /* "place" or "words": the part folded out */
+    readonly property var one: ed.one || ({ kind: "text", style: "number", size: 5, x: 0, y: 0 })
+    readonly property var group: ed.group
+    readonly property bool logo: one.kind === "logo" || one.kind === "wordmark"
+    readonly property bool metric: ed.kindOf(one.kind).ring === true
+    readonly property bool words: ["text", "time", "date"].indexOf(one.kind) >= 0
+    spacing: px(6)
 
-    Labelled {
-        label: "Widget"
-        Dropdown {
-            id: groups
-            Layout.fillWidth: true
-            Accessible.name: "Widget"
-            readonly property int at: form.ed ? form.ed.groups.indexOf(form.group) : -1
-            model: form.ed ? form.ed.groups.map(function(g) { return { text: g.name, value: g.kinds[0] } }) : []
-            currentIndex: at
-            onActivated: (i) => { if(i !== at) form.ed.turnInto(form.ed.groups[i].kinds[0]); currentIndex = Qt.binding(function() { return groups.at }) }
-        }
+    /* Its kind, lit like the tile it came from */
+    PickOne {
+        Layout.fillWidth: true; Layout.bottomMargin: px(4); implicitHeight: px(42)
+        look: SurfaceArt.RowOn
+        name: "Kind"; icon: form.group ? form.group.icon : ""
+        options: form.ed.groups.map(function(g) { return { text: g.name + (g.name.indexOf(" and ") < 0 ? " Widget" : ""), value: g.kinds[0] } })
+        value: form.group ? form.group.kinds[0] : ""
+        onChose: (v) => form.ed.turnInto(v)
     }
-    Labelled {
+    Line_ {
         visible: form.group !== null && form.group.kinds.length > 1
-        label: form.one.kind === "time" || form.one.kind === "date" ? "Shows" : "Sensor"
-        Dropdown {
-            id: sensor
-            Layout.fillWidth: true
-            Accessible.name: "Sensor"
-            readonly property var kinds: form.group ? form.group.kinds : []
-            readonly property int at: kinds.indexOf(form.one.kind)
-            model: kinds.map(function(k) { return { text: form.ed.sensorName(k), value: k } })
-            currentIndex: at
-            onActivated: (i) => { form.ed.turnInto(kinds[i]); currentIndex = Qt.binding(function() { return sensor.at }) }
+        label: form.words || form.logo ? "Shows" : "Sensor"
+        PickOne {
+            Layout.fillWidth: true; implicitHeight: px(32); name: "Sensor"
+            options: form.group ? form.group.kinds.map(function(k) { return { text: form.ed.sensorName(k), value: k } }) : []
+            value: form.one.kind
+            onChose: (v) => form.ed.turnInto(v)
         }
     }
-    Labelled {
-        visible: form.ed ? form.ed.kindOf(form.one.kind).ring === true : false
-        label: "Style"
-        Dropdown {
-            id: style
-            Layout.fillWidth: true
-            Accessible.name: "Style"
-            readonly property var styles: [ { text: "Number", value: "number" }, { text: "No label", value: "plain" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" } ]
-            readonly property int at: styles.findIndex(function(s) { return s.value === form.one.style })
-            model: styles
-            currentIndex: at
-            onActivated: (i) => { form.ed.change({ style: styles[i].value }); currentIndex = Qt.binding(function() { return style.at }) }
-        }
-    }
-    Labelled {
-        label: "Color"
-        Item {
-            implicitWidth: px(49); implicitHeight: px(49)
-            Surface { look: SurfaceArt.Button }
-            Rectangle { anchors.fill: parent; anchors.margins: px(6); radius: px(4); color: form.one.colour || form.usual }
-        }
-        HexField { Layout.fillWidth: true; value: form.one.colour || form.usual; onPicked: (c) => form.ed.paint(String(c)) }
-        Btn { text: "Auto"; variant: "ghost"; implicitWidth: px(67); tip: "The layout's own color"; enabled: form.one.colour !== undefined; onClicked: form.ed.paint("") }
-    }
-    Flow {
-        Layout.fillWidth: true
-        spacing: px(6)
-        Repeater {
-            model: app.quickColors.length
-            Rectangle {
-                readonly property string shade: String(app.quickColors[index].color)
-                readonly property bool on: (form.one.colour || "").toUpperCase() === shade.toUpperCase()
-                width: px(23); height: px(23); radius: px(12)
-                color: shade
-                border.color: on ? "#FFFFFF" : theme.line; border.width: on ? 2 : 1
-                Clickable { name: "Color " + parent.shade; round: px(12); anchors.fill: parent; onClicked: form.ed.paint(parent.shade) }
-            }
-        }
-    }
-    Labelled {
-        visible: form.one.kind !== "date" && form.one.kind !== "logo"
-        label: "Font"
-        Dropdown {
-            id: face
-            Layout.fillWidth: true
-            Accessible.name: "Font"
-            readonly property var faces: [ { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
-            readonly property int at: form.one.font === "clean" ? 1 : 0
-            model: faces
-            currentIndex: at
-            onActivated: (i) => { form.ed.change({ font: faces[i].value }); currentIndex = Qt.binding(function() { return face.at }) }
-        }
-    }
-    Labelled {
-        visible: ["time", "date", "logo"].indexOf(form.one.kind) < 0 && form.one.style !== "plain"
+    Line_ {
+        visible: ["time", "date"].indexOf(form.one.kind) < 0 && !form.logo && form.one.style !== "plain"
         label: form.one.kind === "text" ? "Text" : "Label"
         Field {
             id: words
-            Layout.fillWidth: true
+            Layout.fillWidth: true; implicitHeight: px(32); font.pixelSize: px(16)
             maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
             placeholderText: "The usual"
-            Accessible.name: "Text"
+            Accessible.name: "Label"
             Binding on text { when: !words.activeFocus; value: form.one.text || "" }
-            onActiveFocusChanged: if(activeFocus) form.ed.remember()
+            onActiveFocusChanged: if(activeFocus) form.ed.begin()
             onTextEdited: form.ed.write(text)
         }
     }
-    RowLayout {
-        Layout.fillWidth: true; Layout.topMargin: 2
-        spacing: px(13)
-        Text { text: "Size"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+    Line_ {
+        visible: ["cpu_temp", "gpu_temp", "coolant", "cpu", "gpu"].indexOf(form.one.kind) >= 0
+        label: "Unit"
+        PickOne {
+            Layout.fillWidth: true; implicitHeight: px(32); name: "Unit, for the whole screen"
+            options: [ { text: "Celsius (°C)", value: false }, { text: "Fahrenheit (°F)", value: true } ]
+            value: form.desk.cooler !== null && form.desk.cooler.fahrenheit === true
+            onChose: (v) => screens.setScreen(form.desk.key, { fahrenheit: v })
+        }
+    }
+    Line_ {
+        label: "Size"
+        Item { Layout.fillWidth: true }
+        Number_ {
+            Layout.preferredWidth: px(76)
+            readonly property real short_: Math.min(form.desk.panelWidth, form.desk.panelHeight)
+            name: "Height in dots"; unit: " px"
+            value: Math.round(form.one.size / 100 * short_)
+            onTyped: (v) => form.ed.change({ size: Math.max(5, Math.min(100, Math.round(v / short_ * 100))) })
+        }
+    }
+    Line_ {
+        label: "Color"
+        Item { Layout.fillWidth: true }
+        ColorButton { implicitWidth: px(32); implicitHeight: px(32); usual: form.one.colour !== undefined; value: hex.value; onPicked: (c) => form.ed.style("colour", String(c)); onCleared: form.ed.style("colour", "") }
+        HexField { id: hex; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.colour || (form.logo ? theme.accent : theme.text); onPicked: (c) => form.ed.style("colour", String(c)) }
+    }
+    Line_ {
+        visible: form.metric && form.one.style !== "plain" && form.one.style !== "number"
+        label: "Accent"
+        Item { Layout.fillWidth: true }
+        ColorButton { name: "Accent color"; implicitWidth: px(32); implicitHeight: px(32); usual: form.one.light !== undefined; value: glow.value; onPicked: (c) => form.ed.style("light", String(c)); onCleared: form.ed.style("light", "") }
+        HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.light || form.one.colour || theme.accent; onPicked: (c) => form.ed.style("light", String(c)) }
+    }
+    Line_ {
+        label: "Background"
+        PickOne {
+            Layout.fillWidth: true; implicitHeight: px(32); name: "Background of the screen"
+            options: screens.backgrounds; value: form.ed.behind ? undefined : form.ed.back; other: "Your picture"
+            onChose: (v) => form.ed.setBack(v)
+        }
+    }
+    Line_ {
+        visible: form.metric
+        label: "Style"
+        PickOne { Layout.fillWidth: true; implicitHeight: px(32); name: "Style"; options: root.widgetStyles; value: form.one.style || "number"; onChose: (v) => form.ed.change({ style: v }) }
+    }
+
+    Fold { title: "Position & Size"; icon: icons.fit; key: "place" }
+    ColumnLayout {
+        visible: form.open === "place"
+        Layout.fillWidth: true; Layout.leftMargin: px(8); Layout.rightMargin: px(4)
+        spacing: px(6)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: px(8)
+            Words { text: "X" }
+            Number_ { Layout.fillWidth: true; name: "Position from the left"; value: Math.round(form.one.x / 1000 * form.desk.panelWidth); onTyped: (v) => form.ed.change({ x: Math.max(0, Math.min(1000, Math.round(v / form.desk.panelWidth * 1000))) }) }
+            Words { text: "Y" }
+            Number_ { Layout.fillWidth: true; name: "Position from the top"; value: Math.round(form.one.y / 1000 * form.desk.panelHeight); onTyped: (v) => form.ed.change({ y: Math.max(0, Math.min(1000, Math.round(v / form.desk.panelHeight * 1000))) }) }
+            Grid {
+                columns: 3; spacing: 2
+                Repeater {
+                    model: ["Top left", "Top middle", "Top right", "Middle left", "Center", "Middle right", "Bottom left", "Bottom middle", "Bottom right"]
+                    Rectangle {
+                        width: px(16); height: px(11); radius: 2
+                        color: spot.containsMouse ? theme.accent : "#4A4A4E"
+                        Clickable { id: spot; name: modelData; round: 2; anchors.fill: parent; onClicked: form.ed.align(index % 3, Math.floor(index / 3)) }
+                        Tip { visible: spot.containsMouse; text: modelData; delay: 300 }
+                    }
+                }
+            }
+        }
         AccentSlider {
             id: size
             Layout.fillWidth: true
             from: 5
             Accessible.name: "Size"
-            onPressedChanged: if(pressed) form.ed.remember()
+            onPressedChanged: if(pressed) form.ed.begin()
             onMoved2: (v) => form.ed.set({ size: v })
             Binding on value { when: !size.pressed; value: form.one.size }
         }
-        Text { Layout.preferredWidth: px(31); horizontalAlignment: Text.AlignRight; text: Math.round(form.one.size); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
     }
-    Labelled {
-        label: "Position"
-        Text { text: "X"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-        Place { axis: "x"; length: form.ed ? form.ed.desk.panelWidth : 1 }
-        Text { text: "Y"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-        Place { axis: "y"; length: form.ed ? form.ed.desk.panelHeight : 1 }
-        Spots { }
-    }
-
-    component Labelled: ColumnLayout {
-        id: labelled
-        property string label
-        default property alias control: slot.data
-        Layout.fillWidth: true
-        spacing: px(4)
-        Text { text: labelled.label; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-        RowLayout { id: slot; Layout.fillWidth: true; spacing: px(10) }
-    }
-    /* The nine usual spots */
-    component Spots: Grid {
-        columns: 3; spacing: 2
-        Repeater {
-            model: ["Top left", "Top middle", "Top right", "Middle left", "Center", "Middle right", "Bottom left", "Bottom middle", "Bottom right"]
-            Rectangle {
-                width: px(17); height: px(15); radius: 2
-                color: spot.containsMouse ? theme.accent : theme.lineHi
-                Clickable { id: spot; name: modelData; round: 2; anchors.fill: parent; onClicked: form.ed.change(screens.place(form.ed.key, form.one, index % 3, Math.floor(index / 3))) }
-                Tip { visible: spot.containsMouse; text: modelData; delay: 300 }
+    Fold { visible: !form.logo; title: "Text Style"; icon: icons.letters; key: "words" }
+    ColumnLayout {
+        visible: form.open === "words" && !form.logo
+        Layout.fillWidth: true; Layout.leftMargin: px(8); Layout.rightMargin: px(4)
+        spacing: px(6)
+        Line_ {
+            label: "Font"
+            PickOne { Layout.fillWidth: true; implicitHeight: px(32); name: "Font"; options: root.widgetFonts; value: form.one.font || "modern"; onChose: (v) => form.ed.change({ font: v }) }
+        }
+        RowLayout {
+            visible: form.words
+            spacing: px(6)
+            Repeater {
+                model: [ { key: "bold", text: "Bold" }, { key: "italic", text: "Italic" }, { key: "underline", text: "Underline" } ]
+                Choice { Layout.fillWidth: true; implicitHeight: px(32); implicitWidth: px(60); text: modelData.text; on: form.one[modelData.key] === true; onClicked: form.ed.style(modelData.key, !on) }
             }
         }
     }
-    /* Where it is, in the screen's own dots */
-    component Place: Field {
-        id: place
-        property string axis
-        property int length
-        Layout.fillWidth: true; Layout.preferredWidth: px(51)
+
+    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+    component Line_: RowLayout {
+        id: line
+        property string label
+        default property alias control: slot.data
+        Layout.fillWidth: true; Layout.leftMargin: px(8); Layout.rightMargin: px(4)
+        spacing: px(8)
+        Words { Layout.preferredWidth: px(82); text: line.label }
+        RowLayout { id: slot; Layout.fillWidth: true; spacing: px(8) }
+    }
+    /* A whole number to type, with what it counts behind it */
+    component Number_: Field {
+        id: number
+        property int value
+        property string name
+        property string unit: ""
+        signal typed(int value)
+        Layout.preferredWidth: px(56); implicitHeight: px(32); leftPadding: px(6); rightPadding: px(6)
+        font.pixelSize: px(16)
         horizontalAlignment: Text.AlignHCenter
-        Accessible.name: "Position " + axis.toUpperCase()
-        validator: IntValidator { bottom: 0; top: 9999 }
-        Binding on text { when: !place.activeFocus; value: form.ed.one ? String(Math.round(form.ed.one[place.axis] / 1000 * place.length)) : "" }
-        onEditingFinished: {
-            var at = Math.max(0, Math.min(1000, Math.round(Number(text) / length * 1000))), to = {}
-            if(!form.ed.one || at === form.ed.one[axis]) return
-            to[axis] = at
-            form.ed.change(to)
-        }
+        Accessible.name: name
+        validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}( px)?/ }
+        Binding on text { when: !number.activeFocus; value: number.value + number.unit }
+        onEditingFinished: { var v = parseInt(text); if(!isNaN(v) && v !== value) typed(v) }
+    }
+    component Fold: Card {
+        id: fold
+        property string title
+        property string icon
+        property string key
+        Layout.fillWidth: true; implicitHeight: px(42); Layout.topMargin: px(1)
+        look: SurfaceArt.Tile; hovered: fm.containsMouse
+        Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: fold.icon; size: px(25); stroke: 1.6; color: theme.text }
+        Words { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: fold.title; font.pixelSize: px(17) }
+        Icon { anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(20); stroke: 2; color: theme.text; rotation: form.open === fold.key ? 90 : 0 }
+        Clickable { id: fm; name: fold.title; round: theme.rTile; anchors.fill: parent; onClicked: form.open = form.open === fold.key ? "" : fold.key }
     }
 }

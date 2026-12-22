@@ -1,9 +1,95 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
 /* Everything as you like it, kept under names: the lights, the screens and
    the fans, one click away */
 ScrollPage {
+    id: page
     objectName: "profilesPage"
-    SavedLooks { Layout.fillWidth: true }
+    ProfileSheets { id: sheets }
+
+    Card {
+        Layout.fillWidth: true
+        implicitHeight: Math.max(cards.y + cards.implicitHeight + px(18), page.room)
+        PanelHead {
+            id: head
+            text: "Your Profiles"
+            Text { text: app.profiles.length + (app.profiles.length === 1 ? " profile" : " profiles"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+            Btn { text: "Save as a Profile"; icon: icons.save; implicitHeight: px(38); onClicked: root.saveLights() }
+        }
+        GridLayout {
+            id: cards
+            x: px(18); y: head.height + px(14); width: parent.width - px(36)
+            columns: page.width < px(1180) ? 2 : 3
+            columnSpacing: px(16); rowSpacing: px(16)
+            Repeater {
+                model: app.profiles.length
+                Card {
+                    id: entry
+                    readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false })
+                    Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
+                    look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
+                    Item {
+                        x: px(18); y: px(17); width: px(54); height: px(52)
+                        Surface { look: SurfaceArt.Badge; radius: px(11) }
+                        Icon { anchors.centerIn: parent; path: icons.layers; size: px(34); stroke: 1.5; color: theme.text }
+                    }
+                    Column {
+                        x: px(90); y: px(19); width: parent.width - x - px(18)
+                        spacing: px(2)
+                        Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { width: parent.width; text: entry.p.active ? entry.p.startup ? "On now, and at startup" : "On now" : entry.p.startup ? "At startup" : "Saved"; color: entry.p.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    }
+                    /* What it brings back */
+                    Row {
+                        x: px(18); y: px(88); width: parent.width - px(36)
+                        spacing: px(8)
+                        Repeater {
+                            model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: "Cooling", icon: icons.fan, has: entry.p.fans } ]
+                            Item {
+                                width: (parent.width - px(16)) / 3; height: px(48)
+                                opacity: modelData.has ? 1 : 0.35
+                                Surface { look: SurfaceArt.Field }
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: px(8)
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(24); stroke: 1.5; color: theme.text }
+                                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                                }
+                                HoverHandler { id: over }
+                                Tip { visible: over.hovered; text: modelData.has ? "Comes back with this profile" : "Stays as it is when you apply this profile" }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
+                        spacing: px(8)
+                        Btn { Layout.fillWidth: true; Layout.fillHeight: true; text: entry.p.active ? "On Now" : "Apply"; icon: icons.check; variant: "primary"; enabled: !entry.p.active; onClicked: app.applyProfile(entry.p.name) }
+                        Small { icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
+                        Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
+                        Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }
+                    }
+                }
+            }
+            Item {
+                Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
+                Surface { look: SurfaceArt.Tile; hovered: nm.containsMouse }
+                Column {
+                    anchors.centerIn: parent; width: parent.width - px(50)
+                    spacing: px(8)
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.plusRound; size: px(44); stroke: 1.3; color: theme.text }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "New Profile"; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold }
+                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: "Set your PC the way you like, then keep it here"; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                }
+                Clickable { id: nm; name: "New profile"; round: theme.rTile; anchors.fill: parent; onClicked: root.saveLights() }
+            }
+            /* The last row keeps its shape */
+            Repeater {
+                model: (cards.columns - (app.profiles.length + 1) % cards.columns) % cards.columns
+                Item { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: 1 }
+            }
+        }
+    }
+    component Small: Btn { implicitWidth: px(43); Layout.fillHeight: true }
 }

@@ -49,7 +49,7 @@ ChartFrame {
         z: 1
         visible: chart.temp > 0 && chart.percent >= 0 && !chart.dimmed
         x: chart.ax(chart.temp) * parent.width
-        y: (1 - Math.min(px(128), chart.percent) / 100) * parent.height
+        y: (1 - Math.min(100, chart.percent) / 100) * parent.height
         Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         Rectangle { anchors.centerIn: parent; width: px(23); height: px(23); radius: px(12); color: theme.tint(0.28) }
