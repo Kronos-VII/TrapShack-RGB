@@ -29,6 +29,7 @@ ScrollPage {
                 : page.parts.length === 0 ? "" : page.parts.length + (page.parts.length === 1 ? " device found" : " devices found") + (silent > 0 ? "  \u00b7  " + silent + " not answering" : "")
             color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight
         }
+        Btn { text: "Device updates"; variant: "ghost"; onClicked: root.openSettings("firmware") }
         Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() }
     }
 

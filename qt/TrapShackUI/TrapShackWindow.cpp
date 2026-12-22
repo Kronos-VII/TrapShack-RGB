@@ -209,6 +209,27 @@ bool TrapShackWindow::ActivateExistingInstance()
     return(false);
 }
 
+/* Another window of TrapShack that takes the app's place for now */
+void TrapShackWindow::StandIn(QWidget* window)
+{
+#ifdef _WIN32
+    SetPropW((HWND)window->winId(), MAIN_WINDOW_PROPERTY, (HANDLE)1);
+    Chrome(window);
+#else
+    (void)window;
+#endif
+}
+
+bool TrapShackWindow::AskedToShow(void* message)
+{
+#ifdef _WIN32
+    return(((MSG*)message)->message == ActivateMessage());
+#else
+    (void)message;
+    return(false);
+#endif
+}
+
 /*---------------------------------------------------------*\
 | Boot profile                                              |
 \*---------------------------------------------------------*/
@@ -330,11 +351,7 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
         onDetectionEnded();
     }
 
-    ApplyWindowChrome();
-
-#ifdef _WIN32
-    SetPropW((HWND)winId(), MAIN_WINDOW_PROPERTY, (HANDLE)1);
-#endif
+    StandIn(this);
 
     NavigateTo(PAGE_HOME);
 }
@@ -1119,14 +1136,14 @@ void TrapShackWindow::NavigateTo(int page)
     UpdateHealth();
 }
 
-void TrapShackWindow::ApplyWindowChrome()
+void TrapShackWindow::Chrome(QWidget* window)
 {
 #ifdef _WIN32
     /*-----------------------------------------------------*\
     | Dark native title bar (Windows 10 20H1+) and, on      |
     | Windows 11, a caption that matches the sidebar        |
     \*-----------------------------------------------------*/
-    HWND        hwnd        = (HWND)winId();
+    HWND        hwnd        = (HWND)window->winId();
     BOOL        dark        = TRUE;
     COLORREF    caption     = RGB(0x10, 0x12, 0x16);
     COLORREF    border      = RGB(0x2B, 0x2D, 0x34);
@@ -1136,6 +1153,8 @@ void TrapShackWindow::ApplyWindowChrome()
     DwmSetWindowAttribute(hwnd, 35 /* DWMWA_CAPTION_COLOR */,           &caption,    sizeof(caption));
     DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */,            &border,     sizeof(border));
     DwmSetWindowAttribute(hwnd, 36 /* DWMWA_TEXT_COLOR */,              &text_color, sizeof(text_color));
+#else
+    (void)window;
 #endif
 }
 
@@ -2988,7 +3007,7 @@ void TrapShackWindow::UpdateService()
 
             if(result == 0)
             {
-                RestartApplication(true);
+                RestartApplication("--service-handoff");
                 return;
             }
 
@@ -3040,7 +3059,7 @@ void TrapShackWindow::SetServiceEnabled(bool enabled)
                 | reopens connected to it (or on its own    |
                 | when the service was removed)             |
                 \*-----------------------------------------*/
-                RestartApplication(enabled);
+                RestartApplication(enabled ? "--service-handoff" : "--wait-pid");
             }
             else
             {
@@ -3062,14 +3081,10 @@ void TrapShackWindow::SetServiceEnabled(bool enabled)
 #endif
 }
 
-void TrapShackWindow::RestartApplication(bool service_handoff)
+/* how: what the next one does first, once this one is gone */
+void TrapShackWindow::RestartApplication(const QString& how)
 {
-    QStringList arguments;
-
-    arguments << (service_handoff ? "--service-handoff" : "--wait-pid");
-    arguments << QString::number(QCoreApplication::applicationPid());
-
-    QProcess::startDetached(QCoreApplication::applicationFilePath(), arguments);
+    QProcess::startDetached(QCoreApplication::applicationFilePath(), { how, QString::number(QCoreApplication::applicationPid()) });
 
     ExitApplication();
 }

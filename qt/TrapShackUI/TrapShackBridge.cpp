@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackBridge.h"
+#include "TrapShackDeviceUpdate.h"
 #include "TrapShackGlowPreview.h"
 #include <QClipboard>
 #include <QGuiApplication>
@@ -27,6 +28,7 @@
 #include "TrapShackTheme.h"
 
 #include <algorithm>
+#include <thread>
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
@@ -37,6 +39,7 @@
 #include <QSGRendererInterface>
 #include <QJsonObject>
 #include <QJSEngine>
+#include <QPointer>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -66,7 +69,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     });
     connect(window, &TrapShackWindow::DevicesChanged, this, &TrapShackBridge::deviceChanged);
     connect(window, &TrapShackWindow::ServiceStateChanged, this, &TrapShackBridge::settingsChanged);
-    connect(window, &TrapShackWindow::DevicesChanged, this, [this]() { conflicts_valid = false; Tell(&TrapShackBridge::conflictsChanged); });
+    connect(window, &TrapShackWindow::DevicesChanged, this, [this]() { conflicts_valid = false; Tell(&TrapShackBridge::conflictsChanged); Tell(&TrapShackBridge::firmwareChanged); });
     connect(window, &TrapShackWindow::DetectionStateChanged, this, [this](bool running, int, QString)
     {
         if(!running && rescan_again)
@@ -130,6 +133,7 @@ void TrapShackBridge::Tell(void (TrapShackBridge::*changed)())
         { &TrapShackBridge::peripheralsChanged, "peripherals"   },
         { &TrapShackBridge::fansChanged,        "fans"          },
         { &TrapShackBridge::conflictsChanged,   "conflicts"     },
+        { &TrapShackBridge::firmwareChanged,    "firmware"      },
     };
 
     for(const auto& entry : kept)
@@ -1000,6 +1004,177 @@ QVariantList TrapShackBridge::Conflicts() const
     conflicts_cache = list;
     conflicts_valid = true;
     return(list);
+}
+
+/*---------------------------------------------------------*\
+| Firmware of fan controllers and coolers                   |
+\*---------------------------------------------------------*/
+QJSValue TrapShackBridge::FirmwareScript() const        { return(Script("firmware", [this]() { return(QVariant(Firmware())); })); }
+
+static std::vector<TrapShackFirmware::Hub> ReadHubs()
+{
+    /* Screenshot runs have no hardware: one of each kind */
+    if(TrapShackSmokeTest::Enabled())
+    {
+        return { { 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, { 0xA102, "UNI FAN SL INF", "v1.4", "sample 2" }, { 0xA103, "UNI FAN SL V2", "v0.5", "sample 3" } };
+    }
+    return(TrapShackFirmware::ReadHubs());
+}
+
+void TrapShackBridge::readFirmware()
+{
+    if(firmware_reading)
+    {
+        return;
+    }
+
+    firmware_reading = true;
+    Tell(&TrapShackBridge::firmwareChanged);
+
+    QPointer<TrapShackBridge> self(this);
+    std::thread([self]()
+    {
+        std::vector<TrapShackFirmware::Hub> found = ReadHubs();
+
+        QMetaObject::invokeMethod(qApp, [self, found]()
+        {
+            if(!self) return;
+            self->hubs             = found;
+            self->firmware_reading = false;
+            self->Tell(&TrapShackBridge::firmwareChanged);
+        }, Qt::QueuedConnection);
+    }).detach();
+}
+
+QVariantList TrapShackBridge::Firmware() const
+{
+    QVariantList list;
+    auto add = [&list](const QString& name, const QString& standing, const QString& text, const QString& page = QString(), const QString& update = QString())
+    {
+        list.append(QVariantMap({ { "name", name }, { "standing", standing }, { "text", text }, { "page", page }, { "update", update } }));
+    };
+
+    /* Wired Lian Li controllers, which Lian Li lists versions for */
+    const QString page = TrapShackFirmware::LIST_PAGE;
+    for(const TrapShackFirmware::Hub& hub : hubs)
+    {
+        const QString name    = QString("Lian Li %1").arg(QString::fromStdString(hub.model));
+        const QString has     = hub.version.empty() ? QString("Its version can't be read.") : QString("Has %1.").arg(QString::fromStdString(hub.version));
+        const QString listed  = QString::fromStdString(TrapShackFirmware::Listed(hub.pid));
+
+        switch(TrapShackFirmware::StandingOf(hub))
+        {
+            case TrapShackFirmware::STANDING_CURRENT:
+                add(name, "current", QString("%1 Nothing newer on Lian Li's list, as of %2.").arg(has, TrapShackFirmware::LIST_READ));
+                break;
+            case TrapShackFirmware::STANDING_OLDER:
+                add(name, "older", QString("%1 Lian Li lists %2, as of %3.").arg(has, listed, TrapShackFirmware::LIST_READ), page, QString::fromStdString(hub.path));
+                break;
+            case TrapShackFirmware::STANDING_REVISION:
+                add(name, "unknown", QString("%1 Lian Li lists %2, but its file is for one hardware revision and TrapShack can't tell which one you have. Ask Lian Li before updating.").arg(has, listed), page);
+                break;
+            case TrapShackFirmware::STANDING_UNKNOWN:
+                add(name, "unknown", has + (listed.isEmpty() ? " It isn't on Lian Li's list." : QString(" Lian Li lists %1.").arg(listed)), page);
+                break;
+        }
+    }
+
+    /* Coolers the service runs */
+    for(const QVariant& entry : window->Screens() ? window->Screens()->Coolers() : QVariantList())
+    {
+        const QVariantMap cooler   = entry.toMap();
+        const QString     firmware = cooler.value("firmware").toString();
+        if(cooler.contains("pump_floor"))
+        {
+            add(cooler.value("name").toString(), "unknown", (firmware.isEmpty() ? QString("Its version can't be read right now.") : QString("Has %1.").arg(firmware))
+                + " TrapShack knows of no published version to compare with. Updates come through the maker's own app.");
+        }
+    }
+
+    /* The other lit fans and coolers. The wired Lian Li ones are above */
+    int wireless = 0;
+    for(RGBController* controller : window->Controllers())
+    {
+        const QString name     = QString::fromStdString(controller->GetName());
+        const QString location = QString::fromStdString(controller->GetLocation());
+        const QString version  = QString::fromStdString(controller->GetVersion());
+
+        if(controller->GetDeviceType() != DEVICE_TYPE_COOLER || name.startsWith("Lian Li Uni Hub - "))
+        {
+            continue;
+        }
+        if(location.startsWith("Lian Li Wireless"))
+        {
+            wireless++;
+            continue;
+        }
+        add(TrapShackNames::Name(controller), "unknown", (version.isEmpty() ? QString("Its version can't be read.") : QString("Has %1.").arg(version))
+            + " TrapShack can't compare it with the newest one. Updates come from the maker.");
+    }
+    if(wireless > 0)
+    {
+        add("Lian Li wireless fans", "unknown", "Their version can't be read here. Lian Li's page has the files; updates go through L-Connect 3.", page);
+    }
+
+    return(list);
+}
+
+QString TrapShackBridge::firmwareObstacle() const
+{
+    const int wired = TrapShackSmokeTest::Enabled() ? (int)hubs.size() : TrapShackFirmware::WiredNow();
+
+    if(wired < 1)
+    {
+        return("TrapShack can't tell which Lian Li controllers are connected. Refresh the list and try again.");
+    }
+    if(wired > 1)
+    {
+        return("Lian Li says to connect only the controller you update. Turn off the PC, unplug the USB cables of your other Lian Li controllers, then come back here.");
+    }
+
+    QStringList names;
+    for(const TrapShackConflicts::App& app : TrapShackConflicts::Running({ "Lian Li" }))
+    {
+        if(app.id == "lconnect" || app.id == "signalrgb" || app.id == "openrgb")
+        {
+            names.append(app.name);
+        }
+    }
+    if(!names.isEmpty())
+    {
+        return("Close " + names.join(" and ") + " first, also next to the clock. It would talk to the controller during the update.");
+    }
+    if(window->ServiceInstalled() && !window->IsServiceMode())
+    {
+        return("The background service isn't answering, so TrapShack can't be sure it lets go of the controller. Restart the PC and try again.");
+    }
+    return(QString());
+}
+
+QString TrapShackBridge::updateFirmware(const QString& path)
+{
+    /* What is connected now, not when the page opened */
+    hubs = ReadHubs();
+    Tell(&TrapShackBridge::firmwareChanged);
+
+    const auto hub = std::find_if(hubs.begin(), hubs.end(), [&path](const TrapShackFirmware::Hub& one) { return(one.path == path.toStdString()); });
+
+    if(hub == hubs.end() || TrapShackFirmware::StandingOf(*hub) != TrapShackFirmware::STANDING_OLDER)
+    {
+        return("That controller isn't there any more. Refresh the list.");
+    }
+    const QString obstacle = firmwareObstacle();
+    if(!obstacle.isEmpty())
+    {
+        return(obstacle);
+    }
+    if(!TrapShackDeviceUpdate::Save({ *hub, window->IsServiceMode() }))
+    {
+        return("TrapShack couldn't get ready for the update. Nothing was changed.");
+    }
+
+    window->RestartApplication("--device-update");
+    return(QString());
 }
 
 void TrapShackBridge::refreshConflicts()            { conflicts_valid = false; Tell(&TrapShackBridge::conflictsChanged); }

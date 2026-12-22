@@ -64,6 +64,8 @@ public:
     | found and brought to the front (caller should exit)   |
     \*-----------------------------------------------------*/
     static bool                     ActivateExistingInstance();
+    static void                     StandIn(QWidget* window);
+    static bool                     AskedToShow(void* message);
 
     void                            StartMinimized();
 
@@ -177,6 +179,7 @@ public:
     TrapShackFansPage*              FansPage()     { return(fans_page); }
 
     void                            RescanDevices();
+    void                            RestartApplication(const QString& how);
     void                            OpenAdvancedPage(int page);
 
     void                            ShowFromTray();
@@ -275,10 +278,9 @@ private:
     QElapsedTimer                   started;
     qint64                          build_ms            = 0;
     void                            SetStartupProfile(const std::string& name);
-    void                            RestartApplication(bool service_handoff);
     void                            TrimMemory();
     void                            ExitApplication();
-    void                            ApplyWindowChrome();
+    static void                     Chrome(QWidget* window);
 
     void                            OnSuspend() override;
     void                            OnResume() override;

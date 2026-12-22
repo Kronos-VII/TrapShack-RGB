@@ -84,6 +84,14 @@ it to each device. A saved look is re-applied after sleep and after sign-in.
 the face is live, the service starts the screen player and passes its pictures to the
 cooler.
 
+**You update a fan controller's firmware.** TrapShack never writes firmware. Settings,
+Device Updates reads the version a controller tells over USB and compares it with the
+maker's list (`TrapShackFirmware.*`). To update, the app closes and starts itself as a
+small guide (`TrapShackDeviceUpdate.*`, `--device-update`). The guide stops the service,
+which hands the fans back first, and waits until its program is gone. Then you run the
+maker's own tool. A file, `device-update.ini`, marks an update in progress: until it is
+over, opening the app brings up the guide instead of touching the hardware.
+
 ## What keeps the hardware safe
 
 - **Minimum speeds.** The fan engine never sets a fan below 20% or a pump below 50%.
