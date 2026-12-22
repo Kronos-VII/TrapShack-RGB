@@ -23,8 +23,11 @@ ScrollPage {
         spacing: 12
         Text {
             Layout.fillWidth: true
-            text: root.scanShown ? "Looking for hardware…" : ""
-            color: theme.text2; font.family: theme.body; font.pixelSize: 14; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+            /* How many, and how many of them need a look */
+            readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length
+            text: root.scanShown ? "Looking for hardware…"
+                : page.parts.length === 0 ? "" : page.parts.length + (page.parts.length === 1 ? " device found" : " devices found") + (silent > 0 ? "  \u00b7  " + silent + " not answering" : "")
+            color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight
         }
         Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() }
     }
@@ -34,10 +37,10 @@ ScrollPage {
         visible: root.scanShown && page.parts.length === 0
         Layout.fillWidth: true
         columns: cards.fit
-        columnSpacing: 14; rowSpacing: 14
+        columnSpacing: theme.gap; rowSpacing: theme.gap
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: 270; radius: theme.rHero; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: 248; radius: theme.rHero; opacity: 1 - index * 0.12 }
         }
     }
 
@@ -51,10 +54,10 @@ ScrollPage {
             readonly property int lines: Math.ceil(page.parts.length / columns)
             anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 12
             columns: Math.min(fit, Math.max(3, page.parts.length >= fit ? fit : page.parts.length))
-            columnSpacing: 14; rowSpacing: 14
+            columnSpacing: theme.gap; rowSpacing: theme.gap
             Repeater {
                 model: page.parts.length
-                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 278; tall: true; part: page.parts[index] || null }
+                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: 280; implicitHeight: 248; tall: true; part: page.parts[index] || null }
             }
             /* The last row keeps its shape */
             Repeater {

@@ -16,7 +16,7 @@ Item {
         Item {
             y: 8 + Math.round((1 - modelData.at) * plot.height)
             Rectangle { x: frame.gutter; width: plot.width; height: 1; color: theme.grid }
-            Text { width: frame.gutter - 10; y: -height / 2; horizontalAlignment: Text.AlignRight; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 } }
+            Text { width: frame.gutter - 10; y: -height / 2; horizontalAlignment: Text.AlignRight; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
         }
     }
     Repeater {
@@ -27,10 +27,10 @@ Item {
             /* The outer labels stay inside the chart */
             Text {
                 x: modelData.at > 0.98 ? -width + 12 : modelData.at < 0.02 ? -6 : -width / 2
-                y: plot.height + 14; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: plot.width < frame.xs.length * 52 ? 12 : 13; font.features: { "tnum": 1 }
+                y: plot.height + 14; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: plot.width < frame.xs.length * 52 ? 11 : 12; font.features: { "tnum": 1 }
             }
         }
     }
-    Rectangle { x: frame.gutter; y: 8; width: plot.width + 1; height: plot.height + 1; color: "transparent"; border.color: theme.lineHi }
+    Rectangle { x: frame.gutter; y: 8; width: plot.width + 1; height: plot.height + 1; color: "transparent"; border.color: theme.line }
     Item { id: plot; x: frame.gutter; y: 8; width: Math.max(1, frame.width - frame.gutter - 8); height: Math.max(1, frame.height - frame.foot - 8) }
 }

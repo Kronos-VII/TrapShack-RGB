@@ -5,6 +5,7 @@ import QtQuick.Controls.Basic
 ToolTip {
     id: tip
     delay: 400
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: theme.quick } }
     padding: 8; leftPadding: 10; rightPadding: 10
     contentItem: Text {
         text: tip.text

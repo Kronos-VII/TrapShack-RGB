@@ -64,17 +64,17 @@ TrapShackTheme::TrapShackTheme() : QObject(nullptr)
 /*---------------------------------------------------------*\
 | Fixed palette                                             |
 \*---------------------------------------------------------*/
-QColor TrapShackTheme::Window()         { return(QColor(0x0D, 0x0E, 0x11)); }
-QColor TrapShackTheme::Sidebar()        { return(QColor(0x10, 0x11, 0x15)); }
-QColor TrapShackTheme::Surface()        { return(QColor(0x15, 0x17, 0x1C)); }
-QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1C, 0x1E, 0x24)); }
-QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x26, 0x28, 0x30)); }
+QColor TrapShackTheme::Window()         { return(QColor(0x0C, 0x0D, 0x10)); }
+QColor TrapShackTheme::Sidebar()        { return(QColor(0x10, 0x12, 0x16)); }
+QColor TrapShackTheme::Surface()        { return(QColor(0x13, 0x15, 0x1A)); }
+QColor TrapShackTheme::SurfaceRaised()  { return(QColor(0x1C, 0x1F, 0x25)); }
+QColor TrapShackTheme::SurfaceHover()   { return(QColor(0x23, 0x26, 0x2D)); }
 QColor TrapShackTheme::Border()         { return(QColor(0x2B, 0x2D, 0x34)); }
 QColor TrapShackTheme::TextPrimary()    { return(QColor(0xF2, 0xF3, 0xF5)); }
 QColor TrapShackTheme::TextSecondary()  { return(QColor(0xA0, 0xA3, 0xAD)); }
-QColor TrapShackTheme::TextMuted()      { return(QColor(0x7C, 0x7C, 0x88)); }
+QColor TrapShackTheme::TextMuted()      { return(QColor(0x86, 0x8A, 0x95)); }
 QColor TrapShackTheme::Success()        { return(QColor(0x36, 0xC7, 0x6C)); }
-QColor TrapShackTheme::Warning()        { return(QColor(0xF5, 0xA5, 0x24)); }
+QColor TrapShackTheme::Warning()        { return(QColor(0xE6, 0xAC, 0x42)); }
 
 QImage TrapShackTheme::TintedLogo(const QString& path, const QColor& accent)
 {
@@ -582,7 +582,7 @@ QLabel#DialogTitle {
 }
 
 QTextBrowser#ReleaseNotes {
-    background: #111115;
+    background: #101216;
     border: 1px solid {BORDER};
     border-radius: 12px;
     padding: 10px 12px;
@@ -591,7 +591,7 @@ QTextBrowser#ReleaseNotes {
 }
 
 QProgressBar#UpdateProgress {
-    background: #1E1E25;
+    background: #1C1F25;
     border: none;
     border-radius: 4px;
 }
@@ -711,7 +711,7 @@ QPushButton[variant="ghost"]:hover {
 QPushButton[variant="danger"]:hover {
     background: rgba(227, 23, 30, 0.16);
     border-color: rgba(227, 23, 30, 0.55);
-    color: #FF6B6F;
+    color: #F05252;
 }
 
 QPushButton[variant="icon"] {
@@ -734,7 +734,7 @@ QPushButton[variant="chip"] {
 
 QPushButton[variant="chip"]:checked {
     background: {RAISED};
-    border-color: #3A3A44;
+    border-color: #363941;
     color: {TEXT};
 }
 
@@ -752,14 +752,14 @@ QPushButton::menu-indicator {
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
     background: {RAISED};
     color: {TEXT};
-    border: 1px solid #2C2C34;
+    border: 1px solid #2B2D34;
     border-radius: 10px;
     padding: 8px 12px;
     font-size: 13px;
 }
 
 QLineEdit:hover, QSpinBox:hover, QComboBox:hover {
-    border-color: #34343D;
+    border-color: #363941;
 }
 
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus, QTextEdit:focus {
@@ -807,7 +807,7 @@ QCheckBox, QRadioButton {
 QCheckBox::indicator, QRadioButton::indicator {
     width: 18px;
     height: 18px;
-    border: 1px solid #3A3A44;
+    border: 1px solid #363941;
     background: {RAISED};
 }
 
@@ -842,7 +842,7 @@ QSlider::sub-page:horizontal {
 }
 
 QSlider::add-page:horizontal {
-    background: #2A2A31;
+    background: #23262D;
     border-radius: 3px;
 }
 
@@ -860,8 +860,8 @@ QSlider::handle:horizontal:hover {
 }
 
 QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {
-    background: #3A3A44;
-    border-color: #3A3A44;
+    background: #363941;
+    border-color: #363941;
 }
 
 /* ---------- Scrolling ---------- */
@@ -882,13 +882,13 @@ QScrollBar:vertical {
 }
 
 QScrollBar::handle:vertical {
-    background: #1E1E24;
+    background: #1C1F25;
     border-radius: 3px;
     min-height: 48px;
 }
 
 QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed {
-    background: #3A3A44;
+    background: #363941;
 }
 
 QScrollBar:horizontal {
@@ -898,7 +898,7 @@ QScrollBar:horizontal {
 }
 
 QScrollBar::handle:horizontal {
-    background: #1E1E24;
+    background: #1C1F25;
     border-radius: 4px;
     min-width: 40px;
 }

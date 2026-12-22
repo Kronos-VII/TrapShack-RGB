@@ -62,7 +62,7 @@ Card {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: drop.containsDrag ? "Drop to preview" : media.desk.mode !== "file" ? "Drop a picture or GIF here" : media.desk.cooler.mode === "gif" ? "Playing your GIF" : "Showing your picture"
-                color: theme.text2; font.family: theme.body; font.pixelSize: 14
+                color: theme.text2; font.family: theme.body; font.pixelSize: 13
             }
         }
         DropArea {
@@ -89,7 +89,7 @@ Card {
                 current: media.desk.fit
                 onPicked: (v) => { media.desk.fit = v; media.desk.zoom = 1; screens.setFit(media.desk.key, v) }
             }
-            Text { text: "Zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+            Text { text: "Zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
             AccentSlider {
                 id: zoom
                 Layout.fillWidth: true; Layout.maximumWidth: 240
@@ -107,7 +107,7 @@ Card {
                 text: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
                     : media.pick ? media.pick.name + "  ·  " + media.pick.detail + (media.pick.gif ? ", at a speed it can show" : "")
                     : media.desk.blocked !== "" ? media.desk.blocked : "Any size works: TrapShack makes it fit this screen."
-                color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                color: theme.text2; font.family: theme.body; font.pixelSize: 12
             }
             Btn { visible: media.pick !== null; text: "Cancel"; variant: "ghost"; onClicked: media.desk.dropPick() }
             Btn { text: media.pick || media.desk.mode === "file" ? "Choose another" : "Choose a picture or GIF"; variant: media.pick || media.desk.mode === "file" ? "secondary" : "primary"; onClicked: media.desk.pickFile(screens.browse(), media.pick !== null && media.pick.behind === true) }

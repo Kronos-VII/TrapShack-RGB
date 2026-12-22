@@ -84,6 +84,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString version     READ Version     CONSTANT)
     Q_PROPERTY(QString updateVersion READ UpdateVersion NOTIFY statusChanged)
     Q_PROPERTY(bool    customFrame READ CustomFrame NOTIFY frameChanged)
+    Q_PROPERTY(bool    reducedMotion READ ReducedMotion CONSTANT)     /* Windows is set to show no animations */
     Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
     Q_PROPERTY(bool    demo READ Demo CONSTANT)
     Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
@@ -112,6 +113,7 @@ public:
     QStringList     RecentColors() const;
     QVariantList    Targets() const;
     bool            CustomFrame() const;
+    static bool     ReducedMotion();
     bool            SoftwareRendering() const;
     QVariantMap     Device() const;
     QVariantMap     Settings() const;

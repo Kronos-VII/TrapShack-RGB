@@ -82,7 +82,7 @@ Item {
                        "Presets follow your CPU and GPU temperature. You can tune each fan later in Fan & Pump.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
-                color: theme.text2; font.family: theme.body; font.pixelSize: 15
+                color: theme.text2; font.family: theme.body; font.pixelSize: 13
             }
 
             /* Step content: scrolls when it doesn't fit (small windows, several
@@ -124,7 +124,7 @@ Item {
                                 anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 16
                                 spacing: 12
                                 Icon { path: icons.device(modelData.kind); size: 22; stroke: 1.5; color: theme.text }
-                                Text { Layout.maximumWidth: 220; text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+                                Text { Layout.maximumWidth: 220; text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
                             }
                         }
                     }
@@ -133,7 +133,7 @@ Item {
                         width: 160; height: 52; radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
-                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
                     }
                 }
 
@@ -142,7 +142,7 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 1
                     columns: 4
-                    columnSpacing: 10; rowSpacing: 10
+                    columnSpacing: 8; rowSpacing: 8
                     Repeater {
                         model: Math.min(8, app.quickLooks.length)
                         EffectTile {
@@ -181,8 +181,8 @@ Item {
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: 3
-                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                                 }
                             }
                             Clickable { id: fm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: welcome.fans = modelData.key }
@@ -206,8 +206,8 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 3
-                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 12
                                     text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
                             }
                             Toggle { name: "Restore my lighting at startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
@@ -232,8 +232,8 @@ Item {
                             Icon { path: icons.alert; size: 20; color: theme.warn }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
-                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                             }
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
@@ -252,8 +252,8 @@ Item {
                                 Icon { path: icons.alert; size: 20; color: theme.warn }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 2
-                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
                                 }
                                 ColumnLayout {
                                     spacing: 6

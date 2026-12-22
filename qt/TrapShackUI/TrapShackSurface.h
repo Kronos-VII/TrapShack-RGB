@@ -30,9 +30,9 @@ class TrapShackSurfaceItem : public TrapShackPaintedItem
 public:
     enum Look
     {
-        Panel,          /* dark glass, the smoke showing through        */
+        Panel,          /* graphite, a little of the smoke through it   */
         Solid,          /* a panel over other things: nothing through   */
-        Stat,           /* a panel lit by the accent from its left      */
+        Stat,           /* a panel, its corner lit by the accent        */
         Scene,          /* a panel with streaks of light behind a part  */
         Tile,           /* a panel inside a panel                       */
         TileOn,         /* the chosen one                               */

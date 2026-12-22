@@ -1128,8 +1128,8 @@ void TrapShackWindow::ApplyWindowChrome()
     \*-----------------------------------------------------*/
     HWND        hwnd        = (HWND)winId();
     BOOL        dark        = TRUE;
-    COLORREF    caption     = RGB(0x0D, 0x0E, 0x11);
-    COLORREF    border      = RGB(0x3A, 0x12, 0x1B);
+    COLORREF    caption     = RGB(0x10, 0x12, 0x16);
+    COLORREF    border      = RGB(0x2B, 0x2D, 0x34);
     COLORREF    text_color  = RGB(0xF3, 0xF3, 0xF6);
 
     DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark,       sizeof(dark));

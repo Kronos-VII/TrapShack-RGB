@@ -120,7 +120,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 10
                 Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; implicitWidth: 6; implicitHeight: 6; radius: 3; color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.2 }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
             }
         }
         RowLayout {

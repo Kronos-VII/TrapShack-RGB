@@ -7,7 +7,7 @@ import QtQuick.Layouts
 Flickable {
     id: flick
     default property alias content: column.data
-    property real spacing: 16
+    property real spacing: theme.gap
     readonly property real room: height - root.pageFoot - 8
     contentWidth: width
     contentHeight: column.implicitHeight + root.pageFoot + 8
@@ -17,7 +17,7 @@ Flickable {
     ScrollBar.vertical: ScrollBar {
         bottomPadding: root.pageFoot
         policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.lineHi }
+        contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
     }
     ColumnLayout {
         id: column

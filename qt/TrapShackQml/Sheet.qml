@@ -18,7 +18,7 @@ Item {
 
     function open() { opacity = 1 }
     function close() { opacity = 0; closed() }
-    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
 
     Rectangle {
         anchors.fill: parent
@@ -45,8 +45,8 @@ Item {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: 22; font.weight: Font.Bold }
-                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.2 }
+                    Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: 20; font.weight: Font.Bold }
+                    Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
                 }
                 Btn { Layout.alignment: Qt.AlignTop; icon: icons.close; variant: "ghost"; tip: "Close"; onClicked: sheet.close() }
             }

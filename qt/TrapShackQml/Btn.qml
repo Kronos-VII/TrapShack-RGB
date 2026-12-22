@@ -29,7 +29,7 @@ Item {
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
 
-    implicitHeight: 38
+    implicitHeight: 36
     opacity: enabled ? 1 : 0.4
     implicitWidth: row.implicitWidth + (btn.text === "" ? 20 : 32)
 
@@ -37,8 +37,9 @@ Item {
     Rectangle {
         visible: btn.variant === "ghost" || btn.variant === "danger"
         anchors.fill: parent; radius: theme.r
-        color: btn.variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, mouse.containsMouse ? 0.14 : 0.07) : mouse.containsMouse ? theme.lift : "transparent"
-        border.color: btn.variant === "danger" ? Qt.rgba(0.97, 0.44, 0.44, 0.25) : "transparent"
+        color: btn.variant === "danger" ? Qt.alpha(theme.bad, mouse.pressed ? 0.22 : mouse.containsMouse ? 0.15 : 0.08) : mouse.pressed ? theme.hover : mouse.containsMouse ? theme.lift : "transparent"
+        Behavior on color { ColorAnimation { duration: theme.quick } }
+        border.color: btn.variant === "danger" ? Qt.alpha(theme.bad, 0.28) : "transparent"
     }
 
     RowLayout {

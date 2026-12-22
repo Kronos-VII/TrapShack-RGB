@@ -22,17 +22,17 @@ Item {
     Accessible.checked: toggle.checked
     property bool checked: false
     signal toggled(bool on)
-    width: 50; height: 28
-    implicitWidth: 50; implicitHeight: 28
+    implicitWidth: 44; implicitHeight: 24
+    width: implicitWidth; height: implicitHeight
 
-    Surface { look: toggle.checked ? SurfaceArt.Primary : SurfaceArt.Button; radius: 14; hovered: area.containsMouse }
-    Rectangle { visible: toggle.checked; anchors.fill: parent; radius: 14; color: theme.tint(0.55) }
+    Surface { look: toggle.checked ? SurfaceArt.Primary : SurfaceArt.Button; radius: 12; hovered: area.containsMouse }
+    Rectangle { visible: toggle.checked; anchors.fill: parent; radius: 12; color: theme.tint(0.45) }
     Rectangle {
-        width: 22; height: 22; radius: 11; y: 3
+        width: 18; height: 18; radius: 9; y: 3
         x: toggle.checked ? toggle.width - width - 3 : 3
         color: toggle.checked ? "#FFFFFF" : theme.text2
-        Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: toggle.toggled(!toggle.checked) }
-    FocusRing { round: 14 }
+    FocusRing { round: 12 }
 }

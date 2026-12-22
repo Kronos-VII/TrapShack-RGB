@@ -13,7 +13,7 @@ Card {
     visible: silent || taken
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + 24
-    edge: Qt.rgba(0.98, 0.75, 0.14, 0.35)
+    edge: Qt.alpha(theme.warn, 0.4)
     RowLayout {
         id: row
         anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 12; y: 12
@@ -26,7 +26,7 @@ Card {
                 : notice.armoury ? "Armoury Crate is running and is in the way of this cooler. Pause it and let TrapShack run the cooler instead: it comes back when you switch control off."
                 : notice.c && notice.c.state === "no_answer" && !notice.desk.screenOnly ? "The cooler isn't replying. If another cooler app is open, close it; TrapShack tries again every few seconds."
                 : notice.desk.status + "."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 14
+            color: theme.text2; font.family: theme.body; font.pixelSize: 13
         }
         Btn { visible: notice.armoury; text: "Pause Armoury Crate"; implicitHeight: 32; onClicked: { screens.pauseArmoury(notice.desk.key, true); if(!notice.desk.controlled) notice.desk.control(true) } }
     }

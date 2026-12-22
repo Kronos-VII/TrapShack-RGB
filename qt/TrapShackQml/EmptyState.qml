@@ -24,8 +24,8 @@ Card {
             color: "transparent"; border.color: theme.line
             Icon { anchors.centerIn: parent; path: empty.icon; size: 28; stroke: 1.7; color: theme.text2 }
         }
-        Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6; text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }
-        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: empty.text; color: theme.text2; font.family: theme.body; font.pixelSize: 14; lineHeight: 1.2 }
+        Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6; text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold }
+        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: empty.text; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
         Btn { visible: empty.action !== ""; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 8; text: empty.action; variant: "primary"; onClicked: empty.acted() }
     }
 }

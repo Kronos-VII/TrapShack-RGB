@@ -5,7 +5,7 @@ import TrapShack 1.0
 /* A text box in the app's style */
 TextField {
     id: field
-    implicitHeight: 38
+    implicitHeight: 36
     leftPadding: 12; rightPadding: 12
     color: theme.text
     font.family: theme.body; font.pixelSize: 14

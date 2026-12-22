@@ -5,7 +5,6 @@ import QtQuick.Layouts
    start from a ready-made one, or give it a picture or GIF */
 ScrollPage {
     id: page
-    spacing: 14
     objectName: "screensPage"
     readonly property var deskRef: desk
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.bars; active: root.page === "screens" }
@@ -44,11 +43,11 @@ ScrollPage {
         visible: desk.cooler !== null
         Layout.fillWidth: true
         Layout.preferredHeight: Math.max(540, side.least, page.room - y)
-        spacing: 16
+        spacing: theme.gap
 
         ColumnLayout {
             Layout.fillWidth: true; Layout.fillHeight: true
-            spacing: 14
+            spacing: theme.gap
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
@@ -59,7 +58,7 @@ ScrollPage {
                     onPicked: (v) => page.open(v)
                 }
                 Item { Layout.fillWidth: true }
-                Text { visible: page.width > 900; text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: 14 }
+                Text { visible: page.width > 900; text: "Display:"; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
                 Dropdown {
                     Layout.preferredWidth: 184; Layout.minimumWidth: 110; Layout.fillWidth: page.width < 900
                     Accessible.name: "Which display"

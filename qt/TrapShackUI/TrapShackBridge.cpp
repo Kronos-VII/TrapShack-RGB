@@ -634,6 +634,16 @@ QVariantList TrapShackBridge::Profiles() const
     return(list);
 }
 
+bool TrapShackBridge::ReducedMotion()
+{
+#ifdef _WIN32
+    BOOL shown = TRUE;
+    return(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &shown, 0) && !shown);
+#else
+    return(false);
+#endif
+}
+
 bool TrapShackBridge::CustomFrame() const   { return(window->CustomFrame() || TrapShackSmokeTest::Enabled()); }
 bool TrapShackBridge::SoftwareRendering() const
 {

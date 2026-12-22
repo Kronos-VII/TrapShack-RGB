@@ -7,10 +7,10 @@ Card {
     id: shelf
     property var editor: null
     Layout.fillWidth: true
-    implicitHeight: 142
-    Heading { x: 20; y: 11; text: "Widgets" }
+    implicitHeight: 126
+    Heading { x: 16; y: 12; text: "Widgets" }
     RowLayout {
-        anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 14; y: 43; height: 86
+        anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 12; y: 42; height: 72
         spacing: 8
         Repeater {
             model: shelf.editor ? shelf.editor.groups.length : 0
@@ -35,11 +35,11 @@ Card {
         signal clicked()
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
         Surface { look: kind.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse }
-        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 14; path: kind.icon; size: 30; stroke: 1.4; color: theme.text }
+        Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 12; path: kind.icon; size: 24; stroke: 1.6; color: theme.text }
         Text {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 4; y: 56
+            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 4; y: 46
             horizontalAlignment: Text.AlignHCenter
-            text: kind.title; color: theme.text; font.family: theme.body; font.pixelSize: kind.width < 66 ? 10 : kind.width < 80 ? 12 : 13; font.weight: Font.DemiBold
+            text: kind.title; color: theme.text; font.family: theme.body; font.pixelSize: kind.width < 66 ? 10 : kind.width < 80 ? 11 : 12; font.weight: Font.DemiBold
         }
         Clickable { id: wm; name: "Add " + kind.title; round: theme.r; anchors.fill: parent; onClicked: kind.clicked() }
         Tip { visible: wm.containsMouse; text: kind.tip; delay: 500 }

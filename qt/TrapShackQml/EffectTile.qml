@@ -28,7 +28,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         text: tile.title
         color: tile.active || m.containsMouse ? theme.text : theme.soft
-        font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+        font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
     }
     Clickable { id: m; name: tile.title; round: theme.r; anchors.fill: parent; onClicked: tile.clicked() }

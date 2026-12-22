@@ -25,7 +25,7 @@ ChartFrame {
         anchors.fill: parent
         opacity: chart.dimmed ? 0.3 : 1
         color: theme.accent
-        lineWidth: 3; fill: 0.72; dashed: chart.dashed
+        lineWidth: 2.5; fill: 0.30; dashed: chart.dashed
         points: {
             if(chart.fixed >= 0) return [0, chart.fixed / 100, 1, chart.fixed / 100]
             var p = chart.points, out = []
@@ -45,6 +45,7 @@ ChartFrame {
     }
     Item {
         id: here
+        z: 1
         visible: chart.temp > 0 && chart.percent >= 0 && !chart.dimmed
         x: chart.ax(chart.temp) * parent.width
         y: (1 - Math.min(100, chart.percent) / 100) * parent.height
@@ -54,8 +55,8 @@ ChartFrame {
         Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: theme.accent; border.color: theme.text; border.width: 1 }
         Bubble {
             visible: chart.editable
-            /* Over the dot, or under it near the top */
-            y: here.y > 44 ? -height - 14 : 16
+            /* Under the dot, clear of the curve, or over it near the foot */
+            y: here.y < here.parent.height - 44 ? 16 : -height - 14
             x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
             text: Math.round(chart.temp) + " °C  ·  " + Math.round(chart.percent) + " %"
         }
@@ -70,9 +71,9 @@ ChartFrame {
             x: chart.ax(pt.t) * parent.width; y: (1 - pt.p / 100) * parent.height
             Rectangle {
                 anchors.centerIn: parent
-                width: grab.containsMouse || grab.pressed ? 18 : 14; height: width; radius: width / 2
-                color: "#FFFFFF"; border.color: theme.accent; border.width: 2.5
-                Behavior on width { NumberAnimation { duration: 100 } }
+                width: grab.containsMouse || grab.pressed ? 16 : 12; height: width; radius: width / 2
+                color: "#FFFFFF"; border.color: theme.accent; border.width: 2
+                Behavior on width { NumberAnimation { duration: theme.quick } }
             }
             MouseArea {
                 id: grab

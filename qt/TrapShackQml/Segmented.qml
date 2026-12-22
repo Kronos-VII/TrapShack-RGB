@@ -23,7 +23,7 @@ Item {
     Keys.onRightPressed: step(1)
     Accessible.role: Accessible.PageTabList
     Accessible.name: chosen >= 0 ? options[chosen].text : ""
-    implicitHeight: small ? 34 : 44
+    implicitHeight: small ? 30 : 40
     implicitWidth: {
         var sum = 0
         for(var i = 0; i < tabs.count; i++) sum += tabs.itemAt(i) ? tabs.itemAt(i).natural : 0
@@ -45,7 +45,7 @@ Item {
                 readonly property real natural: Math.max(seg.wide, label.implicitWidth + (seg.small ? 26 : 44))
                 width: natural * (seg.implicitWidth > 0 ? Math.min(1, seg.width / seg.implicitWidth) : 1)
                 Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - 20; anchors.verticalCenter: parent.verticalCenter; color: theme.line }
-                Surface { visible: tab.active; look: SurfaceArt.Active }
+                Surface { visible: opacity > 0; opacity: tab.active ? 1 : 0; look: SurfaceArt.Active; Behavior on opacity { NumberAnimation { duration: theme.move } } }
                 Text { id: label; anchors.centerIn: parent; width: Math.min(implicitWidth, tab.width - 8); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? 13 : 15; font.weight: Font.DemiBold }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }

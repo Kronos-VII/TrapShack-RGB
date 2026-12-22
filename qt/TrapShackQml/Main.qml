@@ -186,7 +186,7 @@ Item {
         property real phase: 0
         Timer {
             interval: 80; repeat: true
-            running: theme.cycling && root.inFront
+            running: theme.cycling && root.inFront && !app.reducedMotion
             onTriggered: theme.phase = (theme.phase + interval / 18000) % 1
         }
         function flow(p) {
@@ -205,29 +205,32 @@ Item {
         readonly property color second: Qt.tint("#FF5C93", tint(0.12))
         readonly property color third:  "#C9CCD4"
         /* Grounds, darkest first */
-        readonly property color bg0:     "#09090C"
-        readonly property color bg1:     "#0C0D11"
-        readonly property color bg2:     "#1A1B20"
-        readonly property color panel:   "#101115"
-        readonly property color panelHi: "#17181C"
-        readonly property color well:    "#121318"    /* inputs and charts */
+        readonly property color bg0:     "#0C0D10"
+        readonly property color bg1:     "#101216"
+        readonly property color bg2:     "#1C1F25"    /* over other things: menus, hints */
         readonly property color text:    "#F2F3F5"
-        readonly property color text2:   "#B4B6BE"
-        readonly property color soft:    "#DDDEE3"    /* names at rest: a breath under the text */
-        readonly property color muted:   "#8F929C"    /* labels: still 4.5:1 on the panels */
-        readonly property color text3:   "#5C606A"    /* placeholders, off */
+        readonly property color text2:   "#A0A3AD"
+        readonly property color soft:    "#D3D5DB"    /* names at rest: a breath under the text */
+        readonly property color muted:   "#868A95"    /* labels: still 4.5:1 on the panels */
         readonly property real  r:       8            /* buttons and inputs */
         readonly property real  rSmall:  6
+        readonly property real  rTile:   10           /* cards inside a panel */
         readonly property real  rHero:   12           /* panels */
         /* Status colours: fine, needs a look, problem */
-        readonly property color good:    "#4CD787"
-        readonly property color warn:    "#FBBF24"
-        readonly property color bad:     "#F87171"
+        readonly property color good:    "#36C76C"
+        readonly property color warn:    "#E6AC42"
+        readonly property color bad:     "#F05252"
         readonly property color hover:   Qt.rgba(1, 1, 1, 0.04)
         readonly property color lift:    Qt.rgba(1, 1, 1, 0.07)
-        readonly property color grid:    Qt.rgba(1, 1, 1, 0.11)
-        readonly property color line:    Qt.rgba(1, 1, 1, 0.085)
-        readonly property color lineHi:  Qt.rgba(1, 1, 1, 0.20)
+        readonly property color grid:    Qt.rgba(1, 1, 1, 0.055)
+        readonly property color line:    "#2B2D34"
+        readonly property color lineHi:  "#363941"
+        readonly property color thumb:   "#4A4E59"    /* scroll bars */
+        /* Space between panels */
+        readonly property real  gap:     12
+        /* How long things take to change; at once when Windows is set to show no animations */
+        readonly property int   quick:   app.reducedMotion ? 0 : 120
+        readonly property int   move:    app.reducedMotion ? 0 : 160
         /* The face Windows itself uses, the bundled one elsewhere */
         readonly property string body:    Qt.platform.os === "windows" ? "Segoe UI" : "Inter"
         readonly property string display: body
@@ -270,6 +273,17 @@ Item {
         readonly property string target:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8C14.21 8 16 9.79 16 12C16 14.21 14.21 16 12 16C9.79 16 8 14.21 8 12C8 9.79 9.79 8 12 8Z"
         readonly property string gpu:      "M3 7L21 7L21 17L3 17ZM8.5 9.5C9.88 9.5 11 10.62 11 12C11 13.38 9.88 14.5 8.5 14.5C7.12 14.5 6 13.38 6 12C6 10.62 7.12 9.5 8.5 9.5ZM14 10L18 10M14 14L18 14"
         readonly property string cooler:   "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 10C13.1 10 14 10.9 14 12C14 13.1 13.1 14 12 14C10.9 14 10 13.1 10 12C10 10.9 10.9 10 12 10ZM12 6L12 10M18 12L14 12M12 18L12 14M6 12L10 12"
+        readonly property string moon:     "M20 14.5C18.9 15 17.8 15.2 16.6 15.2C12.2 15.2 8.7 11.7 8.7 7.3C8.7 6 9 4.9 9.5 3.8C6.2 5 4 8.1 4 11.8C4 16.4 7.6 20 12.2 20C15.8 20 18.9 17.8 20 14.5Z"
+        readonly property string bolt:     "M13 3L5 13.5H11L10 21L19 10H13Z"
+        readonly property string wind:     "M3 9H14C15.7 9 17 7.7 17 6.2C17 4.8 15.9 4 14.7 4C13.7 4 12.9 4.6 12.6 5.4M3 13H18.5C20 13 21 14.1 21 15.4C21 16.8 20 17.8 18.6 17.8C17.6 17.8 16.8 17.2 16.5 16.3M3 17H11C12.1 17 13 17.8 13 18.8C13 19.9 12.1 20.6 11.1 20.6"
+        readonly property string sliders:  "M4 7H13M17 7H20M4 17H7M11 17H20M15 5A2 2 0 1 1 15 9A2 2 0 1 1 15 5M9 15A2 2 0 1 1 9 19A2 2 0 1 1 9 15"
+        /* One for each cooling preset, by its name in the fan engine */
+        function preset(key) {
+            switch(key) {
+            case "curve": return "M4 4V20H20M7 16C12 16 12 8 19 8"; case "fixed": return "M4 4V20H20M7 12H19"
+            case "quiet": return moon; case "balanced": return gauge; case "performance": return bolt; case "full": return wind
+            default: return sliders }
+        }
         readonly property string minimize: "M6 12h12"
         readonly property string maximize: "M6 6h12v12H6z"
         readonly property string restore:  "M8 8h10v10H8zM6 16V6h10"
@@ -365,7 +379,7 @@ Item {
                 source: contentArea.files[modelData] + ".qml"
                 visible: opacity > 0
                 opacity: current && status === Loader.Ready ? 1 : 0
-                Behavior on opacity { enabled: holder.current; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                Behavior on opacity { enabled: holder.current; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
             }
         }
         Timer {
@@ -428,7 +442,7 @@ Item {
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
         function save() { problem = app.saveProfile(profileName.text); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
-        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d looks like now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 14 }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d looks like now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
         Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
         RowLayout {
             Layout.fillWidth: true

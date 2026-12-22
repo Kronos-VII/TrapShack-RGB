@@ -1,12 +1,11 @@
 /*---------------------------------------------------------*\
 | TrapShackBackdrop.h                                       |
 |                                                           |
-|   What the whole interface sits on: black with thin smoke |
-|   drifting over it, as seen through dark glass, and       |
-|   ribbons of the accent colour flowing through the foot   |
-|   of the side bar and the corners. Painted once at half   |
-|   size and kept; a new colour or window size paints it    |
-|   again, at most a few times a second                     |
+|   What the whole interface sits on: graphite with a       |
+|   little smoke over it, and folds of the accent colour    |
+|   climbing through the foot of the side bar. Painted once |
+|   at half size and kept; a new colour or window size      |
+|   paints it again, at most a few times a second           |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |
 |   SPDX-License-Identifier: GPL-2.0-or-later               |

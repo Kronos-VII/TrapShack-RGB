@@ -12,24 +12,24 @@ Item {
     function opens(p) { return root.page === p || root.page.indexOf(p + "-") === 0 }
 
     Row {
-        x: side.compact ? (side.width - 48) / 2 : 32
-        y: side.compact ? 24 : 28
+        x: side.compact ? (side.width - 44) / 2 : 24
+        y: side.compact ? 20 : 22
         spacing: 12
-        LogoMark { width: side.compact ? 48 : 64; height: width }
+        LogoMark { width: side.compact ? 44 : 52; height: width }
         Column {
             visible: !side.compact
             anchors.verticalCenter: parent.verticalCenter
-            spacing: -4
-            Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 23; font.weight: Font.Bold }
-            Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 23; font.weight: Font.Bold }
+            spacing: -3
+            Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }
+            Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 19; font.weight: Font.Bold }
         }
     }
 
     ColumnLayout {
         anchors.left: parent.left; anchors.right: parent.right
-        anchors.leftMargin: side.compact ? 12 : 16; anchors.rightMargin: side.compact ? 12 : 14
-        y: side.compact ? 96 : 122
-        spacing: 6
+        anchors.leftMargin: 12; anchors.rightMargin: 12
+        y: side.compact ? 84 : 98
+        spacing: 4
         Repeater { model: root.sidePages; NavItem { } }
     }
 
@@ -40,9 +40,9 @@ Item {
         height: 84
         readonly property string words: !app.serviceOn ? "Service off" : app.healthText !== "" ? "Needs a look" : "Service Active"
         readonly property color shade: !app.serviceOn ? theme.muted : app.healthText !== "" ? theme.warn : theme.good
-        Rectangle { id: dot; x: side.compact ? (parent.width - 10) / 2 : 34; y: 20; width: 10; height: 10; radius: 5; color: service.shade }
-        Text { visible: !side.compact; x: 54; anchors.verticalCenter: dot.verticalCenter; text: service.words; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
-        Text { visible: !side.compact; x: 34; y: 40; width: parent.width - 46; text: app.version; color: theme.text2; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
+        Rectangle { id: dot; x: side.compact ? (parent.width - 8) / 2 : 28; y: 22; width: 8; height: 8; radius: 4; color: service.shade }
+        Text { visible: !side.compact; x: 46; anchors.verticalCenter: dot.verticalCenter; text: service.words; color: theme.text; font.family: theme.body; font.pixelSize: 13 }
+        Text { visible: !side.compact; x: 28; y: 42; width: parent.width - 40; text: app.version; color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
         Clickable { id: sm; name: service.words; round: theme.r; anchors.fill: parent; anchors.margins: 6; onClicked: root.openSettings("service") }
         Tip { visible: sm.containsMouse; text: side.compact ? service.words + "  \u00b7  " + app.version : "What runs when the app is closed"; delay: 500 }
     }
@@ -51,24 +51,25 @@ Item {
         id: nav
         readonly property bool active: side.opens(modelData.page)
         Layout.fillWidth: true
-        implicitHeight: 48
-        Surface { visible: nav.active; look: SurfaceArt.Nav; radius: 8 }
-        Rectangle { anchors.fill: parent; radius: 8; color: theme.hover; visible: !nav.active && nm.containsMouse }
+        implicitHeight: 42
+        Surface { visible: opacity > 0; opacity: nav.active ? 1 : 0; look: SurfaceArt.Nav; Behavior on opacity { NumberAnimation { duration: theme.move } } }
+        Rectangle { anchors.fill: parent; radius: theme.r; color: nm.containsMouse && !nav.active ? theme.hover : "transparent"; Behavior on color { ColorAnimation { duration: theme.quick } } }
+        Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: nav.active ? 20 : 0; radius: 1.5; color: theme.accent; Behavior on height { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } } }
         Icon {
-            x: side.compact ? (parent.width - size) / 2 : 22
+            x: side.compact ? (parent.width - size) / 2 : 16
             anchors.verticalCenter: parent.verticalCenter
-            path: modelData.icon; size: 25; stroke: 1.5
+            path: modelData.icon; size: 20; stroke: 1.7
             color: nav.active || nm.containsMouse ? theme.text : theme.soft
         }
         Text {
             visible: !side.compact
-            x: 62; width: parent.width - x - 4; anchors.verticalCenter: parent.verticalCenter
+            x: 48; width: parent.width - x - 4; anchors.verticalCenter: parent.verticalCenter
             text: modelData.label
             color: nav.active || nm.containsMouse ? theme.text : theme.soft
-            font.family: theme.body; font.pixelSize: 16; font.weight: Font.DemiBold
-            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 13
+            font.family: theme.body; font.pixelSize: 14; font.weight: nav.active ? Font.DemiBold : Font.Medium
+            elide: Text.ElideRight
         }
-        Clickable { id: nm; name: modelData.label; round: 8; anchors.fill: parent; onClicked: root.go(modelData.page) }
+        Clickable { id: nm; name: modelData.label; round: theme.r; anchors.fill: parent; onClicked: root.go(modelData.page) }
         Tip { visible: side.compact && nm.containsMouse; text: modelData.label; delay: 300 }
     }
 }

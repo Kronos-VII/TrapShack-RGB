@@ -14,27 +14,27 @@ Card {
     property real least: unit === "RPM" ? 200 : 8              /* a change smaller than this stays small */
     property bool hot: false
     look: SurfaceArt.Stat
-    implicitHeight: 110
+    implicitHeight: 104
 
-    Icon { x: 20; y: 22; path: card.icon; size: 38; stroke: 1.15; color: card.hot ? theme.accent : theme.text }
+    Icon { x: 18; y: 20; path: card.icon; size: 28; stroke: 1.5; color: card.hot ? theme.accent : theme.text }
     Column {
-        x: 78; y: 12
-        spacing: -1
-        Text { text: card.label; color: theme.text; font.family: theme.body; font.pixelSize: 15; font.weight: Font.DemiBold }
+        x: 62; anchors.verticalCenter: parent.verticalCenter
+        spacing: 0
+        Text { text: card.label; color: theme.soft; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
         Row {
-            spacing: 7
+            spacing: 5
             Text { id: number; text: card.value; color: card.hot ? theme.accent : theme.text; font.family: theme.display; font.pixelSize: 28; font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { anchors.baseline: number.baseline; visible: card.value !== "--"; text: card.unit; color: theme.text; font.family: theme.body; font.pixelSize: card.unit.length > 2 ? 15 : 22 }
+            Text { anchors.baseline: number.baseline; visible: card.value !== "--"; text: card.unit; color: theme.text2; font.family: theme.body; font.pixelSize: card.unit.length > 2 ? 13 : 17 }
         }
-        Text { text: card.detail; color: theme.soft; font.family: theme.body; font.pixelSize: 14 }
+        Text { text: card.detail; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
     }
     Spark {
         readonly property var range: root.rangeOf(card.series, 5, card.least)
-        anchors.right: parent.right; anchors.rightMargin: 10
-        anchors.bottom: parent.bottom; anchors.bottomMargin: 26
-        width: Math.max(0, Math.min(84, card.width - 78 - 92)); height: 22
+        anchors.right: parent.right; anchors.rightMargin: 14
+        anchors.bottom: parent.bottom; anchors.bottomMargin: 18
+        width: Math.max(0, Math.min(84, card.width - 62 - 100)); height: 24
         visible: card.series !== "" && width > 30
         series: card.series; lo: range[0]; hi: range[1]
-        fill: 0.16
+        fill: 0.10
     }
 }
