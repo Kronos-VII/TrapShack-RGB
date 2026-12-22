@@ -387,6 +387,36 @@ void TrapShackSmokeTest::Run()
         const double   now     = (double)QDateTime::currentMSecsSinceEpoch();
         const double   wide    = chart->property("minutes").toInt() * 60000.0;
         const auto     sample  = [&](double back, double cpu) { return(QVariant(QVariantMap{ { "t", now - back * wide }, { "cpu", cpu } })); };
+
+        /* Undo takes back one change at a time, a whole drag being one */
+        const auto change = [&](int percent, bool dragging)
+        {
+            const QVariantList curve { QVariantMap{ { "t", 30 }, { "p", percent } }, QVariantMap{ { "t", 80 }, { "p", 100 } } };
+            QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(curve)), Q_ARG(QVariant, -1), Q_ARG(QVariant, dragging));
+        };
+        const auto shown = [&]()
+        {
+            QVariant draft = page->property("draft");
+            if(draft.canConvert<QJSValue>())
+            {
+                draft = draft.value<QJSValue>().toVariant();
+            }
+            return(draft.toList().value(0).toMap().value("p", -1).toInt());
+        };
+        QMetaObject::invokeMethod(page, "drop");
+        change(40, false);
+        change(50, true);
+        change(60, true);
+        const bool shaped = shown() == 60 && page->property("pending").toBool();
+        QMetaObject::invokeMethod(page, "undo");
+        const bool back   = shown() == 40;
+        QMetaObject::invokeMethod(page, "undo");
+        Step("undo takes a fan curve back one change at a time", shaped && back && shown() == -1 && !page->property("pending").toBool());
+        change(70, true);
+        QMetaObject::invokeMethod(page, "undo");
+        change(80, true);
+        QMetaObject::invokeMethod(page, "undo");
+        Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
         const auto     cpu_at  = [&](double at)
         {
             QVariant found;

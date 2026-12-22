@@ -13,6 +13,7 @@ ChartFrame {
     property real temp: 0
     property real percent: -1
     property bool dimmed: false
+    property bool dragging: false           /* a point is held */
     signal edited(var points)
 
     readonly property real tMin: 20
@@ -82,6 +83,7 @@ ChartFrame {
                 hoverEnabled: true
                 preventStealing: true
                 cursorShape: Qt.SizeAllCursor
+                onPressedChanged: chart.dragging = pressed
                 onPositionChanged: (m) => {
                     if(!pressed) return
                     var plot = handle.parent, at = mapToItem(plot, m.x, m.y)
