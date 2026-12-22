@@ -2106,13 +2106,13 @@ std::string TrapShackWindow::ActiveProfile()
     return((profile_manager != nullptr) ? profile_manager->GetActiveProfile() : std::string());
 }
 
-void TrapShackWindow::ApplyProfile(const std::string& name)
+QString TrapShackWindow::ApplyProfile(const std::string& name)
 {
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
 
     if((profile_manager == nullptr) || name.empty())
     {
-        return;
+        return(QString());
     }
 
     boot_save_timer.stop();
@@ -2144,10 +2144,14 @@ void TrapShackWindow::ApplyProfile(const std::string& name)
         screens->RestoreLook(look.value("screens").toList());
     }
 
+    const bool fans_left = look.contains("fans") && !fans_page->RestoreFans(look.value("fans").toByteArray());
+
     SetStartupProfile(name);
 
     emit ProfilesChanged();
     emit BootLightingSaved();
+
+    return(fans_left ? QString("Your fans stay as they are: TrapShack isn't running them.") : QString());
 }
 
 /*---------------------------------------------------------*\
@@ -2181,7 +2185,7 @@ static QString LookNameProblem(const QString& name)
     return(QString());
 }
 
-bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error)
+bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error, bool with_screens, bool with_fans)
 {
     QString name    = QString::fromStdString(raw_name).trimmed();
     QString problem = LookNameProblem(name);
@@ -2195,6 +2199,14 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
     if(ResourceManager::get()->GetRGBControllers().empty())
     {
         if(error) *error = "No devices found yet, so there is nothing to save.";
+        return(false);
+    }
+
+    const QByteArray fans = with_fans ? fans_page->FansForProfile() : QByteArray();
+
+    if(with_fans && fans.isEmpty())
+    {
+        if(error) *error = "TrapShack isn't running your fans right now. Leave them out, or turn on fan control first.";
         return(false);
     }
 
@@ -2215,14 +2227,26 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         return(false);
     }
 
-    QVariantMap look = lighting_page->ExportLook();
-    if(screens != nullptr)
+    const QVariantList replaced = SavedLook(name.toStdString()).value("screens").toList();
+    QVariantMap        look     = lighting_page->ExportLook();
+    if(with_screens && screens != nullptr)
     {
-        look["screens"] = screens->ForLook();
+        look["screens"] = screens->ForLook(replaced);
     }
+    if(with_fans)
+    {
+        look["fans"] = fans;
+    }
+
     TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
 
+    if(screens != nullptr)
+    {
+        screens->ForgetLook(replaced, look.value("screens").toList());
+    }
+
+    emit ProfilesChanged();
     return(true);
 }
 
@@ -2337,6 +2361,11 @@ void TrapShackWindow::DeleteProfile(const std::string& name)
     }
 
     bool was_startup = (StartupProfile() == name);
+
+    if(screens != nullptr)
+    {
+        screens->ForgetLook(SavedLook(name).value("screens").toList());
+    }
 
     profile_manager->DeleteProfile(name);
     TrapShackTheme::Settings()->remove(LookKey(name));

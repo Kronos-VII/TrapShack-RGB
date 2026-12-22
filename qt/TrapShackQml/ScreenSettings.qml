@@ -12,7 +12,7 @@ ColumnLayout {
     /* A face of the app's own: your layouts bring their own background */
     readonly property bool readyMade: desk.hasScreen && desk.tab === "face" && desk.face !== "custom"
     Layout.fillWidth: true
-    spacing: 6
+    spacing: 4
 
     Row_ {
         visible: form.desk.devices.length > 1

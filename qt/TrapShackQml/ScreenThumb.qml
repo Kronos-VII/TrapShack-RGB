@@ -16,15 +16,15 @@ Item {
 
     Item {
         id: glass
-        width: parent.width; height: parent.height - (thumb.on ? 0 : 26)
+        width: parent.width; height: parent.height - (thumb.on ? 0 : 28)
         Surface { look: thumb.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: tm.containsMouse }
         Rectangle {
-            x: thumb.on ? 9 : 5; y: x; width: parent.width - 2 * x; height: thumb.height - 26 - 2 * x
+            x: thumb.on ? 9 : 5; y: x; width: parent.width - 2 * x; height: thumb.height - 28 - 2 * x
             radius: 5; color: "#050506"
             Image { anchors.centerIn: parent; readonly property real k: Math.min(parent.width / thumb.desk.panelWidth, parent.height / thumb.desk.panelHeight); width: thumb.desk.panelWidth * k; height: thumb.desk.panelHeight * k; cache: false; smooth: true; mipmap: true; source: thumb.source }
             Icon { visible: thumb.source === ""; anchors.centerIn: parent; path: thumb.icon; size: 32; stroke: 1.3; color: theme.text }
         }
     }
-    Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: thumb.on ? 7 : 0; text: thumb.title; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
+    Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; text: thumb.title; color: theme.text; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
     Clickable { id: tm; name: thumb.title; round: theme.r; anchors.fill: parent; onClicked: thumb.clicked() }
 }

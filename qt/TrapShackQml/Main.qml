@@ -56,7 +56,7 @@ Item {
     readonly property var temperatureLines: [
         { key: "cpu",    name: "CPU",    color: theme.accent, on: true,                value: app.cpuTemp },
         { key: "gpu",    name: "GPU",    color: theme.second, on: true,                value: app.gpuTemp },
-        { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
+        { key: "liquid", name: "Liquid", color: theme.third,  dashed: true, on: app.liquidTemp > 0,  value: app.liquidTemp }
     ]
     function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
     function speed(v) { return v >= 0 ? String(Math.round(v)) : "--" }       /* 0 is a fan standing still */
@@ -102,21 +102,21 @@ Item {
         }
         return out
     }
-    /* From a little under its lowest to a little over its highest, at least this far apart */
-    function rangeOf(key, minutes, least) {
+    /* The lowest and highest reading over the last minutes; the lowest is the greater when there is none */
+    function extremes(key, minutes) {
         var lo = Infinity, hi = -Infinity, from = Date.now() - minutes * 60000
         for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
             var v = history[i][key]
             if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
         }
+        return [lo, hi]
+    }
+    /* From a little under its lowest to a little over its highest, at least this far apart */
+    function rangeOf(key, minutes, least) {
+        var ends = extremes(key, minutes), lo = ends[0], hi = ends[1]
         if(lo > hi) return [0, 1]
         var spare = Math.max(0, least - (hi - lo)) / 2 + (hi - lo) * 0.15
         return [Math.max(0, lo - spare), hi + spare]
-    }
-    function highestOf(key, minutes) {
-        var most = 0, from = Date.now() - minutes * 60000
-        for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) most = Math.max(most, history[i][key])
-        return most
     }
 
     /* Coolers have a pump; a screen on its own does not */
@@ -201,9 +201,10 @@ Item {
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* A step further round the same scene, so its colours sit side by side like an aurora */
         readonly property color accent2: cycling ? flow(phase + 0.22) : accent
-        /* The second and third line of a chart */
-        readonly property color second: Qt.tint("#FF5C93", tint(0.12))
-        readonly property color third:  "#C9CCD4"
+        /* The second and third line of a chart, clear of any accent: a pale
+           accent gets the red of the logo beside it. The third is dashed too */
+        readonly property color second: accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25 ? "#EF1730" : "#F2F3F5"
+        readonly property color third:  "#8A8F9C"
         /* Grounds, darkest first */
         readonly property color bg0:     "#0C0D10"
         readonly property color bg1:     "#101216"
@@ -262,6 +263,7 @@ Item {
         readonly property string letters:  "M5 6V4h14v2M12 4v16M9 20h6"
         readonly property string gauge:    "M4.2 17A9 9 0 1 1 19.8 17M12 13L16 8"
         readonly property string bars:     "M5 19v-5M10 19V9M15 19V5M20 19v-9"
+        readonly property string star:     "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.9L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z"
         readonly property string undo:     "M9 7L4 12L9 17M4 12H15C18 12 20 14 20 17V18"
         readonly property string copy:     "M9 9h11v11H9zM5 15H4V4h11v1"
         readonly property string info:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
@@ -436,13 +438,35 @@ Item {
     Sheet {
         id: saveSheet
         title: "Save as a profile"
-        subtitle: "Keeps the lights as they are now, so they are one click away in the list at the top."
+        subtitle: "Keeps your PC as it is now, one click away in the list at the top."
         property string problem: ""
-        function open() { problem = ""; opacity = 1; var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
+        /* Fans only when asked to; replacing a profile starts from what that one has */
+        property bool withScreens: true
+        property bool withFans: false
+        readonly property bool fansReady: app.fansEnabled && app.fans.length > 0
+        readonly property string replacing: taken ? taken.name : ""
+        function suggest() { withScreens = taken ? taken.screens : true; withFans = taken ? taken.fans : false }
+        onReplacingChanged: suggest()
+        function open() { problem = ""; opacity = 1; Qt.callLater(suggest); var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
-        function save() { problem = app.saveProfile(profileName.text); if(problem === "") close() }
+        function save() { problem = app.saveProfile(profileName.text, screens.any && withScreens, fansReady && withFans); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
-        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d looks like now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            SettingRow { title: "Lights"; text: "Effect, colors and brightness of every device."; Chip { text: "Always" } }
+            SettingRow {
+                visible: screens.any
+                title: "Screens"; text: "What each one shows, its background and brightness."
+                Toggle { checked: saveSheet.withScreens; onToggled: (on) => saveSheet.withScreens = on }
+            }
+            SettingRow {
+                divider: false
+                title: "Fans"; text: saveSheet.fansReady ? "The preset, and each fan's own setting." : "Only while TrapShack runs your fans."
+                Toggle { enabled: saveSheet.fansReady; opacity: enabled ? 1 : 0.4; checked: saveSheet.fansReady && saveSheet.withFans; onToggled: (on) => saveSheet.withFans = on }
+            }
+        }
         Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
         RowLayout {
             Layout.fillWidth: true

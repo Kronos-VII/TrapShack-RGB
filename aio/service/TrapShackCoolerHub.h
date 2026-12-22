@@ -128,6 +128,18 @@ private:
     void                                ReadCooler(Cooler& cooler, Clock::time_point now);
     void                                Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock);
     std::string                         Answer(const std::string& request);
+    std::string                         ShowPicture(Cooler& cooler, Frame frame);
+    std::string                         PlayGif(Cooler& cooler, const std::vector<uint8_t>& data, const std::string& fit);
+    std::string                         PutBehind(Cooler& cooler, const std::vector<uint8_t>& data);
+
+    /*-----------------------------------------------------*\
+    | Copies for profiles, under the name the app gave them:|
+    | the picture or GIF on a screen, or behind its layout  |
+    \*-----------------------------------------------------*/
+    std::filesystem::path               KeptPath(const std::string& name, const char* kind) const;
+    std::string                         Keep(const Cooler& cooler, const std::string& name);
+    std::string                         Recall(Cooler& cooler, const std::string& name);
+    std::string                         Drop(const std::string& name);
     void                                WatchSpeeds(Cooler& cooler);
     bool                                HandBack(Cooler& cooler, std::optional<float> coolant);
     bool                                SwitchOff(Cooler& cooler);

@@ -326,6 +326,18 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-lighting-%1").arg(tab));
     }
 
+    /* A favorite effect comes first, and goes back to its place */
+    {
+        TrapShackBridge*   bridge = window->Bridge();
+        const QVariantList before = bridge->Effects();
+        const int          last   = before.last().toMap().value("id").toInt();
+        bridge->starEffect(last, true);
+        const QVariantMap  first  = bridge->Effects().first().toMap();
+        Shot(window, "page-lighting-favorite");
+        bridge->starEffect(last, false);
+        Step("a favorite effect comes first", first.value("id").toInt() == last && first.value("starred").toBool() && bridge->Effects() == before);
+    }
+
     /* Once made, a page opens at once */
     {
         QObject* root = window->QuickView()->rootObject();
@@ -375,6 +387,36 @@ void TrapShackSmokeTest::Run()
         }
         Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
              : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
+
+        /* Undo takes back one change at a time, a whole drag being one */
+        const auto change = [&](int percent, bool dragging)
+        {
+            const QVariantList curve { QVariantMap{ { "t", 30 }, { "p", percent } }, QVariantMap{ { "t", 80 }, { "p", 100 } } };
+            QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(curve)), Q_ARG(QVariant, -1), Q_ARG(QVariant, dragging));
+        };
+        const auto shown = [&]()
+        {
+            QVariant draft = page->property("draft");
+            if(draft.canConvert<QJSValue>())
+            {
+                draft = draft.value<QJSValue>().toVariant();
+            }
+            return(draft.toList().value(0).toMap().value("p", -1).toInt());
+        };
+        QMetaObject::invokeMethod(page, "drop");
+        change(40, false);
+        change(50, true);
+        change(60, true);
+        const bool shaped = shown() == 60 && page->property("pending").toBool();
+        QMetaObject::invokeMethod(page, "undo");
+        const bool back   = shown() == 40;
+        QMetaObject::invokeMethod(page, "undo");
+        Step("undo takes a fan curve back one change at a time", shaped && back && shown() == -1 && !page->property("pending").toBool());
+        change(70, true);
+        QMetaObject::invokeMethod(page, "undo");
+        change(80, true);
+        QMetaObject::invokeMethod(page, "undo");
+        Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
     }
 
     /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
@@ -400,6 +442,8 @@ void TrapShackSmokeTest::Run()
         root->setProperty("history", QVariantList{ sample(0.5, 40.0), sample(0.499, 50.0), sample(0.0, 60.0) });
         Step("the chart reads the nearest sample", cpu_at(0.5) == 40.0 && cpu_at(0.501) == 50.0 && cpu_at(1.0) == 60.0);
         Step("the chart reads nothing in a break", cpu_at(0.75) == -1.0 && cpu_at(0.1) == -1.0);
+        Step("the chart shows the temperatures there are", chart->property("low").toInt() == 30 && chart->property("high").toInt() == 70,
+             QString("%1 to %2").arg(chart->property("low").toInt()).arg(chart->property("high").toInt()));
         root->setProperty("history", history);
     }
     else
@@ -844,13 +888,14 @@ void TrapShackSmokeTest::Run()
     | Profiles                                              |
     \*-----------------------------------------------------*/
     QString error;
-    bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error);
+    bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
     Step("save profile", saved, error);
 
     if(saved)
     {
-        window->ApplyProfile("Smoke Test");
+        const QString left = window->ApplyProfile("Smoke Test");
         Settle(500);
+        Step("a profile brings the fans back", left.isEmpty() && TrapShackWindow::SavedLook("Smoke Test").value("fans").toByteArray().contains("\"preset\":\"balanced\""), left);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
 
         /* The Look remembers the two screens that are switched on, not the cooler that is off */
@@ -858,6 +903,28 @@ void TrapShackSmokeTest::Run()
         Step("a Look remembers each cooler screen", looked.size() == 2
              && looked[0].toMap().value("mode").toString() == "face" && looked[0].toMap().value("face").toString() == "temps",
              QString::number(looked.size()));
+        Step("with its brightness, and the layout made for it", looked.size() == 2 && looked[0].toMap().value("brightness").toInt() == 100
+             && looked[1].toMap().value("layout").toByteArray().contains("widgets"));
+        Step("and a copy of the picture behind it, only where there is one", looked.size() == 2 && looked[1].toMap().value("kept").toString().size() == 32
+             && !looked[0].toMap().contains("kept"));
+        Step("and the page says what it holds", [this]()
+        {
+            for(const QVariant& entry : window->Bridge()->Profiles())
+            {
+                const QVariantMap profile = entry.toMap();
+                if(profile.value("name").toString() == "Smoke Test") return(profile.value("fans").toBool() && profile.value("screens").toBool());
+            }
+            return(false);
+        }());
+        window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
+        Step("saving again replaces that copy, not its name", TrapShackWindow::SavedLook("Smoke Test").value("screens").toList().value(1).toMap().value("kept")
+             == looked.value(1).toMap().value("kept"));
+        window->SaveCurrentAsProfile("Smoke Test", &error, false, false);
+        Step("a profile of only the lights holds nothing else", !TrapShackWindow::SavedLook("Smoke Test").contains("fans")
+             && !TrapShackWindow::SavedLook("Smoke Test").contains("screens"));
+        window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
+        const QVariantList newer = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
+        Step("with the screens back in, a new copy", newer.size() == 2 && newer[1].toMap().value("kept") != looked.value(1).toMap().value("kept"));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
 
@@ -878,6 +945,7 @@ void TrapShackSmokeTest::Run()
         Step("rename refuses an empty name", !window->RenameProfile("Smoke Test Renamed", "  ", &error) && !error.isEmpty());
 
         /* Only the capitals: one file on Windows, so the look must not go with its old name */
+        Step("the fans follow the new name", TrapShackWindow::SavedLook("Smoke Test Renamed").contains("fans"));
         renamed = window->RenameProfile("Smoke Test Renamed", "SMOKE test renamed", &error);
         Settle(500);
         Step("rename only the capitals", renamed && exists("SMOKE test renamed") && !exists("Smoke Test Renamed")

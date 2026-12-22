@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-/* Your profiles: save the lights as they are, apply, rename, delete */
+/* Your profiles: save how the PC is set now, apply, rename, delete */
 Item {
     id: looks
     property bool plain: false           /* inside a card that already says what it is */
@@ -12,6 +12,7 @@ Item {
         renameError = app.renameProfile(from, to)
         if(renameError === "") renaming = ""
     }
+    function holds(p) { return p.screens && p.fans ? "Lights, screens and fans" : p.screens ? "Lights and screens" : p.fans ? "Lights and fans" : "Lights" }
     implicitHeight: column.implicitHeight + 28
 
     Card { visible: !looks.plain; anchors.fill: parent }
@@ -23,13 +24,13 @@ Item {
         RowLayout {
             Layout.fillWidth: true; Layout.bottomMargin: 6; Layout.rightMargin: 4
             Heading { Layout.fillWidth: true; text: looks.plain ? "" : "Your profiles" }
-            Btn { text: "Save current lights"; icon: icons.save; onClicked: root.saveLights() }
+            Btn { text: "Save as a profile"; icon: icons.save; onClicked: root.saveLights() }
         }
         Text {
             visible: app.profiles.length === 0
             Layout.fillWidth: true; Layout.bottomMargin: 8
             wrapMode: Text.WordWrap
-            text: "None yet. Set your lights the way you like and save them: they're one click away from then on."
+            text: "None yet. Set your PC the way you like and save it: it's one click away from then on."
             color: theme.text2; font.family: theme.body; font.pixelSize: 13
         }
         Repeater {
@@ -41,13 +42,19 @@ Item {
                 readonly property bool deleting: p.name !== "" && looks.confirmDelete === p.name
                 readonly property bool busy: editing || deleting
                 Layout.fillWidth: true
-                implicitHeight: 52
+                implicitHeight: 56
                 Rectangle { width: parent.width - 8; height: 1; color: theme.line }
                 RowLayout {
                     anchors.fill: parent
                     spacing: 8
                     Icon { path: icons.looks; size: 18; color: entry.p.active ? theme.accent : theme.text2 }
-                    Text { visible: !entry.editing; Layout.fillWidth: true; Layout.leftMargin: 6; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight }
+                    ColumnLayout {
+                        visible: !entry.editing
+                        Layout.fillWidth: true; Layout.leftMargin: 6
+                        spacing: 2
+                        Text { Layout.fillWidth: true; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: looks.holds(entry.p); color: theme.text2; font.family: theme.body; font.pixelSize: 12; elide: Text.ElideRight }
+                    }
                     Field {
                         id: newName
                         visible: entry.editing

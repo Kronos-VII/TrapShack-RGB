@@ -26,7 +26,24 @@ ScrollPage {
     property var draft: null                /* a curve */
     property real draftFixed: -1
     readonly property bool pending: (draft !== null || draftFixed >= 0) && !holding.running
-    function drop() { draft = null; draftFixed = -1; holding.stop() }
+    property var steps: []                  /* the shapes before this one, for Undo */
+    property bool held: false               /* the drag going on has its step already */
+    function drop() { draft = null; draftFixed = -1; steps = []; held = false; holding.stop() }
+    function change(curve, speed, dragging) {
+        if(holding.running) drop()
+        if(!held) steps = steps.concat([{ draft: draft, fixed: draftFixed }])
+        held = dragging
+        draft = curve; draftFixed = speed
+    }
+    function undo() {
+        var last = steps[steps.length - 1]
+        steps = steps.slice(0, -1); held = false
+        draft = last.draft; draftFixed = last.fixed
+    }
+    /* A curve of your own that has left its preset's shape */
+    readonly property var presetShape: presetPoints(source)
+    readonly property bool strayed: mode === "curve" && !handsOff && !twoScales && JSON.stringify(shapeOf(points)) !== JSON.stringify(shapeOf(presetShape))
+    function shapeOf(curve) { return curve.map(function(p) { return [Math.round(p.t), Math.round(p.p)] }) }
     function apply() {
         var ids = fan ? [fan.id] : root.caseFans.map(function(f) { return f.id })
         for(var i = 0; i < ids.length; i++) { if(draft) app.setFanCurve(ids[i], draft); else app.setFanFixed(ids[i], Math.round(draftFixed)) }
@@ -238,7 +255,8 @@ ScrollPage {
                 temp: page.mixed || (page.source === "liquid" && !page.onLiquid) ? 0 : page.temp
                 percent: page.percent
                 dimmed: page.handsOff
-                onEdited: (pts) => { holding.stop(); page.draftFixed = -1; page.draft = pts }
+                onEdited: (pts) => page.change(pts, -1, true)
+                onDraggingChanged: page.held = false
             }
             Text {
                 visible: page.handsOff
@@ -266,7 +284,8 @@ ScrollPage {
                     Layout.fillWidth: true
                     enabled: page.adjustable
                     Accessible.name: "Fixed speed"
-                    onMoved2: (v) => { holding.stop(); page.draft = null; page.draftFixed = v }
+                    onMoved2: (v) => page.change(null, v, pressed)
+                    onPressedChanged: page.held = false
                     Binding on value { when: !fixedSlider.pressed; value: page.draftFixed >= 0 ? page.draftFixed : page.fan ? page.fan.fixed : 50 }
                 }
                 Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: Math.round(fixedSlider.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
@@ -304,9 +323,10 @@ ScrollPage {
             spacing: 0
             Now { icon: icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
             Now { icon: icons.bars; divided: true; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
-            Now { visible: page.width > 760; divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : (page.sources[page.sourceIndex] || page.sources[0]).text.replace("Temperature", "Temp").replace(" of Both", "") }
-            Text { visible: page.pending && page.width > 900; Layout.rightMargin: 12; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: 13 }
-            Btn { visible: page.pending; Layout.rightMargin: 8; text: "Undo"; variant: "ghost"; onClicked: page.drop() }
+            Now { visible: page.width > (page.strayed ? 900 : 760); divided: true; icon: icons.temp; title: "Source"; value: page.handsOff ? "--" : page.mode === "fixed" ? "Fixed speed" : (page.sources[page.sourceIndex] || page.sources[0]).text.replace("Temperature", "Temp").replace(" of Both", "") }
+            Text { visible: page.pending && page.width > 1100; Layout.rightMargin: 12; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: 13 }
+            Btn { visible: page.strayed; Layout.rightMargin: 4; text: "Back to preset"; tip: "Gives your curve the shape of " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it"; variant: "ghost"; onClicked: page.change(page.presetShape, -1, false) }
+            Btn { visible: page.pending; Layout.rightMargin: 8; text: "Undo"; tip: "Takes back the last change"; variant: "ghost"; onClicked: page.undo() }
             Btn { implicitWidth: 128; implicitHeight: 40; text: holding.running ? "Applied" : "Apply"; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
         }
     }

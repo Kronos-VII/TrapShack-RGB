@@ -65,6 +65,14 @@ public:
     void                        SendCommand(const QJsonObject& command);
     void                        IdentifyFromApp(const QString& id) { Identify(id); }
 
+    /*-----------------------------------------------------*\
+    | For profiles: the fans as they are set now (empty     |
+    | while TrapShack doesn't run them), and back to that   |
+    | (false: it doesn't run them, so they were left alone) |
+    \*-----------------------------------------------------*/
+    QByteArray                  FansForProfile() const;
+    bool                        RestoreFans(const QByteArray& kept);
+
 signals:
     void                        StatusChanged();
 
@@ -88,6 +96,7 @@ private slots:
     void                        onPoll();
     void                        onReply(QJsonObject reply);
     void                        onUnreachable();
+    void                        onCaughtUp(QJsonObject status);
 
 private:
     QWidget*                    BuildModeCard();
@@ -103,6 +112,8 @@ private:
     TrapShackFanClient*         client;
     QTimer                      poll_timer;
     int                         misses          = 0;
+    QByteArray                  restoring;                      /* a profile's fans, until it is known how they are now */
+    int                         catching_up     = 0;
     QString                     preset          = "balanced";
     bool                        enabled         = true;
     bool                        show_unused     = false;

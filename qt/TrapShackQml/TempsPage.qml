@@ -13,7 +13,7 @@ ScrollPage {
         "temperature": root.temperatureLines,
         "utilization": [ { key: "cpuLoad", name: "CPU", color: theme.accent, on: true, value: app.cpuLoad },
                          { key: "gpuLoad", name: "GPU", color: theme.second, on: true, value: app.gpuLoad },
-                         { key: "memory",  name: "Memory", color: theme.third, on: app.memoryTotal > 0, value: root.memoryLoad } ],
+                         { key: "memory",  name: "Memory", color: theme.third, dashed: true, on: app.memoryTotal > 0, value: root.memoryLoad } ],
         "fans": [ { key: "fans", name: "Case fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm } ],
         "pump": [ { key: "pump", name: "Pump", color: theme.accent, on: root.pumps.length > 0, value: root.pumpRpm } ]
     })
@@ -52,8 +52,8 @@ ScrollPage {
             anchors.margins: 12; anchors.topMargin: 60
             visible: page.lines.length > 0
             minutes: span.minutes; unit: page.unit; clock: true
-            ceiling: page.tab === "temperature" || page.tab === "utilization" ? 100 : 0
-            lines: page.lines.map(function(l) { return { key: l.key, color: l.color, on: page.hidden[l.key] !== true } })
+            ceiling: page.tab === "utilization" ? 100 : 0; zoom: page.tab === "temperature"
+            lines: page.lines.map(function(l) { return { key: l.key, color: l.color, dashed: l.dashed, on: page.hidden[l.key] !== true } })
         }
         Column {
             id: legend
@@ -65,13 +65,13 @@ ScrollPage {
                 model: page.lines.length
                 Item {
                     id: key
-                    readonly property var line: page.lines[index] || ({ key: "", name: "", color: theme.accent, value: -1 })
+                    readonly property var line: page.lines[index] || ({ key: "", name: "", color: theme.accent, dashed: false, value: -1 })
                     readonly property bool on: page.hidden[line.key] !== true
                     width: legend.width; height: 34
                     Rectangle {
                         x: 6; width: 18; height: 18; radius: 4; anchors.verticalCenter: parent.verticalCenter
                         color: key.on ? key.line.color : "transparent"; border.color: key.on ? key.line.color : theme.lineHi
-                        Icon { visible: key.on; anchors.centerIn: parent; path: icons.check; size: 13; stroke: 3; color: index === 2 ? theme.bg0 : "#FFFFFF" }
+                        Icon { visible: key.on; anchors.centerIn: parent; path: icons.check; size: 13; stroke: 3; color: key.line.color.hslLightness > 0.55 ? theme.bg0 : "#FFFFFF" }
                     }
                     Text { x: 34; anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? Math.round(key.line.value) + page.unit : "--") + ")"; color: key.on ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 } }
                     Clickable { name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }

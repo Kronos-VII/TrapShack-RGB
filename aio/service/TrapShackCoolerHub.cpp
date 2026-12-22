@@ -49,6 +49,9 @@ namespace
     const size_t                            LONGEST_KEY      = 96;
     const size_t                            LONGEST_FACE     = 32;
     const char                              PICTURE_MAGIC[4] = { 'T', 'S', 'P', 'F' };
+    const size_t                            KEPT_NAME        = 32;      /* hex digits */
+    const std::ptrdiff_t                    MOST_KEPT        = 100;
+    const char* const                       KEPT_KINDS[]     = { ".rgba", ".gif", ".behind" };
 
     enum class Channel
     {
@@ -72,6 +75,12 @@ namespace
             }
         }
         return(true);
+    }
+
+    /* Only what the app makes up for a kept picture: never a path or a device */
+    bool IsKeptName(const std::string& text)
+    {
+        return(text.size() == KEPT_NAME && text.find_first_not_of("0123456789abcdef") == std::string::npos);
     }
 
     bool IsColour(const std::string& text)
@@ -134,14 +143,45 @@ namespace
         {
             std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
             file.write(data, (std::streamsize)size);
+            file.close();       /* a full disk may only show here */
             if(!file)
             {
+                std::filesystem::remove(tmp, ignore);
                 return(false);
             }
         }
 
-        std::filesystem::rename(tmp, path, ignore);
-        return(!ignore);
+        std::error_code failed;
+        std::filesystem::rename(tmp, path, failed);
+        if(failed)
+        {
+            std::filesystem::remove(tmp, ignore);
+        }
+        return(!failed);
+    }
+
+    std::vector<uint8_t> ReadFile(const std::filesystem::path& path)
+    {
+        std::ifstream file(path, std::ios::binary);
+        return(std::vector<uint8_t>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>()));
+    }
+
+    std::optional<Frame> ReadPicture(const std::filesystem::path& path)
+    {
+        std::ifstream file(path, std::ios::binary);
+        char          head[8] = {};
+
+        if(!file.read(head, sizeof(head)) || std::memcmp(head, PICTURE_MAGIC, 4) != 0)
+        {
+            return(std::nullopt);
+        }
+
+        Frame frame((uint16_t)((uint8_t)head[4] | ((uint8_t)head[5] << 8)), (uint16_t)((uint8_t)head[6] | ((uint8_t)head[7] << 8)));
+        if(!file.read((char*)frame.rgba.data(), (std::streamsize)frame.rgba.size()) || !frame.Valid())
+        {
+            return(std::nullopt);
+        }
+        return(frame);
     }
 }
 
@@ -525,18 +565,8 @@ void CoolerHub::Restore(Cooler& cooler)
 
     if(cooler.mode == "picture")
     {
-        std::ifstream file(cooler.PicturePath(folder), std::ios::binary);
-        char          head[8] = {};
-
-        if(file.read(head, sizeof(head)) && std::memcmp(head, PICTURE_MAGIC, 4) == 0)
-        {
-            Frame frame((uint16_t)((uint8_t)head[4] | ((uint8_t)head[5] << 8)), (uint16_t)((uint8_t)head[6] | ((uint8_t)head[7] << 8)));
-            if(file.read((char*)frame.rgba.data(), (std::streamsize)frame.rgba.size()) && frame.Valid())
-            {
-                cooler.picture     = std::move(frame);
-                cooler.picture_new = true;
-            }
-        }
+        cooler.picture     = ReadPicture(cooler.PicturePath(folder));
+        cooler.picture_new = cooler.picture.has_value();
     }
 }
 
@@ -1147,6 +1177,11 @@ std::string CoolerHub::Answer(const std::string& request)
         return(json{ { "ok", true }, { "coolers", list } }.dump());
     }
 
+    if(cmd == "drop")
+    {
+        return(Drop(command.value("name", std::string())));
+    }
+
     Cooler* cooler = Find(command.value("key", std::string()));
 
     if(cooler == nullptr)
@@ -1192,24 +1227,7 @@ std::string CoolerHub::Answer(const std::string& request)
         }
 
         frame.rgba = std::move(*rgba);
-
-        std::vector<char> file(PICTURE_MAGIC, PICTURE_MAGIC + 4);
-        file.push_back((char)(spec.width & 0xFF));
-        file.push_back((char)(spec.width >> 8));
-        file.push_back((char)(spec.height & 0xFF));
-        file.push_back((char)(spec.height >> 8));
-        file.insert(file.end(), frame.rgba.begin(), frame.rgba.end());
-
-        if(!WriteFile(cooler->PicturePath(folder), file.data(), file.size()))
-        {
-            return(Error("could not save the picture"));
-        }
-
-        cooler->picture     = std::move(frame);
-        cooler->picture_new = true;
-        cooler->Choose("picture");
-        Save();
-        return("{\"ok\":true}");
+        return(ShowPicture(*cooler, std::move(frame)));
     }
 
     if(cmd == "face")
@@ -1239,38 +1257,31 @@ std::string CoolerHub::Answer(const std::string& request)
         return("{\"ok\":true}");
     }
 
+    /* The colour of the faces, whatever is chosen */
+    if(cmd == "accent")
+    {
+        const std::string accent = command.value("accent", std::string());
+
+        if(!IsColour(accent))
+        {
+            return(Error("unknown color"));
+        }
+
+        cooler->accent = accent;
+        Save();
+        return("{\"ok\":true}");
+    }
+
     if(cmd == "gif")
     {
         std::optional<std::vector<uint8_t>> data = DecodeBase64(command.value("data", std::string()));
-        std::string                         fit  = command.value("fit", std::string("cover"));
-
-        if(!data || data->size() < 6 || data->size() > MAX_GIF_BYTES || (std::memcmp(data->data(), "GIF8", 4) != 0 && ReadClip(*data).empty()))
-        {
-            return(Error("that animation can't be played"));
-        }
-        if(!IsFit(fit))
-        {
-            return(Error("unknown fit"));
-        }
-        if(!WriteFile(cooler->GifPath(folder), (const char*)data->data(), data->size()))
-        {
-            return(Error("could not save the GIF"));
-        }
-
-        cooler->Choose("gif");
-        cooler->fit  = fit;
-        cooler->gif_version++;
-        cooler->pending.reset();
-        Save();
-        return("{\"ok\":true}");
+        return(PlayGif(*cooler, data.value_or(std::vector<uint8_t>()), command.value("fit", std::string("cover"))));
     }
 
     /* Behind a layout: without data it is asked for (of a clip, the first frame), empty data takes it away */
     if(cmd == "behind" && !command.contains("data"))
     {
-        std::ifstream        file(cooler->BehindPath(folder), std::ios::binary);
-        std::vector<uint8_t> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-
+        std::vector<uint8_t>         data   = ReadFile(cooler->BehindPath(folder));
         const std::vector<ClipFrame> frames = ReadClip(data);
         if(!frames.empty())
         {
@@ -1282,24 +1293,16 @@ std::string CoolerHub::Answer(const std::string& request)
     {
         const std::optional<std::vector<uint8_t>> data = DecodeBase64(command.value("data", std::string()));
 
-        if(!data || data->size() > MAX_GIF_BYTES || (!data->empty() && !IsPicture(*data)))
-        {
-            return(Error("that picture can't be shown"));
-        }
-        if(data->empty())
-        {
-            std::error_code gone;
-            std::filesystem::remove(cooler->BehindPath(folder), gone);
-        }
-        else if(!WriteFile(cooler->BehindPath(folder), (const char*)data->data(), data->size()))
-        {
-            return(Error("could not save the picture"));
-        }
+        return(data ? PutBehind(*cooler, *data) : Error("that picture can't be shown"));
+    }
 
-        cooler->behind = !data->empty();
-        cooler->behind_version++;
-        Save();
-        return("{\"ok\":true}");
+    if(cmd == "keep")
+    {
+        return(Keep(*cooler, command.value("name", std::string())));
+    }
+    if(cmd == "recall")
+    {
+        return(Recall(*cooler, command.value("name", std::string())));
     }
 
     if(cmd == "screen")
@@ -1349,6 +1352,162 @@ std::string CoolerHub::Answer(const std::string& request)
     }
 
     return(Error("unknown command"));
+}
+
+/*---------------------------------------------------------*\
+| Pictures and GIFs                                         |
+\*---------------------------------------------------------*/
+std::string CoolerHub::ShowPicture(Cooler& cooler, Frame frame)
+{
+    std::vector<char> file(PICTURE_MAGIC, PICTURE_MAGIC + 4);
+    file.push_back((char)(frame.width & 0xFF));
+    file.push_back((char)(frame.width >> 8));
+    file.push_back((char)(frame.height & 0xFF));
+    file.push_back((char)(frame.height >> 8));
+    file.insert(file.end(), frame.rgba.begin(), frame.rgba.end());
+
+    if(!WriteFile(cooler.PicturePath(folder), file.data(), file.size()))
+    {
+        return(Error("could not save the picture"));
+    }
+
+    cooler.picture     = std::move(frame);
+    cooler.picture_new = true;
+    cooler.Choose("picture");
+    Save();
+    return("{\"ok\":true}");
+}
+
+std::string CoolerHub::PlayGif(Cooler& cooler, const std::vector<uint8_t>& data, const std::string& fit)
+{
+    if(data.size() < 6 || data.size() > MAX_GIF_BYTES || (std::memcmp(data.data(), "GIF8", 4) != 0 && ReadClip(data).empty()))
+    {
+        return(Error("that animation can't be played"));
+    }
+    if(!IsFit(fit))
+    {
+        return(Error("unknown fit"));
+    }
+    if(!WriteFile(cooler.GifPath(folder), (const char*)data.data(), data.size()))
+    {
+        return(Error("could not save the GIF"));
+    }
+
+    cooler.Choose("gif");
+    cooler.fit = fit;
+    cooler.gif_version++;
+    cooler.pending.reset();
+    Save();
+    return("{\"ok\":true}");
+}
+
+/* Without data, what was there goes */
+std::string CoolerHub::PutBehind(Cooler& cooler, const std::vector<uint8_t>& data)
+{
+    if(data.size() > MAX_GIF_BYTES || (!data.empty() && !IsPicture(data)))
+    {
+        return(Error("that picture can't be shown"));
+    }
+    if(data.empty())
+    {
+        std::error_code gone;
+        std::filesystem::remove(cooler.BehindPath(folder), gone);
+    }
+    else if(!WriteFile(cooler.BehindPath(folder), (const char*)data.data(), data.size()))
+    {
+        return(Error("could not save the picture"));
+    }
+
+    cooler.behind = !data.empty();
+    cooler.behind_version++;
+    Save();
+    return("{\"ok\":true}");
+}
+
+std::filesystem::path CoolerHub::KeptPath(const std::string& name, const char* kind) const
+{
+    return(folder / "kept" / (name + kind));
+}
+
+std::string CoolerHub::Keep(const Cooler& cooler, const std::string& name)
+{
+    const bool picture = cooler.mode == "picture";
+    const bool gif     = cooler.mode == "gif";
+
+    if(!IsKeptName(name) || (!picture && !gif && !(cooler.mode == "face" && cooler.behind)))
+    {
+        return(Error("there is no picture to keep"));
+    }
+
+    /* A name that has a copy gets a new one in its place, once that is written */
+    std::error_code                           none;
+    const std::filesystem::directory_iterator kept(folder / "kept", none);
+    const bool                                again = std::any_of(std::begin(KEPT_KINDS), std::end(KEPT_KINDS), [&](const char* kind)
+    {
+        std::error_code unknown;
+        return(std::filesystem::exists(KeptPath(name, kind), unknown));
+    });
+
+    if(!none && !again && std::distance(begin(kept), end(kept)) >= MOST_KEPT)
+    {
+        return(Error("Your profiles hold too many pictures. Delete a profile you don't use."));
+    }
+
+    const std::vector<uint8_t> data = ReadFile(picture ? cooler.PicturePath(folder) : gif ? cooler.GifPath(folder) : cooler.BehindPath(folder));
+
+    const std::string          now  = picture ? ".rgba" : gif ? ".gif" : ".behind";
+
+    if(data.empty() || !WriteFile(KeptPath(name, now.c_str()), (const char*)data.data(), data.size()))
+    {
+        return(Error("The picture on the screen couldn't be kept in the profile."));
+    }
+
+    for(const char* kind : KEPT_KINDS)
+    {
+        std::error_code gone;
+        if(kind != now) std::filesystem::remove(KeptPath(name, kind), gone);
+    }
+    return("{\"ok\":true}");
+}
+
+std::string CoolerHub::Recall(Cooler& cooler, const std::string& name)
+{
+    if(IsKeptName(name) && cooler.model.screen)
+    {
+        std::optional<Frame> picture = ReadPicture(KeptPath(name, ".rgba"));
+        if(picture)
+        {
+            return(ShowPicture(cooler, std::move(*picture)));
+        }
+
+        const std::vector<uint8_t> gif = ReadFile(KeptPath(name, ".gif"));
+        if(!gif.empty())
+        {
+            return(PlayGif(cooler, gif, "cover"));
+        }
+
+        const std::vector<uint8_t> behind = ReadFile(KeptPath(name, ".behind"));
+        if(!behind.empty())
+        {
+            return(PutBehind(cooler, behind));
+        }
+    }
+    return(Error("This profile's picture isn't on the PC any more. Put it on the screen and save the profile again."));
+}
+
+std::string CoolerHub::Drop(const std::string& name)
+{
+    if(!IsKeptName(name))
+    {
+        return(Error("unknown picture"));
+    }
+
+    for(const char* kind : KEPT_KINDS)
+    {
+        std::error_code gone;
+        std::filesystem::remove(KeptPath(name, kind), gone);
+    }
+    return("{\"ok\":true}");
 }
 
 /*---------------------------------------------------------*\

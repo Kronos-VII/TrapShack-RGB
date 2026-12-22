@@ -16,6 +16,7 @@
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectTile.qml</file>
+        <file>LineKey.qml</file>
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>
         <file>FansPage.qml</file>

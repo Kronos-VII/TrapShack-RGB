@@ -8,6 +8,7 @@ Item {
     property color color: "white"
     property real size: 20
     property real stroke: 1.8
+    property color fill: "transparent"
     width: size; height: size
 
     Shape {
@@ -19,7 +20,7 @@ Item {
         ShapePath {
             strokeColor: icon.color
             strokeWidth: icon.stroke
-            fillColor: "transparent"
+            fillColor: icon.fill
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: icon.path }

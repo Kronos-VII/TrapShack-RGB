@@ -132,8 +132,8 @@ public:
     void                            SaveBootLightingNow();
     void                            MarkLightingDirty();
 
-    void                            ApplyProfile(const std::string& name);
-    bool                            SaveCurrentAsProfile(const std::string& name, QString* error);
+    QString                         ApplyProfile(const std::string& name);      /* what it couldn't bring back, in words; "" when all of it */
+    bool                            SaveCurrentAsProfile(const std::string& name, QString* error, bool with_screens = true, bool with_fans = false);
     bool                            RenameProfile(const std::string& old_name, const std::string& name, QString* error);
     static QVariantMap              SavedLook(const std::string& name);
     void                            DeleteProfile(const std::string& name);

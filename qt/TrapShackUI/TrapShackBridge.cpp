@@ -127,6 +127,7 @@ void TrapShackBridge::Tell(void (TrapShackBridge::*changed)())
     {
         { &TrapShackBridge::lookChanged,        "accentPalette" },
         { &TrapShackBridge::lookChanged,        "recentColors"  },
+        { &TrapShackBridge::effectsChanged,     "effects"       },
         { &TrapShackBridge::targetsChanged,     "targets"       },
         { &TrapShackBridge::profilesChanged,    "profiles"      },
         { &TrapShackBridge::devicesChanged,     "devices"       },
@@ -188,6 +189,22 @@ bool TrapShackBridge::Reverse() const       { return(window->LightingPage()->Rev
 bool TrapShackBridge::UsesDirection() const { return(TrapShackLighting::HasDirection(Effect())); }
 bool TrapShackBridge::UsesSpeed() const { return(TrapShackLighting::Effect(Effect()).uses_speed); }
 
+static const char* const STARRED = "lighting/starred";
+
+void TrapShackBridge::starEffect(int effect, bool on)
+{
+    QStringList starred = TrapShackTheme::Settings()->value(STARRED).toStringList();
+
+    starred.removeAll(QString::number(effect));
+    if(on)
+    {
+        starred.append(QString::number(effect));
+    }
+
+    TrapShackTheme::Settings()->setValue(STARRED, starred);
+    Tell(&TrapShackBridge::effectsChanged);
+}
+
 QVariantList TrapShackBridge::Effects() const
 {
     /* The best known first; the rest follow as they come */
@@ -198,6 +215,11 @@ QVariantList TrapShackBridge::Effects() const
     {
         if(std::find(first.begin(), first.end(), id) == first.end()) order.push_back(id);
     }
+
+    /* Favorites before all of them */
+    const QStringList starred    = TrapShackTheme::Settings()->value(STARRED).toStringList();
+    const auto        is_starred = [&starred](int id) { return(starred.contains(QString::number(id))); };
+    std::stable_partition(order.begin(), order.end(), is_starred);
 
     QVariantList list;
 
@@ -212,6 +234,7 @@ QVariantList TrapShackBridge::Effects() const
         QVariantMap item;
         item["id"]          = effect.id;
         item["name"]        = QString::fromStdString(effect.name);
+        item["starred"]     = is_starred(id);
         item["description"] = QString::fromStdString(effect.description);
         item["scene"]       = (effect.group == EFFECT_GROUP_SCENE) || !effect.uses_color;
         list.append(item);
@@ -595,7 +618,12 @@ QString TrapShackBridge::LitDevices() const
 
 QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
 void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast("Look applied to " + LitDevices()); }
-void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
+void TrapShackBridge::applyProfile(const QString& name)
+{
+    const QString left = window->ApplyProfile(name.toStdString());
+    emit toast(left.isEmpty() ? QString("%1 applied").arg(name) : QString("%1 applied. %2").arg(name, left));
+}
+
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
 
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
@@ -609,10 +637,10 @@ QString TrapShackBridge::renameProfile(const QString& old_name, const QString& n
     return(error);
 }
 
-QString TrapShackBridge::saveProfile(const QString& name)
+QString TrapShackBridge::saveProfile(const QString& name, bool with_screens, bool with_fans)
 {
     QString error;
-    if(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error))
+    if(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error, with_screens, with_fans))
     {
         emit toast(QString("%1 saved").arg(name.trimmed()));
         return(QString());
@@ -632,6 +660,10 @@ QVariantList TrapShackBridge::Profiles() const
         item["name"]    = QString::fromStdString(name);
         item["active"]  = (name == active);
         item["startup"] = (name == startup);
+
+        const QVariantMap look = TrapShackWindow::SavedLook(name);
+        item["screens"] = !look.value("screens").toList().isEmpty();
+        item["fans"]    = look.contains("fans");
         list.append(item);
     }
 

@@ -158,7 +158,7 @@ ScrollPage {
             SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 8 }
             HistoryChart {
                 anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 50; anchors.bottomMargin: 42
-                minutes: span.minutes; ceiling: 100
+                minutes: span.minutes; zoom: true
                 lines: root.temperatureLines
             }
             Row {
@@ -170,7 +170,7 @@ ScrollPage {
                         readonly property var line: root.temperatureLines[index]
                         visible: line.on
                         spacing: 8
-                        Rectangle { width: 10; height: 10; radius: 3; anchors.verticalCenter: parent.verticalCenter; color: parent.line.color }
+                        LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.line }
                         Text { text: parent.line.name; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
                         Text { text: Math.round(app[parent.line.key + "Temp"]) + " °C"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                     }

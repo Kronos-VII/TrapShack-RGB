@@ -35,9 +35,17 @@ public:
     void            Send(const QJsonObject& command);
     void            RequestStatus();
 
+    /*-----------------------------------------------------*\
+    | How the fans are once every command queued before     |
+    | this has run. Always answered, by CaughtUp(): empty   |
+    | when the engine is missing                            |
+    \*-----------------------------------------------------*/
+    void            CatchUp();
+
 signals:
     void            Reply(QJsonObject reply);
     void            Unreachable();
+    void            CaughtUp(QJsonObject status);
 
 private:
     void            Run();
