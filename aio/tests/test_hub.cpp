@@ -645,6 +645,26 @@ TEST(hub_keeps_only_under_names_it_gave_and_not_without_end)
         kept += Ask(rig.hub, {{"cmd", "keep"}, {"key", kKey}, {"name", name}})["ok"] == true;
     }
     CHECK(kept == 100);
+
+    // A profile saved again: its copy is replaced under the same name, also with no room for more
+    const auto        files = [&](){ return std::distance(std::filesystem::directory_iterator(rig.folder.path / "kept"), std::filesystem::directory_iterator()); };
+    const std::string mine(32, '0');
+    rig.Show();
+    CHECK(Ask(rig.hub, {{"cmd", "keep"}, {"key", kKey}, {"name", mine}})["ok"] == true);
+    CHECK(files() == 100);
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+    CHECK(Ask(rig.hub, {{"cmd", "recall"}, {"key", kKey}, {"name", mine}})["ok"] == true);
+    CHECK(First(rig.hub)["mode"] == "picture");
+    Ask(rig.hub, {{"cmd", "gif"}, {"key", kKey}, {"data", EncodeBase64(gif)}});
+    CHECK(Ask(rig.hub, {{"cmd", "keep"}, {"key", kKey}, {"name", mine}})["ok"] == true);
+    rig.Show();
+    CHECK(Ask(rig.hub, {{"cmd", "recall"}, {"key", kKey}, {"name", mine}})["ok"] == true);
+    CHECK(First(rig.hub)["mode"] == "gif" && files() == 100);
+
+    // One that can't be made leaves the copy there was
+    std::filesystem::remove(rig.folder.path / (std::string(kKey) + ".gif"));
+    CHECK(Ask(rig.hub, {{"cmd", "keep"}, {"key", kKey}, {"name", mine}})["ok"] == false);
+    CHECK(Ask(rig.hub, {{"cmd", "recall"}, {"key", kKey}, {"name", mine}})["ok"] == true);
     CHECK(First(rig.hub)["mode"] == "gif");
 }
 

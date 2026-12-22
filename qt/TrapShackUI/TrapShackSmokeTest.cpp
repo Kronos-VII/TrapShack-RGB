@@ -916,12 +916,15 @@ void TrapShackSmokeTest::Run()
             }
             return(false);
         }());
+        window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
+        Step("saving again replaces that copy, not its name", TrapShackWindow::SavedLook("Smoke Test").value("screens").toList().value(1).toMap().value("kept")
+             == looked.value(1).toMap().value("kept"));
         window->SaveCurrentAsProfile("Smoke Test", &error, false, false);
         Step("a profile of only the lights holds nothing else", !TrapShackWindow::SavedLook("Smoke Test").contains("fans")
              && !TrapShackWindow::SavedLook("Smoke Test").contains("screens"));
         window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
         const QVariantList newer = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
-        Step("saving again keeps a new copy", newer.size() == 2 && newer[1].toMap().value("kept") != looked.value(1).toMap().value("kept"));
+        Step("with the screens back in, a new copy", newer.size() == 2 && newer[1].toMap().value("kept") != looked.value(1).toMap().value("kept"));
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
 

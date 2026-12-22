@@ -509,7 +509,20 @@ void TrapShackScreens::showFace(const QString& key, const QString& face, const Q
     Queue(QJsonObject { { "cmd", "face" }, { "key", key }, { "face", face }, { "accent", colour.name(QColor::HexRgb) } });
 }
 
-QVariantList TrapShackScreens::ForLook()
+/* The copy a look has for a screen */
+static QString KeptFor(const QVariantList& look, const QString& key)
+{
+    for(const QVariant& entry : look)
+    {
+        if(entry.toMap().value("key").toString() == key)
+        {
+            return(entry.toMap().value("kept").toString());
+        }
+    }
+    return(QString());
+}
+
+QVariantList TrapShackScreens::ForLook(const QVariantList& replaced)
 {
     QVariantList saved;
 
@@ -529,9 +542,11 @@ QVariantList TrapShackScreens::ForLook()
             }
             if(mode == "picture" || mode == "gif" || (own && cooler.value("behind").toBool()))
             {
-                const QString name = QUuid::createUuid().toString(QUuid::Id128);
+                const QString key    = screen.value("key").toString();
+                const QString before = KeptFor(replaced, key);
+                const QString name   = before.isEmpty() ? QUuid::createUuid().toString(QUuid::Id128) : before;
                 screen["kept"] = name;
-                Queue(QJsonObject { { "cmd", "keep" }, { "key", screen.value("key").toString() }, { "name", name } });
+                Queue(QJsonObject { { "cmd", "keep" }, { "key", key }, { "name", name } });
             }
             saved.append(screen);
         }
@@ -598,12 +613,12 @@ void TrapShackScreens::RestoreLook(const QVariantList& saved)
     }
 }
 
-void TrapShackScreens::ForgetLook(const QVariantList& saved)
+void TrapShackScreens::ForgetLook(const QVariantList& saved, const QVariantList& but_for)
 {
     for(const QVariant& entry : saved)
     {
         const QString kept = entry.toMap().value("kept").toString();
-        if(!kept.isEmpty())
+        if(!kept.isEmpty() && KeptFor(but_for, entry.toMap().value("key").toString()) != kept)
         {
             Queue(QJsonObject { { "cmd", "drop" }, { "name", kept } });
         }

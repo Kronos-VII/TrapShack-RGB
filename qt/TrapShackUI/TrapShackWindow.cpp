@@ -2227,23 +2227,23 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         return(false);
     }
 
-    QVariantMap look = lighting_page->ExportLook();
+    const QVariantList replaced = SavedLook(name.toStdString()).value("screens").toList();
+    QVariantMap        look     = lighting_page->ExportLook();
     if(with_screens && screens != nullptr)
     {
-        look["screens"] = screens->ForLook();
+        look["screens"] = screens->ForLook(replaced);
     }
     if(with_fans)
     {
         look["fans"] = fans;
     }
-    const QVariantList replaced = SavedLook(name.toStdString()).value("screens").toList();
 
     TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
 
     if(screens != nullptr)
     {
-        screens->ForgetLook(replaced);
+        screens->ForgetLook(replaced, look.value("screens").toList());
     }
 
     emit ProfilesChanged();

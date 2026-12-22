@@ -51,6 +51,7 @@ namespace
     const char                              PICTURE_MAGIC[4] = { 'T', 'S', 'P', 'F' };
     const size_t                            KEPT_NAME        = 32;      /* hex digits */
     const std::ptrdiff_t                    MOST_KEPT        = 100;
+    const char* const                       KEPT_KINDS[]     = { ".rgba", ".gif", ".behind" };
 
     enum class Channel
     {
@@ -142,14 +143,21 @@ namespace
         {
             std::ofstream file(tmp, std::ios::binary | std::ios::trunc);
             file.write(data, (std::streamsize)size);
+            file.close();       /* a full disk may only show here */
             if(!file)
             {
+                std::filesystem::remove(tmp, ignore);
                 return(false);
             }
         }
 
-        std::filesystem::rename(tmp, path, ignore);
-        return(!ignore);
+        std::error_code failed;
+        std::filesystem::rename(tmp, path, failed);
+        if(failed)
+        {
+            std::filesystem::remove(tmp, ignore);
+        }
+        return(!failed);
     }
 
     std::vector<uint8_t> ReadFile(const std::filesystem::path& path)
@@ -1431,19 +1439,33 @@ std::string CoolerHub::Keep(const Cooler& cooler, const std::string& name)
         return(Error("there is no picture to keep"));
     }
 
+    /* A name that has a copy gets a new one in its place, once that is written */
     std::error_code                           none;
     const std::filesystem::directory_iterator kept(folder / "kept", none);
+    const bool                                again = std::any_of(std::begin(KEPT_KINDS), std::end(KEPT_KINDS), [&](const char* kind)
+    {
+        std::error_code unknown;
+        return(std::filesystem::exists(KeptPath(name, kind), unknown));
+    });
 
-    if(!none && std::distance(begin(kept), end(kept)) >= MOST_KEPT)
+    if(!none && !again && std::distance(begin(kept), end(kept)) >= MOST_KEPT)
     {
         return(Error("Your profiles hold too many pictures. Delete a profile you don't use."));
     }
 
     const std::vector<uint8_t> data = ReadFile(picture ? cooler.PicturePath(folder) : gif ? cooler.GifPath(folder) : cooler.BehindPath(folder));
 
-    if(data.empty() || !WriteFile(KeptPath(name, picture ? ".rgba" : gif ? ".gif" : ".behind"), (const char*)data.data(), data.size()))
+    const std::string          now  = picture ? ".rgba" : gif ? ".gif" : ".behind";
+
+    if(data.empty() || !WriteFile(KeptPath(name, now.c_str()), (const char*)data.data(), data.size()))
     {
         return(Error("The picture on the screen couldn't be kept in the profile."));
+    }
+
+    for(const char* kind : KEPT_KINDS)
+    {
+        std::error_code gone;
+        if(kind != now) std::filesystem::remove(KeptPath(name, kind), gone);
     }
     return("{\"ok\":true}");
 }
@@ -1480,7 +1502,7 @@ std::string CoolerHub::Drop(const std::string& name)
         return(Error("unknown picture"));
     }
 
-    for(const char* kind : { ".rgba", ".gif", ".behind" })
+    for(const char* kind : KEPT_KINDS)
     {
         std::error_code gone;
         std::filesystem::remove(KeptPath(name, kind), gone);
