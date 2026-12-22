@@ -28,6 +28,17 @@ namespace TrapShackFirmware
     extern const char* const LIST_PAGE;
     extern const char* const LIST_READ;     /* when the versions below were taken from it */
 
+    /*-----------------------------------------------------*\
+    | What updates a device. TrapShack only makes room      |
+    \*-----------------------------------------------------*/
+    enum Route
+    {
+        ROUTE_NONE,
+        ROUTE_TOOL,                         /* Lian Li's tool, for wired controllers */
+        ROUTE_ARMOURY,                      /* Armoury Crate, open just for this     */
+        ROUTE_LCONNECT,                     /* L-Connect 3, the same                 */
+    };
+
     struct Hub
     {
         unsigned short  pid = 0;
@@ -73,6 +84,15 @@ namespace TrapShackFirmware
     \*-----------------------------------------------------*/
     int                 WiredIn(const std::vector<std::string>& device_ids);
     int                 WiredNow();                     /* -1: can't be told */
+
+    /* A cooler's key starts with its USB maker's number */
+    Route               RouteOfCooler(const std::string& key);
+
+    /*-----------------------------------------------------*\
+    | A program that is the app itself, which you close     |
+    | when you are done; its helpers run on without it      |
+    \*-----------------------------------------------------*/
+    bool                IsWindowOf(Route route, const std::string& program);
 
     /* How an update went: the controller as it was, and the ones there now */
     Outcome             OutcomeOf(const Hub& before, const std::vector<Hub>& now, std::string& version);

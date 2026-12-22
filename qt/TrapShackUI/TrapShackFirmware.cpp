@@ -222,6 +222,29 @@ int WiredNow()
 #endif
 }
 
+static std::string Small(std::string text)
+{
+    std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return((char)std::tolower(c)); });
+    return(text);
+}
+
+Route RouteOfCooler(const std::string& key)
+{
+    return(Small(key).compare(0, 5, "0b05-") == 0 ? ROUTE_ARMOURY : ROUTE_NONE);
+}
+
+bool IsWindowOf(Route route, const std::string& program)
+{
+    const std::string name = Small(program);
+
+    switch(route)
+    {
+        case ROUTE_ARMOURY:     return(name == "armourycrate.exe");
+        case ROUTE_LCONNECT:    return((name.find("l-connect") != std::string::npos || name.find("lconnect") != std::string::npos) && name.find("service") == std::string::npos);
+        default:                return(false);
+    }
+}
+
 Outcome OutcomeOf(const Hub& before, const std::vector<Hub>& now, std::string& version)
 {
     std::vector<Hub> alike;

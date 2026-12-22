@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackDeviceUpdate.h"
+#include "TrapShackConflicts.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
 #include "TrapShackWindow.h"
@@ -36,15 +37,66 @@
 #endif
 
 /*---------------------------------------------------------*\
-| The guide                                                 |
+| What to do, by the maker's own description                |
 \*---------------------------------------------------------*/
-TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware::Hub& new_hub, const Actions& new_actions, QWidget* parent) :
-    QDialog(parent),
-    hub(new_hub),
-    actions(new_actions)
+struct Guidance
+{
+    QString     app;
+    QString     page;
+    QString     page_name;
+    QString     done;
+    QStringList steps;
+};
+
+static Guidance GuidanceFor(TrapShackFirmware::Route route, const TrapShackFirmware::Hub& hub)
 {
     const QString model  = QString::fromStdString(hub.model);
     const QString newest = QString::fromStdString(TrapShackFirmware::Listed(hub.pid));
+
+    switch(route)
+    {
+        case TrapShackFirmware::ROUTE_ARMOURY:
+            return { "Armoury Crate", "https://rog.asus.com/armoury-crate/", "Get Armoury Crate", "I'm done, and I closed Armoury Crate",
+            {
+                "Wait a minute, then open Armoury Crate from the Start menu. Its services, if TrapShack had paused them, are starting again.",
+                "Open its Update Center and check for updates.",
+                QString("If it lists new firmware for your %1, start only that one. If it doesn't, there is nothing to update.").arg(model),
+                "Wait until it says it's done. Don't close it, unplug anything or turn off the PC before that. The pump may get louder meanwhile.",
+                "Close Armoury Crate, then come back here.",
+            } };
+
+        case TrapShackFirmware::ROUTE_LCONNECT:
+            return { "L-Connect 3", "https://lian-li.com/l-connect3/", "Get L-Connect 3", "I'm done, and I quit L-Connect 3",
+            {
+                "Open L-Connect 3 and wait until your fans show up in it.",
+                "In its settings, go to the update page and check for updates.",
+                "If it lists new firmware for your wireless fans or their receiver, download it there. If it doesn't, there is nothing to update.",
+                "Wait until it says it's done. Don't unplug anything or turn off the PC. If it stays at 100% for over a minute, Lian Li says to close L-Connect 3, open it again and start the update again.",
+                "Quit L-Connect 3 from its icon next to the clock, then come back here.",
+            } };
+
+        default:
+            return { "the update tool", TrapShackFirmware::LIST_PAGE, "Open Lian Li's page", "The tool says the update is done, and I closed it",
+            {
+                "Open Lian Li's page. Under \"FW UPDATE - Wired Controllers\", download \"FW Update tools\".",
+                QString("Unzip the tool, start it and choose Scan Device. Pick %1. If that exact name isn't there, stop.").arg(model),
+                QString("Choose Browse and pick the newest file for %1 in the tool's own folder (Lian Li lists %2). Check the name twice: an update can't be undone.").arg(model, newest),
+                "Choose Start Update. Don't unplug anything or turn off the PC until the tool says it's done.",
+                "Close the tool, then come back here.",
+            } };
+    }
+}
+
+/*---------------------------------------------------------*\
+| The guide                                                 |
+\*---------------------------------------------------------*/
+TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackDeviceUpdate::Session& session, const Actions& new_actions, QWidget* parent) :
+    QDialog(parent),
+    hub(session.hub),
+    route(session.route),
+    actions(new_actions)
+{
+    const Guidance guidance = GuidanceFor(route, hub);
 
     setWindowTitle("TrapShack RGB device update");
     setObjectName("DeviceUpdateDialog");
@@ -75,24 +127,15 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware
     layout->addWidget(text);
 
     /*-----------------------------------------------------*\
-    | Lian Li's own steps                                   |
+    | The maker's own steps                                 |
     \*-----------------------------------------------------*/
     steps = new QWidget(this);
     QVBoxLayout* list = new QVBoxLayout(steps);
     list->setContentsMargins(0, 16, 0, 0);
     list->setSpacing(10);
 
-    const QString lines[] =
-    {
-        QString("Open Lian Li's page. Under \"FW UPDATE - Wired Controllers\", download \"FW Update tools\"."),
-        QString("Unzip the tool, start it and choose Scan Device. Pick %1. If that exact name isn't there, stop.").arg(model),
-        QString("Choose Browse and pick the newest file for %1 in the tool's own folder (Lian Li lists %2). Check the name twice: an update can't be undone.").arg(model, newest),
-        QString("Choose Start Update. Don't unplug anything or turn off the PC until the tool says it's done."),
-        QString("Close the tool, then come back here."),
-    };
-
     int number = 1;
-    for(const QString& line : lines)
+    for(const QString& line : guidance.steps)
     {
         QHBoxLayout* row = new QHBoxLayout();
         row->setSpacing(12);
@@ -108,7 +151,7 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware
     }
     layout->addWidget(steps);
 
-    warning = TrapShackUi::MakeLabel("TrapShack's background service started again and may talk to the controller. Don't start an update now. "
+    warning = TrapShackUi::MakeLabel("TrapShack's background service started again and may talk to the device. Don't start an update now. "
                                      "If one is running, let it finish and don't unplug anything.", "CardText", this);
     warning->setWordWrap(true);
     warning->setContentsMargins(0, 14, 0, 0);
@@ -116,7 +159,7 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware
     layout->addWidget(warning);
 
     layout->addSpacing(18);
-    finished = new QCheckBox("The tool says the update is done, and I closed it", this);
+    finished = new QCheckBox(guidance.done, this);
     layout->addWidget(finished);
     layout->addSpacing(18);
 
@@ -124,7 +167,7 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware
     buttons->setSpacing(10);
 
     back = new QPushButton(this);
-    page = new QPushButton("Open Lian Li's page", this);
+    page = new QPushButton(guidance.page_name, this);
     next = new QPushButton(this);
     next->setObjectName("next");
 
@@ -147,7 +190,7 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackFirmware
     watch->setInterval(2000);
 
     connect(watch,    &QTimer::timeout,         this, &TrapShackDeviceUpdateDialog::Watch);
-    connect(page,     &QPushButton::clicked,    this, [this]() { actions.open_page(); });
+    connect(page,     &QPushButton::clicked,    this, [this, url = guidance.page]() { actions.open_page(url); });
     connect(finished, &QCheckBox::toggled,      next, &QWidget::setEnabled);
     connect(back,     &QPushButton::clicked,    this, &TrapShackDeviceUpdateDialog::reject);
     connect(next,     &QPushButton::clicked,    this, [this]()
@@ -179,7 +222,7 @@ void TrapShackDeviceUpdateDialog::Show(State new_state, const QString& new_headl
 
     back->setText(guide ? "Stop without updating" : "Back to TrapShack");
     back->setVisible(guide || state == STATE_REFUSED);
-    next->setText(state == STATE_REFUSED ? "Try again" : guide ? "Check the version" : "Open TrapShack RGB");
+    next->setText(state == STATE_REFUSED ? "Try again" : guide && route == TrapShackFirmware::ROUTE_TOOL ? "Check the version" : guide ? "Finish" : "Open TrapShack RGB");
     next->setVisible(!busy);
     next->setEnabled(!guide || finished->isChecked());
 
@@ -205,9 +248,11 @@ void TrapShackDeviceUpdateDialog::LetGo()
 
 void TrapShackDeviceUpdateDialog::Guide()
 {
+    const QString has = hub.version.empty() ? QString() : QString("It has %1. ").arg(QString::fromStdString(hub.version));
+
     Show(STATE_GUIDE, QString("Update your %1").arg(QString::fromStdString(hub.model)),
-         QString("It has %1. TrapShack has let go of every device and stays off them until you finish here. "
-                 "Fans on this controller may slow down or stop during the update, so leave games and heavy work for later.").arg(QString::fromStdString(hub.version)));
+         has + "TrapShack has let go of every device and stays off them until you finish here. "
+               "Fans and pump may slow down or stop during an update, so leave games and heavy work for later.");
     Watch();
 }
 
@@ -218,6 +263,22 @@ void TrapShackDeviceUpdateDialog::Watch()
 
 void TrapShackDeviceUpdateDialog::Finish()
 {
+    /*-----------------------------------------------------*\
+    | The service reads a cooler's version, so the page     |
+    | shows it once TrapShack is back                       |
+    \*-----------------------------------------------------*/
+    if(route != TrapShackFirmware::ROUTE_TOOL)
+    {
+        if(!actions.still_open() || SureNothingRuns())
+        {
+            /* What it had, for the page to compare with */
+            TrapShackTheme::Settings()->setValue("firmware_visit/" + QString::fromStdString(hub.path), QString::fromStdString(hub.version));
+            TrapShackTheme::Settings()->sync();
+            Show(STATE_DONE, "That's all", "TrapShack takes your devices back when it opens. Settings, Device Updates then shows what it can read of the version.");
+        }
+        return;
+    }
+
     Show(STATE_READING, "Reading the version", "This takes a few seconds.");
 
     QPointer<TrapShackDeviceUpdateDialog> self(this);
@@ -262,6 +323,25 @@ void TrapShackDeviceUpdateDialog::Reopen()
     accept();
 }
 
+bool TrapShackDeviceUpdateDialog::SureNothingRuns()
+{
+    const QString app = GuidanceFor(route, hub).app;
+
+    QMessageBox box(this);
+    box.setWindowTitle("TrapShack RGB");
+    box.setIcon(QMessageBox::Warning);
+    box.setText(route != TrapShackFirmware::ROUTE_TOOL && actions.still_open() ? QString("%1 is still open. Is an update running?").arg(app)
+                                                                               : QString("Is an update still running?"));
+    box.setInformativeText(QString("TrapShack takes your devices back next. Doing that during an update could damage the device. Close %1 first.").arg(app));
+    QPushButton* stay = box.addButton("Keep waiting", QMessageBox::RejectRole);
+    QPushButton* go   = box.addButton("No update is running", QMessageBox::AcceptRole);
+    box.setDefaultButton(stay);
+    box.setEscapeButton(stay);
+    box.exec();
+
+    return(box.clickedButton() == go);
+}
+
 void TrapShackDeviceUpdateDialog::reject()
 {
     if(state == STATE_LETTING_GO || state == STATE_READING)
@@ -269,23 +349,9 @@ void TrapShackDeviceUpdateDialog::reject()
         return;
     }
 
-    if(state == STATE_GUIDE)
+    if(state == STATE_GUIDE && !SureNothingRuns())
     {
-        QMessageBox box(this);
-        box.setWindowTitle("TrapShack RGB");
-        box.setIcon(QMessageBox::Warning);
-        box.setText("Is the update tool still working?");
-        box.setInformativeText("TrapShack takes your devices back now. Doing that during an update could damage the controller.");
-        QPushButton* stay = box.addButton("Keep waiting", QMessageBox::RejectRole);
-        QPushButton* go   = box.addButton("No update is running", QMessageBox::AcceptRole);
-        box.setDefaultButton(stay);
-        box.setEscapeButton(stay);
-        box.exec();
-
-        if(box.clickedButton() != go)
-        {
-            return;
-        }
+        return;
     }
 
     Reopen();
@@ -329,6 +395,7 @@ bool Save(const Session& session)
     file.setValue("version", QString::fromStdString(session.hub.version));
     file.setValue("path",    QString::fromStdString(session.hub.path));
     file.setValue("service", session.service);
+    file.setValue("route",   (int)session.route);
     file.sync();
     return(file.status() == QSettings::NoError);
 }
@@ -342,6 +409,7 @@ static Session Load()
     session.hub.version = file.value("version").toString().toStdString();
     session.hub.path    = file.value("path").toString().toStdString();
     session.service     = file.value("service").toBool();
+    session.route       = (TrapShackFirmware::Route)file.value("route", (int)TrapShackFirmware::ROUTE_TOOL).toInt();
     return(session);
 }
 
@@ -382,6 +450,21 @@ static QString LetGoOfDevices(const Session& session)
     return(QString());
 }
 
+static bool StillOpen(TrapShackFirmware::Route route)
+{
+    for(const TrapShackConflicts::App& app : TrapShackConflicts::Running({}))
+    {
+        for(const QString& program : app.processes)
+        {
+            if(TrapShackFirmware::IsWindowOf(route, program.toStdString()))
+            {
+                return(true);
+            }
+        }
+    }
+    return(false);
+}
+
 int Run(int argc, char* argv[], unsigned long old_pid)
 {
     if(old_pid != 0)
@@ -409,7 +492,8 @@ int Run(int argc, char* argv[], unsigned long old_pid)
     TrapShackDeviceUpdateDialog::Actions actions;
     actions.let_go    = [session]() { return(LetGoOfDevices(session)); };
     actions.hands_off = []() { return(!ServiceHasDevices()); };
-    actions.open_page = []() { QDesktopServices::openUrl(QUrl(TrapShackFirmware::LIST_PAGE)); };
+    actions.still_open = [&session]() { return(StillOpen(session.route)); };
+    actions.open_page = [](const QString& page) { QDesktopServices::openUrl(QUrl(page)); };
     actions.read      = []() { return(TrapShackFirmware::ReadHubs()); };
     actions.reopen    = [&session]()
     {
@@ -421,7 +505,7 @@ int Run(int argc, char* argv[], unsigned long old_pid)
     /* The PC must not go to sleep in the middle of an update */
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
 
-    TrapShackDeviceUpdateDialog dialog(session.hub, actions);
+    TrapShackDeviceUpdateDialog dialog(session, actions);
     TrapShackWindow::StandIn(&dialog);
 
     if(ServiceHasDevices()) dialog.LetGo();

@@ -545,6 +545,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
     connect(screens, &TrapShackScreens::failed, bridge, &TrapShackBridge::problem);
     connect(screens, &TrapShackScreens::changed, this, [this]() { UpdateHealth(); });
+    connect(screens, &TrapShackScreens::changed, bridge, &TrapShackBridge::CoolersChanged);
 
     /* Interface warnings (bad bindings and the like) go to the log, and the
        CI run lists them so they get fixed */

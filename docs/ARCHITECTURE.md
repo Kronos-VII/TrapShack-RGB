@@ -92,6 +92,10 @@ which hands the fans back first, and waits until its program is gone. Then you r
 maker's own tool. A file, `device-update.ini`, marks an update in progress: until it is
 over, opening the app brings up the guide instead of touching the hardware.
 
+ASUS coolers and Lian Li wireless fans are updated by Armoury Crate and L-Connect 3
+themselves. The same guide makes room for them: open the app, look for an update, close
+it. A cooler that comes back with firmware TrapShack doesn't know is left to Armoury Crate.
+
 ## What keeps the hardware safe
 
 - **Minimum speeds.** The fan engine never sets a fan below 20% or a pump below 50%.

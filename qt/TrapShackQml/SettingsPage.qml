@@ -253,7 +253,7 @@ Item {
                         visible: page.section === "firmware"
                         SettingRow {
                             title: "Fan controllers and coolers"
-                            text: "The version each one runs. TrapShack only reads it: updates are made with the maker's own tool, and never start by themselves."
+                            text: "The version each one runs. TrapShack only reads it: updates are made with the maker's own tool or app, and never start by themselves."
                             divider: app.firmware.length > 0
                             Btn { text: app.firmwareReading ? "Reading…" : "Refresh"; icon: icons.refresh; enabled: !app.firmwareReading; onClicked: app.readFirmware() }
                         }
@@ -268,7 +268,7 @@ Item {
                                     shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
                                 }
                                 Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
-                                Btn { visible: modelData.update !== ""; text: "Update…"; variant: "primary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
+                                Btn { visible: modelData.update !== ""; text: modelData.route === "tool" ? "Update…" : "Look for update…"; variant: modelData.route === "tool" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
                             }
                         }
                         Text {
@@ -342,18 +342,26 @@ Item {
     Sheet {
         id: updateSheet
         objectName: "updateSheet"
-        property var device: ({ name: "", update: "" })
+        property var device: ({ name: "", update: "", route: "tool" })
+        readonly property string maker: device.route === "armoury" ? "Armoury Crate" : "L-Connect 3"
         property string problem: ""
-        function look() { problem = app.firmwareObstacle() }
+        function look() { problem = app.firmwareObstacle(device.route) }
         panelWidth: 540
-        title: "Update " + updateSheet.device.name + "?"
-        subtitle: "Only worth doing if something doesn't work right. Lian Li says an update can't be undone, and that updating often can damage the hardware."
+        title: updateSheet.device.route === "tool" ? "Update " + updateSheet.device.name + "?" : "Look for an update in " + updateSheet.maker + "?"
+        subtitle: "Only worth doing if something doesn't work right. " + (updateSheet.device.route === "armoury" ? "An update may not be possible to undo, and one that fails can damage the cooler."
+                 : "Lian Li says an update can't be undone, and that updating often can damage the hardware.")
         Repeater {
             model: [
                 "TrapShack RGB closes and a small guide opens. Your lights stay as they are or go off until it's over.",
-                "Your fans go back to the motherboard and your cooler to a safe speed. Fans on this controller may stop during the update, so close games first.",
+                "Your fans go back to the motherboard and your cooler to a safe speed. Fans and pump may slow down or stop during an update, so close games first."
+            ].concat(updateSheet.device.route === "armoury" ? [
+                "You open Armoury Crate just for this. TrapShack stays off your devices until you say you're done, then takes them back and shows the version.",
+                "If TrapShack doesn't know a new version yet, it leaves the cooler alone until TrapShack itself is updated. Armoury Crate runs it until then."
+            ] : updateSheet.device.route === "lconnect" ? [
+                "You open L-Connect 3 just for this and quit it afterwards. TrapShack stays off your devices until you say you're done."
+            ] : [
                 "Connect only this Lian Li controller, as Lian Li asks. You download its update tool from Lian Li's page and run it; TrapShack stays off your devices until you're done, then reads the new version."
-            ].concat(app.firmware.some(function(d) { return d.name === "Lian Li wireless fans" }) ? [ "Lian Li says to unbind its wireless devices before any update. You pair them again afterwards." ] : [])
+            ]).concat(updateSheet.device.route === "tool" && app.firmware.some(function(d) { return d.name === "Lian Li wireless fans" }) ? [ "Lian Li says to unbind its wireless devices before any update. You pair them again afterwards." ] : [])
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10

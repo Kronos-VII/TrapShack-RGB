@@ -379,6 +379,23 @@ TEST(hub_pauses_armoury_crate_only_while_it_controls)
     CHECK(!rig.hub.ArmouryPaused());
 }
 
+TEST(hub_leaves_armoury_crate_alone_when_it_does_not_know_the_firmware)
+{
+    Rig rig;
+    rig.hub.Handle(json{ { "cmd", "pause_armoury" }, { "key", kKey }, { "on", true } }.dump());
+    rig.On();
+    CHECK(rig.hub.ArmouryPaused());
+
+    // Updated meanwhile: TrapShack won't run it, so Armoury Crate has to
+    FakePlatform updated;
+    updated.firmware = "SOMETHING-ELSE";
+    CoolerHub hub(updated, rig.folder.path);
+    hub.Rescan();
+    hub.Tick();
+    CHECK(First(hub)["state"] == "unknown_firmware");
+    CHECK(!hub.ArmouryPaused());
+}
+
 TEST(hub_refuses_pictures_that_do_not_fit_the_screen)
 {
     Rig rig;

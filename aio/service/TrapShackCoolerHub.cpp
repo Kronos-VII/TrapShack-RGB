@@ -860,7 +860,9 @@ bool CoolerHub::ArmouryPaused()
 
     for(const std::unique_ptr<Cooler>& cooler : coolers)
     {
-        if(cooler->control && cooler->pause_armoury)
+        /* One whose firmware isn't known is left to Armoury Crate */
+        const bool unknown = cooler->answered && !cooler->policy.FirmwareTrusted();
+        if(cooler->control && cooler->pause_armoury && !unknown)
         {
             return(true);
         }

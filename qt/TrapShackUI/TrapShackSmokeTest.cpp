@@ -6,7 +6,9 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSmokeTest.h"
+#include <algorithm>
 #include <QCheckBox>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QQuickItem>
 #include <QQuickWidget>
@@ -639,12 +641,19 @@ void TrapShackSmokeTest::Run()
         emit window->Bridge()->settingsSectionRequested("firmware");
         Settle(1000);
         QVariantList versions = window->Bridge()->Firmware();
-        int          offered  = 0;
+        int          offered  = 0, armoury = 0;
         for(const QVariant& entry : versions)
         {
-            offered += entry.toMap().value("update").toString().isEmpty() ? 0 : 1;
+            const QVariantMap row = entry.toMap();
+            if(!row.value("update").toString().isEmpty())
+            {
+                offered += row.value("route").toString() == "tool" ? 1 : 0;
+                armoury += row.value("route").toString() == "armoury" ? 1 : 0;
+            }
         }
         Step("an update is offered only for the older controller", versions.size() >= 3 && offered == 1, QString("%1 of %2").arg(offered).arg(versions.size()));
+        Step("both ASUS coolers can be looked up in Armoury Crate", armoury == 2, QString::number(armoury));
+        Step("nothing chosen is refused", !window->Bridge()->updateFirmware("").isEmpty());
         Step("an unknown controller is refused", !window->Bridge()->updateFirmware("nothing").isEmpty());
         Step("with other controllers connected it is refused too", !window->Bridge()->updateFirmware("sample 1").isEmpty());
         Shot(window, "page-settings-firmware");
@@ -653,11 +662,12 @@ void TrapShackSmokeTest::Run()
             TrapShackDeviceUpdateDialog::Actions actions;
             actions.let_go    = []() { return(QString()); };
             actions.hands_off = [&hands_off]() { return(hands_off); };
-            actions.open_page = []() { };
+            actions.still_open = []() { return(false); };
+            actions.open_page = [](const QString&) { };
             actions.read      = []() { return(std::vector<TrapShackFirmware::Hub>({ { 0xA101, "UNI FAN AL", "v1.7", "sample 1" } })); };
             actions.reopen    = [&reopened]() { reopened = true; };
 
-            TrapShackDeviceUpdateDialog guide({ 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, actions, window);
+            TrapShackDeviceUpdateDialog guide({ { 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, true, TrapShackFirmware::ROUTE_TOOL }, actions, window);
             guide.show();
             guide.LetGo();
             Settle(500);
@@ -677,6 +687,48 @@ void TrapShackSmokeTest::Run()
             next->click();
             Step("then it opens again", reopened && !guide.isVisible());
         }
+        for(TrapShackFirmware::Route route : { TrapShackFirmware::ROUTE_ARMOURY, TrapShackFirmware::ROUTE_LCONNECT })
+        {
+            const bool armoury_visit = route == TrapShackFirmware::ROUTE_ARMOURY;
+            bool       open = true, reopened = false;
+            TrapShackDeviceUpdateDialog::Actions actions;
+            actions.let_go     = []() { return(QString()); };
+            actions.hands_off  = []() { return(true); };
+            actions.still_open = [&open]() { return(open); };
+            actions.open_page  = [](const QString&) { };
+            actions.read       = []() { return(std::vector<TrapShackFirmware::Hub>()); };
+            actions.reopen     = [&reopened]() { reopened = true; };
+
+            TrapShackDeviceUpdateDialog guide({ { 0, armoury_visit ? "ASUS ROG Ryujin III Extreme" : "Lian Li wireless fans", armoury_visit ? "AURJ3-S5F9-0103" : "", armoury_visit ? "0b05-1bcb-sample" : "wireless" }, true, route }, actions, window);
+            guide.show();
+            guide.Guide();
+            Settle(300);
+            Shot(&guide, armoury_visit ? "dialog-visit-armoury" : "dialog-visit-lconnect");
+
+            QPushButton* next  = guide.findChild<QPushButton*>("next");
+            bool         asked = false;
+            guide.findChild<QCheckBox*>()->setChecked(true);
+            QTimer::singleShot(400, &guide, [this, &guide, &asked]()
+            {
+                if(QMessageBox* box = guide.findChild<QMessageBox*>())
+                {
+                    asked = true;
+                    Shot(box, "dialog-visit-still-open");
+                    box->defaultButton()->click();
+                }
+            });
+            next->click();
+            Step("it asks first while the app is open, and stays", asked && guide.findChild<QCheckBox*>()->isVisible() && !reopened);
+
+            open = false;
+            next->click();
+            Settle(200);
+            Step("the app closed: the visit is over", !guide.findChild<QCheckBox*>()->isVisible() && !reopened);
+            next->click();
+            Step("and TrapShack opens again", reopened);
+        }
+        const QVariantList after = window->Bridge()->Firmware();
+        Step("the page tells what the cooler had before", std::any_of(after.begin(), after.end(), [](const QVariant& row) { return(row.toMap().value("text").toString().contains("It had AURJ3-S5F9-0103")); }));
 
         /* The first-run welcome, then a toast */
         window->ShowSetup();
