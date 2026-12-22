@@ -27,9 +27,10 @@ ScrollPage {
         else if(v === "media") desk.look("file", "")
         else desk.settled()
     }
-    /* Under the stage: the tabs, then what the open one has */
-    readonly property real under: (tabs.visible ? tabs.implicitHeight + spacing : 0) + (strip.visible ? strip.implicitHeight + spacing : 0)
-                                + (shelf.visible ? shelf.implicitHeight + spacing : 0) + (applies.visible ? applies.implicitHeight + spacing : 0)
+    /* The same on every tab, so the tabs stay where they are, and never larger than is comfortable */
+    readonly property real stageHeight: Math.max(400, Math.min(Math.max(446, page.room * 0.54), page.room - stage.y - 248))
+    /* What is left under the tabs */
+    readonly property real below: page.room - tabs.y - tabs.height - spacing
 
     EmptyState {
         visible: !screens.reachable
@@ -52,10 +53,10 @@ ScrollPage {
         id: stage
         visible: desk.cooler !== null
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(320, side.least, page.room - y - page.under)
+        Layout.preferredHeight: page.stageHeight
         spacing: theme.gap
         Card {
-            visible: !page.placing && !page.editing
+            visible: !page.editing
             Layout.fillWidth: true; Layout.fillHeight: true
             look: SurfaceArt.Scene
             HardwarePicture {
@@ -64,7 +65,6 @@ ScrollPage {
                 model: "cooler"; screen: desk.cooler; source: desk.source; tick: desk.tick
             }
         }
-        ScreenMedia { visible: page.placing; desk: page.deskRef; Layout.fillHeight: true }
         Loader {
             id: editor
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -77,13 +77,15 @@ ScrollPage {
 
     Segmented {
         id: tabs
+        objectName: "aioTabs"
         visible: desk.hasScreen
         wide: Math.min(168, (page.width - 8) / 4)
         options: [ { text: "Layouts", value: "layouts" }, { text: "Media", value: "media" }, { text: "System Monitors", value: "monitors" }, { text: "Custom", value: "custom" } ]
         current: page.tab
         onPicked: (v) => page.open(v)
     }
-    ScreenCarousel { id: strip; visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
-    WidgetShelf { id: shelf; implicitHeight: strip.implicitHeight; visible: page.editing; editor: editor.item }
+    ScreenMedia { visible: page.placing; desk: page.deskRef; implicitHeight: Math.max(184, Math.min(page.below, 360)) }
+    ScreenCarousel { id: strip; tall: Math.max(134, Math.min(page.below - applies.implicitHeight - page.spacing, 200)); visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
+    WidgetShelf { id: shelf; implicitHeight: 134; visible: page.editing; editor: editor.item }
     ScreenApply { id: applies; visible: desk.hasScreen && !page.placing; desk: page.deskRef }
 }
