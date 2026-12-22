@@ -441,6 +441,27 @@ void TrapShackSmokeTest::Run()
             Settle(500);
         }
 
+        /* On the AIO page the tabs stay where they are, and a picture never fills the window */
+        emit window->Bridge()->pageRequested("aio");
+        Settle(500);
+        if(QObject* page = InterfaceItem("aioPage"))
+        {
+            QSet<int> places;
+            double    high = 0.0;
+            for(const char* tab : { "layouts", "media", "monitors", "custom" })
+            {
+                QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString(tab)));
+                Settle(300);
+                if(QObject* tabs = InterfaceItem("aioTabs"))        places.insert(qRound(tabs->property("y").toDouble()));
+                if(QObject* frame = InterfaceItem("mediaFrame"))    high = frame->property("height").toDouble();
+                Shot(window, QString("page-aio-") + tab);
+            }
+            Step("the AIO tabs stay in place", places.size() == 1);
+            Step("the picture has a comfortable size", high >= 100.0 && high <= 330.0, QString::number(high));
+        }
+        emit window->Bridge()->pageRequested("screens");
+        Settle(500);
+
         /* The layout editor, on the sample Turzx */
         QObject* editor = InterfaceItem("layoutEditor");
         Step("screen layout editor", editor != nullptr && editor->property("widgets").toList().size() == 3);

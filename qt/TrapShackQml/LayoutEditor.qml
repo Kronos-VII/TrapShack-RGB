@@ -135,7 +135,8 @@ RowLayout {
         edge: theme.lineHi
         Flickable {
             id: table
-            readonly property real fit: Math.min((width - 56) / editor.desk.panelWidth, (height - 40) / editor.desk.panelHeight)
+            /* All of it, but no larger than is comfortable to look at */
+            readonly property real fit: Math.min((width - 56) / editor.desk.panelWidth, (height - 40) / editor.desk.panelHeight, 880 / Math.max(editor.desk.panelWidth, editor.desk.panelHeight))
             readonly property real wide: Math.round(editor.desk.panelWidth * fit * editor.zoom)
             readonly property real high: Math.round(editor.desk.panelHeight * fit * editor.zoom)
             anchors.fill: parent; anchors.margins: 1

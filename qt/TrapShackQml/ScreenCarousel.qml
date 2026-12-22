@@ -7,22 +7,23 @@ RowLayout {
     id: row
     property var desk
     property var faces: []                  /* { text, value }; no value: the screen's own display */
+    property real tall: 134
     Layout.fillWidth: true
     spacing: 10
     Arrow { icon: icons.left; tip: "Back"; enabled: strip.contentX > 1; onClicked: strip.slide(-1) }
     ListView {
         id: strip
-        readonly property int fit: Math.max(2, Math.floor((width + spacing) / 160))
+        readonly property int fit: Math.max(2, Math.floor((width + spacing) / (160 * row.tall / 134)))
         readonly property real each: (width - spacing * (Math.min(fit, count) - 1)) / Math.max(1, Math.min(fit, count))
         function slide(way) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + way * (each + spacing))) }
-        Layout.fillWidth: true; implicitHeight: 134
+        Layout.fillWidth: true; implicitHeight: row.tall
         orientation: ListView.Horizontal; clip: true; spacing: 12
         boundsBehavior: Flickable.StopAtBounds
         model: row.faces.length
         Behavior on contentX { enabled: !strip.moving; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
         delegate: ScreenThumb {
             readonly property var entry: row.faces[index] || ({ text: "", value: "" })
-            width: strip.each; height: 134
+            width: strip.each; height: row.tall
             desk: row.desk; title: entry.text
             readonly property bool bare: entry.value === "custom" && row.desk.cooler !== null && (row.desk.cooler.layout ? row.desk.cooler.layout.widgets || [] : []).length === 0
             source: entry.value !== "" && !bare ? row.desk.faceSource(entry.value) : ""

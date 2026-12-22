@@ -7,15 +7,19 @@ Card {
     id: media
     property var desk
     Layout.fillWidth: true
-    implicitHeight: 320
+    implicitHeight: 184
 
     readonly property var pick: desk.pick
-    readonly property real scale_: Math.min((width - 40) / desk.panelWidth, Math.max(60, height - 40 - controls.implicitHeight - 16) / desk.panelHeight)
+    /* A comfortable size, however large the window. A long bar lies over its controls, any other shape beside them */
+    readonly property bool bar: desk.panelWidth > desk.panelHeight * 2
+    readonly property real scale_: bar ? Math.min(Math.min(width - 40, 880) / desk.panelWidth, Math.max(60, height - 40 - controls.implicitHeight - 20) / desk.panelHeight)
+        : Math.min((width - 60) * 0.45 / desk.panelWidth, Math.min(height - 40, desk.panelHeight > desk.panelWidth ? 480 : 320) / desk.panelHeight)
 
     Rectangle {
         id: frame
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: 20
+        objectName: "mediaFrame"
+        x: media.bar ? Math.round((media.width - width) / 2) : 20
+        y: Math.round((media.height - height - (media.bar ? controls.implicitHeight + 20 : 0)) / 2)
         width: Math.round(media.desk.panelWidth * media.scale_); height: Math.round(media.desk.panelHeight * media.scale_)
         radius: media.desk.hasScreen && media.desk.cooler.screen.round ? width / 2 : 4
         color: "#050506"
@@ -76,9 +80,22 @@ Card {
 
     ColumnLayout {
         id: controls
-        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        anchors.margins: 20
-        spacing: 12
+        x: media.bar ? frame.x : frame.x + frame.width + 24
+        y: media.bar ? frame.y + frame.height + 20 : Math.round((media.height - implicitHeight) / 2)
+        width: media.bar ? Math.max(frame.width, 420) : Math.min(560, media.width - x - 20)
+        spacing: 10
+        Text {
+            Layout.fillWidth: true; elide: Text.ElideRight
+            text: media.pick ? media.pick.name : media.desk.mode !== "file" ? "Your own picture or GIF" : media.desk.cooler.mode === "gif" ? "Your GIF is on the screen" : "Your picture is on the screen"
+            color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold
+        }
+        Text {
+            Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+            text: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
+                : media.pick ? media.pick.detail + (media.pick.gif ? ", at a speed it can show" : "") + ". Drag it to move it, scroll to zoom."
+                : media.desk.blocked !== "" ? media.desk.blocked : "Any size works: TrapShack makes it fit this screen."
+            color: theme.text2; font.family: theme.body; font.pixelSize: 12
+        }
         RowLayout {
             visible: media.pick !== null
             Layout.fillWidth: true
@@ -102,14 +119,6 @@ Card {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            Text {
-                Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                text: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
-                    : media.pick ? media.pick.name + "  ·  " + media.pick.detail + (media.pick.gif ? ", at a speed it can show" : "")
-                    : media.desk.blocked !== "" ? media.desk.blocked : "Any size works: TrapShack makes it fit this screen."
-                color: theme.text2; font.family: theme.body; font.pixelSize: 12
-            }
-            Btn { visible: media.pick !== null; text: "Cancel"; variant: "ghost"; onClicked: media.desk.dropPick() }
             Btn { text: media.pick || media.desk.mode === "file" ? "Choose another" : "Choose a picture or GIF"; variant: media.pick || media.desk.mode === "file" ? "secondary" : "primary"; onClicked: media.desk.pickFile(screens.browse(), media.pick !== null && media.pick.behind === true) }
             Btn {
                 visible: media.pick !== null
@@ -118,6 +127,7 @@ Card {
                 enabled: media.pick !== null && (media.desk.screenUsable || media.pick.behind === true) && !(media.pick.gif && screens.preparing >= 0)
                 onClicked: media.desk.sendPick()
             }
+            Btn { visible: media.pick !== null; text: "Cancel"; variant: "ghost"; onClicked: media.desk.dropPick() }
         }
     }
 }
