@@ -402,11 +402,21 @@ int Install(bool start_now)
 
 /*---------------------------------------------------------*\
 | Stop the service and give it time to save and let go of   |
-| the hardware                                              |
+| the hardware. True once its program is gone too           |
 \*---------------------------------------------------------*/
-static void StopAndWait(SC_HANDLE svc)
+static bool StopAndWait(SC_HANDLE svc)
 {
-    SERVICE_STATUS status;
+    SERVICE_STATUS          status  = {};
+    SERVICE_STATUS_PROCESS  running = {};
+    DWORD                   size    = 0;
+    HANDLE                  process = NULL;
+
+    QueryServiceStatusEx(svc, SC_STATUS_PROCESS_INFO, (LPBYTE)&running, sizeof(running), &size);
+
+    if(running.dwProcessId != 0)
+    {
+        process = OpenProcess(SYNCHRONIZE, FALSE, running.dwProcessId);
+    }
 
     if(QueryServiceStatus(svc, &status) && (status.dwCurrentState != SERVICE_STOPPED))
     {
@@ -422,6 +432,43 @@ static void StopAndWait(SC_HANDLE svc)
             Sleep(250);
         }
     }
+
+    bool gone = QueryServiceStatus(svc, &status) && (status.dwCurrentState == SERVICE_STOPPED)
+             && (running.dwProcessId == 0 || (process != NULL && WaitForSingleObject(process, 20000) == WAIT_OBJECT_0));
+
+    if(process != NULL)
+    {
+        CloseHandle(process);
+    }
+
+    return(gone);
+}
+
+int Stop()
+{
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+
+    if(scm == NULL)
+    {
+        return((int)GetLastError());
+    }
+
+    int       result = 0;
+    SC_HANDLE svc    = OpenServiceW(scm, SERVICE_NAME_W, SERVICE_STOP | SERVICE_QUERY_STATUS);
+
+    if(svc != NULL)
+    {
+        result = StopAndWait(svc) ? 0 : ERROR_SERVICE_REQUEST_TIMEOUT;
+        CloseServiceHandle(svc);
+    }
+    else if(GetLastError() != ERROR_SERVICE_DOES_NOT_EXIST)
+    {
+        result = (int)GetLastError();
+    }
+
+    CloseServiceHandle(scm);
+
+    return(result);
 }
 
 int Update()

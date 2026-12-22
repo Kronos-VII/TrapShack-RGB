@@ -17,6 +17,7 @@ Item {
         { id: "hardware",   name: "Hardware",        icon: icons.cpu },
         { id: "apps",       name: "Other Apps",      icon: icons.alert },
         { id: "updates",    name: "Updates",         icon: icons.refresh },
+        { id: "firmware",   name: "Device Updates",  icon: icons.fan },
         { id: "advanced",   name: "Advanced",        icon: icons.effects },
         { id: "about",      name: "About",           icon: icons.info }
     ].filter(function(x) { return x.id !== "updates" || page.s.windows === true })
@@ -28,7 +29,8 @@ Item {
     }
     property string section: known(app.uiSetting("settings_section", "general"))
     function show(id) { section = known(id); app.setUiSetting("settings_section", section) }
-    onSectionChanged: { flick.contentY = 0; if(section === "apps") app.refreshConflicts() }
+    onSectionChanged: { flick.contentY = 0; if(section === "apps") app.refreshConflicts(); if(section === "firmware") app.readFirmware() }
+    Component.onCompleted: if(section === "firmware") app.readFirmware()
     Connections { target: app; function onSettingsSectionRequested(id) { page.show(id) } }
     Connections { target: root; function onSettingsAsked(id) { page.show(id) } }
 
@@ -248,6 +250,36 @@ Item {
                     }
 
                     Section {
+                        visible: page.section === "firmware"
+                        SettingRow {
+                            title: "Fan controllers and coolers"
+                            text: "The version each one runs. TrapShack only reads it: updates are made with the maker's own tool, and never start by themselves."
+                            divider: app.firmware.length > 0
+                            Btn { text: app.firmwareReading ? "Reading…" : "Refresh"; icon: icons.refresh; enabled: !app.firmwareReading; onClicked: app.readFirmware() }
+                        }
+                        Repeater {
+                            model: app.firmware
+                            SettingRow {
+                                title: modelData.name
+                                text: modelData.text
+                                divider: index < app.firmware.length - 1
+                                StatusDot {
+                                    text: modelData.standing === "older" ? "Update listed" : modelData.standing === "current" ? "Up to date" : "Can't compare"
+                                    shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
+                                }
+                                Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
+                                Btn { visible: modelData.update !== ""; text: "Update…"; variant: "primary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
+                            }
+                        }
+                        Text {
+                            visible: app.firmware.length === 0 && !app.firmwareReading
+                            Layout.fillWidth: true; Layout.bottomMargin: 18
+                            text: "No fan controllers or coolers found."
+                            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                        }
+                    }
+
+                    Section {
                         visible: page.section === "advanced"
                         LightingSettings { }
                         SettingRow { title: "Engine settings"; text: "Detection, driver and logging options for troubleshooting. Most people never need these."
@@ -303,6 +335,45 @@ Item {
             Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: accentSheet.close() }
             Btn { text: "Use color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
+        }
+    }
+
+    /* Before a firmware update: what will happen, and what has to be closed */
+    Sheet {
+        id: updateSheet
+        objectName: "updateSheet"
+        property var device: ({ name: "", update: "" })
+        property string problem: ""
+        function look() { problem = app.firmwareObstacle() }
+        panelWidth: 540
+        title: "Update " + updateSheet.device.name + "?"
+        subtitle: "Only worth doing if something doesn't work right. Lian Li says an update can't be undone, and that updating often can damage the hardware."
+        Repeater {
+            model: [
+                "TrapShack RGB closes and a small guide opens. Your lights stay as they are or go off until it's over.",
+                "Your fans go back to the motherboard and your cooler to a safe speed. Fans on this controller may stop during the update, so close games first.",
+                "Connect only this Lian Li controller, as Lian Li asks. You download its update tool from Lian Li's page and run it; TrapShack stays off your devices until you're done, then reads the new version."
+            ].concat(app.firmware.some(function(d) { return d.name === "Lian Li wireless fans" }) ? [ "Lian Li says to unbind its wireless devices before any update. You pair them again afterwards." ] : [])
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; implicitWidth: 6; implicitHeight: 6; radius: 3; color: theme.accent }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+            }
+        }
+        Text {
+            visible: updateSheet.problem !== ""
+            Layout.fillWidth: true; wrapMode: Text.WordWrap
+            text: updateSheet.problem
+            color: theme.warn; font.family: theme.body; font.pixelSize: 13
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            Item { Layout.fillWidth: true }
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: updateSheet.close() }
+            Btn { visible: updateSheet.problem !== ""; text: "Check again"; onClicked: updateSheet.look() }
+            Btn { visible: updateSheet.problem === ""; text: "Close and continue"; variant: "primary"; onClicked: updateSheet.problem = app.updateFirmware(updateSheet.device.update) }
         }
     }
 

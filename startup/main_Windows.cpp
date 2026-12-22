@@ -37,6 +37,7 @@
 #include "TrapShackScreenPlayer.h"
 #include <psapi.h>
 #include "TrapShackHealth.h"
+#include "TrapShackDeviceUpdate.h"
 #include "TrapShackWindow.h"
 
 using namespace std::chrono_literals;
@@ -665,6 +666,7 @@ int main(int argc, char* argv[])
     |   --service-install           (admin) install + start |
     |   --service-install-nostart   (admin) install only    |
     |   --service-uninstall         (admin) stop + remove   |
+    |   --service-stop              (admin) stop only        |
     |   --service-update            (admin) stop + re-point |
     |                               the service at this exe |
     |   --install-pawnio            (admin) install driver  |
@@ -676,6 +678,10 @@ int main(int argc, char* argv[])
     |                               app connected to it     |
     |   --wait-pid <pid>            wait for the old window |
     |                               to close, then open     |
+    |   --device-update <pid>       wait for the old window |
+    |                               to close, then guide    |
+    |                               through an update of a  |
+    |                               device's firmware       |
     \*-----------------------------------------------------*/
     std::vector<char*> filtered_args;
 
@@ -696,6 +702,14 @@ int main(int argc, char* argv[])
         else if(arg == "--service-uninstall")
         {
             return(TrapShackService::Uninstall());
+        }
+        else if(arg == "--service-stop")
+        {
+            return(TrapShackService::Stop());
+        }
+        else if(arg == "--device-update")
+        {
+            return(TrapShackDeviceUpdate::Run(argc, argv, ((arg_idx + 1) < argc) ? strtoul(argv[arg_idx + 1], NULL, 10) : 0));
         }
         else if(arg == "--service-update")
         {
@@ -739,6 +753,15 @@ int main(int argc, char* argv[])
 
     argc = (int)filtered_args.size() - 1;
     argv = filtered_args.data();
+
+    /*-----------------------------------------------------*\
+    | A device's firmware is being updated: stay off the    |
+    | hardware, however the app was started                 |
+    \*-----------------------------------------------------*/
+    if(TrapShackDeviceUpdate::Waiting())
+    {
+        return(TrapShackDeviceUpdate::Run(argc, argv, 0));
+    }
 
     /*-----------------------------------------------------*\
     | Only one TrapShack RGB window at a time.  If it is |

@@ -58,6 +58,7 @@ namespace TrapShackService
     \*-----------------------------------------------------*/
     int                     Install(bool start_now);
     int                     Uninstall();
+    int                     Stop();             /* until it is started again or the PC restarts */
 
     /*-----------------------------------------------------*\
     | Copy the user's lighting data between the per-user    |

@@ -6,10 +6,13 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackSmokeTest.h"
+#include <QCheckBox>
+#include <QPushButton>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
 #include "TrapShackTheme.h"
+#include "TrapShackDeviceUpdate.h"
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
@@ -631,6 +634,49 @@ void TrapShackSmokeTest::Run()
             Shot(window, QString("page-settings-%1").arg(section));
         }
         emit window->Bridge()->settingsSectionRequested("appearance");
+
+        /* Firmware versions, then the guide through an update with made-up answers */
+        emit window->Bridge()->settingsSectionRequested("firmware");
+        Settle(1000);
+        QVariantList versions = window->Bridge()->Firmware();
+        int          offered  = 0;
+        for(const QVariant& entry : versions)
+        {
+            offered += entry.toMap().value("update").toString().isEmpty() ? 0 : 1;
+        }
+        Step("an update is offered only for the older controller", versions.size() >= 3 && offered == 1, QString("%1 of %2").arg(offered).arg(versions.size()));
+        Step("an unknown controller is refused", !window->Bridge()->updateFirmware("nothing").isEmpty());
+        Step("with other controllers connected it is refused too", !window->Bridge()->updateFirmware("sample 1").isEmpty());
+        Shot(window, "page-settings-firmware");
+        {
+            bool hands_off = true, reopened = false;
+            TrapShackDeviceUpdateDialog::Actions actions;
+            actions.let_go    = []() { return(QString()); };
+            actions.hands_off = [&hands_off]() { return(hands_off); };
+            actions.open_page = []() { };
+            actions.read      = []() { return(std::vector<TrapShackFirmware::Hub>({ { 0xA101, "UNI FAN AL", "v1.7", "sample 1" } })); };
+            actions.reopen    = [&reopened]() { reopened = true; };
+
+            TrapShackDeviceUpdateDialog guide({ 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, actions, window);
+            guide.show();
+            guide.LetGo();
+            Settle(500);
+            QCheckBox*   finished = guide.findChild<QCheckBox*>();
+            QPushButton* next     = guide.findChild<QPushButton*>("next");
+            Step("the guide waits for the tool to be done", next != nullptr && next->isVisible() && !next->isEnabled());
+            Shot(&guide, "dialog-device-update");
+            hands_off = false;
+            Settle(2500);
+            Shot(&guide, "dialog-device-update-warning");
+            hands_off = true;
+            finished->setChecked(true);
+            next->click();
+            Settle(500);
+            Shot(&guide, "dialog-device-update-done");
+            Step("the app stays closed until asked", !reopened);
+            next->click();
+            Step("then it opens again", reopened && !guide.isVisible());
+        }
 
         /* The first-run welcome, then a toast */
         window->ShowSetup();

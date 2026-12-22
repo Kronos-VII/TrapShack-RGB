@@ -19,6 +19,8 @@
 #include <QRectF>
 #include <QVariantList>
 #include <functional>
+#include <vector>
+#include "TrapShackFirmware.h"
 
 class TrapShackWindow;
 
@@ -28,6 +30,8 @@ class TrapShackBridge : public QObject
     bool rescan_again = false;      /* something changed while a scan was running */
     mutable QVariantList conflicts_cache;
     mutable bool         conflicts_valid = false;
+    std::vector<TrapShackFirmware::Hub> hubs;       /* as last read */
+    bool                 firmware_reading = false;
     Q_OBJECT
 
     /* Look */
@@ -91,12 +95,15 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QVariantMap settings READ Settings NOTIFY settingsChanged)
     Q_PROPERTY(QJSValue accentPresets READ AccentPresetsScript CONSTANT)
     Q_PROPERTY(QJSValue conflicts READ ConflictsScript NOTIFY conflictsChanged)
+    Q_PROPERTY(QJSValue firmware READ FirmwareScript NOTIFY firmwareChanged)      /* fan controllers and coolers: their versions */
+    Q_PROPERTY(bool firmwareReading READ FirmwareReading NOTIFY firmwareChanged)
     Q_PROPERTY(bool dynamicLighting READ DynamicLighting CONSTANT)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
 public:
     explicit TrapShackBridge(TrapShackWindow* window);
+    QVariantList    Firmware() const;
 
     QColor          Accent() const;
     int             Effect() const;
@@ -240,6 +247,9 @@ public:
     Q_INVOKABLE void    showUpdate();
     Q_INVOKABLE void    setClassicArea(qreal x, qreal y, qreal width, qreal height);
     Q_INVOKABLE void    pollFans();
+    Q_INVOKABLE void    readFirmware();
+    Q_INVOKABLE QString firmwareObstacle() const;               /* what has to be done before an update; "" when nothing */
+    Q_INVOKABLE QString updateFirmware(const QString& path);    /* closes the app for the guide; else why not */
 
 signals:
     void            lookChanged();
@@ -257,6 +267,7 @@ signals:
     void            settingsChanged();
     void            settingsSectionRequested(QString section);
     void            conflictsChanged();
+    void            firmwareChanged();
     void            welcomeRequested();
     void            welcomeDismissRequested();
     void            profilesChanged();
@@ -281,6 +292,8 @@ private:
     QJSValue        FansScript() const;
     QJSValue        AccentPresetsScript() const;
     QJSValue        ConflictsScript() const;
+    QJSValue        FirmwareScript() const;
+    bool            FirmwareReading() const { return(firmware_reading); }
     QJSValue            Script(const char* name, const std::function<QVariant()>& make) const;
     void                Tell(void (TrapShackBridge::*changed)());   /* a list changed: every such signal is sent through here */
 

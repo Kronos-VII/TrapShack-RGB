@@ -67,3 +67,37 @@ finally {
     & schtasks /delete /f /tn TrapShackPlayerTest | Out-Null
     Remove-Item $shared -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+# Before a device's firmware is updated the service has to be stopped for sure, and its program gone.
+# A copy of the app, so the one that gets published stays as it is
+$copy = Join-Path $env:ProgramData "TrapShackServiceTest"
+Copy-Item (Split-Path $App) $copy -Recurse
+$copied = Join-Path $copy (Split-Path $App -Leaf)
+
+function Invoke-App($switch) {
+    $run = Start-Process -FilePath $copied -ArgumentList $switch -PassThru
+    if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "$switch did not finish" }
+    if ($run.ExitCode -ne 0) { throw "$switch failed: $($run.ExitCode)" }
+}
+
+try {
+    Invoke-App "--service-install"
+    Start-Service TrapShackRGB
+    $service = Get-CimInstance Win32_Service -Filter "Name='TrapShackRGB'"
+    if ($service.State -ne "Running") { throw "The service is not running: $($service.State)" }
+
+    Invoke-App "--service-stop"
+    if ((Get-Service TrapShackRGB).Status -ne "Stopped") { throw "The service is still there after --service-stop" }
+    if (Get-Process -Id $service.ProcessId -ErrorAction SilentlyContinue) { throw "The service's program is still there after --service-stop" }
+    Write-Host "PASS the service stops and its program is gone"
+
+    Invoke-App "--service-stop"
+    Write-Host "PASS stopping it twice is fine"
+}
+finally {
+    Invoke-App "--service-uninstall"
+}
+
+Invoke-App "--service-stop"
+Write-Host "PASS nothing to stop without the service"
+Remove-Item $copy -Recurse -Force -ErrorAction SilentlyContinue
