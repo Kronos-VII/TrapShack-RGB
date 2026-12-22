@@ -56,7 +56,7 @@ Item {
     readonly property var temperatureLines: [
         { key: "cpu",    name: "CPU",    color: theme.accent, on: true,                value: app.cpuTemp },
         { key: "gpu",    name: "GPU",    color: theme.second, on: true,                value: app.gpuTemp },
-        { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
+        { key: "liquid", name: "Liquid", color: theme.third,  dashed: true, on: app.liquidTemp > 0,  value: app.liquidTemp }
     ]
     function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
     function speed(v) { return v >= 0 ? String(Math.round(v)) : "--" }       /* 0 is a fan standing still */
@@ -102,21 +102,21 @@ Item {
         }
         return out
     }
-    /* From a little under its lowest to a little over its highest, at least this far apart */
-    function rangeOf(key, minutes, least) {
+    /* The lowest and highest reading over the last minutes; the lowest is the greater when there is none */
+    function extremes(key, minutes) {
         var lo = Infinity, hi = -Infinity, from = Date.now() - minutes * 60000
         for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
             var v = history[i][key]
             if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
         }
+        return [lo, hi]
+    }
+    /* From a little under its lowest to a little over its highest, at least this far apart */
+    function rangeOf(key, minutes, least) {
+        var ends = extremes(key, minutes), lo = ends[0], hi = ends[1]
         if(lo > hi) return [0, 1]
         var spare = Math.max(0, least - (hi - lo)) / 2 + (hi - lo) * 0.15
         return [Math.max(0, lo - spare), hi + spare]
-    }
-    function highestOf(key, minutes) {
-        var most = 0, from = Date.now() - minutes * 60000
-        for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) most = Math.max(most, history[i][key])
-        return most
     }
 
     /* Coolers have a pump; a screen on its own does not */
@@ -201,9 +201,10 @@ Item {
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* A step further round the same scene, so its colours sit side by side like an aurora */
         readonly property color accent2: cycling ? flow(phase + 0.22) : accent
-        /* The second and third line of a chart */
-        readonly property color second: Qt.tint("#FF5C93", tint(0.12))
-        readonly property color third:  "#C9CCD4"
+        /* The second and third line of a chart, clear of any accent: a pale
+           accent gets the red of the logo beside it. The third is dashed too */
+        readonly property color second: accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25 ? "#EF1730" : "#F2F3F5"
+        readonly property color third:  "#8A8F9C"
         /* Grounds, darkest first */
         readonly property color bg0:     "#0C0D10"
         readonly property color bg1:     "#101216"

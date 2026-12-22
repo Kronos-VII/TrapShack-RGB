@@ -442,6 +442,8 @@ void TrapShackSmokeTest::Run()
         {
             QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("templates")));
             Shot(window, "page-screens-templates");
+        Step("the chart shows the temperatures there are", chart->property("low").toInt() == 30 && chart->property("high").toInt() == 70,
+             QString("%1 to %2").arg(chart->property("low").toInt()).arg(chart->property("high").toInt()));
             QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("canvas")));
             Settle(500);
         }
