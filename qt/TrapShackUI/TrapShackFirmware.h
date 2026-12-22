@@ -67,6 +67,13 @@ namespace TrapShackFirmware
     std::vector<Hub>    HubsIn(const hid_device_info* found);
     std::vector<Hub>    ReadHubs();
 
+    /*-----------------------------------------------------*\
+    | Every wired Lian Li controller Lian Li's tool could   |
+    | write to, listed or not. From Windows' device names   |
+    \*-----------------------------------------------------*/
+    int                 WiredIn(const std::vector<std::string>& device_ids);
+    int                 WiredNow();                     /* -1: can't be told */
+
     /* How an update went: the controller as it was, and the ones there now */
     Outcome             OutcomeOf(const Hub& before, const std::vector<Hub>& now, std::string& version);
 }

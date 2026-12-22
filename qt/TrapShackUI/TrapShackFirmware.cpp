@@ -10,7 +10,13 @@
 #include <algorithm>
 #include <cctype>
 #include <iterator>
+#include <cstdio>
 #include <hidapi.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <cfgmgr32.h>
+#endif
 
 namespace TrapShackFirmware
 {
@@ -43,6 +49,9 @@ static const Listing LISTINGS[] =
     { 0xA105, "UNI FAN SL V2",      "v0.7", true  },
     { 0xA106, "UNI FAN SL Redragon", "",    false },
 };
+
+/* The first UNI HUB, and the Strimer cables' controller */
+static const unsigned short OTHER_WIRED[] = { 0x7750, 0xA200 };
 
 static const Listing* ListingOf(unsigned short pid)
 {
@@ -156,6 +165,61 @@ std::vector<Hub> ReadHubs()
     std::vector<Hub> hubs  = HubsIn(found);
     hid_free_enumeration(found);
     return(hubs);
+}
+
+int WiredIn(const std::vector<std::string>& device_ids)
+{
+    int count = 0;
+
+    for(std::string id : device_ids)
+    {
+        std::transform(id.begin(), id.end(), id.begin(), [](unsigned char c) { return((char)std::toupper(c)); });
+
+        /* "&MI_01" after the product is a part of a device already counted */
+        auto is = [&id](unsigned short pid)
+        {
+            char start[32];
+            std::snprintf(start, sizeof(start), "USB\\VID_%04X&PID_%04X\\", (unsigned)LIAN_LI_VID, (unsigned)pid);
+            return(id.compare(0, std::char_traits<char>::length(start), start) == 0);
+        };
+
+        if(std::any_of(std::begin(LISTINGS), std::end(LISTINGS), [&is](const Listing& one) { return(is(one.pid)); })
+        || std::any_of(std::begin(OTHER_WIRED), std::end(OTHER_WIRED), is))
+        {
+            count++;
+        }
+    }
+
+    return(count);
+}
+
+int WiredNow()
+{
+#ifdef _WIN32
+    const ULONG         present = CM_GETIDLIST_FILTER_ENUMERATOR | CM_GETIDLIST_FILTER_PRESENT;
+    ULONG               size    = 0;
+    std::vector<char>   names;
+
+    if(CM_Get_Device_ID_List_SizeA(&size, "USB", present) != CR_SUCCESS || size == 0)
+    {
+        return(-1);
+    }
+
+    names.resize(size);
+    if(CM_Get_Device_ID_ListA("USB", names.data(), size, present) != CR_SUCCESS)
+    {
+        return(-1);
+    }
+
+    std::vector<std::string> ids;
+    for(const char* name = names.data(); *name != 0; name += ids.back().size() + 1)
+    {
+        ids.push_back(name);
+    }
+    return(WiredIn(ids));
+#else
+    return(-1);
+#endif
 }
 
 Outcome OutcomeOf(const Hub& before, const std::vector<Hub>& now, std::string& version)

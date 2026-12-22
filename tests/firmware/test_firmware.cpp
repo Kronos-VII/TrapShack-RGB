@@ -89,6 +89,12 @@ int main()
         Check("nothing connected",                  HubsIn(nullptr).empty());
     }
 
+    Check("the first UNI HUB counts as connected",  WiredIn({ "USB\\VID_0CF2&PID_A101\\6&1", "USB\\VID_0CF2&PID_7750\\7&2" }) == 2);
+    Check("so do cable controllers",                WiredIn({ "USB\\VID_0CF2&PID_A200\\6&1" }) == 1);
+    Check("its interfaces don't count again",       WiredIn({ "USB\\VID_0CF2&PID_A101\\6&1", "USB\\VID_0CF2&PID_A101&MI_00\\7&1", "USB\\VID_0CF2&PID_A101&MI_01\\7&1" }) == 1);
+    Check("small letters",                          WiredIn({ "usb\\vid_0cf2&pid_a101\\6&1" }) == 1);
+    Check("other devices don't count",              WiredIn({ "USB\\VID_0CF2&PID_5130\\6&1", "USB\\VID_1234&PID_A101\\6&1", "USB\\ROOT_HUB30\\4&1", "" }) == 0);
+
     std::string version;
     const Hub   before = Make(0xA101, "v1.0");
     Check("updated",                                OutcomeOf(before, { Make(0xA101, "v1.7") }, version) == OUTCOME_UPDATED && version == "v1.7");

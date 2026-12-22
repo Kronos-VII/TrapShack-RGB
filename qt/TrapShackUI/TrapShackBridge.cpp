@@ -1011,6 +1011,16 @@ QVariantList TrapShackBridge::Conflicts() const
 \*---------------------------------------------------------*/
 QJSValue TrapShackBridge::FirmwareScript() const        { return(Script("firmware", [this]() { return(QVariant(Firmware())); })); }
 
+static std::vector<TrapShackFirmware::Hub> ReadHubs()
+{
+    /* Screenshot runs have no hardware: one of each kind */
+    if(TrapShackSmokeTest::Enabled())
+    {
+        return { { 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, { 0xA102, "UNI FAN SL INF", "v1.4", "sample 2" }, { 0xA103, "UNI FAN SL V2", "v0.5", "sample 3" } };
+    }
+    return(TrapShackFirmware::ReadHubs());
+}
+
 void TrapShackBridge::readFirmware()
 {
     if(firmware_reading)
@@ -1024,13 +1034,7 @@ void TrapShackBridge::readFirmware()
     QPointer<TrapShackBridge> self(this);
     std::thread([self]()
     {
-        std::vector<TrapShackFirmware::Hub> found = TrapShackFirmware::ReadHubs();
-
-        /* Screenshot runs have no hardware: one of each kind */
-        if(TrapShackSmokeTest::Enabled())
-        {
-            found = { { 0xA101, "UNI FAN AL", "v1.0", "sample 1" }, { 0xA102, "UNI FAN SL INF", "v1.4", "sample 2" }, { 0xA103, "UNI FAN SL V2", "v0.5", "sample 3" } };
-        }
+        std::vector<TrapShackFirmware::Hub> found = ReadHubs();
 
         QMetaObject::invokeMethod(qApp, [self, found]()
         {
@@ -1117,7 +1121,13 @@ QVariantList TrapShackBridge::Firmware() const
 
 QString TrapShackBridge::firmwareObstacle() const
 {
-    if(hubs.size() > 1)
+    const int wired = TrapShackSmokeTest::Enabled() ? (int)hubs.size() : TrapShackFirmware::WiredNow();
+
+    if(wired < 1)
+    {
+        return("TrapShack can't tell which Lian Li controllers are connected. Refresh the list and try again.");
+    }
+    if(wired > 1)
     {
         return("Lian Li says to connect only the controller you update. Turn off the PC, unplug the USB cables of your other Lian Li controllers, then come back here.");
     }
@@ -1143,15 +1153,20 @@ QString TrapShackBridge::firmwareObstacle() const
 
 QString TrapShackBridge::updateFirmware(const QString& path)
 {
+    /* What is connected now, not when the page opened */
+    hubs = ReadHubs();
+    Tell(&TrapShackBridge::firmwareChanged);
+
     const auto hub = std::find_if(hubs.begin(), hubs.end(), [&path](const TrapShackFirmware::Hub& one) { return(one.path == path.toStdString()); });
 
     if(hub == hubs.end() || TrapShackFirmware::StandingOf(*hub) != TrapShackFirmware::STANDING_OLDER)
     {
         return("That controller isn't there any more. Refresh the list.");
     }
-    if(!firmwareObstacle().isEmpty())
+    const QString obstacle = firmwareObstacle();
+    if(!obstacle.isEmpty())
     {
-        return(firmwareObstacle());
+        return(obstacle);
     }
     if(!TrapShackDeviceUpdate::Save({ *hub, window->IsServiceMode() }))
     {
