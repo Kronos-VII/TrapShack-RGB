@@ -70,7 +70,7 @@ Item {
                 currentIndex = Qt.binding(function() { return active })
             }
         }
-        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save these lights as a profile"; onClicked: root.saveLights() }
+        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a profile"; onClicked: root.saveLights() }
         Rectangle { Layout.leftMargin: 8; Layout.rightMargin: 4; implicitWidth: 1; implicitHeight: 24; color: theme.line }
         Tool {
             id: bell

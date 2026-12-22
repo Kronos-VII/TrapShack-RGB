@@ -844,13 +844,14 @@ void TrapShackSmokeTest::Run()
     | Profiles                                              |
     \*-----------------------------------------------------*/
     QString error;
-    bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error);
+    bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
     Step("save profile", saved, error);
 
     if(saved)
     {
-        window->ApplyProfile("Smoke Test");
+        const QString left = window->ApplyProfile("Smoke Test");
         Settle(500);
+        Step("a profile brings the fans back", left.isEmpty() && TrapShackWindow::SavedLook("Smoke Test").value("fans").toByteArray().contains("\"preset\":\"balanced\""), left);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
 
         /* The Look remembers the two screens that are switched on, not the cooler that is off */
@@ -858,6 +859,21 @@ void TrapShackSmokeTest::Run()
         Step("a Look remembers each cooler screen", looked.size() == 2
              && looked[0].toMap().value("mode").toString() == "face" && looked[0].toMap().value("face").toString() == "temps",
              QString::number(looked.size()));
+        Step("with its brightness, and the layout made for it", looked.size() == 2 && looked[0].toMap().value("brightness").toInt() == 100
+             && looked[1].toMap().value("layout").toByteArray().contains("widgets"));
+        Step("and the page says what it holds", [this]()
+        {
+            for(const QVariant& entry : window->Bridge()->Profiles())
+            {
+                const QVariantMap profile = entry.toMap();
+                if(profile.value("name").toString() == "Smoke Test") return(profile.value("fans").toBool() && profile.value("screens").toBool());
+            }
+            return(false);
+        }());
+        window->SaveCurrentAsProfile("Smoke Test", &error, false, false);
+        Step("a profile of only the lights holds nothing else", !TrapShackWindow::SavedLook("Smoke Test").contains("fans")
+             && !TrapShackWindow::SavedLook("Smoke Test").contains("screens"));
+        window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
         window->NavigateTo(TrapShackWindow::PAGE_PROFILES);
         Shot(window, "page-profiles-saved");
 
@@ -878,6 +894,7 @@ void TrapShackSmokeTest::Run()
         Step("rename refuses an empty name", !window->RenameProfile("Smoke Test Renamed", "  ", &error) && !error.isEmpty());
 
         /* Only the capitals: one file on Windows, so the look must not go with its old name */
+        Step("the fans follow the new name", TrapShackWindow::SavedLook("Smoke Test Renamed").contains("fans"));
         renamed = window->RenameProfile("Smoke Test Renamed", "SMOKE test renamed", &error);
         Settle(500);
         Step("rename only the capitals", renamed && exists("SMOKE test renamed") && !exists("Smoke Test Renamed")

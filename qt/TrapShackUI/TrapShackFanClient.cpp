@@ -14,7 +14,8 @@
 #include "TrapShackFanHost.h"
 #endif
 
-static const QByteArray STATUS_REQUEST = QByteArray("{\"cmd\":\"status\"}");
+static const QByteArray STATUS_REQUEST   = QByteArray("{\"cmd\":\"status\"}");
+static const QByteArray CATCH_UP_REQUEST = QByteArray("{ \"cmd\": \"status\" }");       /* the same to the engine, told apart here */
 
 TrapShackFanClient::TrapShackFanClient(QObject* parent) : QObject(parent)
 {
@@ -66,6 +67,16 @@ void TrapShackFanClient::RequestStatus()
     cv.notify_all();
 }
 
+void TrapShackFanClient::CatchUp()
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        queue.push_back(CATCH_UP_REQUEST);
+    }
+
+    cv.notify_all();
+}
+
 void TrapShackFanClient::Run()
 {
     while(true)
@@ -98,7 +109,11 @@ void TrapShackFanClient::Run()
 
         QJsonObject reply = QJsonDocument::fromJson(QByteArray::fromStdString(answer)).object();
 
-        if(reply.isEmpty())
+        if(request == CATCH_UP_REQUEST)
+        {
+            QMetaObject::invokeMethod(this, [this, reply]() { emit CaughtUp(reply); }, Qt::QueuedConnection);
+        }
+        else if(reply.isEmpty())
         {
             QMetaObject::invokeMethod(this, [this]() { emit Unreachable(); }, Qt::QueuedConnection);
         }

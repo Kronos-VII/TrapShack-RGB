@@ -517,7 +517,13 @@ QVariantList TrapShackScreens::ForLook() const
 
         if(cooler.value("control").toBool() && (mode == "builtin" || mode == "face"))
         {
-            saved.append(QVariantMap { { "key", cooler.value("key") }, { "mode", mode }, { "face", cooler.value("face") } });
+            QVariantMap screen { { "key", cooler.value("key") }, { "mode", mode }, { "face", cooler.value("face") },
+                                 { "brightness", cooler.value("brightness") }, { "back", cooler.value("back") } };
+            if(mode == "face" && screen.value("face").toString() == "custom")
+            {
+                screen["layout"] = QJsonDocument(QJsonObject::fromVariantMap(cooler.value("layout").toMap())).toJson(QJsonDocument::Compact);
+            }
+            saved.append(screen);
         }
     }
 
@@ -543,13 +549,31 @@ void TrapShackScreens::RestoreLook(const QVariantList& saved)
             continue;
         }
 
+        QVariantMap settings;
+        for(const char* setting : { "brightness", "back" })
+        {
+            if(screen.value(setting).isValid()) settings[setting] = screen.value(setting);
+        }
+        if(!settings.isEmpty())
+        {
+            setScreen(key, settings);
+        }
+
+        const QColor        colour = accent.isValid() ? accent : TrapShackTheme::DefaultAccent();
+        const QJsonDocument layout = QJsonDocument::fromJson(screen.value("layout").toByteArray());
+
         if(screen.value("mode").toString() == "builtin")
         {
             showBuiltIn(key);
         }
+        else if(layout.isObject())
+        {
+            drawLayout(key, layout.object().toVariantMap());
+            showLayout(key, colour);
+        }
         else
         {
-            showFace(key, screen.value("face").toString(), accent.isValid() ? accent : TrapShackTheme::DefaultAccent());
+            showFace(key, screen.value("face").toString(), colour);
         }
     }
 }

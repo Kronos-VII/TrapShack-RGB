@@ -7,6 +7,7 @@
 
 #include "TrapShackFansPage.h"
 #include "TrapShackSmokeTest.h"
+#include "TrapShackFanProfile.h"
 #include "TrapShackFanClient.h"
 #include "LogManager.h"
 #ifdef _WIN32
@@ -28,6 +29,7 @@
 #include <QHBoxLayout>
 #include <QAbstractItemView>
 #include <QInputDialog>
+#include <QJsonDocument>
 #include <QLineEdit>
 #include <QJsonArray>
 #include <QLabel>
@@ -569,6 +571,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
 
     connect(client, &TrapShackFanClient::Reply,       this, &TrapShackFansPage::onReply);
     connect(client, &TrapShackFanClient::Unreachable, this, &TrapShackFansPage::onUnreachable);
+    connect(client, &TrapShackFanClient::CaughtUp,    this, &TrapShackFansPage::onCaughtUp);
 
     QVBoxLayout* body = TrapShackUi::MakeScrollPage(this);
 
@@ -960,6 +963,7 @@ void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& tex
 
 void TrapShackFansPage::SendCommand(const QJsonObject& command)
 {
+    restoring.clear();
     client->Send(command);
     PollOnce();
 }
@@ -979,6 +983,7 @@ void TrapShackFansPage::ShowContent()
 void TrapShackFansPage::SendPreset(const QString& key)
 {
     preset = key;
+    restoring.clear();
 
     QJsonObject command;
     command["cmd"]    = QString("set");
@@ -988,6 +993,8 @@ void TrapShackFansPage::SendPreset(const QString& key)
 
 void TrapShackFansPage::SendFan(const QString& id, const QJsonObject& changes)
 {
+    restoring.clear();
+
     QJsonObject fan = changes;
     fan["id"] = id;
 
@@ -995,6 +1002,53 @@ void TrapShackFansPage::SendFan(const QString& id, const QJsonObject& changes)
     command["cmd"] = QString("set");
     command["fan"] = fan;
     client->Send(command);
+}
+
+/* A status, for the rules in TrapShackFanProfile */
+static nlohmann::json ToRules(const QJsonObject& status)
+{
+    return(nlohmann::json::parse(QJsonDocument(status).toJson(QJsonDocument::Compact).toStdString(), nullptr, false));
+}
+
+QByteArray TrapShackFansPage::FansForProfile() const
+{
+    const nlohmann::json kept = app_unavailable_title.isEmpty() ? TrapShackFanProfile::Keep(ToRules(last_status)) : nlohmann::json();
+    return(kept.is_null() ? QByteArray() : QByteArray::fromStdString(kept.dump()));
+}
+
+bool TrapShackFansPage::RestoreFans(const QByteArray& kept)
+{
+    if(!app_unavailable_title.isEmpty() || !TrapShackFanProfile::Running(ToRules(last_status)))
+    {
+        return(false);
+    }
+
+    /* The last status may be from before another change, so the fans are asked first */
+    restoring = kept;
+    catching_up++;
+    client->CatchUp();
+    return(true);
+}
+
+void TrapShackFansPage::onCaughtUp(QJsonObject status)
+{
+    catching_up--;
+
+    /* Another profile was picked meanwhile: its own answer is still to come */
+    if(catching_up > 0 || restoring.isEmpty())
+    {
+        return;
+    }
+
+    const nlohmann::json kept = nlohmann::json::parse(restoring.toStdString(), nullptr, false);
+    restoring.clear();
+
+    for(const nlohmann::json& command : TrapShackFanProfile::Commands(kept, ToRules(status)))
+    {
+        client->Send(QJsonDocument::fromJson(QByteArray::fromStdString(command.dump())).object());
+    }
+
+    client->RequestStatus();
 }
 
 void TrapShackFansPage::Identify(const QString& id)

@@ -93,6 +93,10 @@ build peripherals -w -DVERSION_STRING='"test"' -DGIT_COMMIT_ID='"test"' -I$ROOT/
 build firmware -Wall -Wextra -Wshadow -Werror -I$ROOT/qt/TrapShackUI -I$ROOT/dependencies/hidapi-hotplug-win/include -I$ROOT/tests/firmware \
     $ROOT/tests/firmware/test_firmware.cpp $ROOT/tests/firmware/no_hid.cpp $ROOT/qt/TrapShackUI/TrapShackFirmware.cpp && run firmware 30
 
+#--- The fans' part of a profile ---------------------------------------------#
+build fanprofile -Wall -Wextra -Wshadow -Werror -I$ROOT/qt/TrapShackUI -I$ROOT/dependencies/json \
+    $ROOT/tests/fanprofile/test_fanprofile.cpp $ROOT/qt/TrapShackUI/TrapShackFanProfile.cpp && run fanprofile 30
+
 #--- Reliability (startup retry waits ~60 s by design) ----------------------#
 if [ -z "${QUICK:-}" ]; then
     rm -rf /tmp/reltest

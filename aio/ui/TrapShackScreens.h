@@ -114,8 +114,9 @@ public:
 
     /*-----------------------------------------------------*\
     | Looks remember each screen it runs: the built-in      |
-    | animation or a live face. A picture or GIF stays as   |
-    | it is (the Look would have to carry the file)         |
+    | animation, a live face or a layout of the user's own, |
+    | with its background and brightness. A picture or GIF  |
+    | stays as it is (the Look would have to carry the file)|
     \*-----------------------------------------------------*/
     QVariantList            ForLook() const;
     void                    RestoreLook(const QVariantList& saved);

@@ -436,13 +436,35 @@ Item {
     Sheet {
         id: saveSheet
         title: "Save as a profile"
-        subtitle: "Keeps the lights as they are now, so they are one click away in the list at the top."
+        subtitle: "Keeps your PC as it is now, one click away in the list at the top."
         property string problem: ""
-        function open() { problem = ""; opacity = 1; var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
+        /* Fans only when asked to; replacing a profile starts from what that one has */
+        property bool withScreens: true
+        property bool withFans: false
+        readonly property bool fansReady: app.fansEnabled && app.fans.length > 0
+        readonly property string replacing: taken ? taken.name : ""
+        function suggest() { withScreens = taken ? taken.screens : true; withFans = taken ? taken.fans : false }
+        onReplacingChanged: suggest()
+        function open() { problem = ""; opacity = 1; Qt.callLater(suggest); var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
-        function save() { problem = app.saveProfile(profileName.text); if(problem === "") close() }
+        function save() { problem = app.saveProfile(profileName.text, screens.any && withScreens, fansReady && withFans); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
-        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d looks like now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            SettingRow { title: "Lights"; text: "Effect, colors and brightness of every device."; Chip { text: "Always" } }
+            SettingRow {
+                visible: screens.any
+                title: "Screens"; text: "Layout, background and brightness, not pictures."
+                Toggle { checked: saveSheet.withScreens; onToggled: (on) => saveSheet.withScreens = on }
+            }
+            SettingRow {
+                divider: false
+                title: "Fans"; text: saveSheet.fansReady ? "The preset, and each fan's own setting." : "Only while TrapShack runs your fans."
+                Toggle { enabled: saveSheet.fansReady; opacity: enabled ? 1 : 0.4; checked: saveSheet.fansReady && saveSheet.withFans; onToggled: (on) => saveSheet.withFans = on }
+            }
+        }
         Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
         RowLayout {
             Layout.fillWidth: true

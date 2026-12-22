@@ -595,7 +595,12 @@ QString TrapShackBridge::LitDevices() const
 
 QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
 void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast("Look applied to " + LitDevices()); }
-void TrapShackBridge::applyProfile(const QString& name) { window->ApplyProfile(name.toStdString()); emit toast(QString("%1 applied").arg(name)); }
+void TrapShackBridge::applyProfile(const QString& name)
+{
+    const QString left = window->ApplyProfile(name.toStdString());
+    emit toast(left.isEmpty() ? QString("%1 applied").arg(name) : QString("%1 applied. %2").arg(name, left));
+}
+
 void TrapShackBridge::deleteProfile(const QString& name){ window->DeleteProfile(name.toStdString()); emit toast(QString("%1 deleted").arg(name)); }
 
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
@@ -609,10 +614,10 @@ QString TrapShackBridge::renameProfile(const QString& old_name, const QString& n
     return(error);
 }
 
-QString TrapShackBridge::saveProfile(const QString& name)
+QString TrapShackBridge::saveProfile(const QString& name, bool with_screens, bool with_fans)
 {
     QString error;
-    if(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error))
+    if(window->SaveCurrentAsProfile(name.trimmed().toStdString(), &error, with_screens, with_fans))
     {
         emit toast(QString("%1 saved").arg(name.trimmed()));
         return(QString());
@@ -632,6 +637,10 @@ QVariantList TrapShackBridge::Profiles() const
         item["name"]    = QString::fromStdString(name);
         item["active"]  = (name == active);
         item["startup"] = (name == startup);
+
+        const QVariantMap look = TrapShackWindow::SavedLook(name);
+        item["screens"] = !look.value("screens").toList().isEmpty();
+        item["fans"]    = look.contains("fans");
         list.append(item);
     }
 
