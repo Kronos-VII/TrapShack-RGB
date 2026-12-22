@@ -7,6 +7,7 @@
 
 #include "TrapShackScreenFaces.h"
 #include "TrapShackLogo.h"
+#include "TrapShackWordmark.h"
 
 #include <QCache>
 #include <QFontDatabase>
@@ -18,6 +19,7 @@
 #include <QPainterPath>
 #include <QRadialGradient>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -104,13 +106,13 @@ namespace
     }
 
     /* Strands of light sweeping in from both sides to meet low in the middle */
-    void Waves(QPainter& p, const QSizeF& size, const QColor& accent, double strength)
+    void Waves(QPainter& p, const QSizeF& size, const QColor& accent)
     {
         const double w = size.width(), h = size.height();
 
         QLinearGradient floor(QPointF(0, h), QPointF(0, h * 0.25));
         QColor          red = accent;
-        red.setAlphaF((float)(0.30 * strength));
+        red.setAlphaF(0.30f);
         floor.setColorAt(0.0, red);
         red.setAlphaF(0.0f);
         floor.setColorAt(1.0, red);
@@ -124,7 +126,7 @@ namespace
             strand.cubicTo(w * 0.16, h * (lift + 0.18), w * (0.20 + i * 0.012), h * low, w * 0.5, h * low);
             strand.cubicTo(w * (0.80 - i * 0.012), h * low, w * 0.84, h * (0.95 - lift * 0.6), w * 1.02, h * (0.80 - lift * 0.85));
 
-            const double own = strength * (i % 3 == 0 ? 1.0 : 0.45);
+            const double own = i % 3 == 0 ? 1.0 : 0.45;
             for(const Pass& pass : { Pass { 0.060, 0.07 }, Pass { 0.022, 0.14 }, Pass { 0.005, 0.85 } })
             {
                 QLinearGradient along(QPointF(0, 0), QPointF(w, 0));
@@ -137,6 +139,176 @@ namespace
                 }
                 p.strokePath(strand, QPen(along, qMax(1.0, h * pass.width), Qt::SolidLine, Qt::RoundCap));
             }
+        }
+    }
+
+    /*-----------------------------------------------------*\
+    | The angular backgrounds and the ribbon, drawn on a    |
+    | sheet of 1600 x 400 stretched to the screen: the      |
+    | shapes stretch, the lines and lights on them do not   |
+    \*-----------------------------------------------------*/
+    class Sheet
+    {
+    public:
+        Sheet(QPainter& painter, const QSizeF& size, const QColor& accent) : p(painter), accent(accent),
+            fit(QTransform::fromScale(size.width() / 1600.0, size.height() / 400.0)), unit(qMin(size.width(), size.height()) / 400.0) {}
+
+        void Plate(const QPolygonF& shape)
+        {
+            const QRectF    box = fit.map(shape).boundingRect();
+            QLinearGradient steel(box.topLeft(), box.bottomRight());
+            steel.setColorAt(0.00, QColor(25, 25, 28));
+            steel.setColorAt(0.42, QColor(43, 42, 44));
+            steel.setColorAt(0.70, QColor(12, 12, 14));
+            steel.setColorAt(1.00, QColor(5, 5, 6));
+            p.setPen(Qt::NoPen);
+            p.setBrush(steel);
+            p.drawPolygon(fit.map(shape));
+        }
+
+        void Edge(const QPointF& a, const QPointF& b)
+        {
+            QLinearGradient light(fit.map(a), fit.map(b));
+            light.setColorAt(0.0, QColor(149, 144, 149, 40));
+            light.setColorAt(0.5, QColor(149, 144, 149, 190));
+            light.setColorAt(1.0, QColor(149, 144, 149, 20));
+            p.setPen(QPen(light, qMax(1.0, unit * 1.2)));
+            p.drawLine(fit.map(a), fit.map(b));
+        }
+
+        void Beam(const QPainterPath& path, double strength = 1.0)
+        {
+            const struct { double width; double alpha; } passes[] = { { 40, 0.05 }, { 27, 0.08 }, { 17, 0.13 }, { 9, 0.26 }, { 4.2, 0.90 } };
+            for(const auto& pass : passes)
+            {
+                p.strokePath(fit.map(path), QPen(Tint(accent, pass.alpha * strength), qMax(1.0, unit * pass.width * (0.4 + 0.6 * strength)), Qt::SolidLine, Qt::RoundCap));
+            }
+            p.strokePath(fit.map(path), QPen(Tint(Pale(), 0.85 * strength), qMax(0.7, unit * 1.4), Qt::SolidLine, Qt::RoundCap));
+        }
+
+        void Beam(const QPointF& a, const QPointF& b, double strength = 1.0)
+        {
+            QPainterPath line(a);
+            line.lineTo(b);
+            Beam(line, strength);
+        }
+
+        /* A pool of light, as wide and high as it is on the sheet's own scale */
+        void Pool(const QPointF& at, double wide, double high, double strength = 1.0)
+        {
+            QRadialGradient light(QPointF(0, 0), 1.0);
+            light.setColorAt(0.00, Tint(Pale(), 0.9 * strength));
+            light.setColorAt(0.10, Tint(accent, 0.75 * strength));
+            light.setColorAt(0.35, Tint(accent, 0.36 * strength));
+            light.setColorAt(0.65, Tint(accent, 0.10 * strength));
+            light.setColorAt(1.00, Tint(accent, 0.0));
+            p.save();
+            p.translate(fit.map(at));
+            p.scale(unit * wide, unit * high);
+            p.setPen(Qt::NoPen);
+            p.setBrush(light);
+            p.drawEllipse(QPointF(0, 0), 1.0, 1.0);
+            p.restore();
+        }
+
+        void Shade(const QPainterPath& shape, double alpha)
+        {
+            p.fillPath(fit.map(shape), Tint(accent, alpha));
+        }
+
+    private:
+        QPainter&           p;
+        const QColor        accent;
+        const QTransform    fit;
+        const double        unit;
+
+        static QColor Tint(QColor color, double alpha) { color.setAlphaF((float)qBound(0.0, alpha, 1.0)); return(color); }
+        QColor        Pale() const                     { return(QColor((accent.red() + 255) / 2, (accent.green() + 255) / 2, (accent.blue() + 255) / 2)); }
+    };
+
+    void Ribbon(Sheet& sheet)
+    {
+        QPainterPath upper(QPointF(0, 337)), lower(QPointF(0, 365)), between(QPointF(0, 337));
+        upper.cubicTo(400, 397, 650, 337, 980, 232);
+        upper.cubicTo(1310, 127, 1400, 0, 1600, 0);
+        lower.cubicTo(470, 405, 820, 330, 1130, 220);
+        lower.cubicTo(1440, 110, 1450, 77, 1600, 90);
+        between = upper;
+        between.lineTo(1600, 90);
+        between.connectPath(lower.toReversed());
+        sheet.Shade(between, 0.15);
+        sheet.Beam(upper);
+        sheet.Beam(lower, 0.6);
+        sheet.Pool(QPointF(1000, 225), 190, 34);
+    }
+
+    /* Two bands of silk that cross the corners and leave the middle free for the name */
+    void Silk(Sheet& sheet)
+    {
+        for(int i = 0; i < 5; i++)
+        {
+            const double own = i == 0 ? 1.0 : 0.62 - i * 0.10;
+            QPainterPath top(QPointF(-40, 92 - i * 15));
+            top.cubicTo(260, 130 - i * 24, 640, 104 - i * 28, 1010 - i * 70, -20);
+            QPainterPath foot(QPointF(150 + i * 60, 420));
+            foot.cubicTo(620, 392 - i * 6, 1000, 384 - i * 12, 1240, 322 - i * 9);
+            foot.cubicTo(1420, 276 - i * 7, 1520, 214 + i * 13, 1640, 196 + i * 26);
+            sheet.Beam(top, own * 0.8);
+            sheet.Beam(foot, own);
+        }
+        sheet.Pool(QPointF(1330, 300), 150, 46, 0.8);
+        sheet.Pool(QPointF(420, 88), 130, 30, 0.6);
+    }
+
+    void DrawSheet(QPainter& p, const QSizeF& size, const QColor& accent, const QString& back)
+    {
+        Sheet sheet(p, size, accent);
+
+        if(back == "silk")
+        {
+            Ribbon(sheet);
+        }
+        else if(back == "angular")
+        {
+            sheet.Plate({ { 0, 0 }, { 278, 0 }, { 678, 400 }, { 410, 400 } });
+            sheet.Plate({ { 1600, 0 }, { 1293, 0 }, { 893, 400 }, { 1160, 400 } });
+            sheet.Beam({ 210, 0 }, { 610, 400 });
+            sheet.Beam({ 1390, 0 }, { 990, 400 });
+            sheet.Pool({ 610, 400 }, 190, 46);
+            sheet.Pool({ 990, 400 }, 190, 46);
+        }
+        else if(back == "diagonal")
+        {
+            sheet.Plate({ { 0, 400 }, { 400, 0 }, { 650, 0 }, { 250, 400 } });
+            sheet.Plate({ { 600, 400 }, { 1000, 0 }, { 1250, 0 }, { 850, 400 } });
+            sheet.Beam({ 210, 400 }, { 610, 0 });
+            sheet.Beam({ 810, 400 }, { 1210, 0 }, 0.5);
+            sheet.Pool({ 410, 200 }, 95, 92);
+        }
+        else if(back == "graphite")
+        {
+            sheet.Plate({ { 0, 400 }, { 400, 0 }, { 900, 0 }, { 500, 400 } });
+            sheet.Plate({ { 700, 400 }, { 1100, 0 }, { 1600, 0 }, { 1200, 400 } });
+            sheet.Edge({ 0, 400 }, { 400, 0 });
+            sheet.Edge({ 500, 400 }, { 900, 0 });
+            sheet.Edge({ 700, 400 }, { 1100, 0 });
+            sheet.Edge({ 1200, 400 }, { 1600, 0 });
+        }
+        else if(back == "triptych")
+        {
+            for(const double x : { 1600.0 / 3, 3200.0 / 3 })
+            {
+                sheet.Plate({ { x - 60, 0 }, { x + 90, 0 }, { x + 6, 400 }, { x - 144, 400 } });
+                sheet.Beam({ x + 64, 0 }, { x - 20, 400 }, 0.55);
+                sheet.Beam({ x + 24, 0 }, { x - 60, 400 }, 0.25);
+                sheet.Pool({ x + 24, 0 }, 80, 50, 0.45);
+                sheet.Pool({ x - 40, 400 }, 130, 60, 0.8);
+            }
+            sheet.Pool({ 1600, 400 }, 200, 90, 0.8);
+        }
+        else
+        {
+            Silk(sheet);
         }
     }
 
@@ -157,19 +329,18 @@ namespace
             p.fillRect(area, wash);
             return;
         }
-        if(back == "wave")
+        if(back != "glow")
         {
+            const bool standing = area.height() > 2 * area.width(), bar = standing || area.width() > 2 * area.height();
             p.save();
-            if(area.height() > 2 * area.width())        /* standing up: along its length */
+            if(standing)                                /* along its length */
             {
                 p.translate(area.width(), 0);
                 p.rotate(90);
-                Waves(p, QSizeF(area.height(), area.width()), accent, 1.0);
             }
-            else
-            {
-                Waves(p, area.size(), accent, area.width() > 2 * area.height() ? 1.0 : 0.25);
-            }
+            const QSizeF lying = standing ? area.size().transposed() : area.size();
+            if(bar && back == "wave")   Waves(p, lying, accent);
+            else                        DrawSheet(p, lying, accent, back);
             p.restore();
             return;
         }
@@ -287,7 +458,7 @@ namespace
         const QString       number = reading.text.chopped(1);
         const QFontMetricsF big(font);
         const double        wide = NumberWidth(family, pixels, reading.text, reading.unit);
-        const double        x    = (flags & Qt::AlignRight) ? box.right() - wide : box.center().x() - wide / 2;
+        const double        x    = (flags & Qt::AlignRight) ? box.right() - wide : (flags & Qt::AlignLeft) ? box.left() : box.center().x() - wide / 2;
         const double        y    = box.center().y() + big.capHeight() / 2;
 
         p.setPen(color);
@@ -295,136 +466,6 @@ namespace
         p.drawText(QPointF(x, y), number);
         p.setFont(Font(Body(), pixels * 0.52, QFont::Normal));
         p.drawText(QPointF(x + big.horizontalAdvance(number) + pixels * 0.12, y), reading.unit);
-    }
-
-    void DrawBig(QPainter& p, const QRectF& area, const Reading& reading)
-    {
-        const double unit = qMin(area.width() / 260.0, area.height() / 200.0);
-        const double y    = area.center().y();
-
-        Text(p, QRectF(area.left(), y - 74 * unit, area.width(), 40 * unit), reading.label, Font(Body(), 30 * unit, QFont::Medium), TEXT);
-        DrawNumber(p, QRectF(area.left(), y - 34 * unit, area.width(), 110 * unit), Body(), 96 * unit, reading, reading.color);
-    }
-
-    /*-----------------------------------------------------*\
-    | A bar, like the Turzx: equal parts along its length   |
-    \*-----------------------------------------------------*/
-    bool IsBar(const QRectF& area)
-    {
-        return(qMax(area.width(), area.height()) > 2 * qMin(area.width(), area.height()));
-    }
-
-    QRectF Part(const QRectF& area, int index, int count)
-    {
-        double gap  = qMin(area.width(), area.height()) * 0.04;
-        QRectF part = area.width() > area.height() ? QRectF(area.left() + area.width() * index / count, area.top(), area.width() / count, area.height())
-                                                   : QRectF(area.left(), area.top() + area.height() * index / count, area.width(), area.height() / count);
-        return(part.adjusted(gap, gap, -gap, -gap));
-    }
-
-    void DrawReadings(QPainter& p, const QRectF& area, const std::vector<Reading>& readings)
-    {
-        for(size_t i = 0; i < readings.size(); i++)
-        {
-            DrawBig(p, Part(area, (int)i, (int)readings.size()), readings[i]);
-        }
-    }
-
-    /* Rows one under the other; on a bar on its side, two columns of them */
-    std::vector<QRectF> Rows(const QRectF& area, int count)
-    {
-        const bool          split = area.width() > 2 * area.height() && count > 2;
-        const int           lines = split ? (count + 1) / 2 : count;
-        const double        edge  = area.width() * (split ? 0.03 : 0.09);
-        const double        tall  = qMin(area.height() * 0.86 / lines, area.width() * (split ? 0.15 : 0.30));
-        std::vector<QRectF> rows;
-
-        for(int i = 0; i < count; i++)
-        {
-            const QRectF column = split ? QRectF(area.left() + area.width() / 2 * (i / lines), area.top(), area.width() / 2, area.height()) : area;
-            rows.push_back(QRectF(column.left() + edge, column.center().y() + (i % lines - lines / 2.0) * tall, column.width() - edge * 2, tall));
-        }
-        return(rows);
-    }
-
-    /*-----------------------------------------------------*\
-    | Dual Temp: the CPU and GPU, and the liquid if there   |
-    | is any                                                |
-    \*-----------------------------------------------------*/
-    void DrawTemps(QPainter& p, const QRectF& area, const Values& v)
-    {
-        std::vector<Reading> readings { Temperature("CPU", v.cpu, TEXT, v), Temperature("GPU", v.gpu, TEXT, v) };
-        if(v.coolant >= 0)
-        {
-            readings.push_back(Liquid(TEXT, v));
-        }
-        if(IsBar(area))
-        {
-            DrawReadings(p, area, readings);
-            return;
-        }
-
-        const std::vector<QRectF> rows = Rows(area, (int)readings.size());
-        for(size_t i = 0; i < rows.size(); i++)
-        {
-            Text(p, rows[i], readings[i].label, Font(Body(), rows[i].height() * 0.34, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            DrawNumber(p, rows[i], Body(), rows[i].height() * 0.62, readings[i], readings[i].color, Qt::AlignRight | Qt::AlignVCenter);
-        }
-    }
-
-    /*-----------------------------------------------------*\
-    | System: how hard everything works, as bars. What      |
-    | nothing reads is left out                             |
-    \*-----------------------------------------------------*/
-    void DrawSystem(QPainter& p, const QRectF& area, const QColor& accent, const Values& v)
-    {
-        std::vector<Reading> readings { Reading { "CPU", Percent(v.cpu_load), v.cpu_load / 100.0, accent, "" }, Reading { "GPU", Percent(v.gpu_load), v.gpu_load / 100.0, accent, "" } };
-        if(v.coolant >= 0)  readings.push_back(Liquid(accent, v));
-        /* Bars run to 3,600 and 2,400 rpm: about what these pumps and fans reach */
-        if(v.pump_rpm >= 0) readings.push_back(Reading { "PUMP", Rpm(v.pump_rpm), v.pump_rpm / 3600.0, accent, "" });
-        if(v.fan_rpm >= 0)  readings.push_back(Reading { "FAN", Rpm(v.fan_rpm), v.fan_rpm / 2400.0, accent, "" });
-
-        const std::vector<QRectF> rows = Rows(area, (int)readings.size());
-        for(size_t i = 0; i < rows.size(); i++)
-        {
-            const QRectF& row  = rows[i];
-            const double  text = qMin(row.height() * 0.40, row.width() * 0.075);
-            const QRectF  track(row.left() + row.width() * 0.30, row.center().y() - text * 0.28, row.width() * 0.42, text * 0.56);
-            QRectF        full = track;
-            full.setWidth(qMax(track.height(), track.width() * qBound(0.0, readings[i].share, 1.0)));
-
-            Text(p, row, readings[i].label, Font(Body(), text, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            Text(p, row, readings[i].text, Font(Body(), text, QFont::DemiBold), TEXT, Qt::AlignRight | Qt::AlignVCenter);
-            p.setPen(Qt::NoPen);
-            p.setBrush(TRACK);
-            p.drawRoundedRect(track, 2, 2);
-            if(readings[i].share > 0)
-            {
-                p.setBrush(readings[i].color);
-                p.drawRoundedRect(full, 2, 2);
-            }
-        }
-    }
-
-    /*-----------------------------------------------------*\
-    | Clock: the time big with the date under it. On a bar  |
-    | the temperatures sit next to it                       |
-    \*-----------------------------------------------------*/
-    void DrawClock(QPainter& p, const QRectF& whole, const Values& v)
-    {
-        const bool      bar  = IsBar(whole);
-        const QRectF    area = bar ? Part(whole, 0, 2) : whole;
-        const double    unit = qMin(area.width() / 320.0, area.height() / 200.0);
-        const double    y    = area.center().y();
-        const QDateTime now  = v.now.isValid() ? v.now : QDateTime::currentDateTime();
-
-        Text(p, QRectF(area.left(), y - 72 * unit, area.width(), 100 * unit), now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0), Font(Body(), 96 * unit, QFont::DemiBold), TEXT);
-        Text(p, QRectF(area.left(), y + 40 * unit, area.width(), 30 * unit), QLocale(QLocale::English).toString(now.date(), "dddd d MMMM"), Font(Body(), 19 * unit, QFont::Medium), TEXT2);
-
-        if(bar)
-        {
-            DrawReadings(p, Part(whole, 1, 2), { Temperature("CPU", v.cpu, TEXT, v), Temperature("GPU", v.gpu, TEXT, v) });
-        }
     }
 }
 
@@ -439,6 +480,14 @@ bool Values::operator==(const Values& other) const
         && now.toString("yyyyMMddHHmm") == other.now.toString("yyyyMMddHHmm"));
 }
 
+QImage Background(QSize size, QColor accent, const QString& back)
+{
+    QImage   image(size, QImage::Format_RGB32);
+    QPainter p(&image);
+    Backdrop(p, size, accent, back);
+    return(image);
+}
+
 QStringList Names()
 {
     return(QStringList { "custom", "logo", "cpu", "temps", "cooler", "clock", "gpu" });
@@ -447,7 +496,7 @@ QStringList Names()
 QString Title(const QString& face)
 {
     if(face == "custom") return("My layout");
-    if(face == "logo")   return("TrapShack");
+    if(face == "logo")   return("TrapShack RGB");
     if(face == "temps")  return("Dual Temp");
     if(face == "cpu")    return("CPU Temp");
     if(face == "gpu")    return("GPU Temp");
@@ -458,58 +507,11 @@ QString Title(const QString& face)
 
 QImage Render(const QString& face, QSize size, bool round, QColor accent, const Values& values)
 {
-    if(face == "logo")
-    {
-        QJsonObject layout = QJsonObject::fromVariantMap(Templates(size).first().toMap());
-        layout["back"]     = values.back;
-        return(RenderLayout(layout, size, round, accent, values, false));
-    }
-
-    QImage image(size, QImage::Format_ARGB32_Premultiplied);
-    image.fill(Qt::transparent);
-
-    QPainter p(&image);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setRenderHint(QPainter::TextAntialiasing);
-
-    /* A round panel: everything inside the largest centred square */
-    QRectF area(0, 0, size.width(), size.height());
-    if(round)
-    {
-        double side = qMin(size.width(), size.height());
-        area = QRectF((size.width() - side) / 2, (size.height() - side) / 2, side, side);
-        QPainterPath circle;
-        circle.addEllipse(area);
-        p.setClipPath(circle);
-        area.adjust(side * 0.08, side * 0.12, -side * 0.08, -side * 0.08);
-    }
-
-    Backdrop(p, size, accent, values.back);
-
-    if(face == "cpu" || face == "gpu")
-    {
-        DrawBig(p, area, face == "cpu" ? Temperature("CPU", values.cpu, TEXT, values) : Temperature("GPU", values.gpu, TEXT, values));
-    }
-    else if(face == "cooler")
-    {
-        DrawSystem(p, area, accent, values);
-    }
-    else if(face == "clock")
-    {
-        DrawClock(p, area, values);
-    }
-    else
-    {
-        DrawTemps(p, area, values);
-    }
-
-    p.end();
-    return(image);
+    QJsonObject layout = QJsonObject::fromVariantMap(AsLayout(face, size, values.coolant >= 0));
+    layout["back"]     = values.back;
+    return(RenderLayout(layout, size, round, accent, values, false));
 }
 
-/*---------------------------------------------------------*\
-| The user's own layout                                     |
-\*---------------------------------------------------------*/
 namespace
 {
     /* A reading, and the widest it gets: its box never moves as it changes */
@@ -544,7 +546,8 @@ namespace
 
     QString Family(const QJsonObject& widget)
     {
-        return(widget.value("font").toString() == "clean" ? Body() : Display());
+        const QString font = widget.value("font").toString();
+        return(font == "segoe" ? QString("Segoe UI") : font == "clean" ? Body() : Display());
     }
 
     struct Line
@@ -553,13 +556,115 @@ namespace
         QFont       font;
     };
 
-    Line LineOf(const QString& family, const QString& kind, const QString& text, double height, const Values& v)
+    Line LineOf(const QJsonObject& widget, double height, const Values& v)
     {
+        const QString   kind   = widget.value("kind").toString();
+        const QString   text   = widget.value("text").toString();
+        const QString   family = Family(widget);
+        const bool      bold   = widget.value("bold").toBool();
+        const auto      styled = [&](QFont font)
+        {
+            font.setItalic(widget.value("italic").toBool());
+            font.setUnderline(widget.value("underline").toBool());
+            return(font);
+        };
         const QDateTime now = v.now.isValid() ? v.now : QDateTime::currentDateTime();
 
-        if(kind == "time") return(Line { now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0), Font(family, height * 0.95, QFont::Bold) });
-        if(kind == "date") return(Line { QLocale(QLocale::English).toString(now.date(), "dddd d MMMM"), Font(Body(), height * 0.72, QFont::DemiBold) });
-        return(Line { text.isEmpty() ? QString("Text") : text, Font(family, height * 0.78, QFont::DemiBold) });
+        if(kind == "time") return(Line { now.toString(v.clock12 ? "h:mm AP" : "HH:mm").section(' ', 0, 0), styled(Font(family, height * 0.95, bold ? QFont::Black : QFont::Bold)) });
+        if(kind == "date") return(Line { QLocale(QLocale::English).toString(now.date(), "dddd d MMMM"), styled(Font(family, height * 0.72, bold ? QFont::ExtraBold : QFont::DemiBold)) });
+        return(Line { text.isEmpty() ? QString("Text") : text, styled(Font(family, height * 0.78, bold ? QFont::ExtraBold : QFont::DemiBold)) });
+    }
+
+    /* How a reading went, newest on the right. A flat line at first */
+    void DrawPast(QPainter& p, const QRectF& area, const Past* past, const QString& kind, double share, const QColor& color)
+    {
+        const std::deque<float>* seen = past != nullptr ? past->Of(kind) : nullptr;
+        QList<float>             points;
+        if(seen != nullptr) points = QList<float>(seen->begin(), seen->end());
+        if(points.isEmpty()) points.append((float)qBound(0.0, share, 1.0));
+        if(points.size() == 1) points.append(points.first());
+
+        /* The part of the scale it moved in, never so little that a flicker looks like a storm */
+        const auto   ends = std::minmax_element(points.begin(), points.end());
+        const double low  = *ends.first, high = *ends.second, span = qMax(0.12, high - low), foot = (low + high - span) / 2;
+
+        QPolygonF    line;
+        for(int i = 0; i < points.size(); i++)
+        {
+            line << QPointF(area.left() + area.width() * i / (points.size() - 1), area.bottom() - area.height() * (0.10 + 0.80 * (points[i] - foot) / span));
+        }
+        QPainterPath path(line.first());
+        for(int i = 1; i < line.size(); i++)
+        {
+            const double half = (line[i].x() - line[i - 1].x()) / 2;
+            path.cubicTo(line[i - 1] + QPointF(half, 0), line[i] - QPointF(half, 0), line[i]);
+        }
+        const double width = qMax(1.0, area.width() * 0.012);
+        for(const auto& pass : { std::pair<double, double>(4.0, 0.12), std::pair<double, double>(2.2, 0.25), std::pair<double, double>(1.0, 1.0) })
+        {
+            QColor own = color;
+            own.setAlphaF((float)pass.second);
+            p.strokePath(path, QPen(own, width * pass.first, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        }
+    }
+
+    /* What a reading is of, drawn in lines on a square of 24 */
+    void DrawSign(QPainter& p, const QRectF& box, const QString& kind, const QColor& color)
+    {
+        QPainterPath sign;
+        if(kind == "coolant")
+        {
+            sign.moveTo(12, 2.4);
+            sign.cubicTo(12, 2.4, 5, 10, 5, 14.6);
+            sign.cubicTo(5, 18.6, 8.2, 21.6, 12, 21.6);
+            sign.cubicTo(15.8, 21.6, 19, 18.6, 19, 14.6);
+            sign.cubicTo(19, 10, 12, 2.4, 12, 2.4);
+        }
+        else if(kind == "pump" || kind == "fan")
+        {
+            sign.addEllipse(QPointF(12, 12), 10, 10);
+            sign.addEllipse(QPointF(12, 12), 2, 2);
+            for(int i = 0; i < 5; i++)
+            {
+                QPainterPath blade(QPointF(0, -2));
+                blade.cubicTo(-1, -5, 1, -8, 4.6, -8);
+                sign.addPath(QTransform().translate(12, 12).rotate(72.0 * i).map(blade));
+            }
+        }
+        else if(kind.startsWith("gpu"))
+        {
+            sign.addRoundedRect(QRectF(2.4, 5.6, 20.2, 12.4), 1, 1);
+            sign.addEllipse(QPointF(8.4, 11.8), 3, 3);
+            sign.addEllipse(QPointF(16.8, 11.8), 3, 3);
+            sign.moveTo(1.2, 4.6);
+            sign.lineTo(1.2, 21.2);
+            sign.moveTo(5.4, 18);
+            sign.lineTo(5.4, 20.2);
+            sign.lineTo(12, 20.2);
+            sign.lineTo(12, 18);
+        }
+        else
+        {
+            sign.addRoundedRect(QRectF(4.8, 4.8, 14.4, 14.4), 1.2, 1.2);
+            for(const double at : { 7.6, 10.5, 13.5, 16.4 })
+            {
+                for(const double end : { 1.4, 21.4 })
+                {
+                    sign.moveTo(at, end);
+                    sign.lineTo(at, end + 1.2);
+                    sign.moveTo(end, at);
+                    sign.lineTo(end + 1.2, at);
+                }
+            }
+        }
+        p.save();
+        p.translate(box.topLeft());
+        p.scale(box.width() / 24.0, box.height() / 24.0);
+        QColor halo = color;
+        halo.setAlphaF(0.20f);
+        p.strokePath(sign, QPen(halo, 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.strokePath(sign, QPen(TEXT, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.restore();
     }
 
     void DrawWidget(QPainter& p, const QJsonObject& widget, QSize size, const QColor& accent, const Values& v)
@@ -571,10 +676,17 @@ namespace
         const double  h      = box.height();
         const QColor  chosen = QColor(widget.value("colour").toString());
         const QColor  plain  = chosen.isValid() ? chosen : TEXT;
+        const QColor  lit    = QColor(widget.value("light").toString());
+        const QColor  light  = lit.isValid() ? lit : chosen.isValid() ? chosen : accent;     /* the ring, bar or line */
 
         if(kind == "logo")
         {
             TrapShackLogoItem::Draw(&p, box, TrapShackLogoItem::Ring, chosen.isValid() ? chosen : accent);
+            return;
+        }
+        if(kind == "wordmark")
+        {
+            TrapShackWordmarkItem::Draw(&p, box, TrapShackWordmarkItem::Stacked, chosen.isValid() ? chosen : accent);
             return;
         }
 
@@ -593,13 +705,13 @@ namespace
 
         if(kind == "time" || kind == "date" || kind == "text")
         {
-            const Line line = LineOf(family, kind, named, h, v);
+            const Line line = LineOf(widget, h, v);
             Text(p, box, line.text, line.font, kind == "date" && !chosen.isValid() ? TEXT2 : plain);
             return;
         }
 
         const QString style  = widget.value("style").toString();
-        Metric        metric = MetricOf(kind, chosen.isValid() ? chosen : accent, v);
+        Metric        metric = MetricOf(kind, light, v);
 
         if(!named.isEmpty())
         {
@@ -632,9 +744,54 @@ namespace
             return;
         }
 
+        if(style == "row")
+        {
+            Text(p, box, metric.reading.label, Font(Body(), h * 0.34, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
+            DrawNumber(p, box, family, h * 0.62, metric.reading, plain, Qt::AlignRight | Qt::AlignVCenter);
+            return;
+        }
+
+        if(style == "meter")
+        {
+            const double words = qMin(h * 0.40, box.width() * 0.075);
+            const QRectF track(box.left() + box.width() * 0.30, box.center().y() - words * 0.28, box.width() * 0.42, words * 0.56);
+            QRectF       full = track;
+            full.setWidth(qMax(track.height(), track.width() * qBound(0.0, metric.reading.share, 1.0)));
+
+            Text(p, box, metric.reading.label, Font(Body(), words, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
+            Text(p, box, metric.reading.text, Font(family, words, QFont::DemiBold), plain, Qt::AlignRight | Qt::AlignVCenter);
+            p.setPen(Qt::NoPen);
+            p.setBrush(TRACK);
+            p.drawRoundedRect(track, 2, 2);
+            if(metric.reading.share > 0)
+            {
+                p.setBrush(metric.reading.color);
+                p.drawRoundedRect(full, 2, 2);
+            }
+            return;
+        }
+
         if(style == "ring")
         {
             DrawOne(p, box, metric.reading);
+            return;
+        }
+
+        if(style == "graph")
+        {
+            Text(p, QRectF(box.left(), box.top(), box.width(), h * 0.30), metric.reading.label, Font(Body(), h * 0.20, QFont::DemiBold), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
+            DrawNumber(p, QRectF(box.left(), box.top(), box.width(), h * 0.30), family, h * 0.24, metric.reading, plain, Qt::AlignRight | Qt::AlignVCenter);
+            DrawPast(p, box.adjusted(0, h * 0.38, 0, 0), v.past, kind, metric.reading.share, light);
+            return;
+        }
+
+        if(style == "card")
+        {
+            const double side = h * 0.34, left = box.left() + side * 1.32;
+            DrawSign(p, QRectF(box.left(), box.top() + h * 0.02, side, side), kind, light);
+            Text(p, QRectF(left, box.top(), box.right() - left, h * 0.22), metric.reading.label, Font(Body(), h * 0.19, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
+            DrawNumber(p, QRectF(left - h * 0.02, box.top() + h * 0.24, box.right() - left, h * 0.40), family, h * 0.42, metric.reading, plain, Qt::AlignLeft | Qt::AlignVCenter);
+            DrawPast(p, QRectF(box.left(), box.top() + h * 0.74, box.width(), h * 0.26), v.past, kind, metric.reading.share, light);
             return;
         }
 
@@ -659,18 +816,40 @@ QRectF WidgetBox(const QJsonObject& widget, QSize size, const Values& values)
     {
         w = h;
     }
+    else if(kind == "wordmark")
+    {
+        w = h * TrapShackWordmarkItem::Shape(TrapShackWordmarkItem::Stacked);
+    }
     else if(IsRow(kind))
     {
         w = h * (ROW_LABEL + ROW_LOAD + ROW_TEMP);
     }
     else if(kind == "time" || kind == "date" || kind == "text")
     {
-        const Line line = LineOf(family, kind, widget.value("text").toString(), h, values);
+        const Line line = LineOf(widget, h, values);
         w = QFontMetricsF(line.font).horizontalAdvance(kind == "time" ? QString("08:00") : line.text) + h * 0.1;
     }
     else if(widget.value("style").toString() == "bar")
     {
         w = h * 5.0;
+    }
+    else if(widget.value("style").toString() == "row")
+    {
+        w = qMin(h * 3.8, size.width() * 0.82);
+    }
+    else if(widget.value("style").toString() == "meter")
+    {
+        w = qMin(h * 6.4, size.width() * 0.82);
+    }
+    else if(widget.value("style").toString() == "graph")
+    {
+        w = h * 2.2;
+    }
+    else if(widget.value("style").toString() == "card")
+    {
+        const Metric  metric = MetricOf(kind, TEXT, values);
+        const QString widest = metric.reading.unit.isEmpty() ? metric.widest : MetricOf("coolant", TEXT, values).widest;       /* cards of temperatures are all as wide */
+        w = h * 0.34 * 1.32 + NumberWidth(family, h * 0.42, widest, metric.reading.unit) + h * 0.04;
     }
     else if(widget.value("style").toString() != "ring")
     {
@@ -695,45 +874,144 @@ QVariantList WidgetKinds()
         kind("fan",      "Cooler fan speed", true),                kind("time",     "Clock", false),
         kind("date",     "Date", false),                           kind("text",     "Text", false),
         kind("logo",     "TrapShack logo", false),
+        kind("wordmark", "TrapShack RGB name", false),
     });
 }
 
-QVariantList Templates(QSize size)
+QVariantMap AsLayout(const QString& face, QSize size, bool cooling)
 {
-    auto start = [](const char* title, const QVariantList& widgets, const char* back = "wave") { return(QVariantMap { { "title", title }, { "widgets", widgets }, { "back", back } }); };
+    const bool   lying = size.width() > 2 * size.height(), standing = size.height() > 2 * size.width();
+    QVariantList widgets;
+
+    /* The same letters all over, whatever the widget is */
+    const auto add = [&](const char* kind, int x, int y, int height, const char* style = "number")
+    {
+        QVariantMap widget = Widget(kind, x, y, height, style);
+        widget["font"]     = "clean";
+        widgets.append(widget);
+    };
+
+    if(face == "logo")
+    {
+        add("wordmark", 500, 500, lying ? 62 : standing ? 28 : 40);
+    }
+    else if(face == "clock")
+    {
+        /* On a bar the temperatures sit next to it */
+        add("time", lying ? 250 : 500, lying ? 430 : standing ? 250 : 440, lying ? 56 : standing ? 38 : 42);
+        add("date", lying ? 250 : 500, lying ? 790 : standing ? 335 : 660, lying ? 14 : standing ? 8 : 10);
+        if(lying || standing)
+        {
+            add("cpu_temp", lying ? 630 : 500, lying ? 500 : 580, 52);
+            add("gpu_temp", lying ? 870 : 500, lying ? 500 : 820, 52);
+        }
+    }
+    else if(face == "cpu" || face == "gpu")
+    {
+        add(face == "cpu" ? "cpu_temp" : "gpu_temp", 500, 500, lying ? 80 : 68);
+    }
+    else if(face == "cooler")
+    {
+        const std::vector<const char*> parts = cooling ? std::vector<const char*> { "cpu_load", "gpu_load", "coolant", "pump", "fan" } : std::vector<const char*> { "cpu_load", "gpu_load", "cpu_temp", "gpu_temp" };
+        const int                      count = (int)parts.size(), lines = (count + 1) / 2, step = lying ? 860 / lines : standing ? 120 : 860 / count;
+        for(int i = 0; i < count; i++)
+        {
+            if(lying) add(parts[i], i < lines ? 265 : 735, 500 + (2 * (i % lines) - lines + 1) * step / 2, 24, "meter");
+            else      add(parts[i], 500, 500 + (2 * i - count + 1) * step / 2, standing ? 30 : 860 / count / 10, "meter");
+        }
+    }
+    else
+    {
+        const std::vector<const char*> parts = cooling ? std::vector<const char*> { "cpu_temp", "gpu_temp", "coolant" } : std::vector<const char*> { "cpu_temp", "gpu_temp" };
+        const int                      count = (int)parts.size();
+        for(int i = 0; i < count; i++)
+        {
+            const int at = 1000 * (2 * i + 1) / (2 * count);
+            if(lying)         add(parts[i], at, 500, 62);
+            else if(standing) add(parts[i], 500, at, 58);
+            else              add(parts[i], 500, 500 + (2 * i - count + 1) * 143, 28, "row");
+        }
+    }
+    return(QVariantMap { { "widgets", widgets } });
+}
+
+QVariantList Templates(QSize size, bool cooling)
+{
+    auto start = [](const char* title, const char* group, const QVariantList& widgets, const char* back) { return(QVariantMap { { "title", title }, { "group", group }, { "widgets", widgets }, { "back", back } }); };
+    const char* third = cooling ? "coolant" : "gpu_load";
 
     if(size.width() > 2 * size.height())        /* a bar on its side, like the Turzx */
     {
         return(QVariantList {
-            start("TrapShack", { Widget("cpu_temp", 190, 500, 62), Widget("logo", 500, 500, 78), Widget("gpu_temp", 810, 500, 62) }),
-            start("GPU first", { Widget("gpu_load", 250, 500, 84), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }),
-            start("Rings",     { Widget("cpu_temp", 167, 500, 88, "ring"), Widget("gpu_temp", 500, 500, 88, "ring"), Widget("gpu_load", 833, 500, 88, "ring") }),
-            start("Clock",     { Widget("time", 250, 420, 62), Widget("date", 250, 790, 14), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }),
-            start("Bars",      { Widget("cpu_load", 265, 300, 26, "bar"), Widget("cpu_temp", 265, 700, 26, "bar"), Widget("gpu_load", 735, 300, 26, "bar"), Widget("gpu_temp", 735, 700, 26, "bar") }),
-            start("Dashboard", { Widget("time", 180, 420, 50), Widget("date", 180, 740, 12), Widget("cpu_load", 460, 500, 74, "ring"), Widget("gpu_load", 660, 500, 74, "ring"), Widget("gpu_temp", 860, 500, 74, "ring") }),
-            start("Minimal",   { Widget("cpu_load", 250, 500, 60, "plain"), Widget("gpu_load", 750, 500, 60, "plain") }, "black"),
+            start("Temperatures", "system",   { Widget("cpu_temp", 167, 500, 66, "card"), Widget("gpu_temp", 500, 500, 66, "card"), Widget(third, 833, 500, 66, "card") }, "triptych"),
+            start("Rings",     "performance", { Widget("cpu_temp", 167, 500, 88, "ring"), Widget("gpu_temp", 500, 500, 88, "ring"), Widget(third, 833, 500, 88, "ring") }, "black"),
+            start("Logo",      "minimal",     { Widget("cpu_temp", 190, 500, 62), Widget("logo", 500, 500, 78), Widget("gpu_temp", 810, 500, 62) }, "wave"),
+            start("GPU first", "performance", { Widget("gpu_load", 250, 500, 84), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }, "wave"),
+            start("Graphs",    "performance", { Widget("cpu_load", 260, 500, 72, "graph"), Widget("gpu_load", 740, 500, 72, "graph") }, "graphite"),
+            start("Clock and usage", "system", { Widget("time", 250, 420, 62), Widget("date", 250, 790, 14), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }, "wave"),
+            start("Bars",      "performance", { Widget("cpu_load", 265, 300, 26, "bar"), Widget("cpu_temp", 265, 700, 26, "bar"), Widget("gpu_load", 735, 300, 26, "bar"), Widget("gpu_temp", 735, 700, 26, "bar") }, "wave"),
+            start("Dashboard", "system",      { Widget("time", 180, 420, 50), Widget("date", 180, 740, 12), Widget("cpu_load", 460, 500, 74, "ring"), Widget("gpu_load", 660, 500, 74, "ring"), Widget("gpu_temp", 860, 500, 74, "ring") }, "wave"),
+            start("Usage",     "minimal",     { Widget("cpu_load", 250, 500, 60, "plain"), Widget("gpu_load", 750, 500, 60, "plain") }, "black"),
         });
     }
     if(size.height() > 2 * size.width())        /* standing up */
     {
         return(QVariantList {
-            start("TrapShack", { Widget("cpu_temp", 500, 200, 46), Widget("logo", 500, 500, 72), Widget("gpu_temp", 500, 800, 46) }),
-            start("GPU first", { Widget("gpu_load", 500, 270, 50), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }),
-            start("Rings",     { Widget("cpu_temp", 500, 180, 78, "ring"), Widget("gpu_temp", 500, 500, 78, "ring"), Widget("gpu_load", 500, 820, 78, "ring") }),
-            start("Clock",     { Widget("time", 500, 230, 36), Widget("date", 500, 340, 8), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }),
-            start("Bars",      { Widget("cpu_load", 500, 200, 17, "bar"), Widget("cpu_temp", 500, 400, 17, "bar"), Widget("gpu_load", 500, 600, 17, "bar"), Widget("gpu_temp", 500, 800, 17, "bar") }),
-            start("Dashboard", { Widget("time", 500, 130, 36), Widget("date", 500, 215, 8), Widget("cpu_load", 500, 400, 66, "ring"), Widget("gpu_load", 500, 610, 66, "ring"), Widget("gpu_temp", 500, 820, 66, "ring") }),
-            start("Minimal",   { Widget("cpu_load", 500, 350, 42, "plain"), Widget("gpu_load", 500, 650, 42, "plain") }, "black"),
+            start("Temperatures", "system",   { Widget("cpu_temp", 500, 167, 56, "card"), Widget("gpu_temp", 500, 500, 56, "card"), Widget(third, 500, 833, 56, "card") }, "triptych"),
+            start("Rings",     "performance", { Widget("cpu_temp", 500, 180, 78, "ring"), Widget("gpu_temp", 500, 500, 78, "ring"), Widget(third, 500, 820, 78, "ring") }, "black"),
+            start("Logo",      "minimal",     { Widget("cpu_temp", 500, 200, 46), Widget("logo", 500, 500, 72), Widget("gpu_temp", 500, 800, 46) }, "wave"),
+            start("GPU first", "performance", { Widget("gpu_load", 500, 270, 50), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }, "wave"),
+            start("Graphs",    "performance", { Widget("cpu_load", 500, 300, 38, "graph"), Widget("gpu_load", 500, 700, 38, "graph") }, "graphite"),
+            start("Clock and usage", "system", { Widget("time", 500, 230, 36), Widget("date", 500, 340, 8), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }, "wave"),
+            start("Bars",      "performance", { Widget("cpu_load", 500, 200, 17, "bar"), Widget("cpu_temp", 500, 400, 17, "bar"), Widget("gpu_load", 500, 600, 17, "bar"), Widget("gpu_temp", 500, 800, 17, "bar") }, "wave"),
+            start("Dashboard", "system",      { Widget("time", 500, 130, 36), Widget("date", 500, 215, 8), Widget("cpu_load", 500, 400, 66, "ring"), Widget("gpu_load", 500, 610, 66, "ring"), Widget("gpu_temp", 500, 820, 66, "ring") }, "wave"),
+            start("Usage",     "minimal",     { Widget("cpu_load", 500, 350, 42, "plain"), Widget("gpu_load", 500, 650, 42, "plain") }, "black"),
         });
     }
     return(QVariantList {
-        start("TrapShack", { Widget("logo", 500, 330, 50), Widget("cpu_temp", 500, 780, 34) }),
-        start("GPU first", { Widget("gpu_load", 500, 310, 46), Widget("cpu", 500, 680, 17), Widget("gpu", 500, 860, 17) }),
-        start("Rings",     { Widget("cpu_temp", 270, 500, 60, "ring"), Widget("gpu_temp", 730, 500, 60, "ring") }),
-        start("Clock",     { Widget("time", 500, 280, 36), Widget("date", 500, 500, 10), Widget("cpu", 500, 700, 15), Widget("gpu", 500, 860, 15) }),
-        start("Bars",      { Widget("cpu_load", 500, 160, 17, "bar"), Widget("cpu_temp", 500, 387, 17, "bar"), Widget("gpu_load", 500, 613, 17, "bar"), Widget("gpu_temp", 500, 840, 17, "bar") }),
-        start("Minimal",   { Widget("cpu_load", 500, 300, 36, "plain"), Widget("gpu_load", 500, 700, 36, "plain") }, "black"),
+        start("CPU and GPU", "system",      { Widget("cpu_temp", 270, 420, 42), Widget("gpu_temp", 730, 420, 42) }, "silk"),
+        start("Gauge",       "performance", { Widget("cpu_temp", 500, 500, 88, "ring") }, "black"),
+        start("Logo and temperature", "minimal", { Widget("logo", 500, 330, 50), Widget("cpu_temp", 500, 780, 34) }, "angular"),
+        start("GPU first",   "performance", { Widget("gpu_load", 500, 310, 46), Widget("cpu", 500, 680, 17), Widget("gpu", 500, 860, 17) }, "graphite"),
+        start("Rings",       "performance", { Widget("cpu_temp", 270, 500, 60, "ring"), Widget("gpu_temp", 730, 500, 60, "ring") }, "black"),
+        start("Graphs",      "performance", { Widget("cpu_load", 500, 270, 38, "graph"), Widget("gpu_load", 500, 730, 38, "graph") }, "graphite"),
+        start("Clock and usage", "system",  { Widget("time", 500, 280, 36), Widget("date", 500, 500, 10), Widget("cpu", 500, 700, 15), Widget("gpu", 500, 860, 15) }, "wave"),
+        start("Bars",        "performance", { Widget("cpu_load", 500, 160, 17, "bar"), Widget("cpu_temp", 500, 387, 17, "bar"), Widget("gpu_load", 500, 613, 17, "bar"), Widget("gpu_temp", 500, 840, 17, "bar") }, "black"),
+        start("Usage",       "minimal",     { Widget("cpu_load", 500, 300, 36, "plain"), Widget("gpu_load", 500, 700, 36, "plain") }, "black"),
     });
+}
+
+bool HasGraph(const QJsonObject& layout)
+{
+    const QJsonArray widgets = layout.value("widgets").toArray();
+    return(std::any_of(widgets.begin(), widgets.end(), [](const QJsonValue& entry)
+    {
+        const QString style = entry.toObject().value("style").toString();
+        return(style == "graph" || style == "card");
+    }));
+}
+
+bool Past::Add(const Values& v)
+{
+    if(since.isValid() && since.elapsed() < EVERY_MS)
+    {
+        return(false);
+    }
+    since.start();
+
+    for(const char* kind : { "cpu_temp", "gpu_temp", "cpu_load", "gpu_load", "coolant", "pump", "fan" })
+    {
+        std::deque<float>& own = seen[kind];
+        own.push_back((float)qBound(0.0, MetricOf(kind, TEXT, v).reading.share, 1.0));
+        if(own.size() > MOST) own.pop_front();
+    }
+    return(true);
+}
+
+const std::deque<float>* Past::Of(const QString& kind) const
+{
+    const auto at = seen.find(kind);
+    return(at == seen.end() ? nullptr : &at->second);
 }
 
 QImage RenderLayout(const QJsonObject& layout, QSize size, bool round, QColor accent, const Values& values, bool clear)
@@ -757,9 +1035,10 @@ QImage RenderLayout(const QJsonObject& layout, QSize size, bool round, QColor ac
         Backdrop(p, size, accent, layout.value("back").toString());
     }
 
-    for(const QJsonValue& widget : layout.value("widgets").toArray())
+    for(const QJsonValue& entry : layout.value("widgets").toArray())
     {
-        DrawWidget(p, widget.toObject(), size, accent, values);
+        const QJsonObject widget = entry.toObject();
+        if(!widget.value("hidden").toBool()) DrawWidget(p, widget, size, accent, values);
     }
     return(image);
 }

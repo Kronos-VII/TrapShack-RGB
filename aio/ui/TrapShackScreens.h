@@ -16,6 +16,7 @@
 #include <QColor>
 #include <QImage>
 #include <QJSValue>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QMap>
 #include <QObject>
@@ -23,6 +24,8 @@
 #include <QRectF>
 #include <QSet>
 #include <QVariantList>
+
+#include "TrapShackScreenFaces.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -39,6 +42,8 @@ class TrapShackScreens : public QObject
     Q_PROPERTY(QVariantList faces     READ Faces     CONSTANT)
     Q_PROPERTY(QVariantList backgrounds READ Backgrounds CONSTANT)     /* { text, value }: behind a face or layout */
     Q_PROPERTY(QVariantList widgetKinds READ WidgetKinds CONSTANT)
+    Q_PROPERTY(QVariantList saved     READ Saved     NOTIFY keptChanged)    /* layouts kept to start from: { title, widgets, back } */
+    Q_PROPERTY(QVariantList recent    READ Recent    NOTIFY keptChanged)    /* pictures and GIFs used before, newest first: { path, url, name, gif } */
     Q_PROPERTY(bool         any       READ Any       NOTIFY changed)       /* a cooler or screen TrapShack runs is here */
     Q_PROPERTY(bool         cooling   READ Cooling   NOTIFY changed)       /* one of them cools: liquid, pump and fan readings */
     Q_PROPERTY(bool         monitor   READ Monitor   NOTIFY changed)       /* one of them is only a screen */
@@ -59,11 +64,14 @@ public:
     QVariantList        Faces() const;
     QVariantList        Backgrounds() const;
     QVariantList        WidgetKinds() const;
+    QVariantList        Saved() const       { return(saved.toVariantList()); }
+    QVariantList        Recent() const;
     int                 Revision() const    { return(revision); }
 
     /*-----------------------------------------------------*\
     | Previews: "face/<face>/<key>/<accent>/<cpu>/<gpu>/    |
-    | <cpu load>/<gpu load>/...",                           |
+    | <cpu load>/<gpu load>/<behind it>/...",               |
+    | "back/<behind it>/<key>/<accent>" (nothing on it),    |
     | "chosen/<key>/..." (the picture or GIF picked but not |
     | sent yet) and "shown/<key>/..." (what is on it now)   |
     \*-----------------------------------------------------*/
@@ -83,7 +91,10 @@ public:
     | here stays a draft, kept between runs, until shown    |
     \*-----------------------------------------------------*/
     Q_INVOKABLE QVariantList templates(const QString& key) const;
+    Q_INVOKABLE QVariantMap  faceLayout(const QString& key, const QString& face) const;        /* a ready-made face as a layout, to change it */
     Q_INVOKABLE QVariantMap  layout(const QString& key) const;                                 /* the draft, or what the screen has */
+    Q_INVOKABLE bool         saveTemplate(const QString& title, const QVariantMap& layout);    /* one with the same title is replaced */
+    Q_INVOKABLE void         removeTemplate(int index);
     Q_INVOKABLE void         drawLayout(const QString& key, const QVariantMap& layout);        /* in the preview only */
     Q_INVOKABLE void         keepLayout(const QString& key) const;                             /* the draft, for the next time */
     Q_INVOKABLE void         showLayout(const QString& key, const QColor& accent);
@@ -106,6 +117,7 @@ public:
     Q_INVOKABLE QRectF      placed(const QString& key) const;                           /* where it lies, in screens */
     Q_INVOKABLE void        send(const QString& key);
     Q_INVOKABLE void        forget(const QString& key);
+    Q_INVOKABLE void        forgetRecent(const QString& path);
 
     /*-----------------------------------------------------*\
     | Faces follow the app's accent colour                  |
@@ -127,6 +139,7 @@ public:
 signals:
     void                changed();
     void                previewChanged();
+    void                keptChanged();
     void                preparingChanged();
     void                failed(QString why);
 
@@ -156,6 +169,7 @@ private:
     void                Supersede(const QString& key, bool behind_layout);   /* something newer was chosen: the GIF being made for it is dropped */
     bool                Has(bool cools) const;
 
+    void                Keep(const char* name, const QJsonArray& list);     /* saved or recent, for the next time */
     void                Queue(const QJsonObject& command);
     void                Run();
     void                Replied(const QJsonObject& request, const QJsonObject& reply);
@@ -167,9 +181,12 @@ private:
     bool                    reachable   = false;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
+    QMap<QString, TrapShackScreenFaces::Past> pasts;    /* for the lines in the previews */
     QMap<QString, QJsonObject> drafts;          /* layouts as edited here */
     QMap<QString, QImage>   behind;             /* first frame of what is behind one */
     QSet<QString>           asked_behind;
+    QJsonArray              saved;
+    QJsonArray              recent;
     QMap<QString, QImage>   shown;
     QMap<QString, int>      shown_frame;        /* which of its frames that is */
     QColor                  accent;

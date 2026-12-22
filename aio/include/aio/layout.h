@@ -10,13 +10,14 @@
 namespace aio
 {
 
-// A layout as JSON, {"back","widgets":[{"kind","style","font","x","y","size","colour","text"}]}.
+// A layout as JSON, {"back","widgets":[{"kind","style","font","x","y","size","colour","light","text",
+// "bold","italic","underline","hidden"}]}. colour is for the words, light for the line, ring or bar.
 // x and y are the widget's centre in thousandths of the screen, size its height
 // in percent of the screen's shorter side. Returns it with only the known fields,
 // or nothing if anything in it is unknown or out of range.
 std::optional<std::string> CleanLayout(const std::string& text);
 
-// Whether a face or layout can have this behind it: wave, glow, colour or black
+// Whether a face or layout can have this behind it
 bool IsBackground(const std::string& name);
 
 // A widget on the screen: its centre and size, in pixels
