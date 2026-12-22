@@ -127,6 +127,7 @@ void TrapShackBridge::Tell(void (TrapShackBridge::*changed)())
     {
         { &TrapShackBridge::lookChanged,        "accentPalette" },
         { &TrapShackBridge::lookChanged,        "recentColors"  },
+        { &TrapShackBridge::effectsChanged,     "effects"       },
         { &TrapShackBridge::targetsChanged,     "targets"       },
         { &TrapShackBridge::profilesChanged,    "profiles"      },
         { &TrapShackBridge::devicesChanged,     "devices"       },
@@ -188,6 +189,22 @@ bool TrapShackBridge::Reverse() const       { return(window->LightingPage()->Rev
 bool TrapShackBridge::UsesDirection() const { return(TrapShackLighting::HasDirection(Effect())); }
 bool TrapShackBridge::UsesSpeed() const { return(TrapShackLighting::Effect(Effect()).uses_speed); }
 
+static const char* const STARRED = "lighting/starred";
+
+void TrapShackBridge::starEffect(int effect, bool on)
+{
+    QStringList starred = TrapShackTheme::Settings()->value(STARRED).toStringList();
+
+    starred.removeAll(QString::number(effect));
+    if(on)
+    {
+        starred.append(QString::number(effect));
+    }
+
+    TrapShackTheme::Settings()->setValue(STARRED, starred);
+    Tell(&TrapShackBridge::effectsChanged);
+}
+
 QVariantList TrapShackBridge::Effects() const
 {
     /* The best known first; the rest follow as they come */
@@ -198,6 +215,11 @@ QVariantList TrapShackBridge::Effects() const
     {
         if(std::find(first.begin(), first.end(), id) == first.end()) order.push_back(id);
     }
+
+    /* Favorites before all of them */
+    const QStringList starred    = TrapShackTheme::Settings()->value(STARRED).toStringList();
+    const auto        is_starred = [&starred](int id) { return(starred.contains(QString::number(id))); };
+    std::stable_partition(order.begin(), order.end(), is_starred);
 
     QVariantList list;
 
@@ -212,6 +234,7 @@ QVariantList TrapShackBridge::Effects() const
         QVariantMap item;
         item["id"]          = effect.id;
         item["name"]        = QString::fromStdString(effect.name);
+        item["starred"]     = is_starred(id);
         item["description"] = QString::fromStdString(effect.description);
         item["scene"]       = (effect.group == EFFECT_GROUP_SCENE) || !effect.uses_color;
         list.append(item);

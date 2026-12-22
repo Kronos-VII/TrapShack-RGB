@@ -263,6 +263,7 @@ Item {
         readonly property string letters:  "M5 6V4h14v2M12 4v16M9 20h6"
         readonly property string gauge:    "M4.2 17A9 9 0 1 1 19.8 17M12 13L16 8"
         readonly property string bars:     "M5 19v-5M10 19V9M15 19V5M20 19v-9"
+        readonly property string star:     "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.9L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z"
         readonly property string undo:     "M9 7L4 12L9 17M4 12H15C18 12 20 14 20 17V18"
         readonly property string copy:     "M9 9h11v11H9zM5 15H4V4h11v1"
         readonly property string info:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"

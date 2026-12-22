@@ -148,7 +148,7 @@ ScrollPage {
                         Repeater {
                             model: app.effects.length
                             EffectTile {
-                                readonly property var entry: app.effects[index] || ({ id: 0, name: "", description: "" })
+                                readonly property var entry: app.effects[index] || ({ id: 0, name: "", description: "", starred: false })
                                 Layout.fillWidth: true; Layout.preferredWidth: 100
                                 Layout.preferredHeight: tiles.tileHeight
                                 effect: entry.id
@@ -156,7 +156,11 @@ ScrollPage {
                                 title: entry.name
                                 detail: entry.description
                                 active: app.isOn && app.effect === entry.id
+                                canStar: true; starred: entry.starred
                                 onClicked: app.applyEffect(entry.id)
+                                onStarClicked: app.starEffect(entry.id, !starred)
+                                /* A new favorite moves up and another effect lands under the mouse */
+                                onEffectChanged: if(hovered) page.hovered = effect
                                 onHoveredChanged: page.hovered = hovered ? entry.id : (page.hovered === entry.id ? -1 : page.hovered)
                             }
                         }

@@ -6,6 +6,7 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 
 - **One-click lighting.** A colour wheel and pure LED-true quick colours that apply to every device at once, with a live preview of exactly what you picked.
 - **Twenty-six effects.** Fourteen in your color (Static, Breathing, Gradient, Wave, Ripple, Marquee, Meteor, Comet, Pulse, Rain, Visor, Strobe, Starlight and Candle) and twelve scenes with their own colors (Rainbow, Aurora, Color Cycle, Fire, Ocean, Neon, Sunset, Galaxy, Dark Matter, Arctic, Forest and Candy).
+- **Favorites first.** The star on an effect moves it to the front of the list.
 - **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU. When a device doesn't have an effect built in, the background service draws it for that device so everything matches (Settings → Advanced can turn this off).
 - **Remembers your look.** Whatever you apply last is saved and restored at startup and after sleep by a tiny background service.
 - **Finds devices on its own.** Coolers, LED controllers, motherboards, RAM and graphics cards are detected automatically, including things you plug in later. Motherboard ARGB headers are sized for you, so you are never asked how many LEDs your fans have.

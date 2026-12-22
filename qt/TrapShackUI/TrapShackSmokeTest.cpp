@@ -326,6 +326,18 @@ void TrapShackSmokeTest::Run()
         Shot(window, QString("page-lighting-%1").arg(tab));
     }
 
+    /* A favorite effect comes first, and goes back to its place */
+    {
+        TrapShackBridge*   bridge = window->Bridge();
+        const QVariantList before = bridge->Effects();
+        const int          last   = before.last().toMap().value("id").toInt();
+        bridge->starEffect(last, true);
+        const QVariantMap  first  = bridge->Effects().first().toMap();
+        Shot(window, "page-lighting-favorite");
+        bridge->starEffect(last, false);
+        Step("a favorite effect comes first", first.value("id").toInt() == last && first.value("starred").toBool() && bridge->Effects() == before);
+    }
+
     /* Once made, a page opens at once */
     {
         QObject* root = window->QuickView()->rootObject();
@@ -375,18 +387,6 @@ void TrapShackSmokeTest::Run()
         }
         Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
              : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
-    }
-
-    /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
-    emit window->Bridge()->pageRequested("temps");
-    Settle(400);
-    if(QObject* chart = InterfaceItem("readings"))
-    {
-        QObject*       root    = window->QuickView()->rootObject();
-        const QVariant history = root->property("history");
-        const double   now     = (double)QDateTime::currentMSecsSinceEpoch();
-        const double   wide    = chart->property("minutes").toInt() * 60000.0;
-        const auto     sample  = [&](double back, double cpu) { return(QVariant(QVariantMap{ { "t", now - back * wide }, { "cpu", cpu } })); };
 
         /* Undo takes back one change at a time, a whole drag being one */
         const auto change = [&](int percent, bool dragging)
@@ -417,6 +417,18 @@ void TrapShackSmokeTest::Run()
         change(80, true);
         QMetaObject::invokeMethod(page, "undo");
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
+    }
+
+    /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
+    emit window->Bridge()->pageRequested("temps");
+    Settle(400);
+    if(QObject* chart = InterfaceItem("readings"))
+    {
+        QObject*       root    = window->QuickView()->rootObject();
+        const QVariant history = root->property("history");
+        const double   now     = (double)QDateTime::currentMSecsSinceEpoch();
+        const double   wide    = chart->property("minutes").toInt() * 60000.0;
+        const auto     sample  = [&](double back, double cpu) { return(QVariant(QVariantMap{ { "t", now - back * wide }, { "cpu", cpu } })); };
         const auto     cpu_at  = [&](double at)
         {
             QVariant found;
@@ -430,6 +442,8 @@ void TrapShackSmokeTest::Run()
         root->setProperty("history", QVariantList{ sample(0.5, 40.0), sample(0.499, 50.0), sample(0.0, 60.0) });
         Step("the chart reads the nearest sample", cpu_at(0.5) == 40.0 && cpu_at(0.501) == 50.0 && cpu_at(1.0) == 60.0);
         Step("the chart reads nothing in a break", cpu_at(0.75) == -1.0 && cpu_at(0.1) == -1.0);
+        Step("the chart shows the temperatures there are", chart->property("low").toInt() == 30 && chart->property("high").toInt() == 70,
+             QString("%1 to %2").arg(chart->property("low").toInt()).arg(chart->property("high").toInt()));
         root->setProperty("history", history);
     }
     else
@@ -472,8 +486,6 @@ void TrapShackSmokeTest::Run()
         {
             QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("templates")));
             Shot(window, "page-screens-templates");
-        Step("the chart shows the temperatures there are", chart->property("low").toInt() == 30 && chart->property("high").toInt() == 70,
-             QString("%1 to %2").arg(chart->property("low").toInt()).arg(chart->property("high").toInt()));
             QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("canvas")));
             Settle(500);
         }
