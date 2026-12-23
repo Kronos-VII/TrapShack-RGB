@@ -39,6 +39,9 @@ Card {
     }
     ListView {
         id: list
+        /* Only whole ones show */
+        readonly property int fit: Math.max(1, Math.floor((width + spacing) / px(103)))
+        readonly property real wide: Math.max(px(60), (width - (fit - 1) * spacing) / fit)
         function slide(way) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + way * (width * 0.8))) }
         anchors.left: fresh.right; anchors.right: next.left; anchors.leftMargin: px(12); anchors.rightMargin: px(6)
         y: strip.below ? row.y + row.height + px(11) : head.height + px(11); height: parent.height - y - px(14)
@@ -50,7 +53,7 @@ Card {
             id: tile
             readonly property var entry: strip.entries[index] || ({ title: "" })
             readonly property bool on: entry.back !== undefined && strip.desk.tab === "face" && !strip.ed.behind && strip.ed.back === entry.back
-            width: px(92); height: list.height
+            width: list.wide; height: list.height
             Rectangle { anchors.fill: parent; anchors.margins: 1; radius: px(6); color: "#050506" }
             Image {
                 anchors.fill: parent; anchors.margins: px(2)

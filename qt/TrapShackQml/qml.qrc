@@ -78,6 +78,7 @@
         <file>Stepper.qml</file>
         <file>ScreenSheets.qml</file>
         <file>PartTile.qml</file>
+        <file>Track.qml</file>
         <file>ScreenFoot.qml</file>
         <file>CanvasEditor.qml</file>
         <file>WindowButton.qml</file>

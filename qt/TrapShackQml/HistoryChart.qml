@@ -45,7 +45,8 @@ ChartFrame {
             visible: chart.lines[index].on
             color: chart.lines[index].color
             lineWidth: px(3)
-            fill: chart.lines[index].dashed ? 0 : 0.22
+            /* White lies over the colours under it, so it needs less */
+            fill: chart.lines[index].dashed ? 0 : chart.lines[index].color.hsvSaturation < 0.25 ? 0.09 : 0.15
             dashed: chart.lines[index].dashed === true
             points: visible ? root.series(chart.lines[index].key, chart.minutes, chart.low, chart.high) : []
         }

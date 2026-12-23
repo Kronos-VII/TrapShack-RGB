@@ -44,7 +44,7 @@ Item {
             /* Keeps its shape on the glass */
             readonly property real k: Math.min(parent.width / pic.w, parent.height / pic.h)
             width: pic.w * k; height: pic.h * k
-            cache: false; smooth: true; mipmap: true
+            cache: false; smooth: true; mipmap: true; antialiasing: true
             source: pic.source !== "" ? pic.source : pic.now
         }
         LogoArt { accent: theme.bright; visible: face.status !== Image.Ready; anchors.centerIn: parent; width: Math.min(parent.height * 0.62, 240); height: width }

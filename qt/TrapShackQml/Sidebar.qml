@@ -77,10 +77,10 @@ Item {
             }
             Text {
                 visible: !side.compact
-                x: px(81); width: parent.width - x - px(2); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1
+                x: px(79); width: parent.width - x - px(6); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1
                 text: modelData.label
                 color: "#FFFFFF"; opacity: nav.active || nm.containsMouse ? 1 : 0.94
-                font.family: theme.body; font.pixelSize: px(18); font.letterSpacing: -0.35
+                font.family: theme.body; font.pixelSize: px(16.5); font.weight: Font.DemiBold; font.letterSpacing: -0.35
             }
             Clickable { id: nm; name: modelData.label; round: theme.r; anchors.fill: parent; onClicked: root.go(modelData.page) }
             Tip { visible: side.compact && nm.containsMouse; text: modelData.label; delay: 300 }

@@ -24,9 +24,8 @@ Item {
         Item {
             x: frame.gutter + Math.round(modelData.at * plot.width)
             Rectangle { y: px(10); width: 1; height: plot.height; color: theme.grid }
-            /* The outer labels stay inside the chart */
             Text {
-                x: modelData.at > 0.98 ? -width + px(15) : modelData.at < 0.02 ? -px(8) : -width / 2
+                x: -width / 2
                 y: plot.height + px(18); text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: plot.width < frame.xs.length * 52 ? px(14) : px(16); font.features: { "tnum": 1 }
             }
         }

@@ -42,7 +42,7 @@ Item {
 
         Card {
             id: list
-            Layout.preferredWidth: page.width < px(1101) ? px(218) : px(266)
+            Layout.preferredWidth: page.width < px(1101) ? px(232) : px(266)
             Layout.fillHeight: true
             ColumnLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top

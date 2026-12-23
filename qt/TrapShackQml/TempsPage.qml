@@ -89,7 +89,7 @@ ScrollPage {
             Spark {
                 readonly property var range: root.rangeOf("pump", root.historyMinutes, 200)
                 visible: root.pumpRpm >= 0
-                x: px(18); width: parent.width - px(34); y: pumpHead.height + px(34); height: duty.y - y - px(2)
+                x: px(18); width: parent.width - px(34); y: pumpHead.height + px(54); height: duty.y - y - px(2)
                 points: root.series("pump", root.historyMinutes, range[0], range[1])
                 color: theme.bright; lineWidth: px(3); fill: 0.8
             }
@@ -165,8 +165,7 @@ ScrollPage {
         id: level
         property real value
         height: px(12)
-        Rectangle { width: parent.width; height: px(7); radius: height / 2; anchors.verticalCenter: parent.verticalCenter; color: "#38383C" }
-        Rectangle { visible: level.value >= 0; width: parent.width * Math.min(100, Math.max(0, level.value)) / 100; height: px(7); radius: height / 2; anchors.verticalCenter: parent.verticalCenter; color: theme.bright }
+        Track { width: parent.width; anchors.verticalCenter: parent.verticalCenter; part: level.value / 100 }
         Rectangle { visible: level.value >= 0; x: (parent.width - width) * Math.min(100, Math.max(0, level.value)) / 100; width: px(12); height: width; radius: width / 2; color: "#FFFFFF" }
     }
 

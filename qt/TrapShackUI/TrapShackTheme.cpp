@@ -300,6 +300,9 @@ QFont TrapShackTheme::UiFont(qreal point_size, int weight)
 
     font.setStyleStrategy(QFont::PreferAntialias);
 
+    /* Letters keep their own shape and spacing instead of snapping to whole pixels */
+    font.setHintingPreference(QFont::PreferNoHinting);
+
     return(font);
 }
 

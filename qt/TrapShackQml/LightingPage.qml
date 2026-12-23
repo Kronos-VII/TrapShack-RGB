@@ -59,13 +59,13 @@ ScrollPage {
                         hovered: pick.containsMouse || open.containsMouse
                         CheckMark { x: px(20); anchors.verticalCenter: parent.verticalCenter; on: row.target.included }
                         HardwarePicture {
-                            x: px(66); y: px(5); width: px(172); height: parent.height - px(10)
+                            x: px(66); y: px(5); width: px(page.narrow ? 130 : 172); height: parent.height - px(10)
                             model: root.pictureOf(row.device)
                             screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
                             effect: page.hovered >= 0 && row.target.included ? page.hovered : app.effect
                         }
                         Column {
-                            x: px(269); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
+                            x: px(page.narrow ? 212 : 269); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
                             Text { width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium; elide: Text.ElideRight }
                             Text { width: parent.width; text: row.device.leds + (row.device.leds === 1 ? " LED" : " LEDs"); color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
                         }
@@ -123,7 +123,8 @@ ScrollPage {
                 cellHeight: (height - topMargin) / Math.max(2, Math.floor((height - topMargin) / px(94)))
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                ScrollBar.vertical: ThinBar { }
+                /* Beside the tiles, not on them */
+                ScrollBar.vertical: ThinBar { parent: modes.parent; anchors.right: parent.right; anchors.rightMargin: px(4); anchors.top: modes.top; anchors.bottom: modes.bottom }
                 model: app.effects.length + looks.length
                 delegate: Item {
                     id: cell

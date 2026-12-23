@@ -31,7 +31,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         text: tile.title
         color: theme.text
-        font.family: theme.body; font.pixelSize: px(16); font.letterSpacing: -0.2
+        font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12)
     }
     Rectangle { visible: tile.swatch.a > 0; x: px(8); y: px(8); width: px(12); height: width; radius: width / 2; color: tile.swatch }

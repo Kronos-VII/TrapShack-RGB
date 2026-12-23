@@ -107,9 +107,9 @@ namespace
                 const bool   dark  = side != 0 && left * side < 0.0;
                 const float  reach = dark ? s.reach * 0.16f : s.reach;
                 const float  far   = d / reach;
-                point.tint += here * (0.62f * std::exp(-far * 7.0f) + 0.30f * std::exp(-far * far * 5.0f) * (dark ? 0.4f : 1.0f));
+                point.tint += here * (0.74f * std::exp(-far * 6.0f) + 0.34f * std::exp(-far * far * 5.0f) * (dark ? 0.4f : 1.0f));
                 if(past > 0.0) return;
-                const float  line  = std::clamp(1.35f - d * std::min(k, 1.6f), 0.0f, 1.0f);
+                const float  line  = std::clamp(1.55f - d * std::min(k, 1.6f), 0.0f, 1.0f);
                 point.tint += here * line;
                 point.core += here * here * line * s.core;
             });
@@ -190,14 +190,14 @@ namespace
         {
             b.Mirror(right);
             b.Plate({ { 0, 0 }, { 42, 0 }, { 191, h }, { 0, h } }, { 0, h }, 0.016f, { 110, 40 }, 0.046f);
-            b.Plate({ { 42, 0 }, { 130, 0 }, { 223, 91 }, { 133, 91 } }, { 60, 0 }, 0.040f, { 190, 78 }, 0.225f);
+            b.Plate({ { 42, 0 }, { 130, 0 }, { 223, 91 }, { 133, 91 } }, { 124, 6 }, 0.026f, { 100, 96 }, 0.300f);
             b.Plate({ { 133, 91 }, { 223, 91 }, { 283, h }, { 191, h } }, { 170, 91 }, 0.012f, { 240, h }, 0.040f);
             b.Edge({ 187, 101 }, { 233, h }, 0.0f, 0.09f);
-            b.Edge({ 42, 0 }, { 133, 91 }, 0.10f, 0.62f);
-            b.Edge({ 133, 91 }, { 210, 91 }, 0.75f, 0.06f, 0.6f);
-            b.Edge({ 2, 82 }, { 75, h }, 0.14f, 0.62f, 0.3f);
+            b.Edge({ 42, 0 }, { 133, 91 }, 0.10f, 0.95f);
+            b.Edge({ 133, 91 }, { 210, 91 }, 1.0f, 0.10f, 0.55f);
+            b.Edge({ 2, 82 }, { 75, h }, 0.12f, 0.80f, 0.45f);
             b.Plate({ { 130, 0 }, { 152, 0 }, { 298, h }, { 283, h } }, { 140, 0 }, 0.030f, { 290, h }, 0.018f);
-            b.Beam({ 130, 0 }, { 283, h }, { 0.30f, 0.9f, 0.85f, 14.0f, 0.46f, 0.0f, 1 });
+            b.Beam({ 130, 0 }, { 283, h }, { 0.30f, 0.9f, 0.85f, 13.0f, 0.34f, 0.0f, 1 });
             b.Edge({ 349, 108 }, { 389, h }, 0.24f, 0.13f);
             b.Beam({ 152, 0 }, { 255, 108 }, { 0.93f, 0.44f, 0.6f, 74.0f, 0.98f, 1.0f, 1 });
             b.Beam({ 152, 0 }, { 255, 108 }, { 0.0f, 1.0f, 1.6f, 9.0f, 0.38f, 0.0f, 1 });
@@ -218,8 +218,10 @@ namespace
         {
             b.Mirror(right);
             b.Plate({ { 0, 0 }, { 117, 0 }, { 218, h }, { 0, h } }, { 0, 20 }, 0.022f, { 150, h }, 0.052f);
-            b.Edge({ 106, 28 }, { 176, h }, 0.0f, 0.10f);
-            b.Edge({ 12, 32 + up }, { 84, h }, 0.05f, 0.66f);
+            b.Plate({ { 36, 0 }, { 110, 0 }, { 184, 72 + up }, { 116, 72 + up } }, { 104, 4 }, 0.018f, { 84, 76 + up }, 0.230f);
+            b.Edge({ 36, 0 }, { 116, 72 + up }, 0.08f, 0.85f);
+            b.Edge({ 116, 72 + up }, { 184, 72 + up }, 0.80f, 0.08f, 0.3f);
+            b.Edge({ 2, 28 + up }, { 78, h }, 0.05f, 0.50f, 0.2f);
             b.Plate({ { 131, 0 }, { 236, 0 }, { 338, h }, { 240, h }, { 222, 87 + up } }, { 180, 60 }, 0.012f, { 310, h }, 0.040f);
             b.Edge({ 236, 0 }, { 338, h }, 0.17f, 0.12f);
             b.Beam({ 117, 0 }, { 218, h }, { 0.25f, 0.6f, 0.9f, 12.0f, 0.36f, 0.0f, 1 });
@@ -287,7 +289,7 @@ namespace
                 const Light::Point& p = light.points[(size_t)y * light.width + x];
                 seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
                 const float under = p.grey * 255.0f + (float)(seed & 0xFFu) / 256.0f;
-                const float tint  = std::min(p.tint, 1.0f), white = std::min(p.core, 1.0f) * 0.86f;
+                const float tint  = std::min(p.tint, 1.0f), white = std::min(p.core, 1.0f) * 0.94f;
                 const auto  part  = [&](float light_of) { const float v = under * (1.0f - tint * 0.7f) + light_of * tint; return(std::clamp((int)(v + (255.0f - v) * white), 0, 255)); };
                 row[x] = qRgb(part(r), part(g), part(b));
             }

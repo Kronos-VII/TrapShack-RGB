@@ -38,12 +38,12 @@ Card {
     }
     Spark {
         readonly property var range: root.rangeOf(card.series, 5, card.least)
-        anchors.right: parent.right; anchors.rightMargin: px(15)
-        anchors.bottom: parent.bottom; anchors.bottomMargin: px(card.slim ? 13 : 28)
-        width: card.slim ? Math.min(px(68), card.width - words.x - small.implicitWidth - px(21)) : Math.max(0, Math.min(px(94), card.width - (card.unit.length > 2 ? px(268) : px(232)))); height: px(card.slim ? 18 : 28)
+        anchors.right: parent.right; anchors.rightMargin: px(11)
+        anchors.bottom: parent.bottom; anchors.bottomMargin: px(card.slim ? 9 : 22)
+        width: card.slim ? Math.min(px(68), card.width - words.x - small.implicitWidth - px(21)) : Math.max(0, Math.min(px(94), card.width - (card.unit.length > 2 ? px(268) : px(232)))); height: px(card.slim ? 28 : 40)
         visible: card.series !== "" && width > px(40)
         series: card.series; lo: range[0]; hi: range[1]
-        lineWidth: px(card.slim ? 3 : 4)
+        lineWidth: px(card.slim ? 3 : 4); halo: px(4)
         fill: 0
     }
 }

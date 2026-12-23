@@ -37,7 +37,7 @@ signals:
     void                Changed();
 
 private:
-    static void         Symbol(QPainter* painter, int effect, const Pair& colours, double t);
+    static void         Symbol(QPainter* painter, int effect, const Pair& colours, double t, bool plain);
     void                UpdateTimer();
 
     int                 effect  = 0;

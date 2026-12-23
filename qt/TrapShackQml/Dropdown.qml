@@ -16,13 +16,13 @@ ComboBox {
     implicitWidth: px(192)
     padding: 0; leftPadding: 0; rightPadding: 0      /* the words keep their own room, the arrow lies over it */
     font.family: theme.body
-    font.pixelSize: px(box.compact ? 15.5 : 18); font.letterSpacing: box.compact ? -0.3 : -0.2
+    font.pixelSize: px(box.compact ? 15 : 18); font.letterSpacing: box.compact ? -0.3 : -0.2
 
     background: Item {
         Surface { look: box.look; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
     }
     contentItem: Text {
-        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 24 : 36)
+        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 22 : 36)
         Icon { visible: box.icon !== ""; x: px(box.compact ? 14 : 20); anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: box.iconSize; stroke: 1.6; color: theme.text }
         text: box.displayText
         color: theme.text

@@ -245,7 +245,7 @@ ScrollPage {
             Layout.fillWidth: true; implicitHeight: split.tall
             PanelHead {
                 id: head
-                text: (page.pumpTab ? "Pump Curve" : "Fan Curve") + "  (" + (page.fan ? page.fan.name : "All Fans") + ")"; size: px(20)
+                text: page.pumpTab ? "Pump Curve" : "Fan Curve"; aside: "(" + (page.fan ? page.fan.name : "All Fans") + ")"; size: px(21)
                 PickOne {
                     implicitWidth: px(page.narrow ? 180 : 207); implicitHeight: px(38)
                     enabled: page.adjustable
@@ -345,7 +345,7 @@ ScrollPage {
                             Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13)
                             Surface { look: way.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse; pressed: wm.pressed }
                             Icon { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 - px(28); path: icons.preset(modelData.v); size: px(28); stroke: 1.5; color: theme.text }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: modelData.t; color: theme.text; font.family: theme.body; font.pixelSize: px(14) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: modelData.t; color: theme.text; font.family: theme.body; font.pixelSize: px(13.5); font.weight: Font.DemiBold }
                             Clickable { id: wm; name: modelData.t; round: theme.rTile; anchors.fill: parent; onClicked: if(!way.on) page.pickTile(modelData.v) }
                         }
                     }

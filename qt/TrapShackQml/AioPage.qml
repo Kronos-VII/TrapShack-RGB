@@ -51,7 +51,7 @@ ScrollPage {
                 HardwarePicture {
                     id: pump
                     width: Math.min(parent.width + px(20), (parent.height - px(6)) * 1400 / 746); height: width * 746 / 1400
-                    x: parent.width - width; y: parent.height - height
+                    x: parent.width - width + px(14); y: parent.height - height
                     model: "pump"; screen: desk.cooler; source: desk.source; tick: desk.tick
                     ScreenStage { anchors.fill: parent; visible: desk.hasScreen; desk: page.deskRef; ed: page.editRef }
                 }

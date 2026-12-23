@@ -151,7 +151,7 @@ ScrollPage {
                 Repeater {
                     model: cooling.presets.filter(function(p) { return p.value !== "full" })
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: 10; text: modelData.text; icon: buttons.width >= px(480) ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(34); text: modelData.text; icon: buttons.width >= px(480) ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
                 }
             }
         }
@@ -181,8 +181,12 @@ ScrollPage {
                             spacing: px(12)
                             LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.parent.line }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: Math.round(app[parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(29); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                            Text { anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: px(3); text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: px(5)
+                                Text { id: degrees; text: Math.round(app[parent.parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
+                            }
                         }
                     }
                 }

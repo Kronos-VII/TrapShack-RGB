@@ -147,7 +147,7 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
     symbol.translate(dots / 2.0, dots / 2.0);
     symbol.scale(dots * 0.30, dots * 0.30);
     symbol.setPen(Qt::NoPen);
-    Symbol(&symbol, effect, Colours(effect, color), t);
+    Symbol(&symbol, effect, Colours(effect, color), t, plain);
     if(plain)
     {
         symbol.resetTransform();
@@ -172,7 +172,7 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
 }
 
 /* In units of its radius, round the middle */
-void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, double t)
+void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, double t, bool plain)
 {
     QLinearGradient ink(QPointF(-0.8, -1), QPointF(0.8, 1));
     ink.setColorAt(0.0, c.from);
@@ -215,14 +215,27 @@ void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, dou
 
         case EFFECT_SPECTRUM:
         {
-            /* One light going through every colour */
+            /* Round and round through every colour */
             QLinearGradient turn(QPointF(-1, 0), QPointF(1, 0));
             for(int i = 0; i <= 6; i++)
             {
                 const double at = 0.95 - i * 0.13 + t * 0.12;
                 turn.setColorAt(i / 6.0, QColor::fromHslF((float)(at - std::floor(at)), 0.90f, 0.64f));
             }
-            Dome(line, 0.0, 1.0, turn, 0.13);
+            for(int half = 0; half < 2; half++)
+            {
+                p->save();
+                p->rotate(half * 180.0);
+                QPainterPath arc;
+                arc.arcMoveTo(QRectF(-0.84, -0.84, 1.68, 1.68), 172);
+                arc.arcTo(QRectF(-0.84, -0.84, 1.68, 1.68), 172, -132);
+                line(arc, turn, 0.12);
+                QPainterPath head(QPointF(0.72, -0.94));
+                head.lineTo(0.68, -0.50);
+                head.lineTo(0.24, -0.52);
+                line(head, turn, 0.12);
+                p->restore();
+            }
             break;
         }
 
@@ -358,8 +371,11 @@ void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, dou
             triangle.lineTo(0.94, 0.72); triangle.lineTo(-0.94, 0.72); triangle.closeSubpath();
             const QPainterPath ring = circle(QPointF(0, 0.14), 0.50);
             p->setOpacity(hum);
-            line(triangle, Faded(c.from, 0.22), 0.34);
-            line(ring,     Faded(c.to, 0.22),   0.34);
+            if(!plain)
+            {
+                line(triangle, Faded(c.from, 0.22), 0.34);
+                line(ring,     Faded(c.to, 0.22),   0.34);
+            }
             line(triangle, c.from, 0.12);
             line(ring,     c.to,   0.12);
             break;

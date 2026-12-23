@@ -59,13 +59,14 @@ Card {
         id: list
         readonly property real glass: height - px(4)
         readonly property real wide: Math.max(px(64), Math.min(px(240), glass * strip.shape))
+        readonly property int fit: Math.max(1, Math.floor((width + px(14)) / (wide + px(14))))      /* only whole ones show */
         readonly property int pages: Math.max(1, Math.ceil((contentWidth - 1) / Math.max(1, width)))
         readonly property int page: atXEnd ? pages - 1 : Math.round(contentX / Math.max(1, width))
         function slide(way) { toPage(Math.max(0, Math.min(pages - 1, page + way))) }
         function toPage(n) { contentX = Math.max(0, Math.min(contentWidth - width, n * (width + spacing))) }
         anchors.left: back.right; anchors.right: next.left; anchors.leftMargin: px(6); anchors.rightMargin: px(6)
         y: (strip.below ? row.y + row.height + px(11) : head.height + px(8)); height: parent.height - y - (strip.dots ? px(25) : px(12))
-        orientation: ListView.Horizontal; clip: true; spacing: px(14)
+        orientation: ListView.Horizontal; clip: true; spacing: fit > 1 && count > fit ? (width - fit * wide) / (fit - 1) : px(14)
         boundsBehavior: Flickable.StopAtBounds
         Behavior on contentX { enabled: !list.moving; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
         model: strip.shown.length
