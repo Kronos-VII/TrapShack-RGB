@@ -867,7 +867,8 @@ QVariantMap TrapShackBridge::Settings() const
              : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("d MMM");
     }
 
-    QString text, button = "Check for Updates";
+    QString text;
+    QString button = "Check for Updates";
     bool    checking = false, available = false;
     switch(window->GetUpdateState())
     {

@@ -130,7 +130,7 @@ Item {
     readonly property string source: !cooler ? ""
         : pick ? "image://screens/chosen/" + key + "/" + screens.revision
         : tab === "face" ? faceSource(face)
-        : tab === "file" && mode === "file" && screens.hasShown(key) ? "image://screens/shown/" + key + "/" + screens.revision : ""
+        : tab === "file" && mode === "file" && screens.revision >= 0 && screens.hasShown(key) ? "image://screens/shown/" + key + "/" + screens.revision : ""
 
     function control(on) { if(on && !verified) confirmSheet.open(); else screens.setControl(key, on) }
 

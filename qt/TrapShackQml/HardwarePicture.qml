@@ -18,7 +18,7 @@ Item {
     readonly property real h: !screen || !screen.screen ? 240 : (screen.turn || 0) % 180 ? screen.screen.width : screen.screen.height
     readonly property string now: !screen || !screen.screen ? ""
         : screen.mode === "face" ? root.faceSource(screen, screen.face || "temps", tick)
-        : (screen.mode === "picture" || screen.mode === "gif") && screens.hasShown(screen.key) ? "image://screens/shown/" + screen.key + "/" + screens.revision : ""
+        : (screen.mode === "picture" || screen.mode === "gif") && screens.revision >= 0 && screens.hasShown(screen.key) ? "image://screens/shown/" + screen.key + "/" + screens.revision : ""
 
     HardwareArt {
         id: art
