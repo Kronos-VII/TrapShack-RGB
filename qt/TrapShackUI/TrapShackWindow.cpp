@@ -2275,6 +2275,7 @@ static bool StoreProfile(nlohmann::json profile, const std::string& name)
 {
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
     NetworkClient*  client          = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
+    if(profile_manager == nullptr) return(false);
 
     profile["profile_name"] = name;
     if(client != nullptr && client->GetSupportsProfileManagerAPI())
