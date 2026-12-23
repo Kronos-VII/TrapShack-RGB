@@ -48,7 +48,7 @@ signals:
 
 private:
     Part                part    = Banner;
-    QColor              accent  = QColor(0xE6, 0x00, 0x12);
+    QColor              accent  = QColor(0xE5, 0x09, 0x14);
     qreal               unit    = 1.0;
     qreal               radius  = 0.0;
 

@@ -59,7 +59,7 @@ private:
     void                SetAccent(const QColor& color);
 
     Look                look    = Panel;
-    QColor              accent  = QColor(0xE6, 0x00, 0x12);
+    QColor              accent  = QColor(0xE5, 0x09, 0x14);
     qreal               radius  = 12.0;
     bool                hovered = false;
     bool                pressed = false;

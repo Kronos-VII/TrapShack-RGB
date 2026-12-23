@@ -215,7 +215,7 @@ Item {
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
         /* The second and third line of a chart: the accent's neighbour and white.
            Beside a pale accent, the red of the logo and grey */
-        readonly property color second: pale ? "#E60012" : Qt.hsva((accent.hsvHue + 0.945) % 1, 0.88, 0.92, 1)
+        readonly property color second: pale ? "#E50914" : Qt.hsva((accent.hsvHue + 0.945) % 1, 0.88, 0.92, 1)
         readonly property color third:  pale ? "#8C8C92" : "#ECECEE"
         readonly property bool  pale:   accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25
         /* Grounds, darkest first */
