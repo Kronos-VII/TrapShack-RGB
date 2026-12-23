@@ -345,7 +345,7 @@ ScrollPage {
                             Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13)
                             Surface { look: way.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse; pressed: wm.pressed }
                             Icon { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 - px(28); path: icons.preset(modelData.v); size: px(28); stroke: 1.5; color: theme.text }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: modelData.t; color: theme.text; font.family: theme.body; font.pixelSize: px(13.5); font.weight: Font.DemiBold }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: modelData.t; color: theme.text; font.family: theme.body; font.pixelSize: px(12.8); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
                             Clickable { id: wm; name: modelData.t; round: theme.rTile; anchors.fill: parent; onClicked: if(!way.on) page.pickTile(modelData.v) }
                         }
                     }
