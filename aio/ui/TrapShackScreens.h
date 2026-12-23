@@ -182,6 +182,13 @@ private:
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
     QMap<QString, TrapShackScreenFaces::Past> pasts;    /* for the lines in the previews */
+    struct Still
+    {
+        QString                         since;
+        TrapShackScreenFaces::Values    values;
+        TrapShackScreenFaces::Past      past;
+    };
+    QMap<QString, Still>    stills;             /* what the previews that stand still show */
     QMap<QString, QJsonObject> drafts;          /* layouts as edited here */
     QMap<QString, QImage>   behind;             /* first frame of what is behind one */
     QSet<QString>           asked_behind;

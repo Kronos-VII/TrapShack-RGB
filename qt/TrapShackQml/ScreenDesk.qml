@@ -16,6 +16,8 @@ Item {
     /* Live faces redraw once a second; they wear the app's accent colour */
     property int tick: 0
     property bool live: true                /* off: the readings in the preview stand still */
+    property string held: ""                /* those it stands still at */
+    onLiveChanged: { tick++; held = live ? "" : root.readings }
     onActiveChanged: if(active) screens.followAccent(app.accent)
     Component.onCompleted: if(active) screens.followAccent(app.accent)
     Connections { target: app; enabled: desk.active; function onLookChanged() { screens.followAccent(app.accent) } }
@@ -82,7 +84,10 @@ Item {
         screens.setFit(key, fit); screens.setZoom(key, zoom)
     }
     function dropPick() { pick = null; screens.forget(key) }
+    /* It lies behind what is looked at: a ready-made face becomes your own layout first */
+    signal layBehind()
     function sendPick() {
+        if(pick.behind) layBehind()
         want = pick.behind ? "face" : "file"; wantFace = pick.behind ? "custom" : ""
         var behind = pick.behind
         pick = null; bare = false
@@ -120,7 +125,7 @@ Item {
     readonly property int panelWidth: hasScreen ? (sideways ? cooler.screen.height : cooler.screen.width) : 320
     readonly property int panelHeight: hasScreen ? (sideways ? cooler.screen.width : cooler.screen.height) : 240
 
-    function faceSource(name) { return cooler ? root.faceSource(cooler, name, tick, back) : "" }
+    function faceSource(name) { return cooler ? root.faceSource(cooler, name, held ? "still" + tick : tick, back, held) : "" }
     /* What the picture of the screen shows; empty when there is nothing to draw */
     readonly property string source: !cooler ? ""
         : pick ? "image://screens/chosen/" + key + "/" + screens.revision

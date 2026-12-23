@@ -1035,7 +1035,8 @@ QImage TrapShackScreens::Preview(const QString& id)
         return(size.isEmpty() ? QImage() : TrapShackScreenFaces::Background(size, QColor("#" + parts[3]), parts[1]));
     }
 
-    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/<behind it>/...; the
+    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/<behind it>/<tick>/...;
+       with a tick "still<n>" everything read stays as it was the first time. The
        faces "template-<n>" and "saved-<n>" are layouts to start from, as they would look */
     if(parts.size() >= 9 && parts[0] == "face")
     {
@@ -1062,11 +1063,23 @@ QImage TrapShackScreens::Preview(const QString& id)
         values.pump_rpm = reading.value("pump_rpm").isDouble() ? reading.value("pump_rpm").toInt() : -1;
         values.fan_rpm  = reading.value("fan_rpm").isDouble() ? reading.value("fan_rpm").toInt() : -1;
         values.now      = QDateTime::currentDateTime();
+        const bool still = parts.value(9).startsWith("still");
+        if(!still)
+        {
+            pasts[parts[2]].Add(values);
+        }
+        else if(stills.value(parts[2]).since != parts[9])
+        {
+            stills[parts[2]] = Still { parts[9], values, pasts.value(parts[2]) };
+        }
+        else
+        {
+            values = stills[parts[2]].values;
+        }
+        values.past       = still ? &stills[parts[2]].past : &pasts[parts[2]];
         values.fahrenheit = cooler.value("fahrenheit").toBool();
         values.clock12    = cooler.value("clock12").toBool();
         values.back       = parts[8].isEmpty() ? cooler.value("back").toString() : parts[8];
-        pasts[parts[2]].Add(values);
-        values.past       = &pasts[parts[2]];
 
         const bool kept       = parts[1].startsWith("saved-");
         const bool ready_made = kept || parts[1].startsWith("template-");

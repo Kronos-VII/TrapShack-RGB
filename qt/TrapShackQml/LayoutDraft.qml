@@ -113,8 +113,18 @@ Item {
     function begin() {
         remember()
         if(own) return
-        if(readyMade) { var parts = widgets, under = back; mine = parts; mineBack = under; desk.bare = desk.cooler.behind === true }
+        if(readyMade) { adopt(); desk.bare = desk.cooler.behind === true }
         desk.look("face", "custom")
+    }
+    function adopt() { var parts = widgets, under = back; mine = parts; mineBack = under }
+    Connections {
+        target: editor.desk
+        function onLayBehind() {
+            if((desk.want || desk.mode) !== "face" || !editor.readyMade || editor.widgets.length === 0) return
+            editor.remember()
+            editor.adopt()
+            editor.send()
+        }
     }
     function setWidgets(list) { mine = list; send() }
     function put(widget) { setWidgets(mine.map(function(w, i) { return i === chosen ? widget : w })) }

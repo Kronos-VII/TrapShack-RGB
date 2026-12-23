@@ -551,6 +551,24 @@ void TrapShackSmokeTest::Run()
 
             QMetaObject::invokeMethod(editor, "reset");
             Step("reset brings back what there was", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
+
+            /* A picture goes behind the face that is looked at, not behind another layout */
+            QMetaObject::invokeMethod(desk, "look", Q_ARG(QVariant, "face"), Q_ARG(QVariant, "clock"));
+            const QVariantList face = editor->property("widgets").toList();
+            QMetaObject::invokeMethod(desk, "layBehind");
+            Step("a picture goes behind the face looked at", !face.isEmpty() && editor->property("mine").toList() == face);
+            QMetaObject::invokeMethod(editor, "reset");
+
+            /* Without Live Preview nothing new is asked for, and what is redrawn shows the same */
+            desk->setProperty("live", false);
+            const QString still = desk->property("source").toString();
+            Settle(1300);
+            QStringList   id    = still.section("image://screens/", 1).split('/');
+            id[4] = "20";
+            const QImage  one   = screens->Preview(id.join('/'));
+            id[4] = "90";
+            Step("the preview stands still", still == desk->property("source").toString() && !one.isNull() && one == screens->Preview(id.join('/')));
+            desk->setProperty("live", true);
             Shot(window, "page-screens-editor");
         }
     }

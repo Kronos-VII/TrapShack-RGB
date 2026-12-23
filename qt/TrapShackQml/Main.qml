@@ -134,9 +134,10 @@ Item {
     /* A live face, drawn exactly as the screen shows it. tick asks for a fresh one */
     readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card", value: "card" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
     readonly property var widgetFonts: [ { text: "Segoe UI", value: "segoe" }, { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
-    function faceSource(cooler, face, tick, back) {
+    readonly property string readings: app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
+    function faceSource(cooler, face, tick, back, held) {
         return "image://screens/face/" + face + "/" + cooler.key + "/" + String(app.accent).substring(1)
-             + "/" + app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
+             + "/" + (held || readings)
              + "/" + (back || cooler.back || "") + "/" + tick + "/" + (cooler.turn || 0) + cooler.fahrenheit + cooler.clock12 + "/" + screens.revision
     }
     /* What is connected, in words */
