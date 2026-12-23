@@ -46,6 +46,9 @@ Item {
     readonly property int pumpRpm: average(pumps, "rpm")
     readonly property int pumpPercent: average(pumps, "percent")
     readonly property real memoryLoad: app.memoryTotal > 0 && app.memoryUsed >= 0 ? app.memoryUsed / app.memoryTotal * 100 : -1
+    /* A click elsewhere ends typing, so what was typed goes where it belongs */
+    function leaveField() { var at = root.Window.activeFocusItem; if(at && at.cursorPosition !== undefined) at.focus = false }
+
     /* A stopped fan counts as 0. -1: none of them reports it */
     function average(list, name) {
         var n = 0, sum = 0
@@ -446,7 +449,7 @@ Item {
     Toasts {
         anchors.horizontalCenter: contentArea.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 28
+        anchors.bottomMargin: px(28)
         z: 50
     }
 
@@ -496,7 +499,7 @@ Item {
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
         function save() { problem = app.saveProfile(profileName.text, screens.any && withScreens, fansReady && withFans); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
-        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
@@ -512,7 +515,7 @@ Item {
                 Toggle { enabled: saveSheet.fansReady; opacity: enabled ? 1 : 0.4; checked: saveSheet.fansReady && saveSheet.withFans; onToggled: (on) => saveSheet.withFans = on }
             }
         }
-        Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: 14 }
+        Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: px(17) }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

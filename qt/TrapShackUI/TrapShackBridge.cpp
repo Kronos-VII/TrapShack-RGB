@@ -1383,13 +1383,25 @@ void TrapShackBridge::setReverse(bool reverse)          { window->LightingPage()
 void TrapShackBridge::power()                           { window->LightingPage()->Power(); }
 void TrapShackBridge::openPage(const QString& page)     { window->ShowClassicPage(page); }
 void TrapShackBridge::rescan()                          { rescan_toast = true; Tell(&TrapShackBridge::devicesChanged); window->RescanDevices(); }
-void TrapShackBridge::setFanPreset(const QString& key)  { window->FansPage()->SetPresetFromApp(key); if(!key.isEmpty()) emit toast(key.left(1).toUpper() + key.mid(1) + " fan preset on"); }
 void TrapShackBridge::identifyFan(const QString& id)    { window->FansPage()->IdentifyFromApp(id); }
 void TrapShackBridge::healthRun()                       { window->HealthRun(false); }
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
 void TrapShackBridge::pollFans()                        { window->FansPage()->PollOnce(); }
+
+/* Toasts call a preset what its button is called */
+void TrapShackBridge::setFanPreset(const QString& key)
+{
+    static const QMap<QString, QString> SAID { { "quiet", "Silent fan preset on" }, { "balanced", "Balanced fan preset on" }, { "performance", "Performance fan preset on" },
+                                               { "full", "Fans at full speed" }, { "custom", "Your own fan settings are on" } };
+
+    window->FansPage()->SetPresetFromApp(key);
+    if(SAID.contains(key))
+    {
+        emit toast(SAID[key]);
+    }
+}
 
 void TrapShackBridge::openDevice(int index)
 {

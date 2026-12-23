@@ -257,7 +257,6 @@ ScrollPage {
                 selectByMouse: true
                 maximumLength: 48
                 onAccepted: { app.renameDevice(text.trim()); renameSheet.close() }
-                Keys.onEscapePressed: renameSheet.close()
             }
         }
         RowLayout {

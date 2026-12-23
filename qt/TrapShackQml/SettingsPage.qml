@@ -187,7 +187,7 @@ Item {
                                 readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
                                 title: bar ? "Temperature Display" : "AIO Display"
-                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on Control on its page."
+                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
                                 Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
                             }
                         }

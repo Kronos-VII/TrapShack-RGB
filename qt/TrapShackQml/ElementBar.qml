@@ -31,6 +31,7 @@ Card {
             spacing: px(11)
             Field {
                 id: field
+                objectName: "elementText"
                 Layout.fillWidth: true; implicitHeight: px(37)
                 enabled: bar.named; opacity: enabled ? 1 : 0.4
                 maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */

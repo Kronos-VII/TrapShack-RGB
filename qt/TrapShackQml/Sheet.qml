@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import TrapShack 1.0
 
 /* A focused panel over the app with the page dimmed behind it.
-   Put content in it; close() or a click outside dismisses it */
-Item {
+   Put content in it; close(), Escape or a click outside dismisses it */
+FocusScope {
     id: sheet
     property string title
     property string subtitle: ""
@@ -16,8 +16,10 @@ Item {
     opacity: 0
     z: 100
 
-    function open() { opacity = 1 }
-    function close() { opacity = 0; closed() }
+    /* The keyboard works in here while it is open */
+    function open() { opacity = 1; forceActiveFocus() }
+    function close() { opacity = 0; focus = false; closed() }
+    Keys.onEscapePressed: close()
     Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
 
     Rectangle {

@@ -58,5 +58,5 @@ Item {
 
     FocusRing { round: theme.r }
 
-    MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: btn.clicked() }
+    MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: root.leaveField(); onClicked: btn.clicked() }
 }

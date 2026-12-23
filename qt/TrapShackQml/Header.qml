@@ -123,7 +123,7 @@ Item {
         }
 
         Rectangle { visible: app.customFrame; Layout.leftMargin: px(11); Layout.rightMargin: px(7); implicitWidth: 1; implicitHeight: px(32); color: Qt.rgba(1, 1, 1, 0.17) }
-        WindowButton { id: minBtn; visible: app.customFrame; tip: "Minimise"; icon: icons.minimize; onClicked: app.minimize() }
+        WindowButton { id: minBtn; visible: app.customFrame; tip: "Minimize"; icon: icons.minimize; onClicked: app.minimize() }
         WindowButton { id: maxBtn; visible: app.customFrame; icon: app.maximized ? icons.restore : icons.maximize; forcedHover: app.maxHover; onClicked: app.toggleMaximize() }
         WindowButton { id: closeBtn; visible: app.customFrame; tip: "Close"; icon: icons.close; danger: true; onClicked: app.closeWindow() }
     }

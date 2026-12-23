@@ -120,7 +120,7 @@ namespace
         };
         QJsonObject turzx
         {
-            { "key", "1cbe-0088-sample" }, { "behind", true }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
+            { "key", "1cbe-0088-sample" }, { "behind", true }, { "layout", QJsonObject::fromVariantMap(TrapShackScreenFaces::Templates(QSize(1920, 480), true)[0].toMap()) }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
             { "face", "custom" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
             { "fahrenheit", false }, { "clock12", false }, { "back", "wave" }, { "off_with_pc", true },
@@ -464,6 +464,8 @@ void TrapShackScreens::removeTemplate(int index)
 void TrapShackScreens::drawLayout(const QString& key, const QVariantMap& layout)
 {
     drafts[key] = Layout(layout);
+    if(layout.value("bare").toBool()) bare.insert(key);
+    else                              bare.remove(key);
     revision++;
     emit previewChanged();
 }
@@ -537,6 +539,7 @@ void TrapShackScreens::removeBehind(const QString& key)
 {
     Supersede(key, true);
     behind.remove(key);
+    bare.remove(key);
     revision++;
     emit previewChanged();
     Queue(QJsonObject { { "cmd", "behind" }, { "key", key }, { "data", QString() } });
@@ -975,6 +978,7 @@ void TrapShackScreens::send(const QString& key)
     if(pick.behind)
     {
         behind[key] = first;
+        bare.remove(key);
         asked_behind.insert(key);
     }
 
@@ -1072,7 +1076,7 @@ QImage TrapShackScreens::Preview(const QString& id)
             const QJsonObject layout = kept       ? saved.at(parts[1].mid(6).toInt()).toObject()
                                                   : ready_made ? Layout(TrapShackScreenFaces::Templates(size, Cooling()).value(parts[1].mid(9).toInt()).toMap())
                                                   : drafts.value(parts[2], cooler.value("layout").toObject());
-            const QImage      under  = ready_made ? QImage() : behind.value(parts[2]);
+            const QImage      under  = ready_made || bare.contains(parts[2]) ? QImage() : behind.value(parts[2]);
             QImage            image  = TrapShackScreenFaces::RenderLayout(layout, size, spec.shape == aio::ScreenShape::Circle, QColor("#" + parts[3]), values, !under.isNull());
 
             std::optional<aio::Frame> fitted = under.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(under), spec, aio::Fit::Cover);

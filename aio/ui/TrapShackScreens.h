@@ -185,6 +185,7 @@ private:
     QMap<QString, QJsonObject> drafts;          /* layouts as edited here */
     QMap<QString, QImage>   behind;             /* first frame of what is behind one */
     QSet<QString>           asked_behind;
+    QSet<QString>           bare;               /* previewed without it */
     QJsonArray              saved;
     QJsonArray              recent;
     QMap<QString, QImage>   shown;

@@ -20,6 +20,6 @@ Item {
     Accessible.name: c.name
     Accessible.onPressAction: c.clicked()
 
-    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: c.clicked() }
+    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: root.leaveField(); onClicked: c.clicked() }
     FocusRing { round: c.round }
 }

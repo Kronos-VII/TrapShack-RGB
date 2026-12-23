@@ -420,6 +420,13 @@ void TrapShackSmokeTest::Run()
         change(80, true);
         QMetaObject::invokeMethod(page, "undo");
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
+
+        /* The lowest and highest speed of a curve that is flat can still be moved apart */
+        const QVariantList flat { QVariantMap{ { "t", 30 }, { "p", 50 } }, QVariantMap{ { "t", 80 }, { "p", 50 } } };
+        QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(flat)), Q_ARG(QVariant, -1), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(page, "limit", Q_ARG(QVariant, 50), Q_ARG(QVariant, 60));
+        Step("a flat fan curve can be given a higher top", page->property("least").toInt() == 50 && page->property("most").toInt() == 60);
+        QMetaObject::invokeMethod(page, "drop");
     }
 
     /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
@@ -515,6 +522,21 @@ void TrapShackSmokeTest::Run()
             Step("move a widget and undo it", moved == 480 && back == 500, QString("%1, %2").arg(moved).arg(back));
             QMetaObject::invokeMethod(editor, "redo");
             Step("and do it again", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 480);
+
+            QMetaObject::invokeMethod(editor, "undo");
+            for(int i = 0; i < 60; i++)
+            {
+                QMetaObject::invokeMethod(editor, "nudge", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0));
+            }
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("a run of small moves is one step back", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
+
+            /* The picture behind a layout leaves the preview, and the screen only once applied */
+            QObject* desk = editor->property("desk").value<QObject*>();
+            QMetaObject::invokeMethod(editor, "takeBehind");
+            const bool gone = !editor->property("behind").toBool() && desk->property("waiting").toBool();
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("the picture behind a layout goes only once applied", gone && editor->property("behind").toBool() && !desk->property("waiting").toBool());
             QMetaObject::invokeMethod(editor, "toggleHidden", Q_ARG(QVariant, 1));
             Step("hide a widget", editor->property("widgets").toList().value(1).toMap().value("hidden").toBool());
             QMetaObject::invokeMethod(editor, "moveTo", Q_ARG(QVariant, 1), Q_ARG(QVariant, 2));

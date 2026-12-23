@@ -15,7 +15,7 @@ Card {
         id: head
         text: canvas.width < px(560) ? "Canvas" : "Canvas Editor"; icon: icons.frame
         Group {
-            Tool { icon: icons.undo; tip: "Undo  (Ctrl+Z)"; enabled: canvas.ed.past.length > 0; onClicked: canvas.ed.undo() }
+            Tool { icon: icons.undo; tip: "Undo  (Ctrl+Z)"; enabled: canvas.ed.past.length > 0 || canvas.desk.pick !== null; onClicked: canvas.ed.undo() }
             Tool { icon: icons.redo; tip: "Redo  (Ctrl+Y)"; enabled: canvas.ed.future.length > 0; onClicked: canvas.ed.redo() }
         }
         Group {

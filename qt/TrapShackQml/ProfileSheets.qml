@@ -18,7 +18,7 @@ Item {
             problem.text = app.renameProfile(sheets.name, newName.text)
             if(problem.text === "") close()
         }
-        Field { id: newName; Layout.fillWidth: true; Accessible.name: "Profile name"; onAccepted: renaming.finish(); Keys.onEscapePressed: renaming.close() }
+        Field { id: newName; Layout.fillWidth: true; Accessible.name: "Profile name"; onAccepted: renaming.finish() }
         Text { id: problem; visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.bad; font.family: theme.body; font.pixelSize: px(17) }
         RowLayout {
             Layout.fillWidth: true

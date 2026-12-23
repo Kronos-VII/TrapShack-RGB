@@ -91,7 +91,7 @@ Card {
                 anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(4)
                 implicitWidth: px(28); implicitHeight: px(28)
                 icon: icons.close; tip: "Delete this template"
-                onClicked: screens.removeTemplate(tile.entry.saved)
+                onClicked: { gone.entry = tile.entry; gone.open() }
             }
         }
     }
@@ -108,6 +108,20 @@ Card {
                 color: list.page === index ? theme.bright : "#58585C"
                 Clickable { name: "Page " + (index + 1); round: parent.radius; anchors.fill: parent; onClicked: list.toPage(index) }
             }
+        }
+    }
+
+    Sheet {
+        id: gone
+        parent: root
+        property var entry: ({ title: "" })
+        title: "Delete this template?"
+        subtitle: entry.title + " goes for good. The screen stays as it is."
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: gone.close() }
+            Btn { text: "Delete"; variant: "danger"; onClicked: { screens.removeTemplate(gone.entry.saved); gone.close() } }
         }
     }
 

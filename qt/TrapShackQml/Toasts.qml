@@ -25,9 +25,9 @@ Item {
         spacing: px(10)
         interactive: false
         model: items
-        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: 200 } NumberAnimation { properties: "y"; from: 40; duration: 260; easing.type: Easing.OutCubic } }
-        displaced: Transition { NumberAnimation { properties: "y"; duration: 200; easing.type: Easing.OutCubic } }
-        remove: Transition { NumberAnimation { properties: "opacity"; to: 0; duration: 220 } }
+        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: theme.move } NumberAnimation { properties: "y"; from: 40; duration: theme.move; easing.type: Easing.OutCubic } }
+        displaced: Transition { NumberAnimation { properties: "y"; duration: theme.move; easing.type: Easing.OutCubic } }
+        remove: Transition { NumberAnimation { properties: "opacity"; to: 0; duration: theme.move } }
         delegate: Item {
             width: ListView.view.width; height: box.height + px(5)
             Rectangle {

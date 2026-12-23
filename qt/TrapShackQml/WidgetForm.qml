@@ -44,8 +44,9 @@ ColumnLayout {
             placeholderText: "The usual"
             Accessible.name: "Label"
             Binding on text { when: !words.activeFocus; value: form.one.text || "" }
-            onActiveFocusChanged: if(activeFocus) form.ed.begin()
-            onTextEdited: form.ed.write(text)
+            property bool begun: false          /* one step back for all that is typed in one go */
+            onActiveFocusChanged: begun = false
+            onTextEdited: { if(!begun) form.ed.begin(); begun = true; form.ed.write(text) }
         }
     }
     Line_ {
@@ -127,7 +128,7 @@ ColumnLayout {
             from: 5
             Accessible.name: "Size"
             onPressedChanged: if(pressed) form.ed.begin()
-            onMoved2: (v) => form.ed.set({ size: v })
+            onMoved2: (v) => { if(pressed) form.ed.set({ size: v }); else form.ed.change({ size: v }) }
             Binding on value { when: !size.pressed; value: form.one.size }
         }
     }

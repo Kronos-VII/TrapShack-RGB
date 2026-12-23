@@ -11,7 +11,7 @@ Item {
     z: 200
     visible: opacity > 0
     opacity: 0
-    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
 
     property int step: 0
     property string fans: ""

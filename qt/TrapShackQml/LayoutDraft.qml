@@ -17,7 +17,7 @@ Item {
     property string mineBack: "wave"
     readonly property var widgets: own ? mine : readyMade && usable ? screens.faceLayout(key, desk.face).widgets || [] : []
     readonly property string back: own ? mineBack : desk.back
-    readonly property bool behind: own && desk.cooler !== null && desk.cooler.behind === true     /* a picture or GIF lies behind it */
+    readonly property bool behind: own && desk.cooler !== null && desk.cooler.behind === true && !desk.bare     /* a picture or GIF lies behind it */
     readonly property int most: 24
     readonly property bool full: widgets.length >= most
 
@@ -25,6 +25,8 @@ Item {
     readonly property var one: chosen >= 0 && chosen < widgets.length ? widgets[chosen] : null
     readonly property var boxes: usable ? screens.widgetBoxes(key, widgets) : []
     onWidgetsChanged: if(chosen >= widgets.length) chosen = -1
+    onChosenChanged: nudging = false
+    property bool nudging: false            /* moves with the arrow keys, one after the other, are one step back */
 
     property var past: []                   /* undo */
     property var future: []                 /* redo */
@@ -72,16 +74,17 @@ Item {
         if(startChosen && widgets.length > 0) chosen = 0
     }
     /* Into the preview */
-    function send() { screens.drawLayout(key, { widgets: mine, back: mineBack }) }
+    function send() { screens.drawLayout(key, { widgets: mine, back: mineBack, bare: desk.bare }) }
 
-    function now() { return { mine: mine, mineBack: mineBack, want: desk.want, wantFace: desk.wantFace, wantBack: desk.wantBack } }
-    function remember() { past = past.concat([now()]).slice(-50); future = [] }
+    function now() { return { mine: mine, mineBack: mineBack, want: desk.want, wantFace: desk.wantFace, wantBack: desk.wantBack, bare: desk.bare } }
+    function remember() { past = past.concat([now()]).slice(-50); future = []; nudging = false }
     function restore(was) {
-        mine = was.mine; mineBack = was.mineBack
-        desk.want = was.want; desk.wantFace = was.wantFace; desk.wantBack = was.wantBack
+        mine = was.mine; mineBack = was.mineBack; nudging = false
+        desk.want = was.want; desk.wantFace = was.wantFace; desk.wantBack = was.wantBack; desk.bare = was.bare
         send()
     }
     function undo() {
+        if(desk.pick) { desk.dropPick(); return }
         if(past.length === 0) return
         var was = past[past.length - 1]
         future = future.concat([now()])
@@ -95,23 +98,27 @@ Item {
         future = future.slice(0, -1)
         restore(next)
     }
-    /* Back to how it was before anything was touched */
+    /* Back to what the screen has, or to how it was before anything was touched */
     function reset() {
-        if(past.length > 0) { restore(past[0]); past = []; future = [] }
+        if(past.length > 0) restore(past[0])
+        past = []; future = []
         chosen = -1
         desk.settled()
+        var there = own && desk.cooler.layout
+        if(there && there.widgets && there.widgets.length > 0) { mine = there.widgets; mineBack = there.back || "wave" }
+        send()
     }
 
     /* Everything that changes something starts here */
     function begin() {
         remember()
         if(own) return
-        if(readyMade) { var parts = widgets, under = back; mine = parts; mineBack = under }
+        if(readyMade) { var parts = widgets, under = back; mine = parts; mineBack = under; desk.bare = desk.cooler.behind === true }
         desk.look("face", "custom")
     }
     function setWidgets(list) { mine = list; send() }
     function put(widget) { setWidgets(mine.map(function(w, i) { return i === chosen ? widget : w })) }
-    function set(changes) { if(one) put(Object.assign({}, one, changes)) }
+    function set(changes) { if(!one) return; if(!own) begin(); put(Object.assign({}, one, changes)) }
     function change(changes) { if(one) { begin(); set(changes) } }
     /* An empty value takes the setting away: then it is as usual */
     function style(name, value) {
@@ -185,7 +192,12 @@ Item {
             return widget
         }))
     }
-    function nudge(dx, dy) { if(one) change({ x: Math.max(0, Math.min(1000, one.x + dx)), y: Math.max(0, Math.min(1000, one.y + dy)) }) }
+    function nudge(dx, dy) {
+        if(!one) return
+        if(!nudging) begin()
+        nudging = true
+        set({ x: Math.max(0, Math.min(1000, one.x + dx)), y: Math.max(0, Math.min(1000, one.y + dy)) })
+    }
     /* To an edge or the middle, along one direction. -1: stays where it is */
     function align(column, row) {
         if(!one) return
@@ -203,9 +215,11 @@ Item {
         if(readyMade) { remember(); desk.wantBack = name; return }
         begin()
         mineBack = name
+        desk.bare = desk.cooler.behind === true
         send()
-        if(desk.cooler.behind) screens.removeBehind(key)
     }
+    /* The picture or GIF behind it goes, once applied */
+    function takeBehind() { setBack(mineBack) }
     function startFrom(template) {
         begin()
         chosen = -1

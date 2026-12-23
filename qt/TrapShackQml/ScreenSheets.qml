@@ -38,6 +38,7 @@ Item {
     }
     Sheet {
         id: keep
+        readonly property bool there: screens.saved.some(function(t) { return t.title === name.text.trim() })
         title: "Save as template"
         subtitle: "Keeps this layout under Custom, to start from again. The screen isn't changed."
         function done() {
@@ -46,11 +47,12 @@ Item {
             close()
         }
         Field { id: name; Layout.fillWidth: true; maximumLength: 40; placeholderText: "Name of the template"; Accessible.name: "Name of the template"; onAccepted: keep.done() }
+        Text { visible: keep.there; Layout.fillWidth: true; text: "Replaces the template with this name."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: keep.close() }
-            Btn { text: "Save"; variant: "primary"; enabled: name.text.trim() !== ""; onClicked: keep.done() }
+            Btn { text: keep.there ? "Replace" : "Save"; variant: "primary"; enabled: name.text.trim() !== ""; onClicked: keep.done() }
         }
     }
     Sheet {

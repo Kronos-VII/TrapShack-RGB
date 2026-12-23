@@ -59,6 +59,7 @@ Card {
                     cursorShape: enabled ? Qt.SizeVerCursor : Qt.ArrowCursor
                     preventStealing: true
                     drag.target: face; drag.axis: Drag.YAxis
+                    onPressed: root.leaveField()
                     onReleased: {
                         var by = Math.round(face.y / (row.height + list.spacing))
                         face.y = 0
@@ -98,7 +99,7 @@ Card {
             Line { visible: !menu.ground; text: "Send to the back"; onClicked: layers.ed.moveTo(layers.ed.chosen, 0) }
             Line { visible: !menu.ground; text: "Remove"; onClicked: layers.ed.remove() }
             Line { visible: menu.ground; text: "Choose a picture or GIF"; onClicked: layers.browse() }
-            Line { visible: menu.ground && layers.ed.behind; text: "Remove your picture"; onClicked: screens.removeBehind(layers.desk.key) }
+            Line { visible: menu.ground && layers.ed.behind; text: "Remove your picture"; onClicked: layers.ed.takeBehind() }
         }
     }
 

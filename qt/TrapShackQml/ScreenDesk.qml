@@ -25,6 +25,7 @@ Item {
     property string want: ""
     property string wantFace: ""
     property string wantBack: ""            /* behind a ready-made face; empty: as it is */
+    property bool bare: false               /* your own layout without the picture that is behind it now */
     /* A picture or GIF picked but not sent yet: what screens.choose() said */
     property var pick: null
     property string fit: "cover"
@@ -39,14 +40,22 @@ Item {
     readonly property bool waiting: cooler !== null && differs()
     function differs() {
         if(pick || tab === "file") return false
-        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" ? unsent : back !== cooler.back)))
+        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" ? unsent || (bare && cooler.behind === true) : back !== cooler.back)))
     }
-    function settled() { want = ""; wantFace = ""; wantBack = "" }
-    onCoolerChanged: if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom" && (wantBack === "" || wantBack === cooler.back)) settled()
+    function settled() { want = ""; wantFace = ""; wantBack = ""; bare = false }
+    /* What was sent and not taken isn't on the screen */
+    Connections { target: screens; function onFailed() { if(desk.want === "file" && desk.mode !== "file") desk.settled() } }
+    onCoolerChanged: {
+        if(bare && cooler && cooler.behind !== true) bare = false
+        if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom" && (wantBack === "" || wantBack === cooler.back)) settled()
+    }
     function look(tab, face) { if(pick) dropPick(); want = tab; wantFace = face }
     function show() {
         if(tab === "builtin") screens.showBuiltIn(key)
-        else if(face === "custom") screens.showLayout(key, app.accent)
+        else if(face === "custom") {
+            if(bare && cooler.behind) screens.removeBehind(key)
+            screens.showLayout(key, app.accent)
+        }
         else {
             if(back !== cooler.back) screens.setScreen(key, { back: back })
             screens.showFace(key, face, app.accent)
@@ -56,7 +65,7 @@ Item {
     readonly property bool sendable: pick ? (screenUsable || pick.behind === true) && !(pick.gif && screens.preparing >= 0) : waiting && screenUsable
     function apply() { if(pick) sendPick(); else show() }
     readonly property string news: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
-        : blocked !== "" ? blocked : pick || waiting ? "Only a preview until you apply it." : hasScreen ? "This is on the screen now." : ""
+        : blocked !== "" ? blocked : pick || waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : hasScreen ? "This is on the screen now." : ""
 
     function pickFile(file, behind) {
         if(!file) return
@@ -75,8 +84,11 @@ Item {
     function dropPick() { pick = null; screens.forget(key) }
     function sendPick() {
         want = pick.behind ? "face" : "file"; wantFace = pick.behind ? "custom" : ""
-        pick = null
+        var behind = pick.behind
+        pick = null; bare = false
         screens.send(key)
+        /* What it lies behind goes with it */
+        if(behind && screenUsable) screens.showLayout(key, app.accent)
     }
 
     readonly property bool ready: cooler !== null && cooler.state === "ready"
