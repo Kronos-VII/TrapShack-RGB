@@ -382,24 +382,36 @@ TEST(hub_pauses_armoury_crate_only_while_it_controls)
 TEST(hub_lets_asus_check_for_updates_for_a_few_minutes)
 {
     Rig        rig;
-    const auto ask      = [&](bool on) { return json::parse(rig.hub.Handle(json{ { "cmd", "asus_check" }, { "on", on } }.dump()))["ok"].get<bool>(); };
-    const auto checking = [&]() { return json::parse(rig.hub.Handle("{\"cmd\":\"list\"}"))["asus_checking"].get<bool>(); };
+    const auto ask     = [&]() { return json::parse(rig.hub.Handle("{\"cmd\":\"asus_check\"}"))["ok"].get<bool>(); };
+    const auto list    = [&]() { return json::parse(rig.hub.Handle("{\"cmd\":\"list\"}")); };
+    const auto state   = [&]() { return list()["asus_check"].get<std::string>(); };
+    const auto seconds = [&]() { return list()["asus_seconds"].get<int>(); };
 
-    CHECK(!ask(true) && !rig.hub.AsusChecking());   // Armoury Crate isn't paused: it checks by itself
+    CHECK(!ask() && !rig.hub.AsusChecking());       // Armoury Crate isn't paused: it checks by itself
+    rig.hub.AsusAnswered();                         // nobody asked
+    CHECK(state().empty());
 
     rig.hub.Handle(json{ { "cmd", "pause_armoury" }, { "key", kKey }, { "on", true } }.dump());
     rig.On();
-    CHECK(!checking());
-    CHECK(ask(true) && rig.hub.AsusChecking() && checking());
+    CHECK(state().empty() && seconds() == 0);
+    CHECK(ask() && rig.hub.AsusChecking() && state() == "asking");
     CHECK(rig.hub.ArmouryPaused());                 // the rest of it stays away meanwhile
 
-    CHECK(ask(false) && !rig.hub.AsusChecking());   // it answered
+    rig.platform.Advance(std::chrono::seconds(70));
+    CHECK(ask() && seconds() == 70);                // asking twice doesn't start over
 
-    CHECK(ask(true));
+    rig.hub.AsusAnswered();
+    CHECK(!rig.hub.AsusChecking() && state() == "answered" && seconds() == 0);
+
+    CHECK(ask() && state() == "asking");
     rig.platform.Advance(std::chrono::minutes(4));
     CHECK(rig.hub.AsusChecking());
     rig.platform.Advance(std::chrono::minutes(2));
-    CHECK(!rig.hub.AsusChecking() && !checking());  // it never answered: not left running
+    CHECK(!rig.hub.AsusChecking() && state() == "silent");  // it never answered: not left running
+
+    CHECK(ask());
+    rig.hub.Handle(json{ { "cmd", "pause_armoury" }, { "key", kKey }, { "on", false } }.dump());
+    CHECK(!rig.hub.AsusChecking() && state().empty());      // it asks by itself again
 }
 
 TEST(hub_leaves_armoury_crate_alone_when_it_does_not_know_the_firmware)

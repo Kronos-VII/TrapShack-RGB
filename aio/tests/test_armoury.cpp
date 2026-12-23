@@ -16,11 +16,13 @@ public:
     int  stops    = 0;
     int  starts   = 0;
     int  checks   = 0;
+    std::string asked = "20261221164414";
 
     bool Running(bool spare_checker) override { return running || (checking && !spare_checker); }
     void Stop(bool spare_checker) override    { running = false; checking = checking && spare_checker; stops++; }
     void Start() override                     { running = checking = true; starts++; }
     void StartChecker() override              { checking = true; checks++; }
+    std::string LastAsked() override          { return asked; }
 };
 
 } // namespace
@@ -84,11 +86,43 @@ TEST(only_its_update_checker_runs_during_a_check)
     CHECK(armoury.checks == 2);
 }
 
+TEST(a_check_ends_when_asus_has_answered)
+{
+    FakeArmoury  armoury;
+    ArmouryPause pause(armoury);
+
+    CHECK(!pause.Tend(true) && !pause.Tend(true, true) && !pause.Tend(true, true));
+
+    armoury.asked = "";                 // being written
+    CHECK(!pause.Tend(true, true));
+    armoury.asked = "20261222230712";
+    CHECK(pause.Tend(true, true));
+
+    CHECK(!pause.Tend(true));           // over
+    CHECK(!pause.Tend(true, true));     // the next one waits for a newer answer
+    armoury.asked = "20261223230901";
+    CHECK(pause.Tend(true, true));
+}
+
+TEST(when_asus_was_asked)
+{
+    std::string wide = "\xFF\xFE";
+    for(char c : std::string("[DataConfig]\r\nSyncTime=20261221164414\r\n"))
+    {
+        wide += c;
+        wide += '\0';
+    }
+    CHECK(AskedIn(wide) == "20261221164414");       // as its checker writes it
+    CHECK(AskedIn("SyncTime=20261221164414") == "20261221164414");
+    CHECK(AskedIn("").empty() && AskedIn("[DataConfig]").empty());
+    CHECK(AskedIn("SyncTime=2026122116").empty() && AskedIn("SyncTime=soon, I am sure").empty());
+}
+
 TEST(a_check_without_a_pause_changes_nothing)
 {
     FakeArmoury  armoury;
     ArmouryPause pause(armoury);
 
-    pause.Tend(false, true);
+    CHECK(!pause.Tend(false, true));
     CHECK(armoury.stops == 0 && armoury.starts == 0 && armoury.checks == 0);
 }

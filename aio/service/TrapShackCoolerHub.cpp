@@ -894,12 +894,23 @@ bool CoolerHub::ArmouryPaused()
 bool CoolerHub::AsusChecking()
 {
     std::lock_guard<std::mutex> lock(mutex);
-    return(ChecksAsus());
+    return(AsusCheck() == "asking");
 }
 
-bool CoolerHub::ChecksAsus()
+void CoolerHub::AsusAnswered()
 {
-    return(platform.Now() < asus_check_until && PausesArmoury());
+    std::lock_guard<std::mutex> lock(mutex);
+    asus_answered = true;
+}
+
+std::string CoolerHub::AsusCheck()
+{
+    /* Once Armoury Crate isn't paused it checks by itself */
+    if(!asus_check_since || !PausesArmoury())
+    {
+        return("");
+    }
+    return(asus_answered ? "answered" : platform.Now() - *asus_check_since < ASUS_CHECK ? "asking" : "silent");
 }
 
 bool CoolerHub::PausesArmoury()
@@ -1190,22 +1201,23 @@ std::string CoolerHub::Answer(const std::string& request)
             list.push_back(item);
         }
 
-        return(json{ { "ok", true }, { "coolers", list }, { "asus_checking", ChecksAsus() } }.dump());
+        const std::string asus    = AsusCheck();
+        const auto        seconds = asus == "asking" ? std::chrono::duration_cast<std::chrono::seconds>(platform.Now() - *asus_check_since).count() : 0;
+        return(json{ { "ok", true }, { "coolers", list }, { "asus_check", asus }, { "asus_seconds", seconds } }.dump());
     }
 
     /* On its own Armoury Crate checks once a day, which it can't while it is paused */
     if(cmd == "asus_check")
     {
-        if(!command.value("on", false))
-        {
-            asus_check_until = Clock::time_point();
-            return("{\"ok\":true}");
-        }
         if(!PausesArmoury())
         {
             return(Error("Armoury Crate isn't paused, so it checks by itself"));
         }
-        asus_check_until = platform.Now() + ASUS_CHECK;
+        if(AsusCheck() != "asking")
+        {
+            asus_check_since = platform.Now();
+            asus_answered    = false;
+        }
         return("{\"ok\":true}");
     }
 

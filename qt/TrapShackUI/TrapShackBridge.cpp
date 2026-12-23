@@ -36,7 +36,6 @@
 
 #include <QJsonArray>
 #include <QLocale>
-#include <QTimer>
 #include <QSettings>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
@@ -1104,62 +1103,39 @@ void TrapShackBridge::readFirmware()
 | What ASUS offers for its coolers, as its own update       |
 | service last heard                                        |
 \*---------------------------------------------------------*/
-bool TrapShackBridge::ReadAsus()
+void TrapShackBridge::ReadAsus()
 {
-    bool asked_since = false;
-
     for(const QVariant& entry : window->Screens() ? window->Screens()->Coolers() : QVariantList())
     {
         const QString key = entry.toMap().value("key").toString();
-        if(TrapShackFirmware::RouteOfCooler(key.toStdString()) != TrapShackFirmware::ROUTE_ARMOURY)
+        if(TrapShackFirmware::RouteOfCooler(key.toStdString()) == TrapShackFirmware::ROUTE_ARMOURY)
         {
-            continue;
+            asus[key] = TrapShackSmokeTest::Enabled() ? TrapShackFirmware::AsusRecord { "0108", "20261221164414" }
+                                                      : TrapShackFirmware::ReadAsusRecord(key.toStdString());
         }
-
-        const TrapShackFirmware::AsusRecord now = TrapShackSmokeTest::Enabled() ? TrapShackFirmware::AsusRecord { "0108", "20261221164414" }
-                                                                               : TrapShackFirmware::ReadAsusRecord(key.toStdString());
-        asked_since = asked_since || now.asked > asus.value(key).asked;
-        asus[key]   = now;
     }
-    return(asked_since);
 }
 
+/* The background service sees it through, also when the window is closed */
 void TrapShackBridge::askAsus()
 {
-    if(asus_watch != nullptr || window->Screens() == nullptr)
+    if(window->Screens() != nullptr)
     {
-        return;
+        window->Screens()->AskAsus();
     }
-
-    ReadAsus();
-    asus_silent = false;
-    asus_asked.start();
-    asus_watch  = new QTimer(this);
-    connect(asus_watch, &QTimer::timeout, this, &TrapShackBridge::WatchAsus);
-    asus_watch->start(3000);
-
-    window->Screens()->AskAsus(true);
-    Tell(&TrapShackBridge::firmwareChanged);
 }
 
-void TrapShackBridge::WatchAsus()
+void TrapShackBridge::TellAsusAnswer()
 {
-    const int STARTS_WITHIN = 20000;        /* ms: the background service has said by then that it asks */
-
-    const bool answered = ReadAsus();
-    if(!answered && (window->Screens()->AsusChecking() || asus_asked.elapsed() < STARTS_WITHIN))
+    QStringList standings;
+    for(const QVariant& row : Firmware())
     {
-        return;
+        if(row.toMap().value("route").toString() == "armoury")
+        {
+            standings += row.toMap().value("standing").toString();
+        }
     }
-
-    asus_watch->deleteLater();
-    asus_watch  = nullptr;
-    asus_silent = !answered;
-    if(answered)
-    {
-        window->Screens()->AskAsus(false);
-    }
-    Tell(&TrapShackBridge::firmwareChanged);
+    emit toast(standings.contains("older") ? "ASUS has an update for your cooler" : standings.contains("current") ? "Checked with ASUS. Your cooler is up to date" : "Checked with ASUS");
 }
 
 QVariantList TrapShackBridge::Firmware() const
@@ -1220,17 +1196,24 @@ QVariantList TrapShackBridge::Firmware() const
             const TrapShackFirmware::AsusRecord record = asus.value(key);
             const std::string newest   = record.newest.empty() ? TrapShackFirmware::KnownNewest(key.toStdString()) : record.newest;
             const QDateTime   asked    = QDateTime::fromString(QString::fromStdString(record.asked), "yyyyMMddHHmmss");
-            const QString     when     = !asked.isValid() ? QString(TrapShackFirmware::LIST_READ) : QLocale(QLocale::English).toString(asked, "MMMM d, yyyy");
+            const QDateTime   now      = QDateTime::currentDateTime();
+            const QString     when     = !asked.isValid() ? QString(TrapShackFirmware::LIST_READ)
+                                       : asked.date() == now.date() ? "today at " + QLocale(QLocale::English).toString(asked, "h:mm AP") : QLocale(QLocale::English).toString(asked, "MMMM d, yyyy");
             const TrapShackFirmware::Standing standing = TrapShackFirmware::StandingOfCooler(firmware.toStdString(), newest);
             const QString     compared = newest.empty() ? QString("  ·  Armoury Crate can look for a newer one")
                                                         : QString("  ·  Newest %1  ·  Checked with ASUS %2").arg(QString::fromStdString(newest), when);
 
             /* ASUS answers once a day; while Armoury Crate isn't paused it asks by itself */
-            const bool can_ask = cooler.value("control").toBool() && cooler.value("pause_armoury").toBool() && asked.isValid() && asked.secsTo(QDateTime::currentDateTime()) > 24 * 60 * 60;
+            const QString check = window->Screens()->AsusCheck();
+            const QString ask   = !cooler.value("control").toBool() || !cooler.value("pause_armoury").toBool() || !asked.isValid() ? ""
+                                : check == "asking" ? "asking" : asked.secsTo(now) > 24 * 60 * 60 ? "ready" : "done";
+            const QString said  = ask == "asking" ? ". Asking ASUS now. You can leave this page or close the window."
+                                : ask == "ready" && check == "silent" ? ". ASUS didn't answer. Check the internet connection and try again."
+                                : ask == "done" ? ". ASUS can be asked once a day." : "";
 
             add(name, standing == TrapShackFirmware::STANDING_CURRENT ? "current" : standing == TrapShackFirmware::STANDING_OLDER ? "older" : "unknown",
-                has + compared + (asus_watch != nullptr ? ". Asking ASUS now, which takes a few minutes." : asus_silent && can_ask ? ". ASUS didn't answer just now. Try again later." : ""),
-                QString(), standing == TrapShackFirmware::STANDING_CURRENT ? QString() : key, "armoury", asus_watch != nullptr ? "asking" : can_ask ? "ready" : "");
+                has + compared + said,
+                QString(), standing == TrapShackFirmware::STANDING_CURRENT ? QString() : key, "armoury", ask);
         }
     }
 
@@ -1261,18 +1244,24 @@ QVariantList TrapShackBridge::Firmware() const
     return(list);
 }
 
-/* The page shows a cooler's version as soon as the service has read it */
+/* The page shows a cooler's version as soon as the service has read it, and how a check with ASUS goes */
 void TrapShackBridge::CoolersChanged()
 {
-    QStringList versions;
+    const QString check = window->Screens()->AsusCheck();
+    QStringList   versions(check);
     for(const QVariant& cooler : window->Screens()->Coolers())
     {
         versions += cooler.toMap().value("key").toString() + " " + cooler.toMap().value("firmware").toString();
     }
     if(versions != cooler_versions)
     {
+        const bool was_asking = cooler_versions.value(0) == "asking";
         cooler_versions = versions;
         ReadAsus();
+        if(was_asking && check == "answered")
+        {
+            TellAsusAnswer();
+        }
         Tell(&TrapShackBridge::firmwareChanged);
     }
 }

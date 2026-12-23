@@ -363,7 +363,10 @@ namespace
 
         while(WaitForSingleObject(stop_event, ARMOURY_MS) != WAIT_OBJECT_0)
         {
-            pause.Tend(hub->ArmouryPaused(), hub->AsusChecking());
+            if(pause.Tend(hub->ArmouryPaused(), hub->AsusChecking()))
+            {
+                hub->AsusAnswered();
+            }
         }
 
         /* TrapShack stops: Armoury Crate may run the cooler again. Not while */

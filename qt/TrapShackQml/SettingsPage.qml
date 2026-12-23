@@ -268,7 +268,15 @@ Item {
                                     shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
                                 }
                                 Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's Page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
-                                Btn { visible: modelData.ask !== ""; enabled: modelData.ask === "ready"; text: modelData.ask === "asking" ? "Checking…" : "Check Now"; onClicked: app.askAsus() }
+                                ColumnLayout {
+                                    readonly property int remaining: 135 - screens.asusSeconds     // ASUS's checker answers about then
+                                    visible: modelData.ask === "asking"
+                                    spacing: px(8)
+                                    Text { text: parent.remaining > 90 ? "About 2 minutes left" : parent.remaining > 60 ? "About 1½ minutes left" : parent.remaining > 0 ? "About " + Math.ceil(parent.remaining / 10) * 10 + " seconds left" : "Waiting for ASUS…"
+                                           color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                                    Track { Layout.preferredWidth: px(190); part: Math.min(0.97, screens.asusSeconds / 135) }
+                                }
+                                Btn { visible: modelData.ask === "ready" || modelData.ask === "done"; enabled: modelData.ask === "ready"; text: enabled ? "Check Now" : "Checked"; onClicked: app.askAsus() }
                                 Btn { visible: modelData.update !== ""; text: modelData.standing === "older" ? "Update…" : "Find Update…"; variant: modelData.standing === "older" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
                             }
                         }

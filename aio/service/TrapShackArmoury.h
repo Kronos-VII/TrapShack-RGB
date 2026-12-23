@@ -12,8 +12,28 @@
 
 #pragma once
 
+#include <algorithm>
+#include <string>
+
 namespace aio
 {
+
+/*---------------------------------------------------------*\
+| When ASUS was asked, as its update checker notes it in    |
+| dataconfiglist.ini: "20261221164414". Empty: it doesn't   |
+| say, or the file is just being written                    |
+\*---------------------------------------------------------*/
+inline std::string AskedIn(std::string contents)
+{
+    const std::string NAME   = "SyncTime=";
+    const size_t      DIGITS = 14;
+
+    contents.erase(std::remove(contents.begin(), contents.end(), '\0'), contents.end());     /* it writes UTF-16 */
+
+    const size_t      at    = contents.find(NAME);
+    const std::string asked = at == std::string::npos ? "" : contents.substr(at + NAME.size(), DIGITS);
+    return(asked.size() == DIGITS && asked.find_first_not_of("0123456789") == std::string::npos ? asked : "");
+}
 
 /*---------------------------------------------------------*\
 | Armoury Crate on this PC (tests have a pretend one)       |
@@ -31,6 +51,7 @@ public:
     virtual void    Stop(bool spare_checker)    = 0;    /* without changing whether it starts with Windows */
     virtual void    Start()                     = 0;    /* only what starts with Windows anyway */
     virtual void    StartChecker()              = 0;
+    virtual std::string LastAsked()             = 0;    /* see AskedIn */
 };
 
 class ArmouryPause
@@ -43,8 +64,9 @@ public:
     | starts it meanwhile, and started once when the pause  |
     | ends. One that was never paused is left alone. During |
     | a check its update checker runs, and nothing else.    |
+    | True: it has the answer it was started for            |
     \*-----------------------------------------------------*/
-    void Tend(bool pause, bool check = false)
+    bool Tend(bool pause, bool check = false)
     {
         if(pause)
         {
@@ -55,9 +77,11 @@ public:
             }
             if(check && !checking)
             {
+                asked = armoury.LastAsked();
                 armoury.StartChecker();
             }
             checking = check;
+            return(checking && armoury.LastAsked() > asked);
         }
         else if(paused)
         {
@@ -65,12 +89,14 @@ public:
             checking = false;
             armoury.Start();
         }
+        return(false);
     }
 
 private:
     ArmouryCrate&   armoury;
     bool            paused      = false;
     bool            checking    = false;
+    std::string     asked;                  /* the last time before this check */
 };
 
 }
