@@ -306,7 +306,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.topMargin: px(26); Layout.bottomMargin: px(23)
                             spacing: px(23)
-                            LogoArt { look: LogoArt.Badge; accent: theme.bright; implicitWidth: px(92); implicitHeight: px(92) }
+                            LogoArt { look: LogoArt.Badge; accent: theme.accent; implicitWidth: px(92); implicitHeight: px(92) }
                             ColumnLayout {
                                 spacing: px(4)
                                 RowLayout {

@@ -40,5 +40,5 @@ signals:
 
 private:
     Look                look    = Ring;
-    QColor              accent  = QColor(0xE6, 0x00, 0x12);
+    QColor              accent  = QColor(0xE5, 0x09, 0x14);
 };

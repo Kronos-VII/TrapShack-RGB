@@ -39,7 +39,7 @@ private:
     void                Stretch(QPainter* painter, const QPolygonF& line) const;
 
     QList<qreal>        points;
-    QColor              color     = QColor(0xE6, 0x00, 0x12);
+    QColor              color     = QColor(0xE5, 0x09, 0x14);
     qreal               lineWidth = 2.0;
     qreal               fill      = 0.0;
     qreal               halo      = 0.0;

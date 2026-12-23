@@ -21,13 +21,13 @@ Item {
     Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Qt.rgba(1, 1, 1, 0.17) }
 
     LogoArt {
-        look: LogoArt.Badge; accent: theme.bright
+        look: LogoArt.Badge; accent: theme.accent
         anchors.horizontalCenter: parent.horizontalCenter
         y: side.compact ? px(20) : px(26); width: side.compact ? px(52) : px(75); height: width
     }
     WordmarkArt {
         visible: !side.compact
-        setting: WordmarkArt.Upright; accent: theme.bright
+        setting: WordmarkArt.Upright; accent: theme.accent
         anchors.horizontalCenter: parent.horizontalCenter
         y: px(112); width: px(200); height: px(60)
         Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"
