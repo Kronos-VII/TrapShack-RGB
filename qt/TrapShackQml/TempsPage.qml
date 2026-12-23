@@ -1,138 +1,218 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import TrapShack 1.0
 
-/* Monitoring: the readings that matter, any group of them over time, and
-   how busy the processor, graphics card and memory are */
+/* Monitoring: the readings that matter, temperatures and load over time,
+   every fan, the pump, and which readings the PC gives at all */
 ScrollPage {
     id: page
     objectName: "tempsPage"
-    property string tab: "temperature"
+    spacing: px(16)
+    readonly property bool narrow: width < px(1180)
     property var hidden: ({})               /* line key -> switched off in the legend */
+    readonly property real spare: narrow ? 0 : Math.max(0, room - px(104) - px(320) - px(205) - spacing * 2 - 1)
 
-    readonly property var groups: ({
-        "temperature": root.temperatureLines,
-        "utilization": [ { key: "cpuLoad", name: "CPU", color: theme.accent, on: true, value: app.cpuLoad },
-                         { key: "gpuLoad", name: "GPU", color: theme.second, on: true, value: app.gpuLoad },
-                         { key: "memory",  name: "Memory", color: theme.third, dashed: true, on: app.memoryTotal > 0, value: root.memoryLoad } ],
-        "fans": [ { key: "fans", name: "Case fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm } ],
-        "pump": [ { key: "pump", name: "Pump", color: theme.accent, on: root.pumps.length > 0, value: root.pumpRpm } ]
-    })
-    readonly property var lines: groups[tab].filter(function(l) { return l.on })
-    readonly property string unit: tab === "temperature" ? " °C" : tab === "utilization" ? " %" : " RPM"
+    readonly property var loadLines: [
+        { key: "cpuLoad", name: "CPU Usage", color: theme.accent, on: true, value: app.cpuLoad, tip: app.cpuName },
+        { key: "gpuLoad", name: "GPU Usage", color: theme.second, on: true, value: app.gpuLoad, tip: app.gpuName },
+        { key: "memory",  name: "Memory", color: theme.third, dashed: true, on: app.memoryTotal > 0, value: root.memoryLoad, tip: app.memoryTotal > 0 ? app.memoryUsed.toFixed(1) + " of " + app.memoryTotal.toFixed(1) + " GB in use" : "" }
+    ]
+    /* A cooler has one pump; where there are more, each has its row too */
+    readonly property var rows: root.pumps.length > 1 ? app.fans : app.fans.filter(function(f) { return !f.pump })
+    readonly property var sensors: [
+        { name: "CPU Temperature", ok: app.cpuTemp > 0 }, { name: "GPU Temperature", ok: app.gpuTemp > 0 }, { name: "Liquid Temperature", ok: app.liquidTemp > 0 },
+        { name: "Fan Sensors (" + told(app.fans.filter(function(f) { return !f.pump })) + ")", ok: told(app.fans.filter(function(f) { return !f.pump })) > 0 }, { name: "Pump Sensor", ok: told(root.pumps) > 0 },
+        { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
+    ]
+    function told(list) { return list.filter(function(f) { return f.hasRpm && f.rpm >= 0 }).length }
 
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width < 900 ? 2 : 4
-        columnSpacing: theme.gap; rowSpacing: theme.gap
-        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? "Load " + Math.round(app.cpuLoad) + " %" : "" }
-        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? "Load " + Math.round(app.gpuLoad) + " %" : "" }
-        StatCard { Layout.fillWidth: true; Layout.preferredWidth: 10; icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "Not reported" }
-        StatCard {
-            readonly property bool pump: root.pumps.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: 10
-            icon: icons.fan; label: pump ? "Pump" : "Fans"
-            value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: pump ? "AIO Pump" : "Case Fans"
+        columns: page.narrow ? 3 : 5
+        columnSpacing: px(13); rowSpacing: px(13)
+        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
+        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
+        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "N/A"; series: "liquid" }
+        Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : "N/A"; series: "fans" }
+        Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : "N/A"; series: "pump" }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.narrow ? 1 : 2
+        columnSpacing: px(20); rowSpacing: page.spacing
+        Over { title: "Temperature Monitoring"; lines: root.temperatureLines; unit: " °C"; chartName: "readings"; zoom: true }
+        Over { title: "System Utilization"; lines: page.loadLines; unit: " %"; ceiling: 100 }
+    }
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.narrow ? 2 : 3
+        columnSpacing: px(15); rowSpacing: page.spacing
+        Low {
+            Layout.preferredWidth: 393
+            PanelHead {
+                id: fansHead
+                text: "Fan Speeds"; icon: icons.fan; size: px(21)
+                Btn { icon: icons.pulse; iconSize: px(22); variant: "ghost"; implicitWidth: px(36); implicitHeight: px(34); tip: "Speeds over time"; onClicked: speeds.open() }
+            }
+            ListView {
+                x: px(16); y: fansHead.height + px(2); width: parent.width - px(30); height: parent.height - y - px(6)
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ThinBar { }
+                model: page.rows.length
+                delegate: Item {
+                    id: row
+                    readonly property var fan: page.rows[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, percent: -1 })
+                    width: ListView.view.width - (page.rows.length > 3 ? px(9) : 0); height: px(48)
+                    Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
+                    Item {
+                        width: px(31); height: px(29); x: px(5); anchors.verticalCenter: parent.verticalCenter
+                        Surface { look: SurfaceArt.Badge; radius: px(7) }
+                        FanRotor { anchors.centerIn: parent; width: px(22); height: width; rpm: root.inFront && page.visible ? row.fan.rpm : 0; color: theme.text }
+                    }
+                    Text { id: called; x: px(46); width: fast.x - x - px(6); anchors.verticalCenter: parent.verticalCenter; text: row.fan.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
+                    Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    Level { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), row.width - px(130) - called.implicitWidth - fast.implicitWidth)); anchors.verticalCenter: parent.verticalCenter; value: row.fan.percent }
+                    Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    HoverHandler { id: over }
+                    Tip { visible: over.hovered && text !== ""; text: root.peak("fan:" + row.fan.id, " RPM"); delay: 500 }
+                }
+            }
+            Nothing { visible: page.rows.length === 0; text: "No fan reports its speed yet." }
+        }
+        Low {
+            Layout.preferredWidth: 370
+            PanelHead { id: pumpHead; text: "Pump Monitoring"; icon: icons.cooler; size: px(21) }
+            Spark {
+                readonly property var range: root.rangeOf("pump", root.historyMinutes, 200)
+                visible: root.pumpRpm >= 0
+                x: px(18); width: parent.width - px(34); y: pumpHead.height + px(54); height: duty.y - y - px(2)
+                points: root.series("pump", root.historyMinutes, range[0], range[1])
+                color: theme.bright; lineWidth: px(3); fill: 0.8
+            }
+            Row {
+                visible: root.pumpRpm >= 0
+                x: px(22); y: pumpHead.height + px(8)
+                spacing: px(9)
+                Text { id: pumpNow; text: root.speed(root.pumpRpm); color: theme.text; font.family: theme.display; font.pixelSize: px(40); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                Text { anchors.baseline: pumpNow.baseline; text: "RPM"; color: theme.text; font.family: theme.body; font.pixelSize: px(23) }
+            }
+            Item {
+                id: duty
+                visible: root.pumpRpm >= 0
+                x: px(11); width: parent.width - px(20); height: px(52); anchors.bottom: parent.bottom; anchors.bottomMargin: px(7)
+                Surface { look: SurfaceArt.Tile }
+                Text { x: px(14); y: px(6); text: "Pump Duty"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                Level { x: px(13); width: parent.width - px(24); y: px(33); value: root.pumpPercent }
+            }
+            Nothing { visible: root.pumpRpm < 0; text: "No pump reports its speed." }
+        }
+        Low {
+            Layout.preferredWidth: 557; Layout.columnSpan: page.narrow ? 2 : 1
+            PanelHead { id: sensorsHead; text: "Sensor Status"; icon: icons.pulse; size: px(21) }
+            Rectangle { x: parent.width / 2 + px(6); y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
+            Repeater {
+                model: page.sensors.length
+                Item {
+                    readonly property var sensor: page.sensors[index]
+                    readonly property bool second: index >= 5
+                    readonly property real step: (parent.height - sensorsHead.height - px(12)) / 5
+                    x: second ? parent.width / 2 + px(20) : px(28); y: sensorsHead.height + px(6) + (second ? index - 5 : index) * step
+                    width: parent.width / 2 - px(second ? 34 : 40); height: step
+                    Rectangle { width: px(14); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: parent.sensor.ok ? theme.good : "#4A4A4E"; border.color: parent.sensor.ok ? "transparent" : "#77777C" }
+                    Text { x: px(28); anchors.verticalCenter: parent.verticalCenter; text: parent.sensor.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        width: px(47); height: px(23); radius: px(5)
+                        color: parent.sensor.ok ? Qt.alpha(theme.good, 0.2) : "#1C1C1F"; border.color: parent.sensor.ok ? Qt.alpha(theme.good, 0.3) : "#3A3A3E"
+                        Text { anchors.centerIn: parent; text: parent.parent.sensor.ok ? "OK" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(14.5); font.weight: Font.DemiBold }
+                    }
+                }
+            }
         }
     }
 
-    Card {
-        id: big
-        Layout.fillWidth: true
-        implicitHeight: Math.max(300, page.room - y - theme.gap - 124)
-        Segmented {
-            x: 12; y: 12
-            options: [ { text: "Temperature", value: "temperature" }, { text: "Utilization", value: "utilization" }, { text: "Fan Speed", value: "fans" }, { text: "Pump", value: "pump" } ]
-            current: page.tab
-            onPicked: (v) => page.tab = v
+    Sheet {
+        id: speeds
+        parent: root
+        title: "Speeds over time"
+        subtitle: "The average of your fans, and the pump."
+        panelWidth: Math.min(root.width - px(80), px(1000))
+        readonly property var lines: [
+            { key: "fans", name: "Fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm },
+            { key: "pump", name: "Pump", color: theme.third, on: root.pumps.length > 0, value: root.pumpRpm }
+        ]
+        HistoryChart { Layout.fillWidth: true; Layout.preferredHeight: px(330); minutes: root.historyMinutes; unit: " RPM"; lines: speeds.lines }
+        Legend { Layout.fillWidth: true; Layout.preferredHeight: px(36); lines: speeds.lines; unit: " RPM" }
+        RowLayout {
+            Layout.fillWidth: true
+            SpanPicker { }
+            Item { Layout.fillWidth: true }
+            Btn { text: "Done"; variant: "primary"; onClicked: speeds.close() }
         }
-        SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 16 }
-        HistoryChart {
-            objectName: "readings"
-            anchors.left: parent.left; anchors.right: legend.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-            anchors.margins: 12; anchors.topMargin: 60
-            visible: page.lines.length > 0
-            minutes: span.minutes; unit: page.unit; clock: true
-            ceiling: page.tab === "utilization" ? 100 : 0; zoom: page.tab === "temperature"
-            lines: page.lines.map(function(l) { return { key: l.key, color: l.color, dashed: l.dashed, on: page.hidden[l.key] !== true } })
-        }
-        Column {
-            id: legend
-            anchors.right: parent.right; anchors.rightMargin: 20
-            y: 84
-            width: 152
-            spacing: 4
+    }
+
+    component Stat: StatCard { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(104) }
+    component Low: Card { Layout.fillWidth: true; implicitHeight: px(205) + page.spare * 0.25; look: SurfaceArt.PanelLit }
+    component Nothing: Text { anchors.centerIn: parent; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+
+    /* How much of the most it could be */
+    component Level: Item {
+        id: level
+        property real value
+        height: px(12)
+        Track { width: parent.width; anchors.verticalCenter: parent.verticalCenter; part: level.value / 100 }
+        Rectangle { visible: level.value >= 0; x: (parent.width - width) * Math.min(100, Math.max(0, level.value)) / 100; width: px(12); height: width; radius: width / 2; color: "#FFFFFF" }
+    }
+
+    /* The names of the lines; a click hides one */
+    component Legend: Item {
+        id: legend
+        property var lines
+        property string unit
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: parent.height
+            spacing: px(page.narrow ? 24 : 40)
             Repeater {
-                model: page.lines.length
+                model: legend.lines.length
                 Item {
                     id: key
-                    readonly property var line: page.lines[index] || ({ key: "", name: "", color: theme.accent, dashed: false, value: -1 })
+                    readonly property var line: legend.lines[index] || ({ key: "", name: "", color: theme.accent, on: false, value: -1 })
                     readonly property bool on: page.hidden[line.key] !== true
-                    width: legend.width; height: 34
-                    Rectangle {
-                        x: 6; width: 18; height: 18; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                        color: key.on ? key.line.color : "transparent"; border.color: key.on ? key.line.color : theme.lineHi
-                        Icon { visible: key.on; anchors.centerIn: parent; path: icons.check; size: 13; stroke: 3; color: key.line.color.hslLightness > 0.55 ? theme.bg0 : "#FFFFFF" }
-                    }
-                    Text { x: 34; anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? Math.round(key.line.value) + page.unit : "--") + ")"; color: key.on ? theme.text : theme.muted; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 } }
-                    Clickable { name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
-                }
-            }
-        }
-        Text {
-            visible: page.lines.length === 0
-            anchors.centerIn: parent
-            text: page.tab === "pump" ? "No pump reports its speed." : "Nothing reports this yet."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13
-        }
-    }
-
-    GridLayout {
-        Layout.fillWidth: true
-        columns: page.width < 720 ? 1 : 3
-        columnSpacing: theme.gap; rowSpacing: theme.gap
-        Load { title: "CPU Utilization"; value: app.cpuLoad; detail: app.cpuName; series: "cpuLoad" }
-        Load { title: "GPU Utilization"; value: app.gpuLoad; detail: app.gpuName; series: "gpuLoad" }
-        Load { title: "Memory Usage"; value: root.memoryLoad; detail: app.memoryTotal > 0 ? app.memoryUsed.toFixed(1) + " / " + app.memoryTotal.toFixed(1) + " GB" : ""; series: "memory" }
-    }
-
-    /* Each fan on its own */
-    Card {
-        visible: app.fans.length > 0
-        Layout.fillWidth: true
-        implicitHeight: fans.implicitHeight + 64
-        Heading { x: 16; y: 14; text: "Every fan" }
-        GridLayout {
-            id: fans
-            anchors.left: parent.left; anchors.right: parent.right; anchors.margins: 16
-            y: 46
-            columns: page.width < 900 ? 1 : 2
-            columnSpacing: 40; rowSpacing: 0
-            Repeater {
-                model: app.fans.length
-                RowLayout {
-                    readonly property var fan: app.fans[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, percent: -1 })
-                    Layout.fillWidth: true; Layout.preferredHeight: 32
-                    spacing: 12
-                    Text { Layout.fillWidth: true; text: fan.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight }
-                    Text { text: root.peak("fan:" + fan.id, " RPM"); color: theme.muted; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
-                    Text { Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight; text: fan.hasRpm && fan.rpm >= 0 ? Math.round(fan.rpm) + " RPM" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
-                    Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: fan.percent >= 0 ? Math.round(fan.percent) + " %" : "--"; color: theme.text2; font.family: theme.body; font.pixelSize: 13; font.features: { "tnum": 1 } }
+                    visible: line.on
+                    width: words.x + words.implicitWidth + px(4); height: parent.height
+                    opacity: on ? 1 : 0.4
+                    LineKey { width: px(20); height: px(20); anchors.verticalCenter: parent.verticalCenter; line: key.line }
+                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.speed(key.line.value) + legend.unit : "N/A") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
+                    Clickable { id: km; name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
+                    Tip { visible: km.containsMouse && text !== ""; text: key.line.tip || ""; delay: 400 }
                 }
             }
         }
     }
-
-    component Load: Card {
-        id: load
+    component Over: Card {
+        id: over
         property string title
-        property real value
-        property string detail
-        property string series
-        Layout.fillWidth: true; Layout.preferredWidth: 10
-        implicitHeight: 124
-        Text { x: 16; y: 14; text: load.title; color: theme.soft; font.family: theme.body; font.pixelSize: 13; font.weight: Font.DemiBold }
-        Text { x: 16; y: 36; text: load.value >= 0 ? Math.round(load.value) + " %" : "--"; color: theme.text; font.family: theme.display; font.pixelSize: 28; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
-        Text { x: 16; y: 88; width: parent.width * 0.42; text: load.detail; color: theme.soft; font.family: theme.body; font.pixelSize: 13; elide: Text.ElideRight }
-        Spark { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 16; width: parent.width * 0.46; height: 60; series: load.series; fill: 0.22 }
+        property var lines
+        property string unit
+        property string chartName
+        property real ceiling: 0
+        property bool zoom: false
+        Layout.fillWidth: true; Layout.preferredWidth: 665
+        implicitHeight: px(320) + page.spare * 0.75
+        look: SurfaceArt.PanelLit
+        PanelHead { id: head; text: over.title; SpanPicker { implicitWidth: px(174) } }
+        HistoryChart {
+            objectName: over.chartName
+            x: px(4); width: parent.width - px(26); y: head.height + px(8); height: parent.height - y - px(48)
+            minutes: root.historyMinutes; unit: over.unit; ceiling: over.ceiling; zoom: over.zoom
+            lines: over.lines.map(function(l) { return { key: l.key, color: l.color, dashed: l.dashed, on: l.on && page.hidden[l.key] !== true } })
+        }
+        Legend { width: parent.width; height: px(36); anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); lines: over.lines; unit: over.unit }
     }
 }

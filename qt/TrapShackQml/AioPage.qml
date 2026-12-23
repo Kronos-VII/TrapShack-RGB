@@ -2,35 +2,20 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-/* AIO Display: the cooler as it looks with what you are choosing on its
-   screen, how the screen sits, and what to put on it */
+/* AIO Display: the cooler with its screen as it will be, how the screen
+   sits, what is on it, and what to put on it */
 ScrollPage {
     id: page
     objectName: "aioPage"
-    ScreenDesk { id: desk; parent: page.parent || page; devices: root.aios; active: root.page === "aio" }
-
-    property string shown: ""
-    /* The open tab: what the screen shows, until another is picked */
-    readonly property string tab: shown !== "" ? shown : desk.tab === "file" ? "media" : desk.tab === "face" && desk.face === "custom" ? "custom" : "layouts"
-    readonly property bool editing: desk.hasScreen && tab === "custom" && !desk.pick
-    readonly property bool placing: desk.hasScreen && (tab === "media" || desk.pick !== null)
+    spacing: px(14)
     readonly property var deskRef: desk
-    /* Liquid and pump only where something reads them */
-    readonly property var faces: screens.faces.filter(function(f) { return f.id !== "custom" && (f.id !== "cooler" || screens.cooling) })
-                                              .map(function(f) { return { text: f.title, value: f.id } })
-    readonly property var layouts: faces.concat([{ text: "Custom", value: "custom" }, { text: "Built-in", value: "" }])
-    readonly property var inTab: tab === "monitors" ? faces.filter(function(f) { return f.value !== "logo" && f.value !== "clock" })
-                                                    : layouts
-    function open(v) {
-        shown = v
-        if(v === "custom") desk.look("face", "custom")
-        else if(v === "media") desk.look("file", "")
-        else desk.settled()
-    }
-    /* The same on every tab, so the tabs stay where they are, and never larger than is comfortable */
-    readonly property real stageHeight: Math.max(400, Math.min(Math.max(446, page.room * 0.54), page.room - stage.y - 248))
-    /* What is left under the tabs */
-    readonly property real below: page.room - tabs.y - tabs.height - spacing
+    readonly property var editRef: draft
+    readonly property bool narrow: width < px(1180)
+    /* What a window taller than the design leaves over goes to the cooler */
+    readonly property real spare: narrow ? 0 : Math.max(0, Math.min(px(260), room - px(288) - px(152) - px(139) - px(42) - spacing * 3 - 1 - (notice.visible ? notice.height + spacing : 0)))
+    ScreenDesk { id: desk; parent: page.parent || page; devices: root.aios; active: root.page === "aio" }
+    LayoutDraft { id: draft; parent: page.parent || page; desk: page.deskRef }
+    ScreenSheets { id: sheets; desk: page.deskRef; ed: page.editRef }
 
     EmptyState {
         visible: !screens.reachable
@@ -47,45 +32,91 @@ ScrollPage {
         text: "TrapShack runs the Ryujin III family today, and more are on the way. Plugged one in just now? It shows up within 30 seconds."
     }
 
-    ScreenNotice { desk: page.deskRef }
+    ScreenNotice { id: notice; desk: page.deskRef }
 
-    RowLayout {
-        id: stage
+    GridLayout {
         visible: desk.cooler !== null
         Layout.fillWidth: true
-        Layout.preferredHeight: page.stageHeight
-        spacing: theme.gap
-        Card {
-            visible: !page.editing
-            Layout.fillWidth: true; Layout.fillHeight: true
-            look: SurfaceArt.Scene
-            HardwarePicture {
-                /* The hoses run off the top of the card */
-                x: 1; y: 1; width: parent.width - 2; height: Math.min(parent.height - 2, width / 1.5)
-                model: "cooler"; screen: desk.cooler; source: desk.source; tick: desk.tick
+        columns: page.narrow ? 2 : 3
+        columnSpacing: px(18); rowSpacing: page.spacing
+
+        Item {
+            Layout.columnSpan: page.narrow ? 2 : 1
+            Layout.fillWidth: true; Layout.preferredWidth: 700
+            implicitHeight: px(288) + page.spare
+            Item {
+                anchors.fill: parent
+                clip: true                      /* the hoses run off the side */
+                ShellArt { anchors.fill: parent; part: ShellArt.Stage; accent: theme.bright; unit: root.unit; radius: theme.rHero }
+                HardwarePicture {
+                    id: pump
+                    width: Math.min(parent.width + px(20), (parent.height - px(6)) * 1400 / 746); height: width * 746 / 1400
+                    x: parent.width - width + px(14); y: parent.height - height
+                    model: "pump"; screen: desk.cooler; source: desk.source; tick: desk.tick
+                    ScreenStage { anchors.fill: parent; visible: desk.hasScreen; desk: page.deskRef; ed: page.editRef }
+                }
+            }
+            Card { anchors.fill: parent; look: SurfaceArt.Frame }
+            PickOne {
+                visible: root.aios.length > 1
+                x: px(14); y: px(14); implicitWidth: px(140); implicitHeight: px(36)
+                name: "Which cooler"
+                options: root.aios.map(function(c, i) { return { text: "Cooler " + (i + 1), value: c.key } }); value: desk.key
+                onChose: (v) => desk.selKey = v
             }
         }
-        Loader {
-            id: editor
-            Layout.fillWidth: true; Layout.fillHeight: true
-            active: page.editing
-            visible: active
-            sourceComponent: LayoutEditor { desk: page.deskRef; key: desk.key }
+        Card {
+            Layout.fillWidth: true; Layout.preferredWidth: 268; Layout.fillHeight: true
+            implicitHeight: px(288)
+            PanelHead {
+                id: how
+                text: "Display Settings"; icon: icons.settings; size: px(20)
+                Btn { icon: icons.sliders; iconSize: px(22); variant: "ghost"; implicitWidth: px(30); implicitHeight: px(32); tip: "All settings of this display"; onClicked: sheets.settings() }
+            }
+            ScreenSettings { x: px(20); y: how.height + px(4); width: parent.width - px(34); brief: true; desk: page.deskRef }
         }
-        LayoutPanel { id: side; Layout.preferredWidth: page.width < 860 ? 268 : 312; Layout.fillHeight: true; desk: page.deskRef; faces: page.layouts; editor: editor.item }
+        LayerList {
+            Layout.fillWidth: true; Layout.preferredWidth: 346; Layout.fillHeight: true
+            implicitHeight: px(288)
+            desk: page.deskRef; ed: page.editRef
+            onBrowse: desk.pickFile(screens.browse(), true)
+        }
     }
 
-    Segmented {
-        id: tabs
-        objectName: "aioTabs"
+    GridLayout {
         visible: desk.hasScreen
-        wide: Math.min(168, (page.width - 8) / 4)
-        options: [ { text: "Layouts", value: "layouts" }, { text: "Media", value: "media" }, { text: "System Monitors", value: "monitors" }, { text: "Custom", value: "custom" } ]
-        current: page.tab
-        onPicked: (v) => page.open(v)
+        Layout.fillWidth: true
+        columns: page.narrow ? 1 : 2
+        columnSpacing: px(18); rowSpacing: page.spacing
+        TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 797; implicitHeight: px(152); dots: true; desk: page.deskRef; ed: page.editRef }
+        Card {
+            Layout.fillWidth: true; Layout.preferredWidth: 533
+            implicitHeight: px(152)
+            PanelHead { id: add; text: "Add Element"; icon: icons.plusRound }
+            RowLayout {
+                x: px(32); y: add.height + px(5); width: parent.width - px(54); height: parent.height - y - px(16)
+                spacing: px(13)
+                Tile { title: "Sensor"; icon: icons.gauge; enabled: !draft.full; onClicked: draft.add("cpu_temp", "number") }
+                Tile { title: "Text"; icon: icons.letters; enabled: !draft.full; onClicked: draft.add("text") }
+                Tile { title: "Image"; icon: icons.picture; onClicked: desk.pickFile(screens.browse(), true) }
+                Tile { title: "GIF"; icon: icons.play; onClicked: desk.pickFile(screens.browse(), true) }
+            }
+        }
     }
-    ScreenMedia { visible: page.placing; desk: page.deskRef; implicitHeight: Math.max(184, Math.min(page.below, 360)) }
-    ScreenCarousel { id: strip; tall: Math.max(134, Math.min(page.below - applies.implicitHeight - page.spacing, 200)); visible: desk.hasScreen && !page.editing && !page.placing; desk: page.deskRef; faces: page.inTab }
-    WidgetShelf { id: shelf; implicitHeight: 134; visible: page.editing; editor: editor.item }
-    ScreenApply { id: applies; visible: desk.hasScreen && !page.placing; desk: page.deskRef }
+    GridLayout {
+        visible: desk.hasScreen
+        Layout.fillWidth: true
+        columns: page.narrow ? 1 : 2
+        columnSpacing: px(18); rowSpacing: page.spacing
+        MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 687; implicitHeight: px(139); desk: page.deskRef; ed: page.editRef }
+        ElementBar { Layout.fillWidth: true; Layout.preferredWidth: 646; implicitHeight: px(139); desk: page.deskRef; ed: page.editRef; onMore: sheets.part() }
+    }
+
+    ScreenFoot {
+        visible: desk.hasScreen
+        desk: page.deskRef; ed: page.editRef
+        onPreview: sheets.preview(); onSave: sheets.save()
+    }
+
+    component Tile: PartTile { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13) }
 }

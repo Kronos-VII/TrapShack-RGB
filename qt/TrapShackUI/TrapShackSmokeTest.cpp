@@ -24,6 +24,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
+#include "TrapShackScreens.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -318,12 +319,14 @@ void TrapShackSmokeTest::Run()
     \*-----------------------------------------------------*/
     EveryPage("page-");
 
-    /* Every tab of RGB Lighting */
+    /* What reaches the devices, over RGB Lighting */
     window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
-    for(const char* tab : { "effects", "zones", "advanced", "colour" })
+    if(QObject* more = window->QuickView()->rootObject()->findChild<QObject*>("lightingMore"))
     {
-        window->QuickView()->rootObject()->setProperty("lightingView", tab);
-        Shot(window, QString("page-lighting-%1").arg(tab));
+        QMetaObject::invokeMethod(more, "open");
+        Settle(400);
+        Shot(window, "page-lighting-advanced");
+        QMetaObject::invokeMethod(more, "close");
     }
 
     /* A favorite effect comes first, and goes back to its place */
@@ -417,6 +420,13 @@ void TrapShackSmokeTest::Run()
         change(80, true);
         QMetaObject::invokeMethod(page, "undo");
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
+
+        /* The lowest and highest speed of a curve that is flat can still be moved apart */
+        const QVariantList flat { QVariantMap{ { "t", 30 }, { "p", 50 } }, QVariantMap{ { "t", 80 }, { "p", 50 } } };
+        QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(flat)), Q_ARG(QVariant, -1), Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(page, "limit", Q_ARG(QVariant, 50), Q_ARG(QVariant, 60));
+        Step("a flat fan curve can be given a higher top", page->property("least").toInt() == 50 && page->property("most").toInt() == 60);
+        QMetaObject::invokeMethod(page, "drop");
     }
 
     /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
@@ -482,31 +492,19 @@ void TrapShackSmokeTest::Run()
     {
         emit window->Bridge()->pageRequested("screens");
         Settle(500);
-        if(QObject* page = InterfaceItem("screensPage"))
+        Step("the canvas shows the screen in its own shape", [this]()
         {
-            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("templates")));
-            Shot(window, "page-screens-templates");
-            QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString("canvas")));
-            Settle(500);
-        }
+            QObject* stage = InterfaceItem("screenStage");
+            return(stage != nullptr && stage->property("height").toDouble() > 0.0 && qAbs(stage->property("width").toDouble() / stage->property("height").toDouble() - 4.0) < 0.05);
+        }());
 
-        /* On the AIO page the tabs stay where they are, and a picture never fills the window */
+        /* The picture of the cooler never fills the window */
         emit window->Bridge()->pageRequested("aio");
         Settle(500);
-        if(QObject* page = InterfaceItem("aioPage"))
         {
-            QSet<int> places;
-            double    high = 0.0;
-            for(const char* tab : { "layouts", "media", "monitors", "custom" })
-            {
-                QMetaObject::invokeMethod(page, "open", Q_ARG(QVariant, QString(tab)));
-                Settle(300);
-                if(QObject* tabs = InterfaceItem("aioTabs"))        places.insert(qRound(tabs->property("y").toDouble()));
-                if(QObject* frame = InterfaceItem("mediaFrame"))    high = frame->property("height").toDouble();
-                Shot(window, QString("page-aio-") + tab);
-            }
-            Step("the AIO tabs stay in place", places.size() == 1);
-            Step("the picture has a comfortable size", high >= 100.0 && high <= 330.0, QString::number(high));
+            QObject*     stage = InterfaceItem("screenStage");
+            const double high  = stage != nullptr ? stage->property("height").toDouble() : 0.0;
+            Step("the picture has a comfortable size", high >= 80.0 && high <= 400.0, QString::number(high));
         }
         emit window->Bridge()->pageRequested("screens");
         Settle(500);
@@ -522,6 +520,55 @@ void TrapShackSmokeTest::Run()
             QMetaObject::invokeMethod(editor, "undo");
             int back  = editor->property("widgets").toList().value(1).toMap().value("x").toInt();
             Step("move a widget and undo it", moved == 480 && back == 500, QString("%1, %2").arg(moved).arg(back));
+            QMetaObject::invokeMethod(editor, "redo");
+            Step("and do it again", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 480);
+
+            QMetaObject::invokeMethod(editor, "undo");
+            for(int i = 0; i < 60; i++)
+            {
+                QMetaObject::invokeMethod(editor, "nudge", Q_ARG(QVariant, 1), Q_ARG(QVariant, 0));
+            }
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("a run of small moves is one step back", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
+
+            /* The picture behind a layout leaves the preview, and the screen only once applied */
+            QObject* desk = editor->property("desk").value<QObject*>();
+            QMetaObject::invokeMethod(editor, "takeBehind");
+            const bool gone = !editor->property("behind").toBool() && desk->property("waiting").toBool();
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("the picture behind a layout goes only once applied", gone && editor->property("behind").toBool() && !desk->property("waiting").toBool());
+            QMetaObject::invokeMethod(editor, "toggleHidden", Q_ARG(QVariant, 1));
+            Step("hide a widget", editor->property("widgets").toList().value(1).toMap().value("hidden").toBool());
+            QMetaObject::invokeMethod(editor, "moveTo", Q_ARG(QVariant, 1), Q_ARG(QVariant, 2));
+            Step("bring it to the front", editor->property("widgets").toList().value(2).toMap().value("hidden").toBool() && editor->property("chosen").toInt() == 2);
+
+            TrapShackScreens* screens = window->Screens();
+            const int         kept    = screens->Saved().size();
+            const bool        saved   = screens->saveTemplate("Test", QVariantMap { { "widgets", editor->property("widgets").toList() }, { "back", "silk" }, { "shape", 4.0 } });
+            Step("keep a layout as a template", saved && screens->Saved().size() == kept + 1);
+            screens->removeTemplate(kept);
+            Step("and take it off again", screens->Saved().size() == kept);
+
+            QMetaObject::invokeMethod(editor, "reset");
+            Step("reset brings back what there was", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
+
+            /* A picture goes behind the face that is looked at, not behind another layout */
+            QMetaObject::invokeMethod(desk, "look", Q_ARG(QVariant, "face"), Q_ARG(QVariant, "clock"));
+            const QVariantList face = editor->property("widgets").toList();
+            QMetaObject::invokeMethod(desk, "layBehind");
+            Step("a picture goes behind the face looked at", !face.isEmpty() && editor->property("mine").toList() == face);
+            QMetaObject::invokeMethod(editor, "reset");
+
+            /* Without Live Preview nothing new is asked for, and what is redrawn shows the same */
+            desk->setProperty("live", false);
+            const QString still = desk->property("source").toString();
+            Settle(1300);
+            QStringList   id    = still.section("image://screens/", 1).split('/');
+            id[4] = "20";
+            const QImage  one   = screens->Preview(id.join('/'));
+            id[4] = "90";
+            Step("the preview stands still", still == desk->property("source").toString() && !one.isNull() && one == screens->Preview(id.join('/')));
+            desk->setProperty("live", true);
             Shot(window, "page-screens-editor");
         }
     }
@@ -954,6 +1001,15 @@ void TrapShackSmokeTest::Run()
         Settle(500);
         Step("saving it in other capitals updates it", exists("SMOKE test renamed") && !exists("smoke TEST renamed"), error);
         Step("a name Windows can't keep is refused", !window->SaveCurrentAsProfile("???", &error) && !window->SaveCurrentAsProfile("a \"b\"", &error));
+
+        /* A copy has everything the first one has, and each gets a name of its own */
+        const std::string copy = window->CopyProfile("SMOKE test renamed", &error), again = window->CopyProfile("SMOKE test renamed", &error);
+        Settle(500);
+        Step("copy profile", copy == "SMOKE test renamed copy" && again == "SMOKE test renamed copy 2" && exists(copy) && exists(again)
+             && TrapShackWindow::SavedLook(copy) == TrapShackWindow::SavedLook("SMOKE test renamed"), error);
+        Step("a profile that isn't there can't be copied", window->CopyProfile("Smoke Test Nowhere", &error).empty() && !error.isEmpty());
+        window->DeleteProfile(copy);
+        window->DeleteProfile(again);
 
         window->DeleteProfile("SMOKE test renamed");
         Settle(300);

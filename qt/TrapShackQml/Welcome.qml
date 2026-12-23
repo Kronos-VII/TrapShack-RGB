@@ -11,7 +11,7 @@ Item {
     z: 200
     visible: opacity > 0
     opacity: 0
-    Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
 
     property int step: 0
     property string fans: ""
@@ -34,35 +34,35 @@ Item {
 
     Card {
         id: panel
-        look: SurfaceArt.Solid
+        look: SurfaceArt.Panel
         anchors.centerIn: parent
-        width: Math.min(parent.width - (parent.width < 900 ? 32 : 80), 760)
-        height: Math.min(parent.height - (parent.height < 700 ? 24 : 60), 560)
+        width: Math.min(parent.width - (parent.width < px(1152) ? px(41) : px(102)), px(973))
+        height: Math.min(parent.height - (parent.height < px(896) ? px(31) : px(77)), px(717))
         scale: 0.97 + 0.03 * welcome.opacity
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: panel.height < 520 || panel.width < 600 ? 22 : 36
+            anchors.margins: panel.height < px(666) || panel.width < px(768) ? px(28) : px(46)
             spacing: 0
 
             /* Progress */
             RowLayout {
-                spacing: 6
+                spacing: px(8)
                 Repeater {
                     model: welcome.steps
                     Rectangle {
-                        implicitWidth: index === welcome.step ? 26 : 8; implicitHeight: 8; radius: 4
+                        implicitWidth: index === welcome.step ? px(33) : px(10); implicitHeight: px(10); radius: px(5)
                         color: index <= welcome.step ? theme.accent : Qt.rgba(1, 1, 1, 0.12)
                         Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: 200 } }
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Btn { text: "Skip setup"; variant: "ghost"; implicitHeight: 32; onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
+                Btn { text: "Skip setup"; variant: "ghost"; implicitHeight: px(41); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
             }
 
             Text {
-                Layout.topMargin: 20
+                Layout.topMargin: px(26)
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: [app.scanning ? "Looking for your RGB…" : (app.deviceCount === 1 ? "We found 1 device" : app.deviceCount > 0 ? "We found " + app.deviceCount + " devices" : "No devices found yet"),
@@ -70,10 +70,10 @@ Item {
                        "How should your fans run?",
                        "Keep your lighting after restarts",
                        "A couple of things to check"][welcome.step]
-                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < 520 ? 24 : 28; font.weight: Font.DemiBold
+                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < px(676) ? px(31) : px(36); font.weight: Font.DemiBold
             }
             Text {
-                Layout.topMargin: 8
+                Layout.topMargin: px(10)
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 lineHeight: 1.25
@@ -82,7 +82,7 @@ Item {
                        "Presets follow your CPU and GPU temperature. You can tune each fan later in Fan & Pump.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
-                color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
             }
 
             /* Step content: scrolls when it doesn't fit (small windows, several
@@ -91,9 +91,9 @@ Item {
                 id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: panel.height < 520 ? 6 : 14; Layout.leftMargin: -10; Layout.rightMargin: -10
+                Layout.topMargin: panel.height < px(666) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
                 clip: true
-                contentWidth: width - 24
+                contentWidth: width - px(31)
                 /* Room for the light round a chosen one */
                 leftMargin: 10; topMargin: 10; contentX: -10; contentY: -10
                 contentHeight: {
@@ -112,28 +112,28 @@ Item {
                 Flow {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 0
-                    spacing: 10
+                    spacing: px(13)
                     Repeater {
                         model: app.devices
                         Item {
-                            height: 52; width: Math.min(300, dRow.implicitWidth + 32)
+                            height: px(67); width: Math.min(px(384), dRow.implicitWidth + px(41))
                             Surface { look: SurfaceArt.Tile }
                             NumberAnimation on opacity { from: 0; to: 1; duration: 160 + index * 40 }
                             RowLayout {
                                 id: dRow
-                                anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 16
-                                spacing: 12
-                                Icon { path: icons.device(modelData.kind); size: 22; stroke: 1.5; color: theme.text }
-                                Text { Layout.maximumWidth: 220; text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
+                                anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(20)
+                                spacing: px(15)
+                                Icon { path: icons.device(modelData.kind); size: px(28); stroke: 1.5; color: theme.text }
+                                Text { Layout.maximumWidth: px(282); text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                             }
                         }
                     }
                     Rectangle {
                         visible: app.scanning
-                        width: 160; height: 52; radius: theme.r
+                        width: px(205); height: px(67); radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
-                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                        Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                     }
                 }
 
@@ -142,13 +142,13 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 1
                     columns: 4
-                    columnSpacing: 8; rowSpacing: 8
+                    columnSpacing: px(10); rowSpacing: px(10)
                     Repeater {
                         model: Math.min(8, app.quickLooks.length)
                         EffectTile {
                             readonly property var look: app.quickLooks[index]
-                            Layout.fillWidth: true; Layout.preferredWidth: 100; Layout.preferredHeight: 112
-                            effect: look.effect; tint: look.color; title: look.name
+                            Layout.fillWidth: true; Layout.preferredWidth: px(128); Layout.preferredHeight: px(118)
+                            effect: look.effect; swatch: look.color; title: look.name
                             active: welcome.look === index
                             onClicked: { welcome.look = index; app.applyQuickLook(index) }
                         }
@@ -160,7 +160,7 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 2
                     columns: 2
-                    columnSpacing: 12; rowSpacing: 12
+                    columnSpacing: px(15); rowSpacing: px(15)
                     Repeater {
                         model: [
                             { key: "quiet",       name: "Silent",      text: "Slow and silent until things get warm." },
@@ -171,18 +171,18 @@ Item {
                         Item {
                             id: plan
                             readonly property bool sel: welcome.fans === modelData.key
-                            Layout.fillWidth: true; Layout.preferredWidth: 10
-                            implicitHeight: 88
+                            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+                            implicitHeight: px(113)
                             Surface { look: plan.sel ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: fm.containsMouse }
                             RowLayout {
-                                anchors.fill: parent; anchors.margins: 18
-                                spacing: 14
-                                FanRotor { width: 30; height: 30; rpm: plan.sel && modelData.key !== "bios" && root.inFront ? 900 : 0; color: plan.sel ? theme.accent : theme.text }
+                                anchors.fill: parent; anchors.margins: px(23)
+                                spacing: px(18)
+                                FanRotor { width: px(38); height: px(38); rpm: plan.sel && modelData.key !== "bios" && root.inFront ? 900 : 0; color: plan.sel ? theme.accent : theme.text }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 3
-                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                    spacing: px(4)
+                                    Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                                 }
                             }
                             Clickable { id: fm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: welcome.fans = modelData.key }
@@ -194,20 +194,20 @@ Item {
                 ColumnLayout {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 3
-                    spacing: 12
+                    spacing: px(15)
                     Item {
                         Layout.fillWidth: true
-                        implicitHeight: 92
+                        implicitHeight: px(118)
                         Surface { look: SurfaceArt.Tile }
                         RowLayout {
-                            anchors.fill: parent; anchors.margins: 20
-                            spacing: 16
-                            Icon { path: icons.power; size: 28; stroke: 1.5; color: welcome.service ? theme.accent : theme.text }
+                            anchors.fill: parent; anchors.margins: px(26)
+                            spacing: px(20)
+                            Icon { path: icons.power; size: px(36); stroke: 1.5; color: welcome.service ? theme.accent : theme.text }
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 3
-                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 12
+                                spacing: px(4)
+                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
                                     text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
                             }
                             Toggle { name: "Restore my lighting at startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
@@ -219,21 +219,21 @@ Item {
                 ColumnLayout {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 4
-                    spacing: 10
+                    spacing: px(13)
                     Item {
                         visible: app.dynamicLighting
                         Layout.fillWidth: true
-                        implicitHeight: dl.implicitHeight + 32
+                        implicitHeight: dl.implicitHeight + px(41)
                         Surface { look: SurfaceArt.Tile }
                         RowLayout {
                             id: dl
-                            anchors.fill: parent; anchors.margins: 16
-                            spacing: 14
-                            Icon { path: icons.alert; size: 20; color: theme.warn }
+                            anchors.fill: parent; anchors.margins: px(20)
+                            spacing: px(18)
+                            Icon { path: icons.alert; size: px(26); color: theme.warn }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
-                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                             }
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
@@ -243,22 +243,22 @@ Item {
                         Item {
                             visible: !modelData.ignored
                             Layout.fillWidth: true
-                            implicitHeight: cr.implicitHeight + 32
+                            implicitHeight: cr.implicitHeight + px(41)
                             Surface { look: SurfaceArt.Tile }
                             RowLayout {
                                 id: cr
-                                anchors.fill: parent; anchors.margins: 16
-                                spacing: 14
-                                Icon { path: icons.alert; size: 20; color: theme.warn }
+                                anchors.fill: parent; anchors.margins: px(20)
+                                spacing: px(18)
+                                Icon { path: icons.alert; size: px(26); color: theme.warn }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 2
-                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold }
-                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: 12 }
+                                    Text { text: modelData.name + " is running"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                                 }
                                 ColumnLayout {
-                                    spacing: 6
-                                    Btn { visible: modelData.canStop === true; text: "Close it"; implicitHeight: 34; onClicked: app.turnOffConflict(modelData.id) }
-                                    Btn { text: "Ignore"; variant: "ghost"; implicitHeight: 34; Layout.fillWidth: true; onClicked: app.ignoreConflict(modelData.id, true) }
+                                    spacing: px(8)
+                                    Btn { visible: modelData.canStop === true; text: "Close it"; implicitHeight: px(44); onClicked: app.turnOffConflict(modelData.id) }
+                                    Btn { text: "Ignore"; variant: "ghost"; implicitHeight: px(44); Layout.fillWidth: true; onClicked: app.ignoreConflict(modelData.id, true) }
                                 }
                             }
                         }
@@ -269,7 +269,7 @@ Item {
             /* Buttons */
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 18
+                Layout.topMargin: px(23)
                 Btn { visible: welcome.step > 0; text: "Back"; variant: "ghost"; onClicked: welcome.step-- }
                 Item { Layout.fillWidth: true }
                 Btn {

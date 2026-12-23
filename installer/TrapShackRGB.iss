@@ -47,7 +47,7 @@ DisableReadyPage=yes
 OutputDir=..\dist
 OutputBaseFilename=TrapShack-RGB-Setup
 SetupIconFile=..\qt\TrapShackRGB.ico
-UninstallDisplayIcon={app}\TrapShackRGB-logo2.ico
+UninstallDisplayIcon={app}\TrapShackRGB-logo3.ico
 ; Tell Windows to refresh its icons, so the new logo replaces the old one
 ChangesAssociations=yes
 UninstallDisplayName={#AppName}
@@ -78,18 +78,22 @@ Name: "pawnio";  Description: "Install the PawnIO driver for motherboard and RAM
 Name: "lconnect"; Description: "Stop L-Connect 3 starting with Windows (it locks the Lian Li wireless receiver; put back if you uninstall)"; Check: LConnectInstalled
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
+[InstallDelete]
+; The logo before this one
+Type: files; Name: "{app}\TrapShackRGB-logo2.ico"
+
 [Files]
 Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The logo under a new name: Windows caches icons by file, so a new
 ; name makes the Start menu and desktop shortcuts pick up the new logo
-Source: "..\qt\TrapShackRGB.ico"; DestDir: "{app}"; DestName: "TrapShackRGB-logo2.ico"; Flags: ignoreversion
+Source: "..\qt\TrapShackRGB.ico"; DestDir: "{app}"; DestName: "TrapShackRGB-logo3.ico"; Flags: ignoreversion
 #ifdef HavePawnIO
 Source: "redist\PawnIO_setup.exe"; DestDir: "{app}\drivers"; Flags: ignoreversion
 #endif
 
 [Icons]
-Name: "{autoprograms}\TrapShack RGB"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo2.ico"
-Name: "{autodesktop}\TrapShack RGB";  Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo2.ico"; Tasks: desktopicon
+Name: "{autoprograms}\TrapShack RGB"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo3.ico"
+Name: "{autodesktop}\TrapShack RGB";  Filename: "{app}\{#AppExe}"; IconFilename: "{app}\TrapShackRGB-logo3.ico"; Tasks: desktopicon
 
 [Run]
 #ifdef HavePawnIO

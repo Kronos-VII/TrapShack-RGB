@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Layouts
+import TrapShack 1.0
 
-/* Saturation/brightness square with a hue bar under it.
+/* A ring of hues round a square of saturation and brightness.
    Set `value` from outside; `picked(color)` fires while dragging */
-ColumnLayout {
+Item {
     id: box
     property color value: "#FF0000"
     property bool dragging: false
@@ -11,7 +11,7 @@ ColumnLayout {
     property real s: 1
     property real v: 1
     signal picked(color c)
-    spacing: 14
+    implicitWidth: px(197); implicitHeight: width
 
     function sync() {
         if(dragging) return
@@ -21,90 +21,44 @@ ColumnLayout {
     }
     onValueChanged: sync()
     Component.onCompleted: sync()
-    function emitPick() { picked(app.hsv(h, s, v)) }
 
-    Item {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: 120
-        Rectangle {
-            id: area
-            anchors.fill: parent
-            radius: 16
-            color: app.hsv(box.h, 1, 1)
-            Rectangle {
-                anchors.fill: parent; radius: 16
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#FFFFFFFF" }
-                    GradientStop { position: 1; color: "#00FFFFFF" }
-                }
-            }
-            Rectangle {
-                anchors.fill: parent; radius: 16
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "#00000000" }
-                    GradientStop { position: 1; color: "#FF000000" }
-                }
-            }
-            Rectangle { anchors.fill: parent; radius: 16; color: "transparent"; border.color: theme.line }
-        }
-        Rectangle {
-            width: 22; height: 22; radius: 11
-            x: box.s * area.width - width / 2
-            y: (1 - box.v) * area.height - height / 2
-            color: app.hsv(box.h, box.s, box.v)
-            border.color: "#FFFFFF"; border.width: 3
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.CrossCursor
-            function at(mx, my) {
-                box.s = Math.max(0, Math.min(1, mx / width))
-                box.v = Math.max(0, Math.min(1, 1 - my / height))
-                box.emitPick()
-            }
-            onPressed: (m) => { box.dragging = true; at(m.x, m.y) }
-            onPositionChanged: (m) => { if(pressed) at(m.x, m.y) }
-            onReleased: box.dragging = false
-        }
-    }
+    readonly property real side: Math.min(width, height)
+    readonly property real square: side * 0.452
+    readonly property real corner: (side - square) / 2
 
-    Item {
-        Layout.fillWidth: true
-        implicitHeight: 20
-        Rectangle {
-            anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: 4
-            radius: 6
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.000; color: "#FF0000" }
-                GradientStop { position: 0.167; color: "#FFFF00" }
-                GradientStop { position: 0.333; color: "#00FF00" }
-                GradientStop { position: 0.500; color: "#00FFFF" }
-                GradientStop { position: 0.667; color: "#0000FF" }
-                GradientStop { position: 0.833; color: "#FF00FF" }
-                GradientStop { position: 1.000; color: "#FF0000" }
-            }
-        }
-        Rectangle {
-            width: 20; height: 20; radius: 10
-            x: box.h * parent.width - width / 2
-            color: app.hsv(box.h, 1, 1)
-            border.color: "#FFFFFF"; border.width: 3
-        }
-        MouseArea {
-            anchors.fill: parent; anchors.margins: -6
-            cursorShape: Qt.PointingHandCursor
-            function at(mx) {
-                box.h = Math.max(0, Math.min(0.999, (mx - 6) / (width - 12)))
+    ColorWheel { width: box.side; height: box.side; hue: box.h }
+    Knob { cx: box.side / 2 + Math.cos(box.h * 2 * Math.PI) * box.side * 0.4325; cy: box.side / 2 - Math.sin(box.h * 2 * Math.PI) * box.side * 0.4325; size: px(25); color: app.hsv(box.h, 1, 1) }
+    Knob { cx: box.corner + box.s * box.square; cy: box.corner + (1 - box.v) * box.square; size: px(15); color: app.hsv(box.h, box.s, box.v) }
+
+    MouseArea {
+        width: box.side; height: box.side
+        cursorShape: Qt.CrossCursor
+        property bool ring: false       /* what this drag started on */
+        function at(m) {
+            var x = m.x - box.side / 2, y = box.side / 2 - m.y
+            if(ring) {
+                var turn = Math.atan2(y, x) / (2 * Math.PI)
+                box.h = Math.min(0.999, turn < 0 ? turn + 1 : turn)
                 if(box.s < 0.05) box.s = 1
                 if(box.v < 0.05) box.v = 1
-                box.emitPick()
+            } else {
+                box.s = Math.max(0, Math.min(1, (m.x - box.corner) / box.square))
+                box.v = Math.max(0, Math.min(1, 1 - (m.y - box.corner) / box.square))
             }
-            onPressed: (m) => { box.dragging = true; at(m.x) }
-            onPositionChanged: (m) => { if(pressed) at(m.x) }
-            onReleased: box.dragging = false
+            box.picked(app.hsv(box.h, box.s, box.v))
         }
+        onPressed: (m) => { ring = Math.hypot(m.x - box.side / 2, m.y - box.side / 2) > box.side * 0.345; box.dragging = true; at(m) }
+        onPositionChanged: (m) => { if(pressed) at(m) }
+        onReleased: box.dragging = false
+        onCanceled: box.dragging = false
+    }
+
+    component Knob: Rectangle {
+        property real cx
+        property real cy
+        property real size
+        width: size; height: size; radius: size / 2
+        x: cx - size / 2; y: cy - size / 2
+        border.color: "#FFFFFF"; border.width: Math.max(2, px(3))
     }
 }

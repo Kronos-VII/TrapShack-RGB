@@ -12,13 +12,13 @@ Card {
     readonly property bool armoury: c !== null && c.state === "no_answer" && !notice.desk.screenOnly && notice.desk.armouryRunning
     visible: silent || taken
     Layout.fillWidth: true
-    implicitHeight: row.implicitHeight + 24
+    implicitHeight: row.implicitHeight + px(31)
     edge: Qt.alpha(theme.warn, 0.4)
     RowLayout {
         id: row
-        anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: 16; anchors.rightMargin: 12; y: 12
-        spacing: 12
-        Icon { path: icons.alert; size: 18; color: theme.warn }
+        anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: px(20); anchors.rightMargin: px(15); y: px(15)
+        spacing: px(15)
+        Icon { path: icons.alert; size: px(23); color: theme.warn }
         Text {
             Layout.fillWidth: true; wrapMode: Text.WordWrap
             text: notice.taken ? (notice.c.pause_armoury ? "Another program keeps taking this screen. Close other cooler or screen apps."
@@ -26,8 +26,8 @@ Card {
                 : notice.armoury ? "Armoury Crate is running and is in the way of this cooler. Pause it and let TrapShack run the cooler instead: it comes back when you switch control off."
                 : notice.c && notice.c.state === "no_answer" && !notice.desk.screenOnly ? "The cooler isn't replying. If another cooler app is open, close it; TrapShack tries again every few seconds."
                 : notice.desk.status + "."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
         }
-        Btn { visible: notice.armoury; text: "Pause Armoury Crate"; implicitHeight: 32; onClicked: { screens.pauseArmoury(notice.desk.key, true); if(!notice.desk.controlled) notice.desk.control(true) } }
+        Btn { visible: notice.armoury; text: "Pause Armoury Crate"; implicitHeight: px(41); onClicked: { screens.pauseArmoury(notice.desk.key, true); if(!notice.desk.controlled) notice.desk.control(true) } }
     }
 }

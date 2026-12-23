@@ -37,6 +37,7 @@ namespace
 {
     const size_t    LARGEST_CLIP    = 15 * 1024 * 1024;    /* the service accepts 16 MB */
     const int       QUALITIES[]     = { 92, 82, 70, 55, 40 };   /* JPEG: the best that fits */
+    const int       MOST_RECENT     = 24;
     const int       LARGEST_SOURCE  = 2048;                /* bigger pictures are scaled down as they load */
 
     /* The screen of a cooler in the list, the way round it is looked at */
@@ -119,7 +120,7 @@ namespace
         };
         QJsonObject turzx
         {
-            { "key", "1cbe-0088-sample" }, { "behind", true }, { "layout", QJsonObject { { "widgets", QJsonArray() } } }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
+            { "key", "1cbe-0088-sample" }, { "behind", true }, { "layout", QJsonObject::fromVariantMap(TrapShackScreenFaces::Templates(QSize(1920, 480), true)[0].toMap()) }, { "name", "Turzx 8.8\" screen" }, { "support", "experimental" },
             { "state", "ready" }, { "firmware", "TURZX1.0" }, { "control", true }, { "pause_armoury", false }, { "mode", "face" },
             { "face", "custom" }, { "accent", "#c8102e" }, { "fit", "cover" }, { "turn", 90 }, { "brightness", 100 },
             { "fahrenheit", false }, { "clock12", false }, { "back", "wave" }, { "off_with_pc", true },
@@ -133,6 +134,8 @@ TrapShackScreens::TrapShackScreens(QObject* parent) : QObject(parent)
 {
     /* Layouts worked on before, shown or not */
     QSettings* settings = TrapShackTheme::Settings();
+    saved  = QJsonDocument::fromJson(settings->value("screens/templates").toByteArray()).array();
+    recent = QJsonDocument::fromJson(settings->value("screens/recent").toByteArray()).array();
     settings->beginGroup("screens/layouts");
     for(const QString& key : settings->childKeys())
     {
@@ -198,7 +201,8 @@ bool TrapShackScreens::Any() const
 QVariantList TrapShackScreens::Backgrounds() const
 {
     const auto one = [](const char* text, const char* value) { return(QVariant(QVariantMap { { "text", text }, { "value", value } })); };
-    return(QVariantList { one("Waves", "wave"), one("Glow", "glow"), one("Your color", "colour"), one("Black", "black") });
+    return(QVariantList { one("Waves", "wave"), one("Silk", "silk"), one("Angular", "angular"), one("Diagonal", "diagonal"),
+                         one("Graphite", "graphite"), one("Three parts", "triptych"), one("Glow", "glow"), one("Your color", "colour"), one("Black", "black") });
 }
 
 QVariantList TrapShackScreens::Faces() const
@@ -206,7 +210,8 @@ QVariantList TrapShackScreens::Faces() const
     QVariantList list;
     for(const QString& face : TrapShackScreenFaces::Names())
     {
-        list.append(QVariantMap { { "id", face }, { "title", TrapShackScreenFaces::Title(face) } });
+        list.append(QVariantMap { { "id", face }, { "title", TrapShackScreenFaces::Title(face) },
+                                   { "group", face == "logo" || face == "clock" ? "minimal" : face == "cooler" ? "performance" : "system" } });
     }
     return(list);
 }
@@ -406,7 +411,12 @@ QVariantList TrapShackScreens::WidgetKinds() const
 
 QVariantList TrapShackScreens::templates(const QString& key) const
 {
-    return(TrapShackScreenFaces::Templates(SizeOf(Cooler(key))));
+    return(TrapShackScreenFaces::Templates(SizeOf(Cooler(key)), Cooling()));
+}
+
+QVariantMap TrapShackScreens::faceLayout(const QString& key, const QString& face) const
+{
+    return(TrapShackScreenFaces::AsLayout(face, SizeOf(Cooler(key)), Cooling()));
 }
 
 QVariantMap TrapShackScreens::layout(const QString& key) const
@@ -414,9 +424,48 @@ QVariantMap TrapShackScreens::layout(const QString& key) const
     return(drafts.value(key, Cooler(key).value("layout").toObject()).toVariantMap());
 }
 
+void TrapShackScreens::Keep(const char* name, const QJsonArray& list)
+{
+    if(!TrapShackSmokeTest::Enabled())
+    {
+        TrapShackTheme::Settings()->setValue(QString("screens/") + name, QJsonDocument(list).toJson(QJsonDocument::Compact));
+    }
+    emit keptChanged();
+}
+
+bool TrapShackScreens::saveTemplate(const QString& title, const QVariantMap& layout)
+{
+    QJsonObject entry = Layout(layout);
+    if(title.trimmed().isEmpty() || !aio::CleanLayout(QJsonDocument(entry).toJson(QJsonDocument::Compact).toStdString()))
+    {
+        return(false);
+    }
+    entry["title"] = title.trimmed();
+    entry["shape"] = layout.value("shape").toDouble();
+
+    int at = 0;
+    while(at < saved.size() && saved[at].toObject().value("title") != entry["title"]) at++;
+    if(at < saved.size()) saved[at] = entry;
+    else                  saved.append(entry);
+
+    Keep("templates", saved);
+    return(true);
+}
+
+void TrapShackScreens::removeTemplate(int index)
+{
+    if(index >= 0 && index < saved.size())
+    {
+        saved.removeAt(index);
+        Keep("templates", saved);
+    }
+}
+
 void TrapShackScreens::drawLayout(const QString& key, const QVariantMap& layout)
 {
     drafts[key] = Layout(layout);
+    if(layout.value("bare").toBool()) bare.insert(key);
+    else                              bare.remove(key);
     revision++;
     emit previewChanged();
 }
@@ -490,6 +539,7 @@ void TrapShackScreens::removeBehind(const QString& key)
 {
     Supersede(key, true);
     behind.remove(key);
+    bare.remove(key);
     revision++;
     emit previewChanged();
     Queue(QJsonObject { { "cmd", "behind" }, { "key", key }, { "data", QString() } });
@@ -639,6 +689,30 @@ QString TrapShackScreens::browse()
                                         "Pictures and GIFs (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"));
 }
 
+/* What was moved or deleted since is left out */
+QVariantList TrapShackScreens::Recent() const
+{
+    QVariantList list;
+    for(const QJsonValue& entry : recent)
+    {
+        const QString path = entry.toObject().value("path").toString();
+        if(QFileInfo::exists(path))
+        {
+            list.append(QVariantMap { { "path", path }, { "url", QUrl::fromLocalFile(path) }, { "name", QFileInfo(path).fileName() }, { "gif", entry.toObject().value("gif").toBool() } });
+        }
+    }
+    return(list);
+}
+
+void TrapShackScreens::forgetRecent(const QString& path)
+{
+    for(int i = recent.size() - 1; i >= 0; i--)
+    {
+        if(recent[i].toObject().value("path").toString() == path) recent.removeAt(i);
+    }
+    Keep("recent", recent);
+}
+
 QVariantMap TrapShackScreens::choose(const QString& key, const QString& file, bool behind_layout)
 {
     QString      path = file.startsWith("file:") ? QUrl(file).toLocalFile() : file;
@@ -668,7 +742,7 @@ QVariantMap TrapShackScreens::choose(const QString& key, const QString& file, bo
     emit previewChanged();
 
     const QSize screen = SizeOf(Cooler(key));
-    return(QVariantMap { { "ok", true }, { "gif", pick.gif }, { "behind", behind_layout }, { "url", QUrl::fromLocalFile(path) }, { "name", QFileInfo(path).fileName() },
+    return(QVariantMap { { "ok", true }, { "gif", pick.gif }, { "behind", behind_layout }, { "url", QUrl::fromLocalFile(path) }, { "name", QFileInfo(path).fileName() }, { "path", path },
                          { "detail", QString::fromUtf8("%1 × %2, made to fit the screen's %3 × %4").arg(size.width()).arg(size.height()).arg(screen.width()).arg(screen.height()) } });
 }
 
@@ -896,9 +970,15 @@ void TrapShackScreens::send(const QString& key)
     const Chosen pick  = chosen.take(key);
     const QImage first = Placed(pick.first, screen, pick.placing);
 
+    forgetRecent(pick.file);
+    recent.prepend(QJsonObject { { "path", pick.file }, { "gif", pick.gif } });
+    while(recent.size() > MOST_RECENT) recent.removeLast();
+    Keep("recent", recent);
+
     if(pick.behind)
     {
         behind[key] = first;
+        bare.remove(key);
         asked_behind.insert(key);
     }
 
@@ -949,9 +1029,16 @@ QImage TrapShackScreens::Preview(const QString& id)
         return(shown.value(parts[1]));
     }
 
-    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/...; the
-       face "template-<n>" is a ready-made layout as it would look */
-    if(parts.size() >= 8 && parts[0] == "face")
+    if(parts.size() >= 4 && parts[0] == "back")
+    {
+        const QSize size = SizeOf(Cooler(parts[2]));
+        return(size.isEmpty() ? QImage() : TrapShackScreenFaces::Background(size, QColor("#" + parts[3]), parts[1]));
+    }
+
+    /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/<behind it>/<tick>/...;
+       with a tick "still<n>" everything read stays as it was the first time. The
+       faces "template-<n>" and "saved-<n>" are layouts to start from, as they would look */
+    if(parts.size() >= 9 && parts[0] == "face")
     {
         QJsonObject cooler = Cooler(parts[2]);
         QJsonObject reading = cooler.value("reading").toObject();
@@ -976,17 +1063,33 @@ QImage TrapShackScreens::Preview(const QString& id)
         values.pump_rpm = reading.value("pump_rpm").isDouble() ? reading.value("pump_rpm").toInt() : -1;
         values.fan_rpm  = reading.value("fan_rpm").isDouble() ? reading.value("fan_rpm").toInt() : -1;
         values.now      = QDateTime::currentDateTime();
+        const bool still = parts.value(9).startsWith("still");
+        if(!still)
+        {
+            pasts[parts[2]].Add(values);
+        }
+        else if(stills.value(parts[2]).since != parts[9])
+        {
+            stills[parts[2]] = Still { parts[9], values, pasts.value(parts[2]) };
+        }
+        else
+        {
+            values = stills[parts[2]].values;
+        }
+        values.past       = still ? &stills[parts[2]].past : &pasts[parts[2]];
         values.fahrenheit = cooler.value("fahrenheit").toBool();
         values.clock12    = cooler.value("clock12").toBool();
-        values.back       = cooler.value("back").toString();
+        values.back       = parts[8].isEmpty() ? cooler.value("back").toString() : parts[8];
 
-        const bool ready_made = parts[1].startsWith("template-");
+        const bool kept       = parts[1].startsWith("saved-");
+        const bool ready_made = kept || parts[1].startsWith("template-");
         if(parts[1] == "custom" || ready_made)
         {
             const QSize       size(spec.width, spec.height);
-            const QJsonObject layout = ready_made ? Layout(TrapShackScreenFaces::Templates(size).value(parts[1].mid(9).toInt()).toMap())
+            const QJsonObject layout = kept       ? saved.at(parts[1].mid(6).toInt()).toObject()
+                                                  : ready_made ? Layout(TrapShackScreenFaces::Templates(size, Cooling()).value(parts[1].mid(9).toInt()).toMap())
                                                   : drafts.value(parts[2], cooler.value("layout").toObject());
-            const QImage      under  = ready_made ? QImage() : behind.value(parts[2]);
+            const QImage      under  = ready_made || bare.contains(parts[2]) ? QImage() : behind.value(parts[2]);
             QImage            image  = TrapShackScreenFaces::RenderLayout(layout, size, spec.shape == aio::ScreenShape::Circle, QColor("#" + parts[3]), values, !under.isNull());
 
             std::optional<aio::Frame> fitted = under.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(under), spec, aio::Fit::Cover);

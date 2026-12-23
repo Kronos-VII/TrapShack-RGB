@@ -125,3 +125,31 @@ TEST(layout_styles_backgrounds_and_fonts_are_checked)
     CHECK(IsBackground("wave") && IsBackground("black") && !IsBackground("pink"));
     CHECK(!CleanLayout(R"({"widgets":[{"kind":"time","x":1,"y":1,"size":30,"font":7}]})"));
 }
+
+TEST(layout_keeps_how_words_look_and_what_is_hidden)
+{
+    for(const char* name : {"bold", "italic", "underline", "hidden"})
+    {
+        const auto kept = CleanLayout(With(name, true));
+        CHECK(kept && json::parse(*kept)["widgets"][0].value(name, false));
+        CHECK(!CleanLayout(With(name, 1)));
+        CHECK(!CleanLayout(With(name, "yes")));
+    }
+    const auto light = CleanLayout(With("light", "#FF0010"));
+    CHECK(light && json::parse(*light)["widgets"][0].value("light", "") == "#FF0010");
+    CHECK(!CleanLayout(With("light", "bright")));
+}
+
+TEST(layout_knows_graphs_the_wordmark_and_every_background)
+{
+    CHECK(CleanLayout(With("kind", "wordmark")));
+    CHECK(CleanLayout(With("style", "graph")));
+    CHECK(CleanLayout(With("style", "card")));
+    CHECK(CleanLayout(With("style", "row")));
+    CHECK(CleanLayout(With("style", "meter")));
+    CHECK(CleanLayout(With("font", "segoe")));
+    for(const char* back : {"silk", "angular", "diagonal", "graphite", "triptych"})
+    {
+        CHECK(IsBackground(back));
+    }
+}

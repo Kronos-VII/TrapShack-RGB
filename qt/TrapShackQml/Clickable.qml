@@ -6,7 +6,7 @@ import QtQuick
 Item {
     id: c
     property string name: ""
-    property real round: 12
+    property real round: px(15)
     property alias containsMouse: m.containsMouse
     property alias pressed: m.pressed
     property alias cursorShape: m.cursorShape
@@ -20,6 +20,6 @@ Item {
     Accessible.name: c.name
     Accessible.onPressAction: c.clicked()
 
-    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: c.clicked() }
+    MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: root.leaveField(); onClicked: c.clicked() }
     FocusRing { round: c.round }
 }

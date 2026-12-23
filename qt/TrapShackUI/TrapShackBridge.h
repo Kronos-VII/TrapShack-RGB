@@ -22,6 +22,7 @@
 #include <vector>
 #include "TrapShackFirmware.h"
 
+class TrapShackEyedropper;
 class TrapShackWindow;
 
 class TrapShackBridge : public QObject
@@ -185,6 +186,7 @@ public:
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    setReverse(bool reverse);
     Q_INVOKABLE void    pickColor(const QColor& color);
+    Q_INVOKABLE void    pickFromScreen();
 
     /* The open device's page */
     Q_INVOKABLE QStringList deviceLeds() const;
@@ -230,6 +232,7 @@ public:
     Q_INVOKABLE void    applyQuickLook(int index);
     Q_INVOKABLE void    applyProfile(const QString& name);
     Q_INVOKABLE QString saveProfile(const QString& name, bool with_screens, bool with_fans);     /* "" when saved, else why not */
+    Q_INVOKABLE void    copyProfile(const QString& name);
     Q_INVOKABLE QString renameProfile(const QString& old_name, const QString& name);   /* "" when renamed, else why not */
     Q_INVOKABLE void    deleteProfile(const QString& name);
     Q_INVOKABLE void    setTarget(const QString& key, bool included);
@@ -303,6 +306,7 @@ private:
 
     mutable QHash<QByteArray, QJSValue> scripts;
     TrapShackWindow*    window;
+    TrapShackEyedropper* eyedropper = nullptr;
     bool                scanning = false;
     QString             health_text;
     QString             health_action;

@@ -30,17 +30,17 @@ class TrapShackSurfaceItem : public TrapShackPaintedItem
 public:
     enum Look
     {
-        Panel,          /* graphite, a little of the smoke through it   */
-        Solid,          /* a panel over other things: nothing through   */
-        Stat,           /* a panel, its corner lit by the accent        */
-        Scene,          /* a panel with streaks of light behind a part  */
-        Tile,           /* a panel inside a panel                       */
+        Panel,          /* black metal, its upper edge catching the light */
+        PanelLit,       /* a panel, lit by the accent from below        */
+        Stat,           /* a panel, lit by the accent from its left     */
+        Card,           /* a panel in a panel, on a pool of light       */
+        Tile,           /* a panel in a panel                           */
         TileOn,         /* the chosen one                               */
+        RowOn,          /* the chosen one of a list: darker inside      */
         Button,
         Field,
-        Active,         /* the open tab, the preset in use              */
-        Primary,        /* the one thing to press                       */
-        Nav,            /* the open page in the side bar                */
+        Bright,         /* the open tab or page, the preset in use, the one thing to press */
+        Badge,          /* round the icon of a reading                  */
         Frame           /* the edge of the window                       */
     };
     Q_ENUM(Look)
@@ -59,7 +59,7 @@ private:
     void                SetAccent(const QColor& color);
 
     Look                look    = Panel;
-    QColor              accent  = QColor(0xEF, 0x17, 0x30);
+    QColor              accent  = QColor(0xE6, 0x00, 0x12);
     qreal               radius  = 12.0;
     bool                hovered = false;
     bool                pressed = false;

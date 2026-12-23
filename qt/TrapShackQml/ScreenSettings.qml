@@ -1,131 +1,82 @@
 import QtQuick
 import QtQuick.Layouts
 
-/* How a screen sits and shows things. The layout waits for Apply; the rest
-   takes effect at once */
+/* How a screen sits and shows things: these take effect at once, on the
+   screen itself. brief: only what fits on the page, the rest is in the sheet */
 ColumnLayout {
     id: form
     property var desk
-    property real field: 156                /* how wide a dropdown is */
-    property var faces: []                  /* layouts to pick from here: { text, value } */
+    property bool brief: false
     readonly property var c: desk.cooler || ({})
-    /* A face of the app's own: your layouts bring their own background */
-    readonly property bool readyMade: desk.hasScreen && desk.tab === "face" && desk.face !== "custom"
     Layout.fillWidth: true
-    spacing: 4
+    spacing: brief ? px(6) : 0
 
-    Row_ {
-        visible: form.desk.devices.length > 1
-        label: "Display"; wide: true
-        Dropdown {
-            implicitHeight: 32
-            Layout.fillWidth: true
-            Accessible.name: "Which one"
-            readonly property int at: Math.max(0, form.desk.devices.findIndex(function(c) { return c.key === form.desk.key }))
-            model: form.desk.devices.map(function(c, i) { return { text: (form.desk.screenOnly ? "Panel " : "Cooler ") + (i + 1), value: c.key } })
-            currentIndex: at
-            onActivated: (i) => { form.desk.selKey = model[i].value; currentIndex = Qt.binding(function() { return at }) }
-        }
-    }
-    Row_ {
-        visible: form.desk.hasScreen && form.faces.length > 0
-        label: "Layout"; wide: true
-        Dropdown {
-            implicitHeight: 32
-            Layout.fillWidth: true
-            Accessible.name: "Layout"
-            readonly property int at: form.desk.tab === "builtin" ? form.faces.length - 1 : form.desk.tab === "face" ? form.faces.findIndex(function(f) { return f.value === form.desk.face }) : -1
-            displayText: at < 0 ? "Picture / GIF" : form.faces[at].text
-            model: form.faces
-            currentIndex: at
-            onActivated: (i) => { form.desk.look(form.faces[i].value === "" ? "builtin" : "face", form.faces[i].value); currentIndex = Qt.binding(function() { return at }) }
-        }
-    }
-    Row_ {
-        visible: form.readyMade
-        label: "Background"; wide: true
-        Dropdown {
-            implicitHeight: 32
-            Layout.fillWidth: true
-            Accessible.name: "Background"
-            readonly property int at: Math.max(0, screens.backgrounds.findIndex(function(b) { return b.value === form.c.back }))
-            model: screens.backgrounds
-            currentIndex: at
-            onActivated: (i) => { screens.setScreen(form.desk.key, { back: screens.backgrounds[i].value }); currentIndex = Qt.binding(function() { return at }) }
-        }
-    }
     RowLayout {
-        Layout.fillWidth: true; Layout.preferredHeight: 32
-        spacing: 10
-        Text { text: "Brightness"; color: theme.text; font.family: theme.body; font.pixelSize: 14 }
-        AccentSlider {
-            id: light
-            Layout.fillWidth: true
-            from: 20
-            Accessible.name: "Screen brightness"
-            onMoved2: lightSend.restart()
-            /* Follows the screen, except while it is being dragged */
-            Binding on value { when: !light.pressed && !lightSend.running; value: form.c.brightness || 100 }
-        }
-        Text { Layout.preferredWidth: 44; horizontalAlignment: Text.AlignRight; text: Math.round(light.value) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.features: { "tnum": 1 } }
+        Layout.fillWidth: true
+        Words { Layout.fillWidth: true; text: "Brightness" }
+        Words { text: Math.round(light.value) + " %"; font.features: { "tnum": 1 } }
+    }
+    AccentSlider {
+        id: light
+        Layout.fillWidth: true; Layout.topMargin: form.brief ? -px(8) : 0; Layout.bottomMargin: form.brief ? 0 : px(8)
+        from: 20
+        Accessible.name: "Screen brightness"
+        onMoved2: lightSend.restart()
+        /* Follows the screen, except while it is being dragged */
+        Binding on value { when: !light.pressed && !lightSend.running; value: form.c.brightness || 100 }
         Timer { id: lightSend; interval: 200; onTriggered: screens.setScreen(form.desk.key, { brightness: Math.round(light.value) }) }
     }
     Row_ {
-        label: "Rotation"; wide: true
-        Dropdown {
-            implicitHeight: 32
-            Layout.fillWidth: true
-            Accessible.name: "Rotation"
-            model: [0, 90, 180, 270].map(function(t) { return { text: t + "°", value: t } })
-            currentIndex: (form.c.turn || 0) / 90
-            onActivated: (i) => { screens.setScreen(form.desk.key, { turn: i * 90 }); currentIndex = Qt.binding(function() { return (form.c.turn || 0) / 90 }) }
-        }
+        label: "Screen Power"; hint: "Whether the screen stays lit or goes dark when you shut down or the PC sleeps. It comes back on with the PC."
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); enabled: form.desk.controlled; name: "Screen power"; options: [ { text: "Always On", value: false }, { text: "Off with PC", value: true } ]; value: form.c.off_with_pc === true; onChose: (v) => screens.setScreen(form.desk.key, { off_with_pc: v }) }
     }
     Row_ {
-        visible: form.readyMade
-        label: "Show logo"
-        Toggle { name: "Show the TrapShack logo"; checked: form.desk.face === "logo"; onToggled: (on) => form.desk.look("face", on ? "logo" : "cpu") }
+        label: "Orientation"
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Orientation"; options: [0, 90, 180, 270].map(function(t) { return { text: t + "°" + (t === 0 ? " (Normal)" : ""), value: t } }); value: form.c.turn || 0; onChose: (v) => screens.setScreen(form.desk.key, { turn: v }) }
     }
     Row_ {
         label: "Temperature"
-        Segmented { small: true; options: [ { text: "°C", value: false }, { text: "°F", value: true } ]; current: form.c.fahrenheit === true; onPicked: (v) => screens.setScreen(form.desk.key, { fahrenheit: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Temperature unit"; options: [ { text: "Celsius", value: false }, { text: "Fahrenheit", value: true } ]; value: form.c.fahrenheit === true; onChose: (v) => screens.setScreen(form.desk.key, { fahrenheit: v }) }
     }
     Row_ {
+        visible: !form.brief
         label: "Clock"
-        Segmented { small: true; options: [ { text: "24 h", value: false }, { text: "12 h", value: true } ]; current: form.c.clock12 === true; onPicked: (v) => screens.setScreen(form.desk.key, { clock12: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Clock"; options: [ { text: "24 hours", value: false }, { text: "12 hours", value: true } ]; value: form.c.clock12 === true; onChose: (v) => screens.setScreen(form.desk.key, { clock12: v }) }
     }
     Row_ {
-        label: "Off with the PC"
-        hint: "Turns the screen off when you shut down or the PC sleeps. It comes back on with the PC."
-        Toggle { name: "Turn the screen off with the PC"; checked: form.c.off_with_pc === true; enabled: form.desk.controlled; opacity: enabled ? 1 : 0.4; onToggled: (on) => screens.setScreen(form.desk.key, { off_with_pc: on }) }
-    }
-    Row_ {
-        label: "TrapShack control"
+        label: "TrapShack Control"; small: true
         hint: (form.desk.verified ? "Confirmed on real hardware. " : "Experimental: not confirmed on real hardware yet. ") + "Off leaves it to its own app."
         Toggle { name: "TrapShack control"; checked: form.desk.controlled; enabled: form.desk.switchable; opacity: enabled ? 1 : 0.4; onToggled: (on) => form.desk.control(on) }
     }
     /* Two programs setting one cooler */
     Row_ {
-        visible: !form.desk.screenOnly
-        label: "Pause Armoury Crate"
+        visible: !form.brief && !form.desk.screenOnly
+        label: "Pause Armoury Crate"; small: true
         hint: "While TrapShack runs this cooler. Otherwise Armoury Crate can take the screen and pump back. Nothing is disabled: switch this off and its services start again. You may have to open its window yourself."
         Toggle { name: "Pause Armoury Crate while TrapShack runs this cooler"; checked: form.c.pause_armoury === true; enabled: form.desk.controlled; opacity: enabled ? 1 : 0.4; onToggled: (on) => screens.pauseArmoury(form.desk.key, on) }
     }
+    Text { visible: !form.brief; Layout.fillWidth: true; Layout.topMargin: px(6); wrapMode: Text.WordWrap; text: form.desk.status + "."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
 
+    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: form.brief ? px(16) : px(18); elide: Text.ElideRight }
     component Row_: RowLayout {
         id: line
         property string label
         property string hint
-        property bool wide: false           /* its control fills a column */
+        property bool small: false          /* a switch: the name gets the room */
         default property alias control: slot.data
-        Layout.fillWidth: true
-        spacing: 12
-        Text {
-            Layout.fillWidth: true; Layout.preferredWidth: 10
-            text: line.label; color: theme.text; font.family: theme.body; font.pixelSize: 14; elide: Text.ElideRight
-            HoverHandler { id: over }
-            Tip { visible: line.hint !== "" && over.hovered; text: line.hint; width: 280 }
+        Layout.fillWidth: true; Layout.minimumHeight: form.brief ? px(35) : px(50)
+        spacing: px(8)
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            Words {
+                Layout.fillWidth: true
+                text: line.label
+                HoverHandler { id: over }
+                Tip { visible: form.brief && line.hint !== "" && over.hovered; text: line.hint; width: px(358) }
+            }
+            Text { visible: !form.brief && line.hint !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: line.hint; color: theme.text2; font.family: theme.body; font.pixelSize: px(15) }
         }
-        RowLayout { id: slot; Layout.fillWidth: line.wide; Layout.preferredWidth: line.wide ? form.field : implicitWidth; Layout.maximumWidth: line.wide ? form.field : implicitWidth; Layout.alignment: Qt.AlignRight }
+        RowLayout { id: slot; Layout.fillWidth: false; Layout.preferredWidth: line.small ? px(56) : form.brief ? px(130) : px(200); Layout.maximumWidth: Layout.preferredWidth }
     }
 }

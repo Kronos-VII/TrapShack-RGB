@@ -5,37 +5,20 @@
 <title>TrapShack RGB</title>
 <desc>Generated with Qt</desc>
 <defs>
-<linearGradient gradientUnits="userSpaceOnUse" x1="-0.8" y1="-1" x2="0.8" y2="1" id="gradient1">
-    <stop offset="0" stop-color="#f12e45" stop-opacity="1" />
-    <stop offset="0.45" stop-color="#d7152b" stop-opacity="1" />
-    <stop offset="1" stop-color="#7c0c19" stop-opacity="1" />
+<linearGradient gradientUnits="userSpaceOnUse" x1="0" y1="-1" x2="0" y2="1" id="gradient1">
+    <stop offset="0" stop-color="#e80f20" stop-opacity="1" />
+    <stop offset="1" stop-color="#cf0010" stop-opacity="1" />
 </linearGradient>
 <linearGradient gradientUnits="userSpaceOnUse" x1="0" y1="-1" x2="0" y2="1" id="gradient2">
     <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
-    <stop offset="1" stop-color="#dddee3" stop-opacity="1" />
+    <stop offset="1" stop-color="#b4b5b8" stop-opacity="1" />
 </linearGradient>
 </defs>
 <g fill="none" stroke="black" stroke-width="1" fill-rule="evenodd" stroke-linecap="square" stroke-linejoin="bevel" >
 
-<g fill="url(#gradient1)" stroke="none" transform="matrix(256,0,0,256,256,256)"
-font-family="Sans Serif" font-size="9" font-weight="400" font-style="normal" 
->
-<path vector-effect="none" fill-rule="evenodd" d="M-0.97,-0.51 C-0.97,-0.764051 -0.764051,-0.97 -0.51,-0.97 L0.51,-0.97 C0.764051,-0.97 0.97,-0.764051 0.97,-0.51 L0.97,0.51 C0.97,0.764051 0.764051,0.97 0.51,0.97 L-0.51,0.97 C-0.764051,0.97 -0.97,0.764051 -0.97,0.51 L-0.97,-0.51"/>
-</g>
+<rect x="-0.92" y="-0.92" width="1.84" height="1.84" rx="0.52" ry="0.52" fill="#040405" stroke="url(#gradient1)" stroke-width="0.155" transform="matrix(256,0,0,256,256,256)"/>
 
-<g fill="none" stroke="#000000" stroke-opacity="1" stroke-width="0.022" stroke-linecap="square" stroke-linejoin="bevel" transform="matrix(256,0,0,256,256,256)"
-font-family="Sans Serif" font-size="9" font-weight="400" font-style="normal" 
->
-<path vector-effect="none" fill-rule="evenodd" d="M-0.959,-0.509 C-0.959,-0.757528 -0.757528,-0.959 -0.509,-0.959 L0.509,-0.959 C0.757528,-0.959 0.959,-0.757528 0.959,-0.509 L0.959,0.509 C0.959,0.757528 0.757528,0.959 0.509,0.959 L-0.509,0.959 C-0.757528,0.959 -0.959,0.757528 -0.959,0.509 L-0.959,-0.509"/>
-</g>
-
-<g fill="#050507" fill-opacity="1" stroke="none" transform="matrix(256,0,0,256,256,256)"
-font-family="Sans Serif" font-size="9" font-weight="400" font-style="normal" 
->
-<circle cx="0" cy="0" r="0.89"/>
-</g>
-
-<g fill="url(#gradient2)" stroke="none" transform="matrix(234.675,0,0,234.675,256,256)"
+<g fill="url(#gradient2)" stroke="none" transform="matrix(210.944,0,0,210.944,256,256)"
 font-family="Sans Serif" font-size="9" font-weight="400" font-style="normal" 
 >
 <path vector-effect="none" fill-rule="evenodd" d="M0.18,-0.8 C0.04,-0.825 -0.14,-0.8 -0.27,-0.735 C-0.36,-0.68 -0.35,-0.51 -0.28,-0.39 C-0.21,-0.27 -0.11,-0.18 -0.03,-0.15 C-0.045,-0.38 0.03,-0.62 0.18,-0.8 M0.737693,-0.358062 C0.669951,-0.483106 0.538177,-0.608248 0.406304,-0.66936 C0.307189,-0.705432 0.180513,-0.591621 0.130337,-0.462074 C0.0801616,-0.332527 0.0721458,-0.19823 0.09857,-0.116978 C0.269039,-0.272109 0.50344,-0.363109 0.737693,-0.358062 M0.739889,0.353504 C0.795415,0.222577 0.811095,0.0415268 0.776653,-0.0996776 C0.743059,-0.19966 0.575096,-0.227739 0.442528,-0.186197 C0.30996,-0.144654 0.199964,-0.0671883 0.152915,0.0041303 C0.380486,0.0406862 0.59778,0.167211 0.739889,0.353504 M0.184933,0.798874 C0.321915,0.760655 0.473243,0.660031 0.562166,0.545064 C0.61939,0.456461 0.53662,0.307635 0.421486,0.22989 C0.306352,0.152146 0.177206,0.114447 0.0921116,0.122129 C0.205419,0.322843 0.241979,0.571617 0.184933,0.798874 M-0.509281,0.642676 C-0.393993,0.725944 -0.220971,0.781519 -0.075643,0.779361 C0.0293078,0.768857 0.0940584,0.611353 0.0830566,0.472865 C0.0720549,0.334377 0.0210075,0.209902 -0.0380535,0.148162 C-0.124332,0.361893 -0.296037,0.545584 -0.509281,0.642676 M-0.819996,0.00252972 C-0.813216,0.144583 -0.748789,0.314507 -0.656491,0.426783 C-0.582843,0.502288 -0.419331,0.45471 -0.317916,0.359763 C-0.216501,0.264816 -0.15101,0.147296 -0.139564,0.062626 C-0.360459,0.12843 -0.611131,0.108715 -0.819996,0.00252972 M-0.513237,-0.639522 C-0.620071,-0.545652 -0.712754,-0.389335 -0.742988,-0.247171 C-0.756102,-0.142514 -0.616955,-0.0443388 -0.479491,-0.0242482 C-0.342027,-0.00415764 -0.209314,-0.0262267 -0.135979,-0.0700685 C-0.325153,-0.201744 -0.466031,-0.410019 -0.513237,-0.639522 "/>

@@ -30,23 +30,23 @@
         <file>HistoryChart.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
-        <file>LayoutEditor.qml</file>
-        <file>LayoutPanel.qml</file>
+        <file>ProfileTools.qml</file>
+        <file>ProfileSheets.qml</file>
+        <file>BarTitle.qml</file>
+        <file>CheckMark.qml</file>
+        <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
         <file>LightingSettings.qml</file>
-        <file>LogoMark.qml</file>
         <file>Main.qml</file>
+        <file>PanelHead.qml</file>
         <file>PeripheralsCard.qml</file>
+        <file>ProfilesPage.qml</file>
+        <file>Ray.qml</file>
         <file>SavedLooks.qml</file>
-        <file>ScreenApply.qml</file>
-        <file>ScreenCarousel.qml</file>
         <file>ScreenDesk.qml</file>
-        <file>ScreenFaces.qml</file>
-        <file>ScreenMedia.qml</file>
         <file>ScreenNotice.qml</file>
         <file>ScreenSettings.qml</file>
         <file>ScreensPage.qml</file>
-        <file>ScreenThumb.qml</file>
         <file>ScrollPage.qml</file>
         <file>Segmented.qml</file>
         <file>SettingRow.qml</file>
@@ -66,7 +66,21 @@
         <file>Toggle.qml</file>
         <file>Welcome.qml</file>
         <file>WidgetForm.qml</file>
-        <file>WidgetShelf.qml</file>
+        <file>LayoutDraft.qml</file>
+        <file>ScreenStage.qml</file>
+        <file>TemplateStrip.qml</file>
+        <file>MediaStrip.qml</file>
+        <file>LayerList.qml</file>
+        <file>ColorButton.qml</file>
+        <file>PlaceForm.qml</file>
+        <file>ElementBar.qml</file>
+        <file>PickOne.qml</file>
+        <file>Stepper.qml</file>
+        <file>ScreenSheets.qml</file>
+        <file>PartTile.qml</file>
+        <file>Track.qml</file>
+        <file>ScreenFoot.qml</file>
+        <file>CanvasEditor.qml</file>
         <file>WindowButton.qml</file>
         <file>ZoneLeds.qml</file>
         <file>fonts/Inter-OFL.txt</file>

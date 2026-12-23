@@ -54,8 +54,8 @@ namespace TrapShackArtCompose
             return(Rgb{ (c.r + w) * DIRECT_GAIN, (c.g + w) * DIRECT_GAIN, (c.b + w) * DIRECT_GAIN });
         }
 
-        /* Black metal under cool studio light */
-        const Rgb METAL = { 1.12f, 1.17f, 1.36f };
+        /* Black metal under studio light */
+        const Rgb METAL = { 1.17f, 1.17f, 1.20f };
 
         /* How strongly the lights colour what they shine on */
         const float SPILL = 1.75f;

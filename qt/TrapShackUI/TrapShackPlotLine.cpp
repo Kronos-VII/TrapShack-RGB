@@ -20,8 +20,9 @@ TrapShackPlotLineItem::TrapShackPlotLineItem(QQuickItem* parent) : TrapShackPain
 void TrapShackPlotLineItem::paint(QPainter* painter)
 {
     /* Room for half the line at the very top and bottom */
-    const qreal edge = lineWidth / 2.0;
-    const qreal high = height() - lineWidth;
+    const qreal edge = lineWidth / 2.0 + halo;
+    const qreal high = height() - edge * 2.0;
+    const qreal side = halo > 0.0 ? edge : 0.0;
     QPolygonF   line;
 
     painter->setRenderHint(QPainter::Antialiasing, true);
@@ -34,7 +35,7 @@ void TrapShackPlotLineItem::paint(QPainter* painter)
             line.clear();
             continue;
         }
-        line << QPointF(points[i] * width(), edge + (1.0 - std::min<qreal>(points[i + 1], 1.0)) * high);
+        line << QPointF(side + points[i] * (width() - side * 2.0), edge + (1.0 - std::min<qreal>(points[i + 1], 1.0)) * high);
     }
     Stretch(painter, line);
 }
@@ -63,12 +64,20 @@ void TrapShackPlotLineItem::Stretch(QPainter* painter, const QPolygonF& line) co
         painter->drawPolygon(area);
     }
 
+    painter->setBrush(Qt::NoBrush);
+    for(int i = 4; halo > 0.0 && i > 0; i--)
+    {
+        QColor light = color;
+        light.setAlphaF(0.10f);
+        painter->setPen(QPen(light, lineWidth + halo * 2.0 * i / 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        painter->drawPolyline(line);
+    }
+
     QPen pen(color, lineWidth, dashed ? Qt::CustomDashLine : Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     if(dashed)
     {
         pen.setDashPattern({ 4.0, 3.0 });
     }
     painter->setPen(pen);
-    painter->setBrush(Qt::NoBrush);
     painter->drawPolyline(line);
 }

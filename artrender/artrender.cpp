@@ -77,7 +77,7 @@ namespace
         double f0;          /* reflectance straight on             */
         double rough;       /* 0 mirror .. 1 matte                 */
     };
-    enum Mat { BODY, METAL, EDGE, PCB, PLASTIC, BLADE, SCREEN, DIFFUSER, SLEEVE, SLOT, KEYCAP, MAT_COUNT };
+    enum Mat { BODY, METAL, EDGE, PCB, PLASTIC, BLADE, SCREEN, DIFFUSER, SLOT, KEYCAP, MAT_COUNT };
     const Material MATS[MAT_COUNT] =
     {
         { 0.018, 0.12, 0.34 },  /* BODY: black anodised aluminium     */
@@ -88,7 +88,6 @@ namespace
         { 0.095, 0.03, 0.48 },  /* BLADE: smoky translucent           */
         { 0.003, 0.04, 0.05 },  /* SCREEN: glossy black               */
         { 0.120, 0.04, 0.90 },  /* DIFFUSER: frosted plastic          */
-        { 0.030, 0.06, 0.55 },  /* SLEEVE: braided hose               */
         { 0.004, 0.03, 0.60 },  /* SLOT: deep black recess            */
         { 0.040, 0.05, 0.50 },  /* KEYCAP                             */
     };
@@ -140,8 +139,7 @@ namespace
     /*-----------------------------------------------------*\
     | Shapes                                                |
     \*-----------------------------------------------------*/
-    enum Kind { BOX, CHAMFER, SOLID, FANFRAME, ROTOR, TORUS, CAPSULE, CYLINDER, ELLIPSOID };
-    struct Plane { V n; double at; };   /* inside where n . p < at     */
+    enum Kind { BOX, CHAMFER, FANFRAME, ROTOR, TORUS, CAPSULE, CYLINDER, ELLIPSOID };
     struct Shape
     {
         Kind   kind;
@@ -152,9 +150,7 @@ namespace
         double R;               /* torus radius / fan bore             */
         V      a, b;            /* capsule ends                        */
         V      lo, hi;          /* bounds                              */
-        std::vector<Plane> faces, hole;     /* a solid between planes, and what is cut out of it */
         double ridge;           /* height of fine diagonal ridges      */
-        double along;           /* length of the hose before this bit  */
     };
     std::vector<Shape> shapes;
 
@@ -168,20 +164,6 @@ namespace
     {
         V q = Abs(p) - half + V{ r, r, r };
         return Len(Max0(q)) + std::min(std::max(q.x, std::max(q.y, q.z)), 0.0) - r;
-    }
-
-    /* The larger of two distances, with the edge between them rounded over k */
-    double Rounded(double a, double b, double k)
-    {
-        const double h = std::max(k - std::fabs(a - b), 0.0) / k;
-        return std::max(a, b) + h * h * k * 0.25;
-    }
-
-    double Inside(const std::vector<Plane>& planes, V p, double k)
-    {
-        double d = -1e9;
-        for(const Plane& f : planes) d = Rounded(d, Dot(f.n, p) - f.at, k);
-        return d;
     }
 
     double Ridges(const Shape& s, V q) { return s.ridge > 0 ? s.ridge * std::sin((q.x + q.y) * 190.0) : 0.0; }
@@ -199,8 +181,6 @@ namespace
             double cut = (std::fabs(q.x) + std::fabs(q.y) - (s.half.x + s.half.y - s.R)) * 0.70710678;
             return (std::max(RoundBox(q, s.half, s.r), cut) - Ridges(s, q)) * (s.ridge > 0 ? 0.8 : 1.0);
         }
-        case SOLID:
-            return Rounded(Inside(s.faces, p, s.r), -Inside(s.hole, p, s.r), s.r);
         case ROTOR:
         {
             /* Seven wide, swept, pitched blades from the hub's edge (r) to the tips (R) */
@@ -249,12 +229,7 @@ namespace
             V pa = p - s.a, ba = s.b - s.a;
             double h = std::clamp(Dot(pa, ba) / Dot(ba, ba), 0.0, 1.0);
             const V off = pa - ba * h;
-            if(s.mat != SLEEVE) return Len(off) - s.r;
-
-            /* The braid: two sets of threads winding opposite ways */
-            const V t = Unit(ba), side = Unit(Cross(t, V{ 0, 0, 1 })), up = Cross(side, t);
-            const double around = std::atan2(Dot(off, up), Dot(off, side)) * 14.0, down = (s.along + Len(ba) * h) * 170.0;
-            return (Len(off) - s.r - 0.0024 * std::sin(around + down) * std::sin(around - down)) * 0.75;
+            return Len(off) - s.r;
         }
         case CYLINDER:
         {
@@ -285,10 +260,9 @@ namespace
         s.hi = s.c + e;
     }
 
-    void Capsule(V a, V b, double r, int mat, double along = 0.0)
+    void Capsule(V a, V b, double r, int mat)
     {
         Shape s{};
-        s.along = along;
         s.kind = CAPSULE; s.mat = mat; s.a = a; s.b = b; s.r = r;
         Bound(s); shapes.push_back(s);
     }
@@ -320,15 +294,6 @@ namespace
         Bound(s); shapes.push_back(s);
     }
 
-    /* A ring of light behind the blades: seen only by what it lights */
-    void HiddenRing(int dev, V c, double R, double r, double power)
-    {
-        Light l{};
-        l.power = power;
-        l.dev = dev; l.ring = true; l.c = c; l.u = { 1, 0, 0 }; l.v = { 0, 1, 0 }; l.n = { 0, 0, 1 }; l.R = R; l.r = r;
-        lights.push_back(l);
-    }
-
     /* A light outside the picture: it only colours the part's edges */
     void EdgeLight(int dev, V a, V b, double r)
     {
@@ -341,12 +306,9 @@ namespace
     | The models. The viewer is towards -z                  |
     \*-----------------------------------------------------*/
     struct Camera { V from, to; double focal; double aspect; };
-    struct Quad   { V corner[4]; bool used = false; };
     Camera camera;
-    Quad   screen;              /* where the app draws the live screen */
 
-    /* dev -1: no lights of its own */
-    void Fan(V c, double R, int dev)
+    void Fan(V c, double R)
     {
         const double T = R * 0.48, front = c.z - T / 2;
         Add(FANFRAME, PLASTIC, c, { R, R, T / 2 }, R * 0.06, R * 0.93);
@@ -358,138 +320,17 @@ namespace
             Capsule({ c.x + x * R * 0.97, c.y + y * R * 0.62, front }, { c.x + x * R * 0.62, c.y + y * R * 0.97, front }, R * 0.008, SLOT);
         }
         Add(CYLINDER, PLASTIC, c + V{ 0, 0, T * 0.44 }, { 0, 0, T * 0.02 }, R * 0.01, R * 0.93);
-        if(dev < 0) return;
-        const V X{ 1, 0, 0 }, Y{ 0, 1, 0 };
-        RingLight(dev, { c.x, c.y, front + T * 0.06 }, X, Y, R * 0.925, R * 0.018);
-        HiddenRing(dev, c + V{ -R * 0.10, -R * 0.04, T * 0.36 }, R * 0.56, R * 0.050, 10.0);
-    }
-
-    void Hose(V a, V m, V b, double r)
-    {
-        V      prev  = a;
-        double along = 0.0;
-        for(int i = 1; i <= 40; i++)
-        {
-            double s = i / 40.0;
-            V q = a * ((1 - s) * (1 - s)) + m * (2 * s * (1 - s)) + b * (s * s);
-            Capsule(prev, q, r, SLEEVE, along);
-            along += Len(q - prev);
-            prev = q;
-        }
-    }
-
-    /* A bezel round a screen: an outline with its corners cut, sloping up to
-       an opening. Sizes are half widths and heights; depths are towards +z */
-    struct Outline { double side, top, bottom, cut; };
-    void Bezel(int mat, Outline outer, Outline inner, double edge, double lip, double floor, double back, double k)
-    {
-        Shape s{};
-        s.kind = SOLID; s.mat = mat; s.r = k;
-        const double d = std::sqrt(0.5);
-        for(int i = 0; i < 8; i++)
-        {
-            const double x = std::cos(i * PI / 4), y = std::sin(i * PI / 4);
-            const auto reach = [&](const Outline& o)
-            {
-                const double high = y > 0 ? o.top : o.bottom;
-                return i % 4 == 0 ? o.side : i % 2 == 0 ? high : (o.side + high - o.cut) * d;
-            };
-            const double out = reach(outer), in = reach(inner), rise = edge - lip, run = out - in, len = std::hypot(rise, run);
-            s.faces.push_back({ { x, y, 0 }, out });
-            s.faces.push_back({ V{ x * rise, y * rise, -run } * (1 / len), (out * rise - edge * run) / len });
-            s.hole.push_back({ { x, y, 0 }, in });
-        }
-        s.faces.push_back({ { 0, 0, -1 }, -lip });
-        s.faces.push_back({ { 0, 0, 1 }, back });
-        s.hole.push_back({ { 0, 0, 1 }, floor });
-        s.lo = { -outer.side - 0.004, -outer.bottom - 0.004, lip - 0.004 };
-        s.hi = { outer.side + 0.004, outer.top + 0.004, back + 0.004 };
-        shapes.push_back(s);
-    }
-
-    void Screen(V c, double w, double h)
-    {
-        Add(BOX, SCREEN, c, { w / 2, h / 2, 0.004 }, 0.004);
-        const double z = c.z - 0.0045;
-        screen.corner[0] = { c.x - w / 2, c.y + h / 2, z }; screen.corner[1] = { c.x + w / 2, c.y + h / 2, z };
-        screen.corner[2] = { c.x + w / 2, c.y - h / 2, z }; screen.corner[3] = { c.x - w / 2, c.y - h / 2, z };
-        screen.used = true;
     }
 
     bool Build(const char* name)
     {
         const auto is = [name](const char* n) { return std::strcmp(name, n) == 0; };
 
-        if(is("fans"))
-        {
-            for(int i = 0; i < 3; i++) Fan({ (i - 1) * 0.272, 0, 0 }, 0.134, i);
-            camera = { { -1.17, 0.07, -1.50 }, { -0.020, 0.0, 0 }, 10.6, 2.2 };
-        }
-        else if(is("cooler"))
-        {
-            /* A block with a faceted metal bezel, a screen set back in it and two braided hoses */
-            Bezel(METAL, { 0.500, 0.490, 0.490, 0.170 }, { 0.432, 0.376, 0.346, 0.115 }, -0.030, -0.095, -0.035, 0.020, 0.005);
-            Bezel(BODY,  { 0.497, 0.487, 0.487, 0.172 }, { 0.470, 0.460, 0.460, 0.160 }, 0.034, 0.026, 0.028, 0.120, 0.006);
-            Bezel(METAL, { 0.508, 0.498, 0.498, 0.172 }, { 0.480, 0.470, 0.470, 0.160 }, 0.140, 0.126, 0.128, 0.260, 0.006);
-            Screen({ 0, 0.015, -0.038 }, 0.76, 0.57);
-            Capsule({ 0.46, -0.17, 0.14 }, { 0.545, -0.15, 0.14 }, 0.080, METAL);
-            Capsule({ 0.545, -0.15, 0.14 }, { 0.600, -0.105, 0.14 }, 0.070, BODY);
-            Hose({ 0.42, 0.02, 0.17 }, { 0.70, 0.10, 0.17 }, { 0.71, 0.90, 0.26 }, 0.062);
-            Hose({ 0.57, -0.13, 0.14 }, { 0.84, 0.06, 0.14 }, { 0.85, 0.90, 0.22 }, 0.062);
-            EdgeLight(0, { -0.95, -0.55, 0.10 }, { -0.95, 0.35, 0.20 }, 0.003);
-            EdgeLight(1, { -0.50, -0.85, 0.00 }, { 0.60, -0.85, 0.00 }, 0.003);
-            EdgeLight(2, { 1.30, -0.50, -0.05 }, { 1.30, 0.40, 0.20 }, 0.003);
-            camera = { { 0.86, 0.14, -2.52 }, { 0.10, 0.035, 0 }, 4.65, 1.5 };
-        }
-        else if(is("panel"))
-        {
-            Bezel(EDGE, { 0.806, 0.221, 0.221, 0.012 }, { 0.784, 0.199, 0.199, 0.004 }, -0.006, -0.016, -0.004, 0.012, 0.004);
-            Bezel(BODY, { 0.802, 0.217, 0.217, 0.012 }, { 0.790, 0.205, 0.205, 0.004 }, 0.018, 0.014, 0.016, 0.085, 0.004);
-            Screen({ 0, 0, -0.008 }, 1.56, 0.39);
-            EdgeLight(0, { -1.05, -0.35, -0.15 }, { -1.05, 0.30, 0.10 }, 0.003);
-            EdgeLight(1, { -0.80, -0.42, -0.12 }, { 0.80, -0.42, -0.12 }, 0.003);
-            EdgeLight(2, { 1.05, -0.30, -0.10 }, { 1.05, 0.30, 0.10 }, 0.003);
-            camera = { { -1.15, 0.42, -2.50 }, { -0.015, -0.005, 0 }, 7.2, 2.2 };
-        }
-        else if(is("board"))
-        {
-            /* Seen from the front: a ridged armour plate with the rear sockets down its left */
-            Add(BOX, PCB, { 0, 0, 0.020 }, { 0.700, 0.470, 0.012 }, 0.006);
-            Add(CHAMFER, METAL, { 0.105, 0, -0.010 }, { 0.585, 0.460, 0.020 }, 0.006, 0.02, { 1, 0, 0 }, { 0, 1, 0 }, 0.0022);
-            Add(CHAMFER, BODY, { -0.590, 0, -0.016 }, { 0.100, 0.460, 0.030 }, 0.008, 0.03);
-            for(int i = 0; i < 6; i++)
-            {
-                const double y = 0.365 - i * 0.146;
-                Add(BOX, EDGE, { -0.590, y, -0.048 }, { 0.056, 0.046, 0.006 }, 0.004);
-                Add(BOX, SLOT, { -0.590, y, -0.055 }, { 0.044, 0.034, 0.004 }, 0.002);
-            }
-            const V slant = Unit(V{ 0.62, -1, 0 });
-            for(int i = 0; i < 3; i++)
-            {
-                const V at{ -0.020 + i * 0.130, 0.0, -0.036 };
-                LineLight(i, at - slant * (0.20 - i * 0.04), at + slant * (0.20 - i * 0.04), 0.010);
-            }
-            camera = { { -0.42, 0.22, -2.60 }, { 0.0, 0.0, 0 }, 4.85, 1.6 };
-        }
-        else if(is("ram"))
-        {
-            /* Two sticks one above the other, lit along the top from the left */
-            for(int i = 0; i < 2; i++)
-            {
-                const double y = i ? -0.205 : 0.205;
-                Add(BOX, PCB, { 0, y, 0.020 }, { 0.700, 0.150, 0.006 }, 0.002);
-                for(double x : { -0.725, 0.725 }) for(int k = 0; k < 4; k++) Add(BOX, EDGE, { x, y + 0.105 - k * 0.070, 0.020 }, { 0.018, 0.020, 0.008 }, 0.003);
-                Add(CHAMFER, METAL, { 0, y, -0.004 }, { 0.680, 0.170, 0.020 }, 0.005, 0.02, { 1, 0, 0 }, { 0, 1, 0 }, 0.0020);
-                Add(BOX, EDGE, { 0, y + 0.172, -0.004 }, { 0.680, 0.005, 0.022 }, 0.002);
-                LineLight(i, { -0.670, y + 0.160, -0.030 }, { -0.100, y + 0.160, -0.030 }, 0.007);
-            }
-            camera = { { -0.40, 0.26, -2.60 }, { 0.0, 0.0, 0 }, 5.05, 1.6 };
-        }
-        else if(is("gpu"))
+        if(is("gpu"))
         {
             Add(CHAMFER, BODY, { 0, 0, 0.10 }, { 0.80, 0.31, 0.10 }, 0.016, 0.10);
             Add(CHAMFER, METAL, { 0, 0, -0.002 }, { 0.785, 0.295, 0.008 }, 0.004, 0.10);
-            for(int i = 0; i < 3; i++) Fan({ (i - 1) * 0.505, 0, -0.030 }, 0.235, -1);
+            for(int i = 0; i < 3; i++) Fan({ (i - 1) * 0.505, 0, -0.030 }, 0.235);
             Add(BOX, EDGE, { -0.82, -0.02, 0.10 }, { 0.008, 0.36, 0.10 }, 0.003);
             LineLight(0, { -0.62, 0.322, 0.05 }, { 0.62, 0.322, 0.05 }, 0.011);
             LineLight(1, { -0.375, -0.262, -0.014 }, { 0.375, -0.262, -0.014 }, 0.008);
@@ -797,7 +638,7 @@ int main(int argc, char** argv)
     QGuiApplication app(argc, argv);
     if(argc < 3 || !Build(argv[2]))
     {
-        std::fprintf(stderr, "usage: artrender <out folder> <fans|cooler|panel|board|ram|gpu|hub|strip|keyboard|mouse> [width] [samples]\n");
+        std::fprintf(stderr, "usage: artrender <out folder> <gpu|hub|strip|keyboard|mouse> [width] [samples]\n");
         return 2;
     }
     const QString out = QString::fromLocal8Bit(argv[1]) + "/" + argv[2];
@@ -875,18 +716,6 @@ int main(int argc, char** argv)
         const size_t i = (size_t)y * W + x;
         const int    v = ToByte(Srgb(base[i]));
         bimg.setPixel(x, y, qRgba(v, v, v, ToByte(cover[i])));
-    }
-    if(screen.used)
-    {
-        /* The screen's corners, as parts of the picture's width and height */
-        QString at;
-        for(const V& corner : screen.corner)
-        {
-            V d = corner - camera.from;
-            double s = camera.focal / Dot(d, fw) * HH * 0.5;
-            at += QString("%1 %2 ").arg((W * 0.5 + Dot(d, rt) * s) / W, 0, 'f', 5).arg((HH * 0.5 - Dot(d, up) * s) / HH, 0, 'f', 5);
-        }
-        bimg.setText("screen", at.trimmed());
     }
     bimg.save(out + "/base.png");
 

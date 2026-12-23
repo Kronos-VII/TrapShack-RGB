@@ -15,37 +15,59 @@ Item {
 
     /* Live faces redraw once a second; they wear the app's accent colour */
     property int tick: 0
+    property bool live: true                /* off: the readings in the preview stand still */
+    property string held: ""                /* those it stands still at */
+    onLiveChanged: { tick++; held = live ? "" : root.readings }
     onActiveChanged: if(active) screens.followAccent(app.accent)
     Component.onCompleted: if(active) screens.followAccent(app.accent)
     Connections { target: app; enabled: desk.active; function onLookChanged() { screens.followAccent(app.accent) } }
-    Timer { interval: root.inFront ? 1000 : 5000; repeat: true; running: desk.active; onTriggered: desk.tick++ }
+    Timer { interval: root.inFront ? 1000 : 5000; repeat: true; running: desk.active && desk.live; onTriggered: desk.tick++ }
 
     /* What is being looked at: "builtin", "face" or "file", and which face */
     property string want: ""
     property string wantFace: ""
+    property string wantBack: ""            /* behind a ready-made face; empty: as it is */
+    property bool bare: false               /* your own layout without the picture that is behind it now */
     /* A picture or GIF picked but not sent yet: what screens.choose() said */
     property var pick: null
     property string fit: "cover"
     property real zoom: 1
-    onKeyChanged: { want = ""; wantFace = ""; pick = null }
+    onKeyChanged: { settled(); if(pick) pick = null }
 
     readonly property string mode: !cooler ? "" : cooler.mode === "picture" || cooler.mode === "gif" ? "file" : cooler.mode
     readonly property string tab: pick ? (pick.behind ? "face" : "file") : want || mode
     readonly property string face: wantFace || (cooler && cooler.face) || "temps"
+    readonly property string back: wantBack || (cooler && cooler.back) || "wave"
     readonly property bool unsent: screens.revision >= 0 && cooler !== null && screens.unsent(key)
     readonly property bool waiting: cooler !== null && differs()
     function differs() {
         if(pick || tab === "file") return false
-        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" && unsent)))
+        return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" ? unsent || (bare && cooler.behind === true) : back !== cooler.back)))
     }
-    function settled() { want = ""; wantFace = "" }
-    onCoolerChanged: if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom") settled()
+    function settled() { want = ""; wantFace = ""; wantBack = ""; bare = false }
+    /* What was sent and not taken isn't on the screen */
+    Connections { target: screens; function onFailed() { if(desk.want === "file" && desk.mode !== "file") desk.settled() } }
+    onCoolerChanged: {
+        if(bare && cooler && cooler.behind !== true) bare = false
+        if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom" && (wantBack === "" || wantBack === cooler.back)) settled()
+    }
     function look(tab, face) { if(pick) dropPick(); want = tab; wantFace = face }
     function show() {
         if(tab === "builtin") screens.showBuiltIn(key)
-        else if(face === "custom") screens.showLayout(key, app.accent)
-        else screens.showFace(key, face, app.accent)
+        else if(face === "custom") {
+            if(bare && cooler.behind) screens.removeBehind(key)
+            screens.showLayout(key, app.accent)
+        }
+        else {
+            if(back !== cooler.back) screens.setScreen(key, { back: back })
+            screens.showFace(key, face, app.accent)
+        }
     }
+    /* One button for all of it: the picture on its way, or what is looked at */
+    readonly property bool sendable: pick ? (screenUsable || pick.behind === true) && !(pick.gif && screens.preparing >= 0) : waiting && screenUsable
+    function apply() { if(pick) sendPick(); else show() }
+    readonly property string news: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
+        : blocked !== "" ? blocked : pick || waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : hasScreen ? "This is on the screen now." : ""
 
     function pickFile(file, behind) {
         if(!file) return
@@ -54,11 +76,24 @@ Item {
         fit = "cover"; zoom = 1
         pick = info
     }
+    /* The same file, behind the layout or on its own */
+    function pickAgain(behind) {
+        var was = { fit: fit, zoom: zoom }
+        pickFile(String(pick.path), behind)
+        fit = was.fit; zoom = was.zoom
+        screens.setFit(key, fit); screens.setZoom(key, zoom)
+    }
     function dropPick() { pick = null; screens.forget(key) }
+    /* It lies behind what is looked at: a ready-made face becomes your own layout first */
+    signal layBehind()
     function sendPick() {
-        if(!pick.behind) { want = "file"; wantFace = "" }
-        pick = null
+        if(pick.behind) layBehind()
+        want = pick.behind ? "face" : "file"; wantFace = pick.behind ? "custom" : ""
+        var behind = pick.behind
+        pick = null; bare = false
         screens.send(key)
+        /* What it lies behind goes with it */
+        if(behind && screenUsable) screens.showLayout(key, app.accent)
     }
 
     readonly property bool ready: cooler !== null && cooler.state === "ready"
@@ -90,7 +125,7 @@ Item {
     readonly property int panelWidth: hasScreen ? (sideways ? cooler.screen.height : cooler.screen.width) : 320
     readonly property int panelHeight: hasScreen ? (sideways ? cooler.screen.width : cooler.screen.height) : 240
 
-    function faceSource(name) { return cooler ? root.faceSource(cooler, name, tick) : "" }
+    function faceSource(name) { return cooler ? root.faceSource(cooler, name, held ? "still" + tick : tick, back, held) : "" }
     /* What the picture of the screen shows; empty when there is nothing to draw */
     readonly property string source: !cooler ? ""
         : pick ? "image://screens/chosen/" + key + "/" + screens.revision
@@ -102,7 +137,7 @@ Item {
     /* Switching on an Experimental device: what that means, once */
     Sheet {
         id: confirmSheet
-        panelWidth: 540
+        panelWidth: px(691)
         title: desk.screenOnly ? "Let TrapShack run this screen?" : "Let TrapShack control this cooler?"
         subtitle: desk.cooler ? desk.cooler.name : ""
 
@@ -118,14 +153,14 @@ Item {
             ]
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
-                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; implicitWidth: 6; implicitHeight: 6; radius: 3; color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                spacing: px(13)
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: px(9); implicitWidth: px(8); implicitHeight: px(8); radius: px(4); color: theme.accent }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
             }
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 8
+            Layout.topMargin: px(10)
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
             Btn { text: "Switch on"; variant: "primary"; onClicked: { screens.setControl(desk.key, true); confirmSheet.close() } }

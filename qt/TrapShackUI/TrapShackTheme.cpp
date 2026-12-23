@@ -56,7 +56,7 @@ TrapShackTheme::TrapShackTheme() : QObject(nullptr)
     /*-----------------------------------------------------*\
     | The reds the app came with before move on to today's  |
     \*-----------------------------------------------------*/
-    const bool earlier_red = saved == QColor(0xE5, 0x09, 0x20) || saved == QColor(0xE3, 0x17, 0x1E);
+    const bool earlier_red = saved == QColor(0xE5, 0x09, 0x20) || saved == QColor(0xE3, 0x17, 0x1E) || saved == QColor(0xEF, 0x17, 0x30);
 
     accent = saved.isValid() && !earlier_red ? saved : DefaultAccent();
 }
@@ -121,14 +121,14 @@ QImage TrapShackTheme::TintedLogo(const QString& path, const QColor& accent)
 
 QColor TrapShackTheme::DefaultAccent()
 {
-    return(QColor(0xEF, 0x17, 0x30));
+    return(QColor(0xE6, 0x00, 0x12));
 }
 
 QVector<TrapShackAccentPreset> TrapShackTheme::Presets()
 {
     QVector<TrapShackAccentPreset> presets;
 
-    presets.append({ "TrapShack Red",   QColor(0xEF, 0x17, 0x30) });
+    presets.append({ "TrapShack Red",   QColor(0xE6, 0x00, 0x12) });
     presets.append({ "Crimson",         QColor(0xB0, 0x0B, 0x2E) });
     presets.append({ "Ember",           QColor(0xFF, 0x5F, 0x15) });
     presets.append({ "Gold",            QColor(0xF2, 0xB4, 0x0A) });
@@ -299,6 +299,9 @@ QFont TrapShackTheme::UiFont(qreal point_size, int weight)
 #endif
 
     font.setStyleStrategy(QFont::PreferAntialias);
+
+    /* Letters keep their own shape and spacing instead of snapping to whole pixels */
+    font.setHintingPreference(QFont::PreferNoHinting);
 
     return(font);
 }

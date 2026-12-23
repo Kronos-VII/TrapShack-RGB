@@ -138,6 +138,7 @@ namespace
 
         /* Face */
         TrapShackScreenFaces::Values    shown;
+        TrapShackScreenFaces::Past      past;
         bool                            drawn = false;
         Clock::time_point               next_face;
         QImage                          widgets;    /* a layout, to go over each frame of what plays behind it */
@@ -279,7 +280,8 @@ namespace
         }
         screen.next_face = now + FACE_EVERY;
 
-        if(screen.drawn && values == screen.shown)
+        const bool moved = screen.past.Add(values) && screen.Custom() && TrapShackScreenFaces::HasGraph(screen.settings.value("layout").toObject());
+        if(screen.drawn && !moved && values == screen.shown)
         {
             return(false);
         }
@@ -429,6 +431,7 @@ int Run(int argc, char* argv[])
             values.fahrenheit = settings.value("fahrenheit").toBool();
             values.clock12    = settings.value("clock12").toBool();
             values.back       = settings.value("back").toString();
+            values.past       = &entry.second.past;
 
             if(!Play(entry.second, entry.first, values, now))
             {

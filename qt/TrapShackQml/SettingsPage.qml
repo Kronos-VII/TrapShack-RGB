@@ -36,18 +36,18 @@ Item {
 
     RowLayout {
         width: Math.min(parent.width - root.pageMargin * 2, root.pageMax)
-        x: (parent.width - width) / 2; y: 8
-        height: parent.height - root.pageFoot - 8
+        x: (parent.width - width) / 2; y: px(13)
+        height: parent.height - root.pageFoot - px(13)
         spacing: theme.gap
 
         Card {
             id: list
-            Layout.preferredWidth: page.width < 860 ? 170 : 208
+            Layout.preferredWidth: page.width < px(1101) ? px(232) : px(266)
             Layout.fillHeight: true
             ColumnLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: 10
-                spacing: 4
+                anchors.margins: px(13)
+                spacing: px(5)
                 Repeater {
                     model: page.sections
                     Item {
@@ -55,11 +55,11 @@ Item {
                         readonly property bool sel: page.section === modelData.id
                         Layout.fillWidth: true
                         /* All of them fit, however low the window */
-                        implicitHeight: Math.min(42, (list.height - 16) / page.sections.length - 4)
-                        Surface { visible: opacity > 0; opacity: item.sel ? 1 : 0; look: SurfaceArt.Nav; Behavior on opacity { NumberAnimation { duration: theme.move } } }
+                        implicitHeight: Math.min(px(54), (list.height - px(20)) / page.sections.length - px(5))
+                        Surface { visible: opacity > 0; opacity: item.sel ? 1 : 0; look: SurfaceArt.Bright; Behavior on opacity { NumberAnimation { duration: theme.move } } }
                         Rectangle { visible: !item.sel && sm.containsMouse; anchors.fill: parent; radius: theme.r; color: theme.hover }
-                        Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: 20; stroke: 1.7; color: item.sel || sm.containsMouse ? theme.text : theme.soft }
-                        Text { x: 46; width: parent.width - x - 6; anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: 14; font.weight: item.sel ? Font.DemiBold : Font.Medium; elide: Text.ElideRight }
+                        Icon { x: px(18); anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(26); stroke: 1.7; color: item.sel || sm.containsMouse ? theme.text : theme.soft }
+                        Text { x: px(59); width: parent.width - x - px(8); anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: px(18); font.weight: item.sel ? Font.DemiBold : Font.Medium; elide: Text.ElideRight }
                         Clickable { id: sm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: page.show(modelData.id) }
                     }
                 }
@@ -73,21 +73,21 @@ Item {
                 id: flick
                 anchors.fill: parent; anchors.margins: 1
                 contentWidth: width
-                contentHeight: sec.implicitHeight + 36
+                contentHeight: sec.implicitHeight + px(46)
                 interactive: contentHeight > height + 1
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar {
                     policy: flick.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                    contentItem: Rectangle { implicitWidth: 4; radius: 2; color: theme.thumb }
+                    contentItem: Rectangle { implicitWidth: px(5); radius: 2; color: theme.thumb }
                 }
                 ColumnLayout {
                     id: sec
-                    x: 24; y: 18; width: flick.width - 48
+                    x: px(31); y: px(23); width: flick.width - px(61)
                     spacing: 0
 
                     Heading { text: page.sections.find(function(x) { return x.id === page.section }).name }
-                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 12; implicitHeight: 1; color: theme.line }
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: px(15); implicitHeight: 1; color: theme.line }
 
                     Section {
                         visible: page.section === "general"
@@ -101,7 +101,7 @@ Item {
                             Toggle { name: "Check for Updates"; checked: page.s.autoUpdates === true; onToggled: (on) => app.setSetting("autoUpdates", on) } }
                         SettingRow { title: "Sensor Refresh Rate"; text: "How often temperatures and speeds are read while you look at them."
                             Dropdown {
-                                implicitWidth: 156
+                                implicitWidth: px(200)
                                 Accessible.name: "Sensor Refresh Rate"
                                 model: [ { text: "1 Second", value: 1 }, { text: "2 Seconds", value: 2 }, { text: "5 Seconds", value: 5 } ]
                                 currentIndex: Math.max(0, model.findIndex(function(m) { return m.value === root.refreshSeconds }))
@@ -124,27 +124,27 @@ Item {
                         }
                         Flow {
                             Layout.fillWidth: true
-                            Layout.bottomMargin: 18
-                            spacing: 6
+                            Layout.bottomMargin: px(23)
+                            spacing: px(8)
                             Repeater {
                                 model: app.accentPresets
                                 Item {
-                                    width: 36; height: 36
+                                    width: px(46); height: px(46)
                                     readonly property bool cur: Qt.colorEqual(page.s.accent, modelData.color)
-                                    Rectangle { anchors.fill: parent; radius: 18; color: "transparent"; border.color: parent.cur ? "#FFFFFF" : "transparent"; border.width: 2 }
+                                    Rectangle { anchors.fill: parent; radius: px(23); color: "transparent"; border.color: parent.cur ? "#FFFFFF" : "transparent"; border.width: 2 }
                                     Rectangle {
-                                        anchors.centerIn: parent; width: 28; height: 28; radius: 14
+                                        anchors.centerIn: parent; width: px(36); height: px(36); radius: px(18)
                                         color: modelData.color; border.color: Qt.rgba(1, 1, 1, 0.14)
                                         scale: am.containsMouse ? 1.1 : 1
                                         Behavior on scale { NumberAnimation { duration: theme.quick } }
                                     }
-                                    Clickable { name: modelData.name; round: 14; id: am; anchors.fill: parent; onClicked: app.setAccent(modelData.color) }
+                                    Clickable { name: modelData.name; round: px(18); id: am; anchors.fill: parent; onClicked: app.setAccent(modelData.color) }
                                     Tip { visible: am.containsMouse; text: modelData.name; delay: 400 }
                                 }
                             }
-                            Item { width: 8; height: 36 }
-                            Btn { implicitHeight: 36; text: "Custom…"; onClicked: { accentSheet.pick = page.s.accent; accentSheet.open() } }
-                            Btn { implicitHeight: 36; text: "Reset"; variant: "ghost"; onClicked: app.resetAccent() }
+                            Item { width: px(10); height: px(46) }
+                            Btn { implicitHeight: px(46); text: "Custom…"; onClicked: { accentSheet.pick = page.s.accent; accentSheet.open() } }
+                            Btn { implicitHeight: px(46); text: "Reset"; variant: "ghost"; onClicked: app.resetAccent() }
                         }
                         Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
                         SettingRow { title: "Match the app to my lighting"; text: "The accent color follows the color you pick for your devices. With a scene like Rainbow or Aurora, it flows slowly through the scene's colors."
@@ -155,7 +155,7 @@ Item {
                             Toggle { checked: page.s.ownTitleBar === true; onToggled: (on) => app.setSetting("ownTitleBar", on) } }
                     }
 
-                    SavedLooks { visible: page.section === "profiles"; plain: true; Layout.fillWidth: true }
+                    SavedLooks { visible: page.section === "profiles"; Layout.fillWidth: true }
 
                     Section {
                         visible: page.section === "startup"
@@ -187,7 +187,7 @@ Item {
                                 readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
                                 title: bar ? "Temperature Display" : "AIO Display"
-                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on Control on its page."
+                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
                                 Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
                             }
                         }
@@ -202,10 +202,10 @@ Item {
                     Section {
                         visible: page.section === "apps"
                         Text {
-                            Layout.fillWidth: true; Layout.topMargin: 14; Layout.bottomMargin: 8
+                            Layout.fillWidth: true; Layout.topMargin: px(18); Layout.bottomMargin: px(10)
                             wrapMode: Text.WordWrap
                             text: "Other RGB apps running now. Choose Ignore on one you want to keep and it won't be flagged again."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2
+                            color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2
                         }
                         SettingRow {
                             visible: app.dynamicLighting
@@ -226,16 +226,16 @@ Item {
                         ColumnLayout {
                             visible: app.conflicts.length === 0
                             Layout.fillWidth: true
-                            Layout.topMargin: 18; Layout.bottomMargin: 18
-                            spacing: 8
+                            Layout.topMargin: px(23); Layout.bottomMargin: px(23)
+                            spacing: px(10)
                             Rectangle {
                                 Layout.alignment: Qt.AlignHCenter
-                                width: 56; height: 56; radius: 28
+                                width: px(72); height: px(72); radius: px(36)
                                 color: "transparent"; border.color: theme.line
-                                Icon { anchors.centerIn: parent; path: icons.check; size: 24; stroke: 2; color: theme.text }
+                                Icon { anchors.centerIn: parent; path: icons.check; size: px(31); stroke: 2; color: theme.text }
                             }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: 16; font.weight: Font.Bold }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                         }
                     }
 
@@ -273,9 +273,9 @@ Item {
                         }
                         Text {
                             visible: app.firmware.length === 0 && !app.firmwareReading
-                            Layout.fillWidth: true; Layout.bottomMargin: 18
+                            Layout.fillWidth: true; Layout.bottomMargin: px(23)
                             text: "No fan controllers or coolers found."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+                            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
                         }
                     }
 
@@ -295,18 +295,18 @@ Item {
                         visible: page.section === "about"
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.topMargin: 20; Layout.bottomMargin: 18
-                            spacing: 18
-                            LogoMark { implicitWidth: 72; implicitHeight: 72 }
+                            Layout.topMargin: px(26); Layout.bottomMargin: px(23)
+                            spacing: px(23)
+                            LogoArt { look: LogoArt.Badge; accent: theme.bright; implicitWidth: px(92); implicitHeight: px(92) }
                             ColumnLayout {
-                                spacing: 3
+                                spacing: px(4)
                                 RowLayout {
-                                    spacing: 6
-                                    Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: 24; font.weight: Font.Bold }
-                                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: 24; font.weight: Font.Bold }
+                                    spacing: px(8)
+                                    Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
+                                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
                                 }
-                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: 13 }
-                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: 12 }
+                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
                             }
                         }
                     }
@@ -324,15 +324,15 @@ Item {
         title: "Custom accent color"
         subtitle: "Pick any color for the app's highlights."
         ColorPickerBox {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 240
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: px(307); Layout.preferredHeight: px(307)
             value: accentSheet.pick
             onPicked: (c) => accentSheet.pick = c
         }
         RowLayout {
             Layout.fillWidth: true
-            Rectangle { width: 36; height: 36; radius: 18; color: accentSheet.pick; border.color: theme.lineHi }
-            Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Rectangle { width: px(46); height: px(46); radius: px(23); color: accentSheet.pick; border.color: theme.lineHi }
+            Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: accentSheet.close() }
             Btn { text: "Use color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
         }
@@ -346,7 +346,7 @@ Item {
         readonly property string maker: device.route === "armoury" ? "Armoury Crate" : "L-Connect 3"
         property string problem: ""
         function look() { problem = app.firmwareObstacle(device.route) }
-        panelWidth: 540
+        panelWidth: px(691)
         title: updateSheet.device.route === "tool" ? "Update " + updateSheet.device.name + "?" : "Look for an update in " + updateSheet.maker + "?"
         subtitle: "Only worth doing if something doesn't work right. " + (updateSheet.device.route === "armoury" ? "An update may not be possible to undo, and one that fails can damage the cooler."
                  : "Lian Li says an update can't be undone, and that updating often can damage the hardware.")
@@ -364,20 +364,20 @@ Item {
             ]).concat(updateSheet.device.route === "tool" && app.firmware.some(function(d) { return d.name === "Lian Li wireless fans" }) ? [ "Lian Li says to unbind its wireless devices before any update. You pair them again afterwards." ] : [])
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
-                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: 7; implicitWidth: 6; implicitHeight: 6; radius: 3; color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: 13; lineHeight: 1.2 }
+                spacing: px(13)
+                Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: px(9); implicitWidth: px(8); implicitHeight: px(8); radius: px(4); color: theme.accent }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
             }
         }
         Text {
             visible: updateSheet.problem !== ""
             Layout.fillWidth: true; wrapMode: Text.WordWrap
             text: updateSheet.problem
-            color: theme.warn; font.family: theme.body; font.pixelSize: 13
+            color: theme.warn; font.family: theme.body; font.pixelSize: px(17)
         }
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 8
+            Layout.topMargin: px(10)
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: updateSheet.close() }
             Btn { visible: updateSheet.problem !== ""; text: "Check again"; onClicked: updateSheet.look() }

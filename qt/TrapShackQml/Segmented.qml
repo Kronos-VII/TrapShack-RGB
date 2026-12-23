@@ -3,13 +3,13 @@ import QtQuick.Layouts
 import TrapShack 1.0
 
 /* Tabs in one bar, the open one lit; small: a choice inside a form.
-   options: [{ text, value }] */
+   options: [{ text, value, icon }], the icon only where there is one */
 Item {
     id: seg
     property var options: []
     property var current
     property bool small: false
-    property real wide: small ? 0 : 108     /* the least a tab takes */
+    property real wide: small ? 0 : px(138)     /* the least a tab takes */
     signal picked(var value)
 
     /* Keyboard: one Tab stop, the arrow keys move between the choices */
@@ -23,7 +23,7 @@ Item {
     Keys.onRightPressed: step(1)
     Accessible.role: Accessible.PageTabList
     Accessible.name: chosen >= 0 ? options[chosen].text : ""
-    implicitHeight: small ? 30 : 40
+    implicitHeight: small ? px(38) : px(51)
     implicitWidth: {
         var sum = 0
         for(var i = 0; i < tabs.count; i++) sum += tabs.itemAt(i) ? tabs.itemAt(i).natural : 0
@@ -42,11 +42,12 @@ Item {
                 id: tab
                 readonly property bool active: seg.current === modelData.value
                 height: seg.height
-                readonly property real natural: Math.max(seg.wide, label.implicitWidth + (seg.small ? 26 : 44))
+                readonly property real natural: Math.max(seg.wide, label.implicitWidth + (modelData.icon ? px(45) : 0) + (seg.small ? px(26) : px(44)))
                 width: natural * (seg.implicitWidth > 0 ? Math.min(1, seg.width / seg.implicitWidth) : 1)
-                Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - 20; anchors.verticalCenter: parent.verticalCenter; color: theme.line }
-                Surface { visible: opacity > 0; opacity: tab.active ? 1 : 0; look: SurfaceArt.Active; Behavior on opacity { NumberAnimation { duration: theme.move } } }
-                Text { id: label; anchors.centerIn: parent; width: Math.min(implicitWidth, tab.width - 8); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? 13 : 15; font.weight: Font.DemiBold }
+                Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - px(22); anchors.verticalCenter: parent.verticalCenter; color: theme.line }
+                Surface { visible: opacity > 0; opacity: tab.active ? 1 : 0; look: SurfaceArt.Bright; Behavior on opacity { NumberAnimation { duration: theme.move } } }
+                Icon { visible: modelData.icon !== undefined; anchors.right: label.left; anchors.rightMargin: px(12); anchors.verticalCenter: parent.verticalCenter; path: modelData.icon || ""; size: px(31); stroke: 1.5; color: theme.text }
+                Text { id: label; anchors.centerIn: parent; anchors.horizontalCenterOffset: modelData.icon ? px(22) : 0; width: Math.min(implicitWidth, tab.width - px(modelData.icon ? 55 : 10)); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? px(17) : px(20); font.weight: Font.DemiBold }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }
         }

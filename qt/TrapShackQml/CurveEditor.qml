@@ -25,8 +25,8 @@ ChartFrame {
     PlotLine {
         anchors.fill: parent
         opacity: chart.dimmed ? 0.3 : 1
-        color: theme.accent
-        lineWidth: 2.5; fill: 0.30; dashed: chart.dashed
+        color: theme.bright
+        lineWidth: px(4.5); fill: 0.92; dashed: chart.dashed
         points: {
             if(chart.fixed >= 0) return [0, chart.fixed / 100, 1, chart.fixed / 100]
             var p = chart.points, out = []
@@ -52,12 +52,12 @@ ChartFrame {
         y: (1 - Math.min(100, chart.percent) / 100) * parent.height
         Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
         Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-        Rectangle { anchors.centerIn: parent; width: 18; height: 18; radius: 9; color: theme.tint(0.28) }
-        Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: theme.accent; border.color: theme.text; border.width: 1 }
+        Rectangle { anchors.centerIn: parent; width: px(23); height: px(23); radius: px(12); color: theme.tint(0.28) }
+        Rectangle { anchors.centerIn: parent; width: px(10); height: px(10); radius: px(5); color: theme.accent; border.color: theme.text; border.width: 1 }
         Bubble {
             visible: chart.editable
             /* Under the dot, clear of the curve, or over it near the foot */
-            y: here.y < here.parent.height - 44 ? 16 : -height - 14
+            y: here.y < here.parent.height - px(56) ? px(20) : -height - px(18)
             x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
             text: Math.round(chart.temp) + " °C  ·  " + Math.round(chart.percent) + " %"
         }
@@ -72,13 +72,13 @@ ChartFrame {
             x: chart.ax(pt.t) * parent.width; y: (1 - pt.p / 100) * parent.height
             Rectangle {
                 anchors.centerIn: parent
-                width: grab.containsMouse || grab.pressed ? 16 : 12; height: width; radius: width / 2
-                color: "#FFFFFF"; border.color: theme.accent; border.width: 2
+                width: grab.containsMouse || grab.pressed ? px(23) : px(19); height: width; radius: width / 2
+                color: "#FFFFFF"; border.color: theme.bright; border.width: px(5)
                 Behavior on width { NumberAnimation { duration: theme.quick } }
             }
             MouseArea {
                 id: grab
-                x: -14; y: -14; width: 28; height: 28
+                x: -px(18); y: -px(18); width: px(36); height: px(36)
                 enabled: chart.editable
                 hoverEnabled: true
                 preventStealing: true
@@ -98,7 +98,7 @@ ChartFrame {
             Bubble {
                 visible: grab.containsMouse || grab.pressed
                 z: 2
-                y: handle.y > 44 ? -height - 14 : 16
+                y: handle.y > px(56) ? -height - px(18) : px(20)
                 x: Math.max(-handle.x, Math.min(handle.parent.width - handle.x - width, -width / 2))
                 text: Math.round(handle.pt.t) + " °C  ·  " + Math.round(handle.pt.p) + " %"
             }
@@ -107,8 +107,8 @@ ChartFrame {
 
     component Bubble: Rectangle {
         property string text
-        width: words.implicitWidth + 16; height: 24; radius: 6
+        width: words.implicitWidth + px(20); height: px(31); radius: px(8)
         color: theme.bg2; border.color: theme.lineHi
-        Text { id: words; anchors.centerIn: parent; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: 12; font.features: { "tnum": 1 } }
+        Text { id: words; anchors.centerIn: parent; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
     }
 }

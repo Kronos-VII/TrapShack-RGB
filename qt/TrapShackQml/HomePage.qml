@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import TrapShack 1.0
 
 /* Overview: a glance at the whole PC. The four readings that matter, what is
    connected as it looks right now, the cooling preset, and the temperatures
@@ -7,6 +8,7 @@ import QtQuick.Layouts
 ScrollPage {
     id: page
     objectName: "homePage"
+    spacing: px(18)
 
     /* Everything connected, the parts people look for first */
     readonly property var hardware: {
@@ -18,7 +20,7 @@ ScrollPage {
         /* A cooler, then the display: one of each comes before a second of either */
         for(i = 0; i < Math.max(root.aios.length, root.bars.length); i++) {
             var aio = root.aios[i], bar = root.bars[i]
-            if(aio) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: "Liquid cooler", made: aio.name, cooler: aio.key, open: "aio" })
+            if(aio) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: root.plainName(aio.name), made: aio.name, cooler: aio.key, open: "aio" })
             if(bar) out.push({ picture: "panel", name: "Temp Display", detail: root.screenSize(bar), made: bar.name, cooler: bar.key, open: "screens" })
         }
         for(i = 0; i < app.devices.length; i++) {
@@ -29,32 +31,32 @@ ScrollPage {
         }
         return out
     }
-    readonly property int columns: width < 860 ? 2 : width < 1180 ? 3 : width < 1600 ? 4 : 5
+    readonly property int columns: width < px(1000) ? 2 : width < px(1700) ? 3 : 4
 
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width < 900 ? 2 : 4
-        columnSpacing: theme.gap; rowSpacing: theme.gap
+        columns: page.width < px(1152) ? 2 : 4
+        columnSpacing: px(18); rowSpacing: px(18)
         StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
-            detail: app.cpuLoad >= 0 ? "Load " + Math.round(app.cpuLoad) + " %" : ""; series: "cpu"
+            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"
         }
         StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
-            detail: app.gpuLoad >= 0 ? "Load " + Math.round(app.gpuLoad) + " %" : ""; series: "gpu"
+            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"
         }
         StatCard {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
             value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
             detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"
         }
         StatCard {
             readonly property bool pump: root.pumps.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: pump ? icons.fan : icons.gauge; label: pump ? "Pump" : "Memory"
             value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
             detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"
@@ -64,23 +66,24 @@ ScrollPage {
     Card {
         id: connected
         Layout.fillWidth: true
-        implicitHeight: 212
-        Heading { id: title; x: 16; y: 14; text: "Connected Hardware" }
-        Item {
-            anchors.right: parent.right; anchors.rightMargin: 12; y: 8
-            width: count.implicitWidth + 16; height: 32
-            Row {
-                id: count
-                anchors.centerIn: parent
-                spacing: 8
-                Text { text: root.scanShown ? "Looking for devices…" : page.hardware.length + (page.hardware.length === 1 ? " Device" : " Devices"); color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
-                Rectangle { visible: page.hardware.length > 0; width: 8; height: 8; radius: 4; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
+        implicitHeight: px(199)
+        PanelHead {
+            text: "Connected Hardware"; line: false
+            Item {
+                implicitWidth: count.implicitWidth + px(20); implicitHeight: px(38)
+                Row {
+                    id: count
+                    anchors.centerIn: parent
+                    spacing: px(13)
+                    Text { text: root.scanShown ? "Looking for devices…" : page.hardware.length + (page.hardware.length === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Rectangle { visible: page.hardware.length > 0; width: px(16); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: theme.good }
+                }
+                Clickable { name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
             }
-            Clickable { id: cm; name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
         }
         RowLayout {
-            anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 46
-            spacing: theme.gap
+            anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(9)
+            spacing: px(18)
             Repeater {
                 model: Math.min(page.columns, page.hardware.length)
                 HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
@@ -90,30 +93,31 @@ ScrollPage {
             visible: page.hardware.length === 0
             anchors.centerIn: parent
             text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
-            color: theme.text2; font.family: theme.body; font.pixelSize: 13
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
         }
     }
 
     GridLayout {
         Layout.fillWidth: true
-        columns: page.width < 900 ? 1 : 2
-        columnSpacing: theme.gap; rowSpacing: theme.gap
-        readonly property real tall: Math.max(288, page.room - y)
+        columns: page.width < px(1152) ? 1 : 2
+        columnSpacing: px(18); rowSpacing: px(18)
+        readonly property real tall: Math.max(px(299), page.room - y)
 
         /* The preset, where it puts the fans, and where they are on it now */
         Card {
             id: cooling
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             implicitHeight: parent.tall
+            look: SurfaceArt.PanelLit
             /* Your own curves: the first case fan's */
             readonly property var own: app.fanPreset === "custom" ? root.caseFans.find(function(f) { return f.mode === "curve" && f.curve.length > 1 }) : undefined
             readonly property string source: own ? own.source || "cpu" : "cpu"
             readonly property var presets: [{ text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom", value: "custom" }]
             readonly property bool works: app.fansProblem === "" && app.fans.length > 0
-            Heading { x: 16; y: 14; text: "Cooling Profile" }
+            PanelHead {
+            text: "Cooling Profile"
             Dropdown {
-                anchors.right: parent.right; anchors.rightMargin: 12; y: 8
-                implicitWidth: 146; implicitHeight: 32
+                implicitWidth: px(188); implicitHeight: px(38); icon: icons.preset(app.fanPreset)
                 enabled: app.fansEnabled && cooling.works; opacity: enabled ? 1 : 0.4
                 Accessible.name: "Cooling profile"
                 readonly property int at: cooling.presets.findIndex(function(p) { return p.value === app.fanPreset })
@@ -121,8 +125,9 @@ ScrollPage {
                 currentIndex: at
                 onActivated: (i) => { app.setFanPreset(cooling.presets[i].value); currentIndex = Qt.binding(function() { return at }) }
             }
+            }
             CurveEditor {
-                anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 50; anchors.bottomMargin: 58
+                anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
                 points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, "cpu") : []
                 fixed: app.fanPreset === "full" ? 100 : -1
                 liquid: cooling.source === "liquid"
@@ -132,47 +137,57 @@ ScrollPage {
             }
             Text {
                 visible: !app.fansEnabled || !cooling.works
-                anchors.centerIn: parent; width: parent.width - 80
+                anchors.centerIn: parent; width: parent.width - px(102)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                 text: app.fansProblem !== "" ? app.fansProblem : !cooling.works ? "No fans found yet" : "Fan control is off. Your motherboard runs the fans."
-                color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.Medium
+                color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
             }
             RowLayout {
-                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                 id: buttons
-                anchors.margins: 12
-                spacing: 8
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.leftMargin: px(31); anchors.rightMargin: px(19); anchors.bottomMargin: px(14)
+                spacing: px(16)
                 enabled: app.fansEnabled && cooling.works
                 Repeater {
                     model: cooling.presets.filter(function(p) { return p.value !== "full" })
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: 10; text: modelData.text; icon: buttons.width >= 420 ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(34); text: modelData.text; icon: buttons.width >= px(480) ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
                 }
             }
         }
 
         Card {
-            Layout.fillWidth: true; Layout.preferredWidth: 10
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
             implicitHeight: parent.tall
-            Heading { x: 16; y: 14; text: "Temperature History" }
-            SpanPicker { id: span; anchors.right: parent.right; anchors.rightMargin: 12; y: 8 }
+            look: SurfaceArt.PanelLit
+            PanelHead { text: "Temperature History"; SpanPicker { id: span } }
             HistoryChart {
-                anchors.fill: parent; anchors.margins: 12; anchors.topMargin: 50; anchors.bottomMargin: 42
-                minutes: span.minutes; zoom: true
+                anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
+                minutes: span.minutes; ceiling: 100
                 lines: root.temperatureLines
             }
-            Row {
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 14; anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 24
+            RowLayout {
+                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                anchors.leftMargin: px(70); anchors.rightMargin: px(40); anchors.bottomMargin: px(12)
+                height: px(44)
                 Repeater {
                     model: root.temperatureLines.length
-                    Row {
+                    Item {
                         readonly property var line: root.temperatureLines[index]
                         visible: line.on
-                        spacing: 8
-                        LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.line }
-                        Text { text: parent.line.name; color: theme.soft; font.family: theme.body; font.pixelSize: 13 }
-                        Text { text: Math.round(app[parent.line.key + "Temp"]) + " °C"; color: theme.text; font.family: theme.body; font.pixelSize: 14; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                        Layout.fillWidth: true; Layout.preferredWidth: 10; Layout.fillHeight: true
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: px(12)
+                            LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.parent.line }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: px(5)
+                                Text { id: degrees; text: Math.round(app[parent.parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
+                            }
+                        }
                     }
                 }
             }

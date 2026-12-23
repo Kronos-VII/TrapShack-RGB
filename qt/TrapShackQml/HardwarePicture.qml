@@ -6,6 +6,7 @@ import TrapShack 1.0
 Item {
     id: pic
     property string model
+    default property alias over: face.data      /* lies on the screen, in its shape */
     property var screen: null           /* the cooler or bar in screens.coolers */
     property string source: ""          /* on its screen instead of what it has now */
     property int tick: 0
@@ -27,23 +28,25 @@ Item {
         brightness: app.isOn ? Math.max(20, app.brightness) : 0
         speed: app.speed
         animate: pic.animate
+        rounded: pic.model === "pc" ? theme.rHero : 0
     }
 
-    /* The glass */
+    /* The glass: its shape on each part, 480 wide */
     Item {
-        visible: pic.model === "cooler" || pic.model === "panel"
-        width: 480; height: pic.model === "panel" ? 120 : 360
-        transform: Matrix4x4 { matrix: art.aspect > 0 ? art.screenMatrix(480, pic.model === "panel" ? 120 : 360, art.width, art.height) : Qt.matrix4x4() }
-        Rectangle { anchors.fill: parent; color: "#050506" }
+        id: glass
+        readonly property real tall: ({ cooler: 380, pump: 418, panel: 120, pc: 490 })[pic.model] || 0
+        visible: tall > 0
+        width: 480; height: tall
+        transform: Matrix4x4 { matrix: art.aspect > 0 ? art.screenMatrix(480, glass.tall, art.width, art.height) : Qt.matrix4x4() }
         Image {
             id: face
             anchors.centerIn: parent
             /* Keeps its shape on the glass */
             readonly property real k: Math.min(parent.width / pic.w, parent.height / pic.h)
             width: pic.w * k; height: pic.h * k
-            cache: false; smooth: true; mipmap: true
+            cache: false; smooth: true; mipmap: true; antialiasing: true
             source: pic.source !== "" ? pic.source : pic.now
         }
-        LogoMark { visible: face.status !== Image.Ready; anchors.centerIn: parent; width: parent.height * 0.62; height: width }
+        LogoArt { accent: theme.bright; visible: face.status !== Image.Ready; anchors.centerIn: parent; width: Math.min(parent.height * 0.62, 240); height: width }
     }
 }

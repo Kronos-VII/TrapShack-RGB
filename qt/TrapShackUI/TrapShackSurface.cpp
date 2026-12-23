@@ -62,7 +62,7 @@ namespace
         QPainterPath all;
         all.addRect(r.adjusted(-40, -40, 40, 40));
         p->save();
-        p->setClipPath(all.subtracted(Round(r, radius)));
+        p->setClipPath(all.subtracted(Round(r, radius)), Qt::IntersectClip);
         const int steps = 8;
         for(int i = 1; i <= steps; i++)
         {
@@ -70,35 +70,6 @@ namespace
             p->fillPath(Round(at.adjusted(-grow, -grow, grow, grow), radius + grow), Faded(color, strength * 0.22 * (1.0 - (qreal)(i - 1) / steps)));
         }
         p->restore();
-    }
-
-    /* A fine bright line with light spilling off it to one side, all of it
-       gone by its far end */
-    void Streak(QPainter* p, const QRectF& area, const QPointF& from, const QPointF& to, qreal spill, const QColor& color, qreal strength)
-    {
-        const QPointF along = to - from;
-        const qreal   length = std::hypot(along.x(), along.y());
-        const QPointF off(along.y() / length * spill, -along.x() / length * spill);
-
-        QImage layer((area.size() / 2.0).toSize().expandedTo(QSize(1, 1)), QImage::Format_ARGB32_Premultiplied);
-        layer.fill(Qt::transparent);
-        QPainter l(&layer);
-        l.setRenderHint(QPainter::Antialiasing, true);
-        l.scale(layer.width() / area.width(), layer.height() / area.height());
-        l.translate(-area.topLeft());
-        QPainterPath side(from - along);
-        side.lineTo(to);
-        side.lineTo(to + off);
-        side.lineTo(from - along + off);
-        side.closeSubpath();
-        l.fillPath(side, Between(from, from + off, { { 0.0, Faded(color, 0.62) }, { 0.12, Faded(color, 0.34) }, { 0.45, Faded(color, 0.10) }, { 1.0, Faded(color, 0.0) } }));
-        l.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-        l.fillRect(area, Between(from, to, { { 0.0, Faded(Qt::black, strength) }, { 0.4, Faded(Qt::black, strength * 0.6) }, { 1.0, Faded(Qt::black, 0.0) } }));
-        l.end();
-        p->setRenderHint(QPainter::SmoothPixmapTransform, true);
-        p->drawImage(area, layer);
-        p->setPen(QPen(QBrush(Between(from, to, { { 0.0, Lit(color, 0.2, 0.85 * strength) }, { 1.0, Lit(color, 0.2, 0.0) } })), 1.2));
-        p->drawLine(from, to);
     }
 }
 
@@ -113,7 +84,7 @@ void TrapShackSurfaceItem::SetAccent(const QColor& color)
 {
     if(color == accent) return;
     accent = color;
-    if(look != Panel && look != Solid && look != Tile && look != Button && look != Field) emit Changed();
+    if(look != Panel && look != Tile && look != Button && look != Field) emit Changed();
 }
 
 void TrapShackSurfaceItem::paint(QPainter* p)
@@ -127,89 +98,137 @@ void TrapShackSurfaceItem::paint(QPainter* p)
 
     p->setRenderHint(QPainter::Antialiasing, true);
 
+    const qreal        w = r.width(), h = r.height();
+    const qreal        u = radius / 14.0;        /* how large the interface is drawn: its corners grow with it */
+
     const auto line = [&](const QBrush& brush, qreal wide = 1.0)
     {
         p->strokePath(shape, QPen(brush, wide));
     };
-    /* Light catches the top left corner and, less, the bottom right one */
-    const auto glass = [&](qreal strength)
+    /* Metal: lighter at the top, its upper edge catching the light */
+    const auto metal = [&](int top, int foot, qreal lift)
     {
-        line(Between(tl, br, { { 0.0, White(0.20 * strength) }, { 0.3, White(0.12 * strength) }, { 0.75, White(0.095 * strength) }, { 1.0, White(0.13 * strength) } }));
+        p->fillPath(shape, Between(tl, bl, { { 0.0, QColor(top, top, top) }, { std::min(0.55, 90.0 / h), QColor((top + foot) / 2, (top + foot) / 2, (top + foot) / 2) }, { 1.0, QColor(foot, foot, foot) } }));
+        line(Between(tl, bl, { { 0.0, White(0.42 * lift) }, { std::min(0.35, 26.0 / h), White(0.21 * lift) }, { 1.0, White(0.17 * lift) } }));
+    };
+    const auto pool = [&](const QPointF& at, qreal wide, qreal high, qreal strength)
+    {
+        p->save();
+        p->setClipPath(shape);
+        p->translate(at);
+        p->scale(1.0, high / wide);
+        QRadialGradient light(QPointF(0, 0), wide);
+        light.setColorAt(0.0, Faded(accent, strength));
+        light.setColorAt(0.35, Faded(accent, strength * 0.42));
+        light.setColorAt(0.7, Faded(accent, strength * 0.10));
+        light.setColorAt(1.0, Faded(accent, 0.0));
+        p->fillRect(QRectF(-wide, -wide, wide * 2.0, wide * 2.0), light);
+        p->restore();
     };
 
     switch(look)
     {
         case Panel:
-        case Solid:
+            metal(0x12, 0x04, hovered ? 1.5 : 1.0);
+            break;
+
+        case PanelLit:
+        {
+            metal(0x12, 0x03, 1.0);
+            p->save();
+            p->setClipRect(QRectF(r.left() - 12, r.bottom() - 34.0 * u, w + 24, 34.0 * u + 12));
+            Around(p, r, round, 7.0, accent, 0.10);
+            p->restore();
+            pool(bl, 96.0 * u, 52.0 * u, 0.66);
+            pool(br, 96.0 * u, 52.0 * u, 0.66);
+            pool(QPointF(r.center().x(), r.bottom()), w * 0.55, 16.0 * u, 0.20);
+            line(Between(bl - QPointF(0, std::min(h * 0.45, 130.0 * u)), bl, { { 0.0, Faded(accent, 0.0) }, { 1.0, Faded(accent, 0.80) } }), 1.3);
+            const qreal ends = std::min(0.3, 110.0 * u / w);
+            p->save();
+            p->setClipRect(QRectF(r.left() - 2, r.bottom() - round, w + 4, round + 3));
+            line(Between(bl, br, { { 0.0, Lit(accent, 0.20, 1.0) }, { ends * 0.5, Lit(accent, 0.36, 1.0) }, { ends, Lit(accent, 0.05, 0.50) }, { 0.5, Faded(accent, 0.18) }, { 1.0 - ends, Lit(accent, 0.05, 0.50) }, { 1.0 - ends * 0.5, Lit(accent, 0.36, 1.0) }, { 1.0, Lit(accent, 0.20, 1.0) } }), 1.8 * u);
+            p->restore();
+            break;
+        }
+
         case Stat:
-        case Scene:
-            Around(p, r, round, 11.0, Qt::black, 0.60, 3.0);
-            /* Graphite, a breath of what is behind it showing through, a little lighter toward the top */
-            p->fillPath(shape, look == Solid ? QColor(0x13, 0x15, 0x1A) : QColor(0x13, 0x15, 0x1A, 0xD8));
-            p->fillPath(shape, Between(tl, bl, { { 0.0, White(0.026) }, { 0.35, White(0.006) }, { 1.0, White(0.0) } }));
-            if(look == Scene)
+        {
+            Around(p, r, round, 9.0, accent, 0.13);
+            metal(0x0E, 0x05, 1.0);
+            p->fillPath(shape, Between(tl, tl + QPointF(std::min(w * 0.62, 190.0 * u), 0), { { 0.0, Faded(accent, 0.30) }, { 0.35, Faded(accent, 0.10) }, { 1.0, Faded(accent, 0.0) } }));
+            pool(tl, 104.0 * u, 50.0 * u, 0.86);
+            pool(bl, 118.0 * u, 42.0 * u, 0.74);
+            pool(QPointF(r.left() + w * 0.72, r.bottom()), w * 0.36, 24.0 * u, 0.80);
+            pool(QPointF(r.left() + w * 0.30, r.bottom()), w * 0.36, 17.0 * u, 0.46);
+            line(Between(tl, tr, { { 0.0, Lit(accent, 0.24, 0.92) }, { 0.20, Lit(accent, 0.14, 0.62) }, { 0.60, Faded(accent, 0.0) } }), 1.4);
+            p->save();
+            p->setClipRect(QRectF(r.left() - 2, r.bottom() - round, w + 4, round + 3));
+            line(Between(bl, br, { { 0.0, Lit(accent, 0.24, 0.95) }, { 0.45, Lit(accent, 0.08, 0.85) }, { 0.72, Lit(accent, 0.66, 1.0) }, { 0.88, Lit(accent, 0.12, 0.90) }, { 1.0, Lit(accent, 0.14, 0.70) } }), 1.8 * u);
+            p->restore();
+            break;
+        }
+
+        case Card:
+            Around(p, r, round, 4.0, Qt::black, 0.6, 1.0);
+            metal(0x10, 0x06, hovered ? 1.6 : 0.85);
+            pool(QPointF(r.center().x(), r.bottom()), w * 0.42, (hovered ? 34.0 : 22.0) * u, 0.80);
+            /* The light at its foot falls a little past it */
+            for(int i = 0; i < 5; i++)
             {
-                p->save();
-                p->setClipPath(shape);
-                const qreal w = r.width(), h = r.height();
-                Streak(p, r, QPointF(r.left(), r.top() + h * 0.48), QPointF(r.left() + w * 0.30, r.top()), h * 0.42, accent, 0.42);
-                Streak(p, r, QPointF(r.right(), r.top() + h * 0.64), QPointF(r.right() - w * 0.24, r.bottom()), h * 0.50, accent, 0.50);
-                p->restore();
+                p->fillRect(QRectF(r.left(), r.bottom() + 1.0 + i * 1.6, w, 1.6), Between(bl, br, { { 0.22, Faded(accent, 0.0) }, { 0.5, Faded(accent, 0.34 * (1.0 - i / 5.0)) }, { 0.78, Faded(accent, 0.0) } }));
             }
-            glass(hovered ? 1.6 : 1.0);
-            if(look == Stat)
-            {
-                QRadialGradient corner(tl, std::min(r.width() * 0.45, 110.0));
-                corner.setColorAt(0.0, Faded(accent, 0.26));
-                corner.setColorAt(0.4, Faded(accent, 0.09));
-                corner.setColorAt(1.0, Faded(accent, 0.0));
-                p->fillPath(shape, corner);
-                line(Between(tl, tl + QPointF(r.width() * 0.40, 0), { { 0.0, Lit(accent, 0.08, 0.85) }, { 0.16, Lit(accent, 0.08, 0.45) }, { 1.0, Faded(accent, 0.0) } }), 1.2);
-            }
+            p->save();
+            p->setClipRect(QRectF(r.left() - 2, r.bottom() - 2, w + 4, 5));
+            line(Between(bl, br, { { 0.12, Faded(accent, 0.0) }, { 0.36, Lit(accent, 0.05, 0.85) }, { 0.5, Lit(accent, 0.78, 1.0) }, { 0.64, Lit(accent, 0.05, 0.85) }, { 0.88, Faded(accent, 0.0) } }), 1.8);
+            p->restore();
             break;
 
         case Tile:
         case Button:
-        case Field:
-        {
-            /* Buttons stand out of a panel, fields sink into it */
-            if(look != Field) Around(p, r, round, 5.0, Qt::black, 0.32, 1.5);
-            const QColor body = look == Button ? QColor(0x1C, 0x1F, 0x25) : look == Field ? QColor(0x0F, 0x11, 0x15) : QColor(0x18, 0x1A, 0x20);
-            p->fillPath(shape, body);
-            p->fillPath(shape, pressed ? QBrush(QColor(0, 0, 0, 0x30)) : QBrush(Between(tl, bl, { { 0.0, White(look == Field ? 0.0 : hovered ? 0.060 : 0.022) }, { 1.0, White(hovered ? 0.030 : 0.0) } })));
-            line(Between(tl, bl, { { 0.0, White(hovered ? 0.24 : 0.14) }, { 1.0, White(hovered ? 0.17 : 0.09) } }));
+            Around(p, r, round, 5.0, Qt::black, 0.5, 1.5);
+            metal(pressed ? 0x0C : hovered ? 0x20 : 0x16, pressed ? 0x0A : hovered ? 0x0C : 0x06, hovered ? 1.5 : 0.95);
             break;
-        }
+
+        case Field:
+            p->fillPath(shape, QColor(0x07, 0x07, 0x07));
+            line(White(hovered ? 0.24 : 0.16));
+            break;
 
         case TileOn:
-            Around(p, r, round, 7.0, accent, 0.14);
-            p->fillPath(shape, QColor(0x18, 0x1A, 0x20));
-            p->fillPath(shape, Between(tl, bl, { { 0.0, Faded(accent, 0.26) }, { 1.0, Faded(accent, 0.12) } }));
-            line(Between(tl, bl, { { 0.0, Lit(accent, 0.10, 0.95) }, { 1.0, Lit(accent, 0.04, 0.80) } }), 1.4);
-            break;
-
-        case Active:
-            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(accent, 0.60) }, { 1.0, Deep(accent, 0.44) } }));
-            line(Between(tl, bl, { { 0.0, Lit(accent, 0.18, 0.85) }, { 1.0, Lit(accent, 0.06, 0.60) } }));
-            break;
-
-        case Primary:
+        case RowOn:
         {
-            const qreal k = pressed ? 0.85 : hovered ? 1.15 : 1.0;
-            Around(p, r, round, 7.0, accent, hovered ? 0.20 : 0.08);
-            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(accent, 0.82 * k) }, { 1.0, Deep(accent, 0.68 * k) } }));
-            line(Between(tl, bl, { { 0.0, Lit(accent, 0.28, 0.80) }, { 1.0, Lit(accent, 0.08, 0.60) } }));
+            const bool row = look == RowOn;
+            Around(p, r, round, 9.0, accent, row ? 0.16 : 0.34);
+            p->fillPath(shape, QColor(0x08, 0x05, 0x06));
+            p->fillPath(shape, row ? Between(tl, bl, { { 0.0, Faded(accent, 0.30) }, { 0.4, Faded(accent, 0.16) }, { 0.75, Faded(accent, 0.18) }, { 1.0, Faded(accent, 0.46) } })
+                                   : Between(tl, bl, { { 0.0, Faded(accent, 0.66) }, { 0.45, Faded(accent, 0.36) }, { 0.8, Faded(accent, 0.34) }, { 1.0, Faded(accent, 0.62) } }));
+            line(Between(tl, bl, { { 0.0, Lit(accent, 0.40, 0.95) }, { 0.2, Lit(accent, 0.10, 0.85) }, { 0.8, Lit(accent, 0.08, 0.85) }, { 1.0, Lit(accent, 0.28, 1.0) } }), 1.5);
             break;
         }
 
-        case Nav:
-            p->fillPath(shape, Between(tl, tr, { { 0.0, Faded(accent, 0.46) }, { 0.5, Faded(accent, 0.22) }, { 1.0, Faded(accent, 0.07) } }));
-            line(Between(tl, tr, { { 0.0, Lit(accent, 0.10, 0.55) }, { 1.0, Lit(accent, 0.10, 0.10) } }));
+        case Bright:
+        {
+            const qreal k = pressed ? 0.82 : hovered ? 1.14 : 1.0;
+            Around(p, r, round, 10.0, accent, hovered ? 0.46 : 0.36);
+            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(accent, 0.98 * k) }, { 0.30, Deep(accent, 0.70 * k) }, { 0.62, Deep(accent, 0.42 * k) }, { 0.82, Deep(accent, 0.45 * k) }, { 1.0, Deep(accent, 0.84 * k) } }));
+            line(Between(tl, bl, { { 0.0, Lit(accent, 0.70, 1.0) }, { 0.22, Lit(accent, 0.12, 0.8) }, { 0.8, Lit(accent, 0.12, 0.9) }, { 1.0, Lit(accent, 0.52, 1.0) } }), 1.3);
+            break;
+        }
+
+        case Badge:
+            Around(p, r, round, 5.0, Qt::black, 0.5, 2.0);
+            p->fillPath(shape, QColor(0x0C, 0x05, 0x06));
+            p->fillPath(shape, Between(tl, br, { { 0.0, Faded(accent, 0.56) }, { 0.5, Faded(accent, 0.20) }, { 1.0, Faded(accent, 0.36) } }));
+            line(Between(tl, br, { { 0.0, Lit(accent, 0.26, 0.92) }, { 0.5, Lit(accent, 0.12, 0.60) }, { 1.0, Lit(accent, 0.24, 0.85) } }), 1.2);
             break;
 
         case Frame:
-            line(White(0.13));
-            line(Between(bl, bl + QPointF(r.height() * 0.30, -r.height() * 0.30), { { 0.0, Faded(accent, 0.50) }, { 1.0, Faded(accent, 0.0) } }));
+            line(Between(tl, bl, { { 0.0, White(0.26) }, { 0.6, White(0.13) }, { 1.0, White(0.10) } }));
+            line(Between(tl, bl, { { 0.35, Faded(accent, 0.0) }, { 1.0, Faded(accent, 0.62) } }));
+            p->save();
+            p->setClipRect(QRectF(r.left(), r.bottom() - 2, w, 4));
+            line(Between(bl, br, { { 0.34, Faded(accent, 0.0) }, { 0.46, Lit(accent, 0.05, 0.9) }, { 0.5, Lit(accent, 0.55, 1.0) }, { 0.54, Lit(accent, 0.05, 0.9) }, { 0.66, Faded(accent, 0.0) } }), 2.0);
+            p->restore();
             break;
     }
 

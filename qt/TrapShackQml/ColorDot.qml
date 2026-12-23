@@ -1,6 +1,6 @@
 import QtQuick
 
-/* A colour swatch; ring shows when it's the current colour */
+/* A colour to pick; the one in use has a white line round it */
 Item {
     id: dot
 
@@ -14,25 +14,20 @@ Item {
     Accessible.onPressAction: dot.picked(dot.swatch)
     property color swatch
     property string name: "Color " + swatch
-    property real size: 26
     property bool current: Qt.colorEqual(app.color, dot.swatch) && app.usesColor
     signal picked(color c)
-    width: size + 6; height: size + 6
+    width: px(37); height: px(34)
 
     Rectangle {
-        anchors.fill: parent; radius: width / 2
-        color: "transparent"
-        border.color: dot.current ? Qt.rgba(1, 1, 1, 0.85) : "transparent"
-        border.width: 1.5
-    }
-    Rectangle {
         anchors.centerIn: parent
-        width: dot.size; height: dot.size; radius: dot.size / 2
-        color: dot.swatch
-        border.color: Qt.rgba(1, 1, 1, 0.14)
-        scale: m.containsMouse ? 1.1 : 1
-        Behavior on scale { NumberAnimation { duration: theme.quick; easing.type: Easing.OutCubic } }
+        width: px(33); height: px(31); radius: px(6)
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.lighter(dot.swatch, 1.12) }
+            GradientStop { position: 1; color: Qt.darker(dot.swatch, 1.10) }
+        }
+        border.color: dot.current ? "#FFFFFF" : Qt.rgba(1, 1, 1, m.containsMouse ? 0.6 : 0.16)
+        border.width: dot.current ? Math.max(1, px(2)) : 1
     }
     MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dot.picked(dot.swatch) }
-    FocusRing { round: dot.width / 2 }
+    FocusRing { round: theme.rSmall }
 }
