@@ -326,13 +326,19 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         return;
     }
 
-    QVariantList now = reply.value("coolers").toArray().toVariantList();
-    const bool   checking = reply.value("asus_checking").toBool();
-    if(reachable != !reply.isEmpty() || coolers != now || asus_checking != checking)
+    QVariantList  now  = reply.value("coolers").toArray().toVariantList();
+    const QString asus = reply.value("asus_check").toString();
+
+    if(asus_seconds != reply.value("asus_seconds").toInt())
+    {
+        asus_seconds = reply.value("asus_seconds").toInt();
+        emit asusMoved();
+    }
+    if(reachable != !reply.isEmpty() || coolers != now || asus_check != asus)
     {
         reachable     = !reply.isEmpty();
         coolers       = now;
-        asus_checking = checking;
+        asus_check    = asus;
         if(reachable)
         {
             TrapShackTheme::Settings()->setValue("screens/any", !coolers.isEmpty());
@@ -400,9 +406,9 @@ void TrapShackScreens::pauseArmoury(const QString& key, bool on)
     Queue(QJsonObject { { "cmd", "pause_armoury" }, { "key", key }, { "on", on } });
 }
 
-void TrapShackScreens::AskAsus(bool on)
+void TrapShackScreens::AskAsus()
 {
-    Queue(QJsonObject { { "cmd", "asus_check" }, { "on", on } });
+    Queue(QJsonObject { { "cmd", "asus_check" } });
 }
 
 void TrapShackScreens::showBuiltIn(const QString& key)

@@ -13,7 +13,6 @@
 #pragma once
 
 #include <QColor>
-#include <QElapsedTimer>
 #include <QHash>
 #include <QJSValue>
 #include <QMap>
@@ -24,7 +23,6 @@
 #include <vector>
 #include "TrapShackFirmware.h"
 
-class QTimer;
 class TrapShackEyedropper;
 class TrapShackWindow;
 
@@ -36,11 +34,8 @@ class TrapShackBridge : public QObject
     mutable bool         conflicts_valid = false;
     std::vector<TrapShackFirmware::Hub> hubs;       /* as last read */
     bool                 firmware_reading = false;
-    QStringList          cooler_versions;             /* as last shown */
+    QStringList          cooler_versions;             /* as last shown, after how a check with ASUS goes */
     QMap<QString, TrapShackFirmware::AsusRecord> asus;  /* cooler key -> what ASUS last said */
-    QTimer*              asus_watch = nullptr;        /* runs while ASUS is being asked */
-    QElapsedTimer        asus_asked;
-    bool                 asus_silent = false;         /* the last time, no answer came */
     Q_OBJECT
 
     /* Look */
@@ -309,8 +304,8 @@ private:
     QJSValue        ConflictsScript() const;
     QJSValue        FirmwareScript() const;
     bool            FirmwareReading() const { return(firmware_reading); }
-    bool            ReadAsus();                     /* true when ASUS was asked since the last time */
-    void            WatchAsus();
+    void            ReadAsus();
+    void            TellAsusAnswer();
     QJSValue            Script(const char* name, const std::function<QVariant()>& make) const;
     void                Tell(void (TrapShackBridge::*changed)());   /* a list changed: every such signal is sent through here */
 

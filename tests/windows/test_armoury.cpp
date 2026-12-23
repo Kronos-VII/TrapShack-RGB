@@ -4,6 +4,8 @@
 #include "ArmouryPrograms.h"
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 namespace
@@ -116,6 +118,16 @@ void Test(SC_HANDLE service, SC_HANDLE checker, const std::wstring& self)
     SetStartType(service, SERVICE_DISABLED);
     armoury.Start();
     Check(State(service) == SERVICE_STOPPED && StartType(service) == SERVICE_DISABLED, "one the user disabled stays that way");
+
+    // When ASUS was asked, from where the checker notes it
+    wchar_t programdata[MAX_PATH] = L"";
+    GetEnvironmentVariableW(L"ProgramData", programdata, MAX_PATH);
+    const std::filesystem::path notes = std::filesystem::path(programdata) / L"ASUS" / L"ROG Live Service";
+    Check(armoury.LastAsked().empty(), "nothing is known before it has asked");
+    std::filesystem::create_directories(notes);
+    std::ofstream(notes / L"dataconfiglist.ini") << "[DataConfig]\nSyncTime=20261221164414\n";
+    Check(armoury.LastAsked() == "20261221164414", "when it asked is read");
+    std::filesystem::remove(notes / L"dataconfiglist.ini");
 
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);

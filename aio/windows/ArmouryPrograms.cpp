@@ -12,7 +12,9 @@
 
 #include <tlhelp32.h>
 
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <vector>
 
 namespace aio
@@ -163,5 +165,17 @@ void ArmouryPrograms::Stop(bool spare_checker)
 
 void ArmouryPrograms::Start()           { StartServices(Any); }
 void ArmouryPrograms::StartChecker()    { StartServices(IsChecker); }
+
+std::string ArmouryPrograms::LastAsked()
+{
+    wchar_t path[MAX_PATH] = L"";
+    if(ExpandEnvironmentStringsW(L"%ProgramData%\\ASUS\\ROG Live Service\\dataconfiglist.ini", path, MAX_PATH) == 0)
+    {
+        return("");
+    }
+
+    std::ifstream file(path, std::ios::binary);
+    return(AskedIn(std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>())));
+}
 
 }

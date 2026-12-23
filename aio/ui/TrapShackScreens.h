@@ -47,6 +47,7 @@ class TrapShackScreens : public QObject
     Q_PROPERTY(bool         any       READ Any       NOTIFY changed)       /* a cooler or screen TrapShack runs is here */
     Q_PROPERTY(bool         cooling   READ Cooling   NOTIFY changed)       /* one of them cools: liquid, pump and fan readings */
     Q_PROPERTY(bool         monitor   READ Monitor   NOTIFY changed)       /* one of them is only a screen */
+    Q_PROPERTY(int          asusSeconds READ AsusSeconds NOTIFY asusMoved)     /* ASUS is being asked for this long */
     Q_PROPERTY(int          preparing READ Preparing NOTIFY preparingChanged)   /* percent of the GIF being made ready; -1: none */
     Q_PROPERTY(int          revision  READ Revision  NOTIFY previewChanged)
 
@@ -57,8 +58,9 @@ public:
     QVariantList        Coolers() const     { return(coolers); }
     QJSValue            CoolersScript() const;          /* the same, made for the interface once per change */
     bool                Reachable() const   { return(reachable); }
-    bool                AsusChecking() const { return(asus_checking); }  /* its update checker has a few minutes */
-    void                AskAsus(bool on);
+    QString             AsusCheck() const   { return(asus_check); }     /* "asking", "answered", "silent" or empty: nobody asked */
+    int                 AsusSeconds() const { return(asus_seconds); }
+    void                AskAsus();
     bool                Any() const;
     bool                Cooling() const     { return(Has(true)); }
     bool                Monitor() const     { return(Has(false)); }
@@ -144,6 +146,7 @@ signals:
     void                previewChanged();
     void                keptChanged();
     void                preparingChanged();
+    void                asusMoved();
     void                failed(QString why);
 
 private:
@@ -182,7 +185,8 @@ private:
     void                    Tell();                     /* coolers or reachable changed */
     mutable QJSValue        coolers_script;
     bool                    reachable   = false;
-    bool                    asus_checking = false;
+    QString                 asus_check;
+    int                     asus_seconds = 0;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
     QMap<QString, TrapShackScreenFaces::Past> pasts;    /* for the lines in the previews */

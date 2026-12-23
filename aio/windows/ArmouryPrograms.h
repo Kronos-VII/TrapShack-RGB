@@ -28,6 +28,7 @@ public:
     void    Stop(bool spare_checker) override;
     void    Start() override;
     void    StartChecker() override;
+    std::string LastAsked() override;
 
 private:
     HANDLE  stop_event;

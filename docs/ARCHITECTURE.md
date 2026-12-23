@@ -87,9 +87,10 @@ cooler.
 **You want to know whether a cooler's firmware is the newest.** ASUS publishes no list.
 Armoury Crate's update service (ROG Live Service) asks ASUS once a day and keeps the
 answer in `%ProgramData%\ASUS\ROG Live Service`; TrapShack reads it there and shows when
-ASUS was asked. The service can't ask while Armoury Crate is paused, so "Check now" lets
-that one service run for up to five minutes (`asus_check` in the coolers hub) while the
-rest of Armoury Crate stays paused. Without Armoury Crate, TrapShack compares with the
+ASUS was asked. The service can't ask while Armoury Crate is paused, so "Check Now" lets
+that one service run (`asus_check` in the coolers hub) while the rest of Armoury Crate
+stays paused. It waits two minutes before it goes online. The background service ends the
+check when the answer is there, or after five minutes, whether or not the window is open. Without Armoury Crate, TrapShack compares with the
 newest version it was made with (`KnownNewest`).
 
 **You update a fan controller's firmware.** TrapShack never writes firmware. Settings,
