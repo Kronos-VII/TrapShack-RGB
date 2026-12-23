@@ -102,7 +102,7 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
     other_text->addWidget(other_label);
     other_layout->addLayout(other_text, 1);
 
-    QPushButton* setup = new QPushButton("Set up", other_card);
+    QPushButton* setup = new QPushButton("Set Up", other_card);
     setup->setCursor(Qt::PointingHandCursor);
     connect(setup, &QPushButton::clicked, this, [this]()
     {

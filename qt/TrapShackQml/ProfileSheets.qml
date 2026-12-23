@@ -13,7 +13,7 @@ Item {
 
     Sheet {
         id: renaming
-        title: "Rename profile"
+        title: "Rename Profile"
         function finish() {
             problem.text = app.renameProfile(sheets.name, newName.text)
             if(problem.text === "") close()

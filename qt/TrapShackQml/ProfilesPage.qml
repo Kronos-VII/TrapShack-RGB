@@ -39,7 +39,7 @@ ScrollPage {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
                         Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: entry.p.active ? entry.p.startup ? "On now, and at startup" : "On now" : entry.p.startup ? "At startup" : "Saved"; color: entry.p.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { width: parent.width; text: entry.p.active ? entry.p.startup ? "Active  ·  Applied at startup" : "Active" : entry.p.startup ? "Applied at startup" : "Saved"; color: entry.p.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {
@@ -65,7 +65,7 @@ ScrollPage {
                     RowLayout {
                         x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
                         spacing: px(8)
-                        Btn { Layout.fillWidth: true; Layout.fillHeight: true; text: entry.p.active ? "On Now" : "Apply"; icon: icons.check; variant: "primary"; enabled: !entry.p.active; onClicked: app.applyProfile(entry.p.name) }
+                        Btn { Layout.fillWidth: true; Layout.fillHeight: true; text: entry.p.active ? "Active" : "Apply"; icon: icons.check; variant: "primary"; enabled: !entry.p.active; onClicked: app.applyProfile(entry.p.name) }
                         Small { icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
                         Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
                         Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }

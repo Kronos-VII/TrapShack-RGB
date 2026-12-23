@@ -20,7 +20,7 @@ ScrollPage {
         /* A cooler, then the display: one of each comes before a second of either */
         for(i = 0; i < Math.max(root.aios.length, root.bars.length); i++) {
             var aio = root.aios[i], bar = root.bars[i]
-            if(aio) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: root.plainName(aio.name), made: aio.name, cooler: aio.key, open: "aio" })
+            if(aio) out.push({ picture: "cooler", name: root.aioName(aio.key), detail: root.plainName(aio.name), made: aio.name, cooler: aio.key, open: "aio" })
             if(bar) out.push({ picture: "panel", name: "Temp Display", detail: root.screenSize(bar), made: bar.name, cooler: bar.key, open: "screens" })
         }
         for(i = 0; i < app.devices.length; i++) {

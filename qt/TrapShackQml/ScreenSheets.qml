@@ -39,7 +39,7 @@ Item {
     Sheet {
         id: keep
         readonly property bool there: screens.saved.some(function(t) { return t.title === name.text.trim() })
-        title: "Save as template"
+        title: "Save as Template"
         subtitle: "Keeps this layout under Custom, to start from again. The screen isn't changed."
         function done() {
             if(name.text.trim() === "") return

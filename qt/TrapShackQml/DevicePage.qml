@@ -81,7 +81,9 @@ ScrollPage {
                 anchors.margins: px(26)
                 spacing: px(20)
                 RowLayout {
+                    id: liveHead
                     Layout.fillWidth: true
+                    Layout.preferredHeight: px(38)
                     Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
                     Segmented {
                         visible: page.d.canPaint === true
@@ -168,7 +170,7 @@ ScrollPage {
                 anchors.margins: px(26)
                 spacing: px(12)
 
-                Heading { text: "Effect Settings" }
+                Heading { Layout.preferredHeight: liveHead.height; text: "Effect Settings" }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: theme.line }
                 GridLayout {
                     Layout.fillWidth: true
@@ -239,7 +241,7 @@ ScrollPage {
     Sheet {
         id: renameSheet
         parent: page.parent ? page.parent : page
-        title: "Rename device"
+        title: "Rename Device"
         subtitle: "Give it a name you'll recognise. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
         Rectangle {
             Layout.fillWidth: true
@@ -261,7 +263,7 @@ ScrollPage {
         }
         RowLayout {
             Layout.fillWidth: true
-            Btn { text: "Reset name"; variant: "ghost"; onClicked: { app.renameDevice(""); renameSheet.close() } }
+            Btn { text: "Reset Name"; variant: "ghost"; onClicked: { app.renameDevice(""); renameSheet.close() } }
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: renameSheet.close() }
             Btn { text: "Save"; variant: "primary"; onClicked: { app.renameDevice(renameField.text.trim()); renameSheet.close() } }
@@ -273,7 +275,7 @@ ScrollPage {
         id: infoSheet
         parent: page.parent ? page.parent : page
         panelWidth: px(717)
-        title: "Device info"
+        title: "Device Info"
         subtitle: page.d.title || ""
         Repeater {
             model: page.d.details || []

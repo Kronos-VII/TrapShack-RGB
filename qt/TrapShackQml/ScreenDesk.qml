@@ -130,7 +130,7 @@ Item {
     readonly property string source: !cooler ? ""
         : pick ? "image://screens/chosen/" + key + "/" + screens.revision
         : tab === "face" ? faceSource(face)
-        : tab === "file" && mode === "file" && cooler.frame > 0 ? "image://screens/shown/" + key + "/" + screens.revision : ""
+        : tab === "file" && mode === "file" && screens.hasShown(key) ? "image://screens/shown/" + key + "/" + screens.revision : ""
 
     function control(on) { if(on && !verified) confirmSheet.open(); else screens.setControl(key, on) }
 
@@ -163,7 +163,7 @@ Item {
             Layout.topMargin: px(10)
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
-            Btn { text: "Switch on"; variant: "primary"; onClicked: { screens.setControl(desk.key, true); confirmSheet.close() } }
+            Btn { text: "Switch On"; variant: "primary"; onClicked: { screens.setControl(desk.key, true); confirmSheet.close() } }
         }
     }
 }

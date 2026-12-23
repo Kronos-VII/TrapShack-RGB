@@ -17,7 +17,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true; Layout.bottomMargin: px(8); Layout.rightMargin: px(5)
             Item { Layout.fillWidth: true }
-            Btn { text: "Save as a profile"; icon: icons.save; onClicked: root.saveLights() }
+            Btn { text: "Save as a Profile"; icon: icons.save; onClicked: root.saveLights() }
         }
         Text {
             visible: app.profiles.length === 0
@@ -44,7 +44,7 @@ Item {
                         Text { Layout.fillWidth: true; text: entry.p.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium; elide: Text.ElideRight }
                         Text { Layout.fillWidth: true; text: looks.holds(entry.p); color: theme.text2; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
                     }
-                    Chip { visible: entry.p.active; text: "On now"; accent: true }
+                    Chip { visible: entry.p.active; text: "Active"; accent: true }
                     Chip { visible: entry.p.startup; text: "At startup" }
                     Btn { visible: !entry.p.active; text: "Apply"; implicitHeight: px(41); onClicked: app.applyProfile(entry.p.name) }
                     Btn { icon: icons.edit; variant: "ghost"; implicitHeight: px(41); tip: "Rename"; onClicked: sheets.rename(entry.p.name) }

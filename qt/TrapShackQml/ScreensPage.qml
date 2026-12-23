@@ -85,7 +85,7 @@ ScrollPage {
         Card {
             Layout.preferredWidth: px(275); Layout.fillHeight: true
             look: SurfaceArt.PanelLit
-            PanelHead { id: props; text: desk.pick ? "Your picture" : draft.one ? "Properties" : "Display Settings"; icon: icons.sliders }
+            PanelHead { id: props; text: desk.pick ? "Your Image" : draft.one ? "Properties" : "Display Settings"; icon: icons.sliders }
             Flickable {
                 id: flick
                 x: px(10); y: props.height + px(3); width: parent.width - px(20); height: parent.height - y - px(8)

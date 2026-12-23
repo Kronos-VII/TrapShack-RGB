@@ -58,7 +58,7 @@ Item {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Btn { text: "Skip setup"; variant: "ghost"; implicitHeight: px(41); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
+                Btn { text: "Skip Setup"; variant: "ghost"; implicitHeight: px(41); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
             }
 
             Text {
@@ -206,11 +206,11 @@ Item {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: px(4)
-                                Text { text: "Restore my lighting at startup"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                Text { text: "Restore Lighting at Startup"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
                                     text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
                             }
-                            Toggle { name: "Restore my lighting at startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
+                            Toggle { name: "Restore Lighting at Startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
                         }
                     }
                 }
@@ -232,7 +232,7 @@ Item {
                             Icon { path: icons.alert; size: px(26); color: theme.warn }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 2
-                                Text { text: "Windows Dynamic Lighting is on"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                Text { text: "Windows Dynamic Lighting Is On"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Turn off \"Use Dynamic Lighting on my devices\" so it doesn't take over."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                             }
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
@@ -257,7 +257,7 @@ Item {
                                 }
                                 ColumnLayout {
                                     spacing: px(8)
-                                    Btn { visible: modelData.canStop === true; text: "Close it"; implicitHeight: px(44); onClicked: app.turnOffConflict(modelData.id) }
+                                    Btn { visible: modelData.canStop === true; text: "Close App"; implicitHeight: px(44); onClicked: app.turnOffConflict(modelData.id) }
                                     Btn { text: "Ignore"; variant: "ghost"; implicitHeight: px(44); Layout.fillWidth: true; onClicked: app.ignoreConflict(modelData.id, true) }
                                 }
                             }
@@ -274,7 +274,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 Btn {
                     variant: "primary"
-                    text: welcome.step === welcome.steps - 1 ? "Finish" : (welcome.step === 0 ? "Let's go" : "Continue")
+                    text: welcome.step === welcome.steps - 1 ? "Finish" : (welcome.step === 0 ? "Get Started" : "Continue")
                     onClicked: welcome.next()
                 }
             }

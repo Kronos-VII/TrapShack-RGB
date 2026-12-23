@@ -41,7 +41,7 @@ ColumnLayout {
             id: words
             Layout.fillWidth: true; implicitHeight: px(32); font.pixelSize: px(16)
             maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
-            placeholderText: "The usual"
+            placeholderText: "Automatic"
             Accessible.name: "Label"
             Binding on text { when: !words.activeFocus; value: form.one.text || "" }
             property bool begun: false          /* one step back for all that is typed in one go */
@@ -80,14 +80,14 @@ ColumnLayout {
         visible: form.metric && form.one.style !== "plain" && form.one.style !== "number"
         label: "Accent"
         Item { Layout.fillWidth: true }
-        ColorButton { name: "Accent color"; implicitWidth: px(32); implicitHeight: px(32); usual: form.one.light !== undefined; value: glow.value; onPicked: (c) => form.ed.style("light", String(c)); onCleared: form.ed.style("light", "") }
+        ColorButton { name: "Accent Color"; implicitWidth: px(32); implicitHeight: px(32); usual: form.one.light !== undefined; value: glow.value; onPicked: (c) => form.ed.style("light", String(c)); onCleared: form.ed.style("light", "") }
         HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.light || form.one.colour || theme.accent; onPicked: (c) => form.ed.style("light", String(c)) }
     }
     Line_ {
         label: "Background"
         PickOne {
             Layout.fillWidth: true; implicitHeight: px(32); name: "Background of the screen"
-            options: screens.backgrounds; value: form.ed.behind ? undefined : form.ed.back; other: "Your picture"
+            options: screens.backgrounds; value: form.ed.behind ? undefined : form.ed.back; other: "Your Image"
             onChose: (v) => form.ed.setBack(v)
         }
     }

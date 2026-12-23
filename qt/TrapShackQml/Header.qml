@@ -18,8 +18,8 @@ Item {
         "screens":  ["Temperature Display", "Custom display layout & visualization"],
         "temps":    ["Monitoring", "Real-time system telemetry"],
         "devices":  ["Devices", "Connected hardware & control"],
-        "devices-detail": ["Devices", "One device: effect, colors & zones"],
-        "profiles": ["Profiles", "Everything as you like it, one click away"],
+        "devices-detail": ["Devices", "Effect, colors & zones"],
+        "profiles": ["Profiles", "Saved lighting, screens & cooling"],
         "settings": ["Settings", "Application, appearance & hardware"]
     })
     readonly property var now: titles[root.page] || ["Advanced", ""]
@@ -64,7 +64,7 @@ Item {
                 currentIndex = Qt.binding(function() { return active })
             }
         }
-        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a profile"; onClicked: root.saveLights() }
+        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a Profile"; onClicked: root.saveLights() }
         
         Tool {
             id: bell
@@ -110,7 +110,7 @@ Item {
                         spacing: px(15)
                         Icon { path: icons.refresh; size: px(23); color: theme.accent }
                         Text { Layout.fillWidth: true; text: "Version " + app.updateVersion + " is ready"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-                        Btn { text: "See it"; variant: "primary"; implicitHeight: px(42); onClicked: { app.showUpdate(); news.close() } }
+                        Btn { text: "See It"; variant: "primary"; implicitHeight: px(42); onClicked: { app.showUpdate(); news.close() } }
                     }
                     RowLayout {
                         visible: bar.news === 0
