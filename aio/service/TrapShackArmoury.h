@@ -23,9 +23,14 @@ class ArmouryCrate
 public:
     virtual ~ArmouryCrate() = default;
 
-    virtual bool    Running() = 0;
-    virtual void    Stop()    = 0;      /* without changing whether it starts with Windows */
-    virtual void    Start()   = 0;      /* only what starts with Windows anyway */
+    /*-----------------------------------------------------*\
+    | spare_checker: all of it but the service that asks    |
+    | ASUS for new versions, which leaves a cooler alone    |
+    \*-----------------------------------------------------*/
+    virtual bool    Running(bool spare_checker) = 0;
+    virtual void    Stop(bool spare_checker)    = 0;    /* without changing whether it starts with Windows */
+    virtual void    Start()                     = 0;    /* only what starts with Windows anyway */
+    virtual void    StartChecker()              = 0;
 };
 
 class ArmouryPause
@@ -36,28 +41,36 @@ public:
     /*-----------------------------------------------------*\
     | Every few seconds. It is stopped again when something |
     | starts it meanwhile, and started once when the pause  |
-    | ends. One that was never paused is left alone.        |
+    | ends. One that was never paused is left alone. During |
+    | a check its update checker runs, and nothing else.    |
     \*-----------------------------------------------------*/
-    void Tend(bool pause)
+    void Tend(bool pause, bool check = false)
     {
         if(pause)
         {
             paused = true;
-            if(armoury.Running())
+            if(armoury.Running(check))
             {
-                armoury.Stop();
+                armoury.Stop(check);
             }
+            if(check && !checking)
+            {
+                armoury.StartChecker();
+            }
+            checking = check;
         }
         else if(paused)
         {
-            paused = false;
+            paused   = false;
+            checking = false;
             armoury.Start();
         }
     }
 
 private:
     ArmouryCrate&   armoury;
-    bool            paused = false;
+    bool            paused      = false;
+    bool            checking    = false;
 };
 
 }

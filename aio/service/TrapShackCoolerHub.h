@@ -116,6 +116,9 @@ public:
     \*-----------------------------------------------------*/
     bool                                ArmouryPaused();
 
+    /* While it is paused: may its own service ask ASUS for new versions now? */
+    bool                                AsusChecking();
+
 private:
     struct Cooler;
 
@@ -146,6 +149,8 @@ private:
     void                                SetControl(Cooler& cooler, bool on);
     void                                Load();
     void                                Save();
+    bool                                PausesArmoury();    /* these two: with the mutex held */
+    bool                                ChecksAsus();
 
     Platform&                           platform;
     std::filesystem::path               folder;
@@ -153,6 +158,7 @@ private:
     std::mutex                          mutex;
     std::vector<std::unique_ptr<Cooler>> coolers;
     std::map<std::string, std::string>  saved;      /* key -> settings JSON, kept for coolers unplugged for now */
+    Clock::time_point                   asus_check_until;
 };
 
 /*---------------------------------------------------------*\

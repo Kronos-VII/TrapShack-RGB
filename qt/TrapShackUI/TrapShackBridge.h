@@ -13,8 +13,10 @@
 #pragma once
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJSValue>
+#include <QMap>
 #include <QObject>
 #include <QRectF>
 #include <QVariantList>
@@ -22,6 +24,7 @@
 #include <vector>
 #include "TrapShackFirmware.h"
 
+class QTimer;
 class TrapShackEyedropper;
 class TrapShackWindow;
 
@@ -34,6 +37,10 @@ class TrapShackBridge : public QObject
     std::vector<TrapShackFirmware::Hub> hubs;       /* as last read */
     bool                 firmware_reading = false;
     QStringList          cooler_versions;             /* as last shown */
+    QMap<QString, TrapShackFirmware::AsusRecord> asus;  /* cooler key -> what ASUS last said */
+    QTimer*              asus_watch = nullptr;        /* runs while ASUS is being asked */
+    QElapsedTimer        asus_asked;
+    bool                 asus_silent = false;         /* the last time, no answer came */
     Q_OBJECT
 
     /* Look */
@@ -254,6 +261,7 @@ public:
     Q_INVOKABLE void    setClassicArea(qreal x, qreal y, qreal width, qreal height);
     Q_INVOKABLE void    pollFans();
     Q_INVOKABLE void    readFirmware();
+    Q_INVOKABLE void    askAsus();                  /* its update service checks for newer cooler firmware, without Armoury Crate */
     Q_INVOKABLE QString firmwareObstacle(const QString& route) const;              /* what has to be done before an update; "" when nothing */
     Q_INVOKABLE QString updateFirmware(const QString& id);      /* closes the app for the guide; else why not */
 
@@ -301,6 +309,8 @@ private:
     QJSValue        ConflictsScript() const;
     QJSValue        FirmwareScript() const;
     bool            FirmwareReading() const { return(firmware_reading); }
+    bool            ReadAsus();                     /* true when ASUS was asked since the last time */
+    void            WatchAsus();
     QJSValue            Script(const char* name, const std::function<QVariant()>& make) const;
     void                Tell(void (TrapShackBridge::*changed)());   /* a list changed: every such signal is sent through here */
 

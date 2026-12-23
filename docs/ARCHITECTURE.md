@@ -84,6 +84,14 @@ it to each device. A saved look is re-applied after sleep and after sign-in.
 the face is live, the service starts the screen player and passes its pictures to the
 cooler.
 
+**You want to know whether a cooler's firmware is the newest.** ASUS publishes no list.
+Armoury Crate's update service (ROG Live Service) asks ASUS once a day and keeps the
+answer in `%ProgramData%\ASUS\ROG Live Service`; TrapShack reads it there and shows when
+ASUS was asked. The service can't ask while Armoury Crate is paused, so "Check now" lets
+that one service run for up to five minutes (`asus_check` in the coolers hub) while the
+rest of Armoury Crate stays paused. Without Armoury Crate, TrapShack compares with the
+newest version it was made with (`KnownNewest`).
+
 **You update a fan controller's firmware.** TrapShack never writes firmware. Settings,
 Device Updates reads the version a controller tells over USB and compares it with the
 maker's list (`TrapShackFirmware.*`). To update, the app closes and starts itself as a

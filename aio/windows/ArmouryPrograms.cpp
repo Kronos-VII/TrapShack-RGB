@@ -20,7 +20,8 @@ namespace aio
 
 namespace
 {
-    const wchar_t* const SERVICES[] = { L"ArmouryCrateService", L"ROG Live Service" };
+    const wchar_t* const CHECKER    = L"ROG Live Service";      /* asks ASUS for new versions, once a day */
+    const wchar_t* const SERVICES[] = { L"ArmouryCrateService", CHECKER };
 
     const wchar_t* const PROGRAMS[] =
     {
@@ -31,8 +32,12 @@ namespace
     const int   STOP_TRIES = 40;
     const DWORD STOP_PAUSE = 250;   /* ms */
 
-    /* Every one of its services there is. False from the function ends it */
-    void EachService(DWORD access, const std::function<bool(SC_HANDLE)>& visit)
+    bool Any(const wchar_t*)            { return(true); }
+    bool IsChecker(const wchar_t* name) { return(name == CHECKER); }
+    bool IsOther(const wchar_t* name)   { return(name != CHECKER); }
+
+    /* Every wanted one of its services there is. False from the function ends it */
+    void EachService(bool (*wanted)(const wchar_t*), DWORD access, const std::function<bool(SC_HANDLE)>& visit)
     {
         SC_HANDLE manager = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
         if(manager == NULL)
@@ -43,7 +48,7 @@ namespace
         bool more = true;
         for(const wchar_t* name : SERVICES)
         {
-            SC_HANDLE service = more ? OpenServiceW(manager, name, access) : NULL;
+            SC_HANDLE service = more && wanted(name) ? OpenServiceW(manager, name, access) : NULL;
             if(service != NULL)
             {
                 more = visit(service);
@@ -95,15 +100,27 @@ namespace
         QUERY_SERVICE_CONFIGW* config = (QUERY_SERVICE_CONFIGW*)buffer.data();
         return(needed >= sizeof(*config) && QueryServiceConfigW(service, config, needed, &needed) && config->dwStartType == SERVICE_AUTO_START);
     }
+
+    void StartServices(bool (*wanted)(const wchar_t*))
+    {
+        EachService(wanted, SERVICE_START | SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG, [](SC_HANDLE service)
+        {
+            if(Stopped(service) && StartsWithWindows(service))
+            {
+                StartServiceW(service, 0, NULL);
+            }
+            return(true);
+        });
+    }
 }
 
-bool ArmouryPrograms::Running()
+bool ArmouryPrograms::Running(bool spare_checker)
 {
     bool running = !Programs().empty();
 
     if(!running)
     {
-        EachService(SERVICE_QUERY_STATUS, [&](SC_HANDLE service)
+        EachService(spare_checker ? IsOther : Any, SERVICE_QUERY_STATUS, [&](SC_HANDLE service)
         {
             running = !Stopped(service);
             return(!running);
@@ -112,13 +129,13 @@ bool ArmouryPrograms::Running()
     return(running);
 }
 
-void ArmouryPrograms::Stop()
+void ArmouryPrograms::Stop(bool spare_checker)
 {
     /*-----------------------------------------------------*\
     | Its services first, or they start the programs again. |
     | Asked, not ended: Windows restarts one that is ended  |
     \*-----------------------------------------------------*/
-    EachService(SERVICE_STOP | SERVICE_QUERY_STATUS, [&](SC_HANDLE service)
+    EachService(spare_checker ? IsOther : Any, SERVICE_STOP | SERVICE_QUERY_STATUS, [&](SC_HANDLE service)
     {
         SERVICE_STATUS status;
         ControlService(service, SERVICE_CONTROL_STOP, &status);
@@ -144,16 +161,7 @@ void ArmouryPrograms::Stop()
     }
 }
 
-void ArmouryPrograms::Start()
-{
-    EachService(SERVICE_START | SERVICE_QUERY_STATUS | SERVICE_QUERY_CONFIG, [](SC_HANDLE service)
-    {
-        if(Stopped(service) && StartsWithWindows(service))
-        {
-            StartServiceW(service, 0, NULL);
-        }
-        return(true);
-    });
-}
+void ArmouryPrograms::Start()           { StartServices(Any); }
+void ArmouryPrograms::StartChecker()    { StartServices(IsChecker); }
 
 }

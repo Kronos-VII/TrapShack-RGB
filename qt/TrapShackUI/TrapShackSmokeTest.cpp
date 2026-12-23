@@ -744,6 +744,10 @@ void TrapShackSmokeTest::Run()
         }
         Step("an update is offered only for the older controller", versions.size() >= 3 && offered == 1, QString("%1 of %2").arg(offered).arg(versions.size()));
         Step("both ASUS coolers can be looked up in Armoury Crate", armoury == 2, QString::number(armoury));
+        Step("a cooler's version is compared with what ASUS offers", std::any_of(versions.begin(), versions.end(), [](const QVariant& row)
+        {
+            return(row.toMap().value("standing").toString() == "older" && row.toMap().value("text").toString() == QString::fromUtf8("Installed 0104  ·  Newest 0108  ·  Checked with ASUS December 21, 2026"));
+        }));
         Step("nothing chosen is refused", !window->Bridge()->updateFirmware("").isEmpty());
         Step("an unknown controller is refused", !window->Bridge()->updateFirmware("nothing").isEmpty());
         Step("with other controllers connected it is refused too", !window->Bridge()->updateFirmware("sample 1").isEmpty());
@@ -819,7 +823,7 @@ void TrapShackSmokeTest::Run()
             Step("and TrapShack opens again", reopened);
         }
         const QVariantList after = window->Bridge()->Firmware();
-        Step("the page tells what the cooler had before", std::any_of(after.begin(), after.end(), [](const QVariant& row) { return(row.toMap().value("text").toString().contains("It had AURJ3-S5F9-0103")); }));
+        Step("the page tells what the cooler had before", std::any_of(after.begin(), after.end(), [](const QVariant& row) { return(row.toMap().value("text").toString().contains("It had 0103")); }));
 
         /* The first-run welcome, then a toast */
         window->ShowSetup();

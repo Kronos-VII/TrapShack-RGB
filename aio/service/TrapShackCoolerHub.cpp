@@ -32,6 +32,7 @@ namespace
     const std::chrono::seconds              READ_EVERY(1);
     const std::chrono::seconds              IDENTIFY_EVERY(5);
     const std::chrono::seconds              STANDBY_RETRY(60);
+    const std::chrono::minutes              ASUS_CHECK(5);      /* its service asks about two minutes after it starts */
     const std::chrono::seconds              LOOK_EVERY(1);      /* is the screen still showing ours? */
     const std::chrono::milliseconds         SCREEN_RETRY(500);  /* after a frame the panel did not take, then twice as long each time */
     const std::chrono::milliseconds         SCREEN_RETRY_LONGEST(60000);
@@ -887,7 +888,22 @@ void CoolerHub::Feed(Cooler& cooler, std::unique_lock<std::mutex>& lock)
 bool CoolerHub::ArmouryPaused()
 {
     std::lock_guard<std::mutex> lock(mutex);
+    return(PausesArmoury());
+}
 
+bool CoolerHub::AsusChecking()
+{
+    std::lock_guard<std::mutex> lock(mutex);
+    return(ChecksAsus());
+}
+
+bool CoolerHub::ChecksAsus()
+{
+    return(platform.Now() < asus_check_until && PausesArmoury());
+}
+
+bool CoolerHub::PausesArmoury()
+{
     for(const std::unique_ptr<Cooler>& cooler : coolers)
     {
         /* One whose firmware isn't known is left to Armoury Crate */
@@ -1174,7 +1190,23 @@ std::string CoolerHub::Answer(const std::string& request)
             list.push_back(item);
         }
 
-        return(json{ { "ok", true }, { "coolers", list } }.dump());
+        return(json{ { "ok", true }, { "coolers", list }, { "asus_checking", ChecksAsus() } }.dump());
+    }
+
+    /* On its own Armoury Crate checks once a day, which it can't while it is paused */
+    if(cmd == "asus_check")
+    {
+        if(!command.value("on", false))
+        {
+            asus_check_until = Clock::time_point();
+            return("{\"ok\":true}");
+        }
+        if(!PausesArmoury())
+        {
+            return(Error("Armoury Crate isn't paused, so it checks by itself"));
+        }
+        asus_check_until = platform.Now() + ASUS_CHECK;
+        return("{\"ok\":true}");
     }
 
     if(cmd == "drop")

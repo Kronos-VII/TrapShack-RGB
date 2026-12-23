@@ -24,9 +24,10 @@ public:
     /* Waiting for a service to stop ends early when this is set */
     explicit ArmouryPrograms(HANDLE new_stop_event) : stop_event(new_stop_event) {}
 
-    bool    Running() override;
-    void    Stop() override;
+    bool    Running(bool spare_checker) override;
+    void    Stop(bool spare_checker) override;
     void    Start() override;
+    void    StartChecker() override;
 
 private:
     HANDLE  stop_event;

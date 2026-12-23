@@ -35,6 +35,8 @@
 #include "RGBController.h"
 
 #include <QJsonArray>
+#include <QLocale>
+#include <QTimer>
 #include <QSettings>
 #include <QQuickWindow>
 #include <QSGRendererInterface>
@@ -865,12 +867,12 @@ QVariantMap TrapShackBridge::Settings() const
              : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("d MMM");
     }
 
-    QString text, button = "Check for updates";
+    QString text, button = "Check for Updates";
     bool    checking = false, available = false;
     switch(window->GetUpdateState())
     {
         case TrapShackWindow::UPDATE_CHECKING:  text = "Checking for a new version..."; checking = true; break;
-        case TrapShackWindow::UPDATE_AVAILABLE: text = QString("TrapShack RGB %1 is ready to install.").arg(window->UpdateVersion()); button = "See what's new"; available = true; break;
+        case TrapShackWindow::UPDATE_AVAILABLE: text = QString("TrapShack RGB %1 is ready to install.").arg(window->UpdateVersion()); button = "See What's New"; available = true; break;
         case TrapShackWindow::UPDATE_CURRENT:   text = QString("You're on the latest version%1.").arg(when.isEmpty() ? QString() : "  ·  checked " + when); break;
         case TrapShackWindow::UPDATE_FAILED:    text = QString("Couldn't check: %1.").arg(window->UpdateError()); break;
         default: text = when.isEmpty() ? QString("New versions install in about a minute and keep all your settings.") : QString("Last checked %1.").arg(when); break;
@@ -1079,6 +1081,7 @@ void TrapShackBridge::readFirmware()
     }
 
     firmware_reading = true;
+    ReadAsus();
     Tell(&TrapShackBridge::firmwareChanged);
 
     QPointer<TrapShackBridge> self(this);
@@ -1096,12 +1099,74 @@ void TrapShackBridge::readFirmware()
     }).detach();
 }
 
+/*---------------------------------------------------------*\
+| What ASUS offers for its coolers, as its own update       |
+| service last heard                                        |
+\*---------------------------------------------------------*/
+bool TrapShackBridge::ReadAsus()
+{
+    bool asked_since = false;
+
+    for(const QVariant& entry : window->Screens() ? window->Screens()->Coolers() : QVariantList())
+    {
+        const QString key = entry.toMap().value("key").toString();
+        if(TrapShackFirmware::RouteOfCooler(key.toStdString()) != TrapShackFirmware::ROUTE_ARMOURY)
+        {
+            continue;
+        }
+
+        const TrapShackFirmware::AsusRecord now = TrapShackSmokeTest::Enabled() ? TrapShackFirmware::AsusRecord { "0108", "20261221164414" }
+                                                                               : TrapShackFirmware::ReadAsusRecord(key.toStdString());
+        asked_since = asked_since || now.asked > asus.value(key).asked;
+        asus[key]   = now;
+    }
+    return(asked_since);
+}
+
+void TrapShackBridge::askAsus()
+{
+    if(asus_watch != nullptr || window->Screens() == nullptr)
+    {
+        return;
+    }
+
+    ReadAsus();
+    asus_silent = false;
+    asus_asked.start();
+    asus_watch  = new QTimer(this);
+    connect(asus_watch, &QTimer::timeout, this, &TrapShackBridge::WatchAsus);
+    asus_watch->start(3000);
+
+    window->Screens()->AskAsus(true);
+    Tell(&TrapShackBridge::firmwareChanged);
+}
+
+void TrapShackBridge::WatchAsus()
+{
+    const int STARTS_WITHIN = 20000;        /* ms: the background service has said by then that it asks */
+
+    const bool answered = ReadAsus();
+    if(!answered && (window->Screens()->AsusChecking() || asus_asked.elapsed() < STARTS_WITHIN))
+    {
+        return;
+    }
+
+    asus_watch->deleteLater();
+    asus_watch  = nullptr;
+    asus_silent = !answered;
+    if(answered)
+    {
+        window->Screens()->AskAsus(false);
+    }
+    Tell(&TrapShackBridge::firmwareChanged);
+}
+
 QVariantList TrapShackBridge::Firmware() const
 {
     QVariantList list;
-    auto add = [&list](const QString& name, const QString& standing, const QString& text, const QString& page = QString(), const QString& update = QString(), const QString& route = "tool")
+    auto add = [&list](const QString& name, const QString& standing, const QString& text, const QString& page = QString(), const QString& update = QString(), const QString& route = "tool", const QString& ask = QString())
     {
-        list.append(QVariantMap({ { "name", name }, { "standing", standing }, { "text", text }, { "page", page }, { "update", update }, { "route", route } }));
+        list.append(QVariantMap({ { "name", name }, { "standing", standing }, { "text", text }, { "page", page }, { "update", update }, { "route", route }, { "ask", ask } }));
     };
 
     /* Wired Lian Li controllers, which Lian Li lists versions for */
@@ -1109,22 +1174,22 @@ QVariantList TrapShackBridge::Firmware() const
     for(const TrapShackFirmware::Hub& hub : hubs)
     {
         const QString name    = QString("Lian Li %1").arg(QString::fromStdString(hub.model));
-        const QString has     = hub.version.empty() ? QString("Its version can't be read.") : QString("Has %1.").arg(QString::fromStdString(hub.version));
+        const QString has     = hub.version.empty() ? QString("Its version can't be read") : QString("Installed %1").arg(QString::fromStdString(hub.version));
         const QString listed  = QString::fromStdString(TrapShackFirmware::Listed(hub.pid));
 
         switch(TrapShackFirmware::StandingOf(hub))
         {
             case TrapShackFirmware::STANDING_CURRENT:
-                add(name, "current", QString("%1 Nothing newer on Lian Li's list, as of %2.").arg(has, TrapShackFirmware::LIST_READ));
+                add(name, "current", QString("%1  ·  Newest %2  ·  Lian Li's list, %3").arg(has, listed, TrapShackFirmware::LIST_READ));
                 break;
             case TrapShackFirmware::STANDING_OLDER:
-                add(name, "older", QString("%1 Lian Li lists %2, as of %3.").arg(has, listed, TrapShackFirmware::LIST_READ), page, QString::fromStdString(hub.path));
+                add(name, "older", QString("%1  ·  Newest %2  ·  Lian Li's list, %3").arg(has, listed, TrapShackFirmware::LIST_READ), page, QString::fromStdString(hub.path));
                 break;
             case TrapShackFirmware::STANDING_REVISION:
-                add(name, "unknown", QString("%1 Lian Li lists %2, but its file is for one hardware revision and TrapShack can't tell which one you have. Ask Lian Li before updating.").arg(has, listed), page);
+                add(name, "unknown", QString("%1  ·  Newest %2. The file on Lian Li's list is for one hardware revision, and which one you have can't be read. Ask Lian Li before updating.").arg(has, listed), page);
                 break;
             case TrapShackFirmware::STANDING_UNKNOWN:
-                add(name, "unknown", has + (listed.isEmpty() ? " It isn't on Lian Li's list." : QString(" Lian Li lists %1.").arg(listed)), page);
+                add(name, "unknown", has + (listed.isEmpty() ? "  ·  Not on Lian Li's list" : "  ·  Newest " + listed), page);
                 break;
         }
     }
@@ -1140,14 +1205,31 @@ QVariantList TrapShackBridge::Firmware() const
             const QString key     = cooler.value("key").toString();
             const bool    armoury = TrapShackFirmware::RouteOfCooler(key.toStdString()) == TrapShackFirmware::ROUTE_ARMOURY;
             const QString before  = TrapShackTheme::Settings()->value("firmware_visit/" + key).toString();
-            const QString has     = firmware.isEmpty() ? QString("Its version can't be read right now.")
-                                  : before.isEmpty()   ? QString("Has %1.").arg(firmware)
-                                  : before == firmware ? QString("Still has %1, as before you opened Armoury Crate.").arg(firmware)
-                                                       : QString("Has %1. It had %2 before you opened Armoury Crate.").arg(firmware, before);
+            auto          number  = [](const QString& version) { const std::string short_one = TrapShackFirmware::AsusNumber(version.toStdString()); return(short_one.empty() ? version : QString::fromStdString(short_one)); };
+            const QString has     = firmware.isEmpty() ? QString("Its version can't be read right now")
+                                  : before.isEmpty() || before == firmware ? "Installed " + number(firmware)
+                                                       : QString("Installed %1  ·  It had %2 before you opened Armoury Crate").arg(number(firmware), number(before));
+            if(!armoury)
+            {
+                add(name, "unknown", has + "  ·  Updates come through the maker's own app");
+                continue;
+            }
 
-            add(name, "unknown", has + (armoury ? " ASUS publishes no list to compare with; Armoury Crate can look for a newer one."
-                                                : " TrapShack knows of no published version to compare with. Updates come through the maker's own app."),
-                QString(), armoury ? key : QString(), armoury ? "armoury" : "tool");
+            /* What ASUS last said, else what TrapShack was made with */
+            const TrapShackFirmware::AsusRecord record = asus.value(key);
+            const std::string newest   = record.newest.empty() ? TrapShackFirmware::KnownNewest(key.toStdString()) : record.newest;
+            const QDateTime   asked    = QDateTime::fromString(QString::fromStdString(record.asked), "yyyyMMddHHmmss");
+            const QString     when     = !asked.isValid() ? QString(TrapShackFirmware::LIST_READ) : QLocale(QLocale::English).toString(asked, "MMMM d, yyyy");
+            const TrapShackFirmware::Standing standing = TrapShackFirmware::StandingOfCooler(firmware.toStdString(), newest);
+            const QString     compared = newest.empty() ? QString("  ·  Armoury Crate can look for a newer one")
+                                                        : QString("  ·  Newest %1  ·  Checked with ASUS %2").arg(QString::fromStdString(newest), when);
+
+            /* ASUS answers once a day; while Armoury Crate isn't paused it asks by itself */
+            const bool can_ask = cooler.value("control").toBool() && cooler.value("pause_armoury").toBool() && asked.isValid() && asked.secsTo(QDateTime::currentDateTime()) > 24 * 60 * 60;
+
+            add(name, standing == TrapShackFirmware::STANDING_CURRENT ? "current" : standing == TrapShackFirmware::STANDING_OLDER ? "older" : "unknown",
+                has + compared + (asus_watch != nullptr ? ". Asking ASUS now, which takes a few minutes." : asus_silent && can_ask ? ". ASUS didn't answer just now. Try again later." : ""),
+                QString(), standing == TrapShackFirmware::STANDING_CURRENT ? QString() : key, "armoury", asus_watch != nullptr ? "asking" : can_ask ? "ready" : "");
         }
     }
 
@@ -1168,12 +1250,11 @@ QVariantList TrapShackBridge::Firmware() const
             wireless++;
             continue;
         }
-        add(TrapShackNames::Name(controller), "unknown", (version.isEmpty() ? QString("Its version can't be read.") : QString("Has %1.").arg(version))
-            + " TrapShack can't compare it with the newest one. Updates come from the maker.");
+        add(TrapShackNames::Name(controller), "unknown", (version.isEmpty() ? QString("Its version can't be read") : "Installed " + version) + "  ·  Updates come from the maker");
     }
     if(wireless > 0)
     {
-        add("Lian Li wireless fans", "unknown", "Their version can't be read here. L-Connect 3 can look for a newer one.", QString(), "wireless", "lconnect");
+        add("Lian Li wireless fans", "unknown", "Their version can't be read here  ·  L-Connect 3 can look for a newer one", QString(), "wireless", "lconnect");
     }
 
     return(list);
@@ -1190,6 +1271,7 @@ void TrapShackBridge::CoolersChanged()
     if(versions != cooler_versions)
     {
         cooler_versions = versions;
+        ReadAsus();
         Tell(&TrapShackBridge::firmwareChanged);
     }
 }

@@ -57,6 +57,8 @@ public:
     QVariantList        Coolers() const     { return(coolers); }
     QJSValue            CoolersScript() const;          /* the same, made for the interface once per change */
     bool                Reachable() const   { return(reachable); }
+    bool                AsusChecking() const { return(asus_checking); }  /* its update checker has a few minutes */
+    void                AskAsus(bool on);
     bool                Any() const;
     bool                Cooling() const     { return(Has(true)); }
     bool                Monitor() const     { return(Has(false)); }
@@ -78,6 +80,7 @@ public:
     QImage              Preview(const QString& id);
 
     Q_INVOKABLE void    refresh();
+    Q_INVOKABLE bool    hasShown(const QString& key) const { return(shown.contains(key)); }   /* its picture has come from the service */
     Q_INVOKABLE void    setControl(const QString& key, bool on);
     Q_INVOKABLE void    pauseArmoury(const QString& key, bool on);
     Q_INVOKABLE void    showBuiltIn(const QString& key);
@@ -179,6 +182,7 @@ private:
     void                    Tell();                     /* coolers or reachable changed */
     mutable QJSValue        coolers_script;
     bool                    reachable   = false;
+    bool                    asus_checking = false;
     int                     revision    = 0;
     QMap<QString, Chosen>   chosen;
     QMap<QString, TrapShackScreenFaces::Past> pasts;    /* for the lines in the previews */

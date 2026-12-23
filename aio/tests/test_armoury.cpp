@@ -11,13 +11,16 @@ namespace
 class FakeArmoury : public ArmouryCrate
 {
 public:
-    bool running = true;
-    int  stops   = 0;
-    int  starts  = 0;
+    bool running  = true;
+    bool checking = true;           // its update checker
+    int  stops    = 0;
+    int  starts   = 0;
+    int  checks   = 0;
 
-    bool Running() override { return running; }
-    void Stop() override    { running = false; stops++; }
-    void Start() override   { running = true; starts++; }
+    bool Running(bool spare_checker) override { return running || (checking && !spare_checker); }
+    void Stop(bool spare_checker) override    { running = false; checking = checking && spare_checker; stops++; }
+    void Start() override                     { running = checking = true; starts++; }
+    void StartChecker() override              { checking = true; checks++; }
 };
 
 } // namespace
@@ -28,7 +31,7 @@ TEST(armoury_is_left_alone_until_asked)
     ArmouryPause pause(armoury);
 
     pause.Tend(false);
-    armoury.running = false;        // one the user closed is not opened for them either
+    armoury.running = armoury.checking = false;     // one the user closed is not opened for them either
     pause.Tend(false);
     CHECK(armoury.stops == 0 && armoury.starts == 0);
 }
@@ -56,4 +59,36 @@ TEST(armoury_comes_back_once)
     pause.Tend(false);
     pause.Tend(false);
     CHECK(armoury.starts == 1 && armoury.running);
+}
+
+TEST(only_its_update_checker_runs_during_a_check)
+{
+    FakeArmoury  armoury;
+    ArmouryPause pause(armoury);
+
+    pause.Tend(true);
+    CHECK(!armoury.running && !armoury.checking);
+
+    pause.Tend(true, true);
+    pause.Tend(true, true);
+    CHECK(armoury.checks == 1 && armoury.checking && !armoury.running);
+
+    armoury.running = true;         // the checker started the rest: that still has to stay away
+    pause.Tend(true, true);
+    CHECK(!armoury.running && armoury.checking);
+
+    pause.Tend(true);               // over: it is paused again as well
+    CHECK(!armoury.checking && armoury.starts == 0);
+
+    pause.Tend(true, true);         // and can be asked once more
+    CHECK(armoury.checks == 2);
+}
+
+TEST(a_check_without_a_pause_changes_nothing)
+{
+    FakeArmoury  armoury;
+    ArmouryPause pause(armoury);
+
+    pause.Tend(false, true);
+    CHECK(armoury.stops == 0 && armoury.starts == 0 && armoury.checks == 0);
 }

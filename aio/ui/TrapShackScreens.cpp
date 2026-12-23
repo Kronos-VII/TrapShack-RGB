@@ -327,10 +327,12 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
     }
 
     QVariantList now = reply.value("coolers").toArray().toVariantList();
-    if(reachable != !reply.isEmpty() || coolers != now)
+    const bool   checking = reply.value("asus_checking").toBool();
+    if(reachable != !reply.isEmpty() || coolers != now || asus_checking != checking)
     {
-        reachable = !reply.isEmpty();
-        coolers   = now;
+        reachable     = !reply.isEmpty();
+        coolers       = now;
+        asus_checking = checking;
         if(reachable)
         {
             TrapShackTheme::Settings()->setValue("screens/any", !coolers.isEmpty());
@@ -396,6 +398,11 @@ void TrapShackScreens::setControl(const QString& key, bool on)
 void TrapShackScreens::pauseArmoury(const QString& key, bool on)
 {
     Queue(QJsonObject { { "cmd", "pause_armoury" }, { "key", key }, { "on", on } });
+}
+
+void TrapShackScreens::AskAsus(bool on)
+{
+    Queue(QJsonObject { { "cmd", "asus_check" }, { "on", on } });
 }
 
 void TrapShackScreens::showBuiltIn(const QString& key)

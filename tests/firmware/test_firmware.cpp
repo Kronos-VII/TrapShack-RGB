@@ -104,6 +104,37 @@ int main()
     Check("neither is the other",                   !IsWindowOf(ROUTE_LCONNECT, "ArmouryCrate.exe") && !IsWindowOf(ROUTE_ARMOURY, "L-Connect 3.exe"));
     Check("Lian Li's tool isn't looked for",        !IsWindowOf(ROUTE_TOOL, "ArmouryCrate.exe") && !IsWindowOf(ROUTE_NONE, "L-Connect 3.exe"));
 
+    /* What ASUS's own update service keeps on the PC, as it writes it: UTF-16 with a mark in front */
+    {
+        auto wide = [](const std::string& text) { std::string out = "\xFF\xFE"; for(char c : text) { out += c; out += '\0'; } return(out); };
+
+        const std::string devices = wide("[Aura Wallpaper]\r\nFirmware_Count=0\r\n[ROG RYUJIN III_0B051AA2]\r\nPID=0B051AA2\r\nHAL_ServerVersion_1=1.5.10.0\r\n"
+                                         "Firmware_LocalVersion_1=0104\r\nFirmware_ServerVersion_1=0108\r\nFirmware_ModifyDate_1=2023/06/05\r\nFirmware_Count=1\r\n"
+                                         "[OTHER_0B051111]\r\nPID=0B051111\r\nFirmware_ServerVersion_1=0999\r\n");
+        const std::string synced  = wide("[DataConfig]\r\nSyncTime=20261221164414\r\n");
+        const AsusRecord  record  = AsusRecordIn(devices, synced, "0b05-1aa2-1");
+
+        Check("ASUS's newest for this cooler",      record.newest == "0108");
+        Check("when ASUS was asked",                record.asked == "20261221164414");
+        Check("another device's isn't taken",       AsusRecordIn(devices, synced, "0b05-1111-1").newest == "0999" && AsusRecordIn(devices, synced, "0b05-1bcb-1").newest.empty());
+        Check("not without the time it was asked",  AsusRecordIn(devices, "", "0b05-1aa2-1").newest.empty() && AsusRecordIn(devices, wide("SyncTime=soon"), "0b05-1aa2-1").newest.empty());
+        Check("a version that isn't one",           AsusRecordIn(wide("[X]\r\nPID=0B051AA2\r\nFirmware_ServerVersion_1=0\r\n"), synced, "0b05-1aa2-1").newest.empty());
+        Check("cut short or empty",                 AsusRecordIn(devices.substr(0, 151), synced, "0b05-1aa2-1").newest.empty() && AsusRecordIn("", synced, "0b05-1aa2-1").newest.empty());
+        Check("plain text is read too",             AsusRecordIn("[X]\nPID=0B051AA2\nFirmware_ServerVersion_1=0108", "SyncTime=20261221164414", "0b05-1aa2-1").newest == "0108");
+        Check("a key that isn't one",               AsusRecordIn(devices, synced, "").newest.empty() && AsusRecordIn(devices, synced, "0b05").newest.empty());
+
+        Check("the number in a cooler's version",   AsusNumber("AURJ2-S750-0108") == "0108" && AsusNumber("AURJ3-S5F9-0104") == "0104");
+        Check("no number in it",                    AsusNumber("").empty() && AsusNumber("AURJ2").empty() && AsusNumber("AURJ2-S750-01b8").empty() && AsusNumber("AURJ2-S750-").empty());
+
+        Check("a cooler with the newest",           StandingOfCooler("AURJ2-S750-0108", "0108") == STANDING_CURRENT);
+        Check("a cooler with an older one",         StandingOfCooler("AURJ2-S750-0104", "0108") == STANDING_OLDER);
+        Check("newer than ASUS's is never offered", StandingOfCooler("AURJ2-S750-0110", "0108") == STANDING_CURRENT);
+        Check("nothing to compare with",            StandingOfCooler("AURJ2-S750-0108", "") == STANDING_UNKNOWN && StandingOfCooler("", "0108") == STANDING_UNKNOWN);
+
+        Check("known without Armoury Crate",        KnownNewest("0b05-1aa2-1") == "0108" && KnownNewest("0B05-1AA2-1") == "0108");
+        Check("not known for the others",           KnownNewest("0b05-1bcb-1").empty() && KnownNewest("").empty());
+    }
+
     std::string version;
     const Hub   before = Make(0xA101, "v1.0");
     Check("updated",                                OutcomeOf(before, { Make(0xA101, "v1.7") }, version) == OUTCOME_UPDATED && version == "v1.7");
