@@ -18,7 +18,7 @@ ColumnLayout {
     /* Its kind, lit like the tile it came from */
     PickOne {
         Layout.fillWidth: true; Layout.bottomMargin: px(4); implicitHeight: px(42)
-        look: SurfaceArt.RowOn
+        look: SurfaceArt.RowOn; font.pixelSize: px(17)
         name: "Kind"; icon: form.group ? form.group.icon : ""
         options: form.ed.groups.map(function(g) { return { text: g.name + (g.name.indexOf(" and ") < 0 ? " Widget" : ""), value: g.kinds[0] } })
         value: form.group ? form.group.kinds[0] : ""

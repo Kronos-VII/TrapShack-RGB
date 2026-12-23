@@ -20,7 +20,7 @@ Card {
         text: bar.placing ? "Your picture" : bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
         icon: bar.placing ? icons.picture : bar.ed.group ? bar.ed.group.icon : icons.letters
     }
-    PlaceForm { visible: bar.placing; desk: bar.desk; x: px(24); width: parent.width - px(44); y: head.height + px(8) }
+    PlaceForm { visible: bar.placing; desk: bar.desk; x: px(24); width: parent.width - px(44); y: head.height + px(5) }
 
     ColumnLayout {
         visible: !bar.placing

@@ -62,7 +62,7 @@ Card {
         onVisibleChanged: canvas.pan = false
     }
     Text {
-        x: px(20); width: parent.width - px(40); y: table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+        x: px(20); width: parent.width - px(40); y: canvas.desk.pick ? table.y + px(8) : table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
         text: canvas.desk.news; color: theme.text2; font.family: theme.body; font.pixelSize: px(15)
     }
 

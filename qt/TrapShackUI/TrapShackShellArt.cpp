@@ -236,7 +236,8 @@ namespace
 
     void DrawStage(Bench& b)
     {
-        const float w = b.Width(), h = b.Height(), floor = h - 44.0f, mid = w * 0.46f;
+        const float w = b.Width(), h = b.Height(), floor = h - 44.0f;
+        const float near = std::min(w, 700.0f), mid = w - near * 0.54f;      /* the cooler stands at the right of a wide one */
         b.Plate({ { 0, 0 }, { w, 0 }, { w, h }, { 0, h } }, { 0, 0 }, 0.034f, { w * 0.6f, h }, 0.010f);
         b.Plate({ { 0, floor - 86 }, { 84, floor }, { 0, floor } }, { 0, floor }, 0.050f, { 60, floor - 60 }, 0.024f);
         b.Plate({ { 0, 58 }, { floor - 58, floor }, { 84, floor }, { 0, floor - 86 } }, { 0, 80 }, 0.024f, { 150, floor }, 0.056f);
@@ -246,12 +247,12 @@ namespace
         b.Plate({ { x - 90, 0 }, { x, 0 }, { x - floor, floor }, { x - floor - 90, floor } }, { x - 60, 0 }, 0.030f, { x - 60, 60 }, 0.110f);
         b.Edge({ x, 0 }, { x - floor, floor }, 0.24f, 0.02f);
         b.Beam({ w - 2, 8 }, { w - floor + 8, floor }, { 0.44f, 0.34f, 0.30f, 58.0f, 0.88f, 0.9f, -1 });
-        b.Pool({ mid - w * 0.24f, h * 0.36f }, w * 0.20f, h * 0.52f, 0.30f);
+        b.Pool({ mid - near * 0.24f, h * 0.36f }, near * 0.20f, h * 0.52f, 0.30f);
         b.Plate({ { 0, floor }, { w, floor }, { w, h }, { 0, h } }, { 0, floor }, 0.026f, { 0, h }, 0.008f);
         b.Edge({ 0, floor }, { w, floor }, 0.05f, 0.05f);
-        b.Pool({ mid - 40, h - 2 }, w * 0.42f, 40, 0.42f);
-        b.Beam({ mid - w * 0.36f, h - 1 }, { mid + w * 0.02f, h - 1 }, { 0.34f, 0.24f, 0.5f, 20.0f, 0.92f, 0.8f, 0 });
-        b.Beam({ w * 0.70f, h - 1 }, { w * 0.96f, h - 1 }, { 0.5f, 0.24f, 0.24f, 15.0f, 0.82f, 0.7f, 0 });
+        b.Pool({ mid - 40, h - 2 }, near * 0.42f, 40, 0.42f);
+        b.Beam({ mid - near * 0.36f, h - 1 }, { mid + near * 0.02f, h - 1 }, { 0.34f, 0.24f, 0.5f, 20.0f, 0.92f, 0.8f, 0 });
+        b.Beam({ w - near * 0.30f, h - 1 }, { w - near * 0.04f, h - 1 }, { 0.5f, 0.24f, 0.24f, 15.0f, 0.82f, 0.7f, 0 });
     }
 
     std::shared_ptr<const Light> Work(TrapShackShellArtItem::Part part, const QSize& size, qreal scale)

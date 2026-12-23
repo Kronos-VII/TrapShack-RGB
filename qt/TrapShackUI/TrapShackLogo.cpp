@@ -62,27 +62,7 @@ void TrapShackLogoItem::Draw(QPainter* p, const QRectF& area, Look look, const Q
     p->scale(side / 2.0, side / 2.0);
 
     qreal disc = 1.0;
-    if(look == Square)
-    {
-        const QRectF square(-0.97, -0.97, 1.94, 1.94);
-        QLinearGradient red(QPointF(-0.8, -1), QPointF(0.8, 1));
-        red.setColorAt(0.00, Mixed(accent, 0.10));
-        red.setColorAt(0.45, Dark(accent, 0.90));
-        red.setColorAt(1.00, Dark(accent, 0.52));
-        p->setPen(Qt::NoPen);
-        p->setBrush(red);
-        p->drawRoundedRect(square, 0.46, 0.46);
-
-        QLinearGradient edge(QPointF(0, -1), QPointF(0, 1));
-        edge.setColorAt(0.0, Mixed(accent, 0.45));
-        edge.setColorAt(0.4, Mixed(accent, 0.05));
-        edge.setColorAt(1.0, Dark(accent, 0.75));
-        p->setPen(QPen(edge, 0.022));
-        p->setBrush(Qt::NoBrush);
-        p->drawRoundedRect(square.adjusted(0.011, 0.011, -0.011, -0.011), 0.45, 0.45);
-        disc = 0.89;
-    }
-    else if(look == Badge)
+    if(look == Badge)
     {
         const QRectF square(-0.92, -0.92, 1.84, 1.84);
         QLinearGradient light(QPointF(0, -1), QPointF(0, 1));

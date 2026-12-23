@@ -24,8 +24,7 @@ public:
     enum Look
     {
         Ring,           /* in the app: a broken ring of light round it  */
-        Square,         /* the app's icon                               */
-        Badge,          /* beside the name: a square outline of light   */
+        Badge,          /* beside the name, and the app's icon: a square outline of light */
         Fan             /* only the blades                              */
     };
     Q_ENUM(Look)

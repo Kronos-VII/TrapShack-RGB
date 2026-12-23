@@ -20,12 +20,13 @@ Item {
     CheckMark { x: px(11); anchors.verticalCenter: parent.verticalCenter; width: px(19); height: px(19); on: row.ticked }
     Item {
         id: sign
+        visible: !row.slim                      /* the name needs the room more */
         x: px(row.slim ? 37 : 46); width: px(32); height: width; anchors.verticalCenter: parent.verticalCenter
         FanRotor { visible: !row.pump; anchors.fill: parent; rpm: root.inFront && row.visible ? row.rpm : 0; color: theme.text }
         Icon { visible: row.pump; anchors.centerIn: parent; path: icons.cooler; size: px(30); stroke: 1.5; color: theme.text }
     }
     Column {
-        anchors.left: sign.right; anchors.leftMargin: px(row.slim ? 9 : 16); anchors.right: arrow.left; anchors.rightMargin: px(6)
+        anchors.left: row.slim ? sign.left : sign.right; anchors.leftMargin: px(row.slim ? 2 : 16); anchors.right: arrow.left; anchors.rightMargin: px(6)
         anchors.verticalCenter: parent.verticalCenter
         Item {
             width: parent.width; height: name.implicitHeight
