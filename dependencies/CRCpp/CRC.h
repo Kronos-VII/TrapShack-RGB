@@ -58,7 +58,7 @@
 #ifndef CRCPP_CRC_H_
 #define CRCPP_CRC_H_
 
-/* OpenRGB: We define our configuration macros here. */
+/* TrapShack RGB: We define our configuration macros here. */
 #define CRCPP_USE_NAMESPACE
 
 #include <climits>  // Includes CHAR_BIT

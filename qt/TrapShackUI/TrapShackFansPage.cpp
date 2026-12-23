@@ -1174,11 +1174,6 @@ void TrapShackFansPage::onReply(QJsonObject status)
     gpu_temp = status.value("gpu").isNull() ? -1.0 : status.value("gpu").toDouble(-1.0);
     double liquid_temp = status.value("liquid").toDouble(-1.0);
 
-    home_preset  = status.value("preset").toString("balanced");
-    home_enabled = status.value("enabled").toBool(true);
-    home_cpu     = cpu_temp;
-    home_gpu     = gpu_temp;
-    home_fans    = status.value("fans").toArray().size();
 
     cpu_value->setText((cpu_temp >= 0) ? QString("%1°C").arg(qRound(cpu_temp)) : QString("--"));
     gpu_value->setText((gpu_temp >= 0) ? QString("%1°C").arg(qRound(gpu_temp)) : QString("--"));

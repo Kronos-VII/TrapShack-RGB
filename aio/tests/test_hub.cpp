@@ -379,6 +379,29 @@ TEST(hub_pauses_armoury_crate_only_while_it_controls)
     CHECK(!rig.hub.ArmouryPaused());
 }
 
+TEST(hub_lets_asus_check_for_updates_for_a_few_minutes)
+{
+    Rig        rig;
+    const auto ask      = [&](bool on) { return json::parse(rig.hub.Handle(json{ { "cmd", "asus_check" }, { "on", on } }.dump()))["ok"].get<bool>(); };
+    const auto checking = [&]() { return json::parse(rig.hub.Handle("{\"cmd\":\"list\"}"))["asus_checking"].get<bool>(); };
+
+    CHECK(!ask(true) && !rig.hub.AsusChecking());   // Armoury Crate isn't paused: it checks by itself
+
+    rig.hub.Handle(json{ { "cmd", "pause_armoury" }, { "key", kKey }, { "on", true } }.dump());
+    rig.On();
+    CHECK(!checking());
+    CHECK(ask(true) && rig.hub.AsusChecking() && checking());
+    CHECK(rig.hub.ArmouryPaused());                 // the rest of it stays away meanwhile
+
+    CHECK(ask(false) && !rig.hub.AsusChecking());   // it answered
+
+    CHECK(ask(true));
+    rig.platform.Advance(std::chrono::minutes(4));
+    CHECK(rig.hub.AsusChecking());
+    rig.platform.Advance(std::chrono::minutes(2));
+    CHECK(!rig.hub.AsusChecking() && !checking());  // it never answered: not left running
+}
+
 TEST(hub_leaves_armoury_crate_alone_when_it_does_not_know_the_firmware)
 {
     Rig rig;

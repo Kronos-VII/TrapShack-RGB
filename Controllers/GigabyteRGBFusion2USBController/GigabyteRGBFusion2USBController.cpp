@@ -87,7 +87,7 @@ RGBFusion2USBController::RGBFusion2USBController(hid_device* handle, const char*
     }
     /*---------------------------------------------------------*\
     | Take the headers back from Windows Dynamic Lighting       |
-    | (LampArray). OpenRGB 1.0rc releases send this for any     |
+    | (LampArray). Upstream 1.0rc releases send this for any    |
     | support flag >= 2; the Sep 2026 rewrite narrowed it to    |
     | bit 1 only, which leaves IT5711 boards such as the X870E  |
     | AORUS ELITE WIFI7 under Windows' control so ARGB headers  |

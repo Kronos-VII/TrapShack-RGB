@@ -2,9 +2,10 @@
 | TrapShackFirmware.h                                       |
 |                                                           |
 |   The firmware versions of wired Lian Li fan controllers  |
-|   and what Lian Li lists as the newest. Only reads: a     |
-|   controller tells its version in its USB name, so it is  |
-|   never opened for writing and nothing is sent to it.     |
+|   and ASUS coolers, and what their makers offer as the    |
+|   newest. Only reads: a controller tells its version in   |
+|   its USB name, so it is never opened for writing and     |
+|   nothing is sent to it.                                  |
 |                                                           |
 |   No Qt here: tested without hardware.                    |
 |                                                           |
@@ -85,8 +86,28 @@ namespace TrapShackFirmware
     int                 WiredIn(const std::vector<std::string>& device_ids);
     int                 WiredNow();                     /* -1: can't be told */
 
-    /* A cooler's key starts with its USB maker's number */
+    /* A cooler's key starts with its USB maker's and product's number: "0b05-1aa2-..." */
     Route               RouteOfCooler(const std::string& key);
+
+    /*-----------------------------------------------------*\
+    | ASUS publishes no list. The update service that comes |
+    | with Armoury Crate asks ASUS once a day and keeps the |
+    | answer in two files everyone on the PC may read       |
+    \*-----------------------------------------------------*/
+    struct AsusRecord
+    {
+        std::string     newest;             /* "0108"; empty: it has none for this cooler */
+        std::string     asked;              /* when, in the PC's time: "20261221164414"   */
+    };
+
+    AsusRecord          AsusRecordIn(const std::string& devices, const std::string& synced, const std::string& key);
+    AsusRecord          ReadAsusRecord(const std::string& key);
+
+    /* Without Armoury Crate: the newest ASUS had when this was made, see LIST_READ. Empty: not known */
+    std::string         KnownNewest(const std::string& key);
+
+    std::string         AsusNumber(const std::string& version);     /* "AURJ2-S750-0108" -> "0108" */
+    Standing            StandingOfCooler(const std::string& version, const std::string& newest);
 
     /*-----------------------------------------------------*\
     | A program that is the app itself, which you close     |

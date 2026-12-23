@@ -16,8 +16,8 @@ Item {
         { id: "service",    name: "Service",         icon: icons.pulse },
         { id: "hardware",   name: "Hardware",        icon: icons.cpu },
         { id: "apps",       name: "Other Apps",      icon: icons.alert },
-        { id: "updates",    name: "Updates",         icon: icons.refresh },
-        { id: "firmware",   name: "Device Updates",  icon: icons.fan },
+        { id: "updates",    name: "App Updates",     icon: icons.refresh },
+        { id: "firmware",   name: "Device Updates",  icon: icons.arrowDown },
         { id: "advanced",   name: "Advanced",        icon: icons.effects },
         { id: "about",      name: "About",           icon: icons.info }
     ].filter(function(x) { return x.id !== "updates" || page.s.windows === true })
@@ -73,7 +73,7 @@ Item {
                 id: flick
                 anchors.fill: parent; anchors.margins: 1
                 contentWidth: width
-                contentHeight: sec.implicitHeight + px(46)
+                contentHeight: sec.implicitHeight + px(36)
                 interactive: contentHeight > height + 1
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -118,7 +118,7 @@ Item {
                     Section {
                         visible: page.section === "appearance"
                         SettingRow {
-                            title: "Accent color"
+                            title: "Accent Color"
                             text: "Colors the whole app. Black and red is the TrapShack default."
                             divider: false
                         }
@@ -147,11 +147,11 @@ Item {
                             Btn { implicitHeight: px(46); text: "Reset"; variant: "ghost"; onClicked: app.resetAccent() }
                         }
                         Rectangle { Layout.fillWidth: true; height: 1; color: theme.line }
-                        SettingRow { title: "Match the app to my lighting"; text: "The accent color follows the color you pick for your devices. With a scene like Rainbow or Aurora, it flows slowly through the scene's colors."
+                        SettingRow { title: "Match App to Lighting"; text: "The accent color follows the color you pick for your devices. With a scene like Rainbow or Aurora, it flows slowly through the scene's colors."
                             Toggle { checked: page.s.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
-                        SettingRow { divider: page.s.windows === true; title: "Draw the app with the graphics card"; text: "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens."
+                        SettingRow { divider: page.s.windows === true; title: "Hardware Acceleration"; text: "Smoother animations. Turn off to draw with the CPU only (uses no GPU at all). Applies the next time the app opens."
                             Toggle { checked: page.s.gpuDrawing === true; onToggled: (on) => app.setSetting("gpuDrawing", on) } }
-                        SettingRow { visible: page.s.windows === true; divider: false; title: "TrapShack title bar"; text: "The app draws its own title bar to match. Turn off to use the standard Windows one. Applies the next time the app opens."
+                        SettingRow { visible: page.s.windows === true; divider: false; title: "TrapShack Title Bar"; text: "The app draws its own title bar to match. Turn off to use the standard Windows one. Applies the next time the app opens."
                             Toggle { checked: page.s.ownTitleBar === true; onToggled: (on) => app.setSetting("ownTitleBar", on) } }
                     }
 
@@ -159,9 +159,9 @@ Item {
 
                     Section {
                         visible: page.section === "startup"
-                        SettingRow { title: "Restore my lighting"; text: page.s.serviceOn === true ? "The background service puts your lights back when the PC starts and after sleep." : "Needs the background service, which puts your lights back when the PC starts and after sleep."
+                        SettingRow { title: "Restore Lighting"; text: page.s.serviceOn === true ? "The background service puts your lights back when the PC starts and after sleep." : "Needs the background service, which puts your lights back when the PC starts and after sleep."
                             Btn { text: "Service"; onClicked: page.show("service") } }
-                        SettingRow { divider: false; title: "Profile at startup"; text: app.profiles.some(function(p) { return p.startup }) ? "\u201c" + app.profiles.find(function(p) { return p.startup }).name + "\u201d comes on with the PC." : "Your last look comes on with the PC."
+                        SettingRow { divider: false; title: "Startup Profile"; text: app.profiles.some(function(p) { return p.startup }) ? "\u201c" + app.profiles.find(function(p) { return p.startup }).name + "\u201d comes on with the PC." : "Your last look comes on with the PC."
                             Btn { text: "Profiles"; onClicked: page.show("profiles") } }
                     }
 
@@ -169,13 +169,13 @@ Item {
                         visible: page.section === "service"
                         SettingRow {
                             visible: page.s.serviceSupported === true
-                            title: "Background service"
+                            title: "Background Service"
                             text: "Puts your lighting back when the PC starts and after sleep, and runs fans, coolers and screens with the app closed. It also unlocks motherboard and RAM lighting. Windows asks for permission once."
                             Toggle { enabled: page.s.serviceBusy !== true; opacity: enabled ? 1 : 0.4; checked: page.s.serviceOn === true; onToggled: (on) => app.setSetting("serviceOn", on) }
                         }
-                        SettingRow { title: "Right now"; text: page.s.serviceText || ""
+                        SettingRow { title: "Service Status"; text: page.s.serviceText || ""
                             StatusDot { text: app.serviceOn ? "Active" : "Off"; shade: app.serviceOn ? theme.good : theme.muted } }
-                        SettingRow { divider: false; title: "Fans, coolers and screens"; text: screens.reachable ? "The service is answering." : "The service isn't answering, so coolers and screens can't be shown."
+                        SettingRow { divider: false; title: "Fans, Coolers & Screens"; text: screens.reachable ? "The service is answering." : "The service isn't answering, so coolers and screens can't be shown."
                             StatusDot { text: screens.reachable ? "Answering" : "No answer"; shade: screens.reachable ? theme.good : theme.warn } }
                     }
 
@@ -186,17 +186,17 @@ Item {
                             SettingRow {
                                 readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
-                                title: bar ? "Temperature Display" : "AIO Display"
+                                title: bar ? "Temperature Display" : root.aioName(c.key)
                                 text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
                                 Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
                             }
                         }
-                        SettingRow { title: "Look for devices again"; text: "Devices are found when TrapShack RGB starts and when you plug them in. Use this only if something you just connected did not show up."
-                            Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() } }
-                        SettingRow { title: "Network and manual devices"; text: "Smart lights and LED controllers on your network or on a serial port (Philips Hue, Nanoleaf, WLED, E1.31 and more)."
-                            Btn { text: "Set up"; onClicked: app.openAdvanced("network") } }
-                        SettingRow { divider: false; title: "Supported device list"; text: "See every device family TrapShack RGB knows, and switch off any you never want it to touch."
-                            Btn { text: "Open list"; onClicked: app.openAdvanced("supported") } }
+                        SettingRow { title: "Rescan Devices"; text: "Devices are found when TrapShack RGB starts and when you plug them in. Use this only if something you just connected did not show up."
+                            Btn { text: app.userScan ? "Looking…" : "Rescan"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() } }
+                        SettingRow { title: "Network & Manual Devices"; text: "Smart lights and LED controllers on your network or on a serial port (Philips Hue, Nanoleaf, WLED, E1.31 and more)."
+                            Btn { text: "Set Up"; onClicked: app.openAdvanced("network") } }
+                        SettingRow { divider: false; title: "Supported Devices"; text: "See every device family TrapShack RGB knows, and switch off any you never want it to touch."
+                            Btn { text: "Open List"; onClicked: app.openAdvanced("supported") } }
                     }
 
                     Section {
@@ -209,9 +209,9 @@ Item {
                         }
                         SettingRow {
                             visible: app.dynamicLighting
-                            title: "Windows Dynamic Lighting is on"
+                            title: "Windows Dynamic Lighting Is On"
                             text: "It takes over motherboard and other lighting, so some lights may ignore TrapShack RGB. Turn off \"Use Dynamic Lighting on my devices\"."
-                            Btn { text: "Open settings"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
+                            Btn { text: "Open Settings"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
                         Repeater {
                             model: app.conflicts
@@ -219,8 +219,8 @@ Item {
                                 title: modelData.name + (modelData.ignored ? "  ·  ignored" : (!modelData.relevant ? "  ·  doesn't affect this PC's devices" : ""))
                                 text: modelData.text
                                 divider: index < app.conflicts.length - 1
-                                Btn { visible: modelData.canStop && page.s.windows === true; text: "Close it"; variant: "ghost"; onClicked: { confirmSheet.target = modelData; confirmSheet.open() } }
-                                Btn { text: modelData.ignored ? "Stop ignoring" : "Ignore"; variant: modelData.ignored ? "ghost" : "secondary"; onClicked: app.ignoreConflict(modelData.id, !modelData.ignored) }
+                                Btn { visible: modelData.canStop && page.s.windows === true; text: "Close App"; variant: "ghost"; onClicked: { confirmSheet.target = modelData; confirmSheet.open() } }
+                                Btn { text: modelData.ignored ? "Stop Ignoring" : "Ignore"; variant: modelData.ignored ? "ghost" : "secondary"; onClicked: app.ignoreConflict(modelData.id, !modelData.ignored) }
                             }
                         }
                         ColumnLayout {
@@ -234,7 +234,7 @@ Item {
                                 color: "transparent"; border.color: theme.line
                                 Icon { anchors.centerIn: parent; path: icons.check; size: px(31); stroke: 2; color: theme.text }
                             }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "Nothing to worry about"; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No Conflicts"; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
                             Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                         }
                     }
@@ -243,16 +243,16 @@ Item {
                         visible: page.section === "updates"
                         SettingRow {
                             title: page.s.version || ""; text: page.s.updateText || ""
-                            Btn { enabled: page.s.updateChecking !== true; text: page.s.updateButton || "Check for updates"; variant: page.s.updateAvailable ? "primary" : "secondary"; onClicked: app.checkUpdates() }
+                            Btn { enabled: page.s.updateChecking !== true; text: page.s.updateButton || "Check for Updates"; variant: page.s.updateAvailable ? "primary" : "secondary"; onClicked: app.checkUpdates() }
                         }
-                        SettingRow { divider: false; title: "Check when the app opens"; text: "Shows what's new and asks before installing. Nothing downloads on its own."
+                        SettingRow { divider: false; title: "Check at Startup"; text: "Shows what's new and asks before installing. Nothing downloads on its own."
                             Toggle { checked: page.s.autoUpdates === true; onToggled: (on) => app.setSetting("autoUpdates", on) } }
                     }
 
                     Section {
                         visible: page.section === "firmware"
                         SettingRow {
-                            title: "Fan controllers and coolers"
+                            title: "Fan Controllers & Coolers"
                             text: "The version each one runs. TrapShack only reads it: updates are made with the maker's own tool or app, and never start by themselves."
                             divider: app.firmware.length > 0
                             Btn { text: app.firmwareReading ? "Reading…" : "Refresh"; icon: icons.refresh; enabled: !app.firmwareReading; onClicked: app.readFirmware() }
@@ -264,11 +264,12 @@ Item {
                                 text: modelData.text
                                 divider: index < app.firmware.length - 1
                                 StatusDot {
-                                    text: modelData.standing === "older" ? "Update listed" : modelData.standing === "current" ? "Up to date" : "Can't compare"
+                                    text: modelData.standing === "older" ? "Update Available" : modelData.standing === "current" ? "Up to Date" : "Can't Compare"
                                     shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
                                 }
-                                Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
-                                Btn { visible: modelData.update !== ""; text: modelData.route === "tool" ? "Update…" : "Look for update…"; variant: modelData.route === "tool" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
+                                Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's Page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
+                                Btn { visible: modelData.ask !== ""; enabled: modelData.ask === "ready"; text: modelData.ask === "asking" ? "Checking…" : "Check Now"; onClicked: app.askAsus() }
+                                Btn { visible: modelData.update !== ""; text: modelData.standing === "older" ? "Update…" : "Find Update…"; variant: modelData.standing === "older" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
                             }
                         }
                         Text {
@@ -282,13 +283,13 @@ Item {
                     Section {
                         visible: page.section === "advanced"
                         LightingSettings { }
-                        SettingRow { title: "Engine settings"; text: "Detection, driver and logging options for troubleshooting. Most people never need these."
+                        SettingRow { title: "Engine Settings"; text: "Detection, driver and logging options for troubleshooting. Most people never need these."
                             Btn { text: "Open"; onClicked: app.openAdvanced("engine") } }
                         SettingRow { title: "Log"; text: "What the engine is doing right now. Handy when a device is not behaving."
-                            Btn { text: "View log"; onClicked: app.openAdvanced("log") } }
+                            Btn { text: "View Log"; onClicked: app.openAdvanced("log") } }
                         SettingRow { divider: false; title: "Diagnostics"; text: "Copy a short report (version, background service, fans, coolers and devices) to paste into a message, or save logs and settings to a folder on your Desktop. Your Windows user folder is left out of the report."
                             Btn { text: "Copy"; variant: "primary"; onClicked: app.copyDiagnostics() }
-                            Btn { text: "Save folder"; onClicked: app.collectDiagnostics() } }
+                            Btn { text: "Save Folder"; onClicked: app.collectDiagnostics() } }
                     }
 
                     Section {
@@ -321,7 +322,7 @@ Item {
     Sheet {
         id: accentSheet
         property color pick: theme.accent
-        title: "Custom accent color"
+        title: "Custom Accent Color"
         subtitle: "Pick any color for the app's highlights."
         ColorPickerBox {
             Layout.alignment: Qt.AlignHCenter
@@ -334,7 +335,7 @@ Item {
             Rectangle { width: px(46); height: px(46); radius: px(23); color: accentSheet.pick; border.color: theme.lineHi }
             Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: accentSheet.close() }
-            Btn { text: "Use color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
+            Btn { text: "Use Color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
         }
     }
 
@@ -380,8 +381,8 @@ Item {
             Layout.topMargin: px(10)
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: updateSheet.close() }
-            Btn { visible: updateSheet.problem !== ""; text: "Check again"; onClicked: updateSheet.look() }
-            Btn { visible: updateSheet.problem === ""; text: "Close and continue"; variant: "primary"; onClicked: updateSheet.problem = app.updateFirmware(updateSheet.device.update) }
+            Btn { visible: updateSheet.problem !== ""; text: "Check Again"; onClicked: updateSheet.look() }
+            Btn { visible: updateSheet.problem === ""; text: "Close & Continue"; variant: "primary"; onClicked: updateSheet.problem = app.updateFirmware(updateSheet.device.update) }
         }
     }
 
@@ -395,7 +396,7 @@ Item {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: confirmSheet.close() }
-            Btn { text: "Close it"; variant: "danger"; onClicked: { if(confirmSheet.target) app.turnOffConflict(confirmSheet.target.id); confirmSheet.close() } }
+            Btn { text: "Close App"; variant: "danger"; onClicked: { if(confirmSheet.target) app.turnOffConflict(confirmSheet.target.id); confirmSheet.close() } }
         }
     }
 }

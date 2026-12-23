@@ -256,7 +256,7 @@ ScrollPage {
         id: more
         parent: root
         objectName: "lightingMore"
-        title: "Advanced lighting"
+        title: "Advanced Lighting"
         panelWidth: px(720)
         ColumnLayout {
             Layout.fillWidth: true
@@ -264,10 +264,10 @@ ScrollPage {
             SettingRow { title: "Lights"; text: "Everything on or off at once. Your look is kept."
                 Toggle { name: "Lights"; checked: app.isOn; onToggled: app.power() } }
             LightingSettings { }
-            SettingRow { title: "Match the app to my lighting"; text: "The app takes on the color of your lights, and drifts through a scene's colors while one plays."
+            SettingRow { title: "Match App to Lighting"; text: "The app takes on the color of your lights, and drifts through a scene's colors while one plays."
                 Toggle { checked: app.settings.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
-            SettingRow { divider: false; title: "Smart lights and network devices"; text: "Philips Hue, Nanoleaf, WLED, E1.31 and more."
-                Btn { text: "Set up"; onClicked: { more.close(); app.openAdvanced("network") } } }
+            SettingRow { divider: false; title: "Smart Lights & Network Devices"; text: "Philips Hue, Nanoleaf, WLED, E1.31 and more."
+                Btn { text: "Set Up"; onClicked: { more.close(); app.openAdvanced("network") } } }
         }
     }
 

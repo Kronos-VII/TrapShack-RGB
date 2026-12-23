@@ -21,7 +21,6 @@ public:
     WritePolicy(Support tier, std::string firmware_prefix);
 
     void SetExperimentalOptIn(bool on) { opted_in_ = on; }
-    bool OptedIn() const { return opted_in_; }
 
     // What the device answered when asked; nothing if it did not answer
     void SetFirmware(const std::optional<std::string>& firmware);

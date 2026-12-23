@@ -402,12 +402,12 @@ ScrollPage {
             }
             SettingRow {
                 visible: page.fan !== null
-                title: "Find it"; text: "Its speed changes for a moment, so you can hear which one it is."
+                title: "Find It"; text: "Its speed changes for a moment, so you can hear which one it is."
                 Btn { text: "Find"; icon: icons.target; onClicked: app.identifyFan(page.fan.id) }
             }
             SettingRow {
                 visible: page.fan !== null && page.channels.length > 1
-                title: "Place in the list"; text: "Moves it up or down among the others."
+                title: "Place in the List"; text: "Moves it up or down among the others."
                 Row {
                     spacing: px(8)
                     Btn { icon: icons.up; tip: "Move up"; onClicked: app.moveFan(page.fan.id, -1) }
@@ -417,7 +417,7 @@ ScrollPage {
             SettingRow {
                 title: "Back to the preset's shape"; text: "Starts your curve again from " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it."
                 enabled: page.strayed; opacity: enabled ? 1 : 0.4
-                Btn { text: "Start again"; onClicked: { page.change(page.presetShape, -1, false); more.close() } }
+                Btn { text: "Start Again"; onClicked: { page.change(page.presetShape, -1, false); more.close() } }
             }
         }
         RowLayout {

@@ -3,7 +3,7 @@
 |                                                           |
 |   The page for one device: its own effects as one-click   |
 |   chips, colour, brightness, speed and its zones.  The    |
-|   full OpenRGB-style editor stays one click away under    |
+|   full editor stays one click away under                  |
 |   "Advanced controls".                                    |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |

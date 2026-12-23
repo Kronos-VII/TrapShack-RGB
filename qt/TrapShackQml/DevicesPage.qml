@@ -8,7 +8,7 @@ ScrollPage {
     /* Fans, the screens the service runs, then the other lit devices */
     readonly property var parts: {
         var out = [], fans = 0, i
-        for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: "AIO Display" + (root.aios.length > 1 ? " " + (i + 1) : ""), detail: "LCD screen + pump", made: root.aios[i].name, cooler: root.aios[i].key, open: "aio" })
+        for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: root.aioName(root.aios[i].key), detail: "LCD screen + pump", made: root.aios[i].name, cooler: root.aios[i].key, open: "aio" })
         for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: "Temperature Display", detail: root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
         for(i = 0; i < app.devices.length; i++) {
             var d = app.devices[i]
@@ -41,7 +41,7 @@ ScrollPage {
             id: head
             text: "Connected Devices"
             Text { visible: page.width > px(900); text: page.parts.length + (page.parts.length === 1 ? " device" : " devices") + (page.silent > 0 ? ", " + page.silent + " not answering" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-            Btn { text: "Device Updates"; icon: icons.arrowDown; implicitHeight: px(38); onClicked: root.openSettings("firmware") }
+            Btn { text: app.firmware.some(function(one) { return one.standing === "older" }) ? "Update Available" : "Device Updates"; icon: icons.arrowDown; implicitHeight: px(38); onClicked: root.openSettings("firmware") }
             Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; implicitHeight: px(38); enabled: !app.userScan; onClicked: app.rescan() }
         }
         GridLayout {

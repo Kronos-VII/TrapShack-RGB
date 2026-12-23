@@ -1,6 +1,6 @@
 # AIO coolers and temperature screens
 
-Everything TrapShack RGB does with AIO coolers and their screens lives in this folder, away from the OpenRGB code, so the monthly upstream merge never touches it.
+Everything TrapShack RGB does with AIO coolers and their screens lives in this folder, away from the device drivers, so the monthly upstream merge never touches it.
 
 ## How it fits together
 

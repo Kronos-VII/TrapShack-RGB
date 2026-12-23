@@ -17,7 +17,7 @@ Card {
 
     PanelHead {
         id: head
-        text: bar.placing ? "Your picture" : bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
+        text: bar.placing ? "Your Image" : bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
         icon: bar.placing ? icons.picture : bar.ed.group ? bar.ed.group.icon : icons.letters
     }
     PlaceForm { visible: bar.placing; desk: bar.desk; x: px(24); width: parent.width - px(44); y: head.height + px(5) }
@@ -35,7 +35,7 @@ Card {
                 Layout.fillWidth: true; implicitHeight: px(37)
                 enabled: bar.named; opacity: enabled ? 1 : 0.4
                 maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
-                placeholderText: bar.ed.one ? bar.named ? "The usual label" : bar.ed.nameOf(bar.one) : "Type to add text"
+                placeholderText: bar.ed.one ? bar.named ? "Automatic label" : bar.ed.nameOf(bar.one) : "Type to add text"
                 Accessible.name: "Text"
                 property bool begun: false          /* one step back for all that is typed in one go */
                 onActiveFocusChanged: begun = false

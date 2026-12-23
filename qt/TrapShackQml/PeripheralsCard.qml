@@ -32,7 +32,7 @@ Card {
         anchors.leftMargin: px(33); anchors.rightMargin: px(33); anchors.topMargin: px(28)
         spacing: 0
 
-        Heading { text: "Keyboards & mice" }
+        Heading { text: "Keyboards & Mice" }
         Text {
             Layout.fillWidth: true; Layout.topMargin: px(8)
             wrapMode: Text.WordWrap; lineHeight: 1.2

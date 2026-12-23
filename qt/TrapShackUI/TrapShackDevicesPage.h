@@ -48,7 +48,6 @@ public:
     void                            ShowList()              { CloseDevice(); }
     TrapShackDeviceView*            OpenView() const        { return(device_view); }
     RGBController*                  OpenController() const  { return(open_controller); }
-    void                            RenameOpenDevice()      { RenameDevice(); }
     void                            ShowAdvancedFromApp()   { ShowAdvancedControls(); }
 
 signals:

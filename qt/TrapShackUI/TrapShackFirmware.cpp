@@ -9,8 +9,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <iterator>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <sstream>
 #include <hidapi.h>
 
 #ifdef _WIN32
@@ -231,6 +233,130 @@ static std::string Small(std::string text)
 Route RouteOfCooler(const std::string& key)
 {
     return(Small(key).compare(0, 5, "0b05-") == 0 ? ROUTE_ARMOURY : ROUTE_NONE);
+}
+
+static bool AllDigits(const std::string& text, size_t length)
+{
+    return(text.size() == length && std::all_of(text.begin(), text.end(), [](unsigned char c) { return(std::isdigit(c) != 0); }));
+}
+
+/* Its files are UTF-16; what is looked for in them is plain letters and digits */
+static std::string Plain(const std::string& raw)
+{
+    if(raw.compare(0, 2, "\xFF\xFE") != 0)
+    {
+        return(raw);
+    }
+
+    std::string text;
+    for(size_t i = 2; i + 1 < raw.size(); i += 2)
+    {
+        text.push_back(raw[i + 1] == 0 ? raw[i] : '?');
+    }
+    return(text);
+}
+
+AsusRecord AsusRecordIn(const std::string& devices, const std::string& synced, const std::string& key)
+{
+    const std::string PRODUCT = "PID=", NEWEST = "Firmware_ServerVersion_1=", SYNCED = "SyncTime=";
+
+    AsusRecord        record;
+    std::string       line, product, newest;
+    std::string       wanted = key.size() >= 9 ? key.substr(0, 4) + key.substr(5, 4) : "";
+    std::transform(wanted.begin(), wanted.end(), wanted.begin(), [](unsigned char c) { return((char)std::toupper(c)); });
+
+    auto take = [&]()
+    {
+        if(!wanted.empty() && product == wanted && AllDigits(newest, 4))
+        {
+            record.newest = newest;
+        }
+        product.clear();
+        newest.clear();
+    };
+    auto value = [&line](const std::string& name, std::string& into)
+    {
+        if(line.compare(0, name.size(), name) == 0)
+        {
+            into = line.substr(name.size());
+        }
+    };
+    auto next = [&line](std::istream& in)
+    {
+        if(!std::getline(in, line))
+        {
+            return(false);
+        }
+        line.erase(line.find_last_not_of(" \r") + 1);
+        return(true);
+    };
+
+    std::istringstream in(Plain(devices));
+    while(next(in))
+    {
+        if(!line.empty() && line[0] == '[')
+        {
+            take();
+        }
+        value(PRODUCT, product);
+        value(NEWEST,  newest);
+    }
+    take();
+
+    std::istringstream times(Plain(synced));
+    while(next(times))
+    {
+        value(SYNCED, record.asked);
+    }
+
+    /* A version nobody can date is no answer */
+    return(!record.newest.empty() && AllDigits(record.asked, 14) ? record : AsusRecord());
+}
+
+AsusRecord ReadAsusRecord(const std::string& key)
+{
+#ifdef _WIN32
+    char folder[MAX_PATH] = "";
+    if(ExpandEnvironmentStringsA("%ProgramData%\\ASUS\\ROG Live Service\\", folder, MAX_PATH) == 0)
+    {
+        return(AsusRecord());
+    }
+
+    auto read = [&folder](const char* name)
+    {
+        std::ifstream      file(std::string(folder) + name, std::ios::binary);
+        std::ostringstream text;
+        text << file.rdbuf();
+        return(text.str());
+    };
+    return(AsusRecordIn(read("deviceinfo.ini"), read("dataconfiglist.ini"), key));
+#else
+    (void)key;
+    return(AsusRecord());
+#endif
+}
+
+std::string KnownNewest(const std::string& key)
+{
+    return(Small(key).compare(0, 10, "0b05-1aa2-") == 0 ? "0108" : "");     /* Ryujin III 360, offered since June 2023 */
+}
+
+std::string AsusNumber(const std::string& version)
+{
+    const size_t      dash   = version.find_last_of('-');
+    const std::string number = dash == std::string::npos ? "" : version.substr(dash + 1);
+    return(AllDigits(number, 4) ? number : "");
+}
+
+Standing StandingOfCooler(const std::string& version, const std::string& newest)
+{
+    const std::string has = AsusNumber(version);
+
+    if(has.empty() || newest.empty())
+    {
+        return(STANDING_UNKNOWN);
+    }
+    return(has >= newest ? STANDING_CURRENT : STANDING_OLDER);      /* both are four digits */
 }
 
 bool IsWindowOf(Route route, const std::string& program)

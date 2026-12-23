@@ -160,10 +160,12 @@ namespace
         const float w = b.Width(), h = b.Height(), foot = h - 1.0f;
         /* A band of graphite and two lines of light lean across it, clear of the buttons on the right */
         const float x = w - 676.0f;
+        /* In a small window the title reaches under them, so they step back */
+        const float lit = std::clamp((x - 300.0f) / 260.0f, 0.22f, 1.0f);
         b.Plate({ { x - 620, 0 }, { x - 167, 0 }, { x - 247, foot }, { x - 700, foot } }, { x - 620, 40 }, 0.012f, { x - 200, 30 }, 0.082f);
         b.Edge({ x - 167, 0 }, { x - 247, foot }, 0.16f, 0.05f);
-        b.Beam({ x, 0 }, { x - 82, foot }, { 1.0f, 0.72f, 0.5f, 78.0f, 0.92f, 0.95f, -1 });
-        b.Beam({ x + 31, 0 }, { x - 57, foot }, { 0.0f, 1.0f, 1.1f, 10.0f, 0.42f, 0.0f, -1 });
+        b.Beam({ x, 0 }, { x - 82, foot }, { 1.0f, 0.72f, 0.5f, 78.0f, 0.92f * lit, 0.95f, -1 });
+        b.Beam({ x + 31, 0 }, { x - 57, foot }, { 0.0f, 1.0f, 1.1f, 10.0f, 0.42f * lit, 0.0f, -1 });
         b.Edge({ 0, foot }, { w, foot }, 0.17f, 0.15f);
         b.Beam({ x - 230, foot }, { x + 40, foot }, { 0.55f, 0.27f, 0.22f, 12.0f, 1.0f, 0.75f, 0 });
     }
@@ -249,7 +251,7 @@ namespace
         b.Plate({ { x - 90, 0 }, { x, 0 }, { x - floor, floor }, { x - floor - 90, floor } }, { x - 60, 0 }, 0.030f, { x - 60, 60 }, 0.110f);
         b.Edge({ x, 0 }, { x - floor, floor }, 0.24f, 0.02f);
         b.Beam({ w - 2, 8 }, { w - floor + 8, floor }, { 0.44f, 0.34f, 0.30f, 58.0f, 0.88f, 0.9f, -1 });
-        b.Pool({ mid - near * 0.24f, h * 0.36f }, near * 0.20f, h * 0.52f, 0.30f);
+        b.Pool({ mid - near * (w > near ? 0.10f : 0.24f), h * 0.36f }, near * (w > near ? 0.36f : 0.20f), h * 0.52f, 0.30f);
         b.Plate({ { 0, floor }, { w, floor }, { w, h }, { 0, h } }, { 0, floor }, 0.026f, { 0, h }, 0.008f);
         b.Edge({ 0, floor }, { w, floor }, 0.05f, 0.05f);
         b.Pool({ mid - 40, h - 2 }, near * 0.42f, 40, 0.42f);

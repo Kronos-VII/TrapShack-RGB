@@ -23,7 +23,7 @@ Row {
         onActivated: (i) => { app.applyProfile(model[i].value); currentIndex = Qt.binding(function() { return tools.active }) }
     }
     Repeater {
-        model: [ { icon: icons.plus, name: "Save as a profile", needs: false }, { icon: icons.edit, name: "Rename", needs: true },
+        model: [ { icon: icons.plus, name: "Save as a Profile", needs: false }, { icon: icons.edit, name: "Rename", needs: true },
                  { icon: icons.copy, name: "Copy", needs: true }, { icon: icons.trash, name: "Delete", needs: true } ]
         Btn {
             anchors.verticalCenter: parent.verticalCenter

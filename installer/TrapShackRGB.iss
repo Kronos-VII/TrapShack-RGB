@@ -132,7 +132,7 @@ begin
   ConflictExe[0] := 'L-Connect 3.exe';   ConflictName[0] := 'L-Connect 3 (Lian Li)';
   ConflictExe[1] := 'iCUE.exe';          ConflictName[1] := 'Corsair iCUE';
   ConflictExe[2] := 'SignalRgb.exe';     ConflictName[2] := 'SignalRGB';
-  ConflictExe[3] := 'OpenRGB.exe';       ConflictName[3] := 'OpenRGB';
+  ConflictExe[3] := 'OpenRGB.exe';       ConflictName[3] := 'Another RGB app';
   ConflictExe[4] := 'NZXT CAM.exe';      ConflictName[4] := 'NZXT CAM';
   ConflictExe[5] := 'TT RGB Plus.exe';   ConflictName[5] := 'Thermaltake TT RGB Plus';
   ConflictExe[6] := 'RGBFusion.exe';     ConflictName[6] := 'Gigabyte RGB Fusion';

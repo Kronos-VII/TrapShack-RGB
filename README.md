@@ -64,7 +64,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 | **Peripherals** | Keyboards, mice, headsets and mousepads from Razer, Logitech, Corsair, SteelSeries, HyperX and many more |
 | **Smart lights** | WLED (found on its own), Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, E1.31 and DDP |
 
-TrapShack RGB is built on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB), so it supports the same huge list of devices, and new ones arrive every month.
+Support for new devices arrives every month.
 
 ## Install
 
@@ -108,6 +108,6 @@ Turn off Windows Dynamic Lighting (Windows Settings → Personalization → Dyna
 
 ## Credits and license
 
-TrapShack RGB is built on [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) by Adam Honse and its contributors. Temperatures and fans are read with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) through the [PawnIO](https://pawnio.eu/) driver. Fonts: [Outfit](https://fonts.google.com/specimen/Outfit) and [Inter](https://rsms.me/inter/) (SIL Open Font License).
+The open source work TrapShack RGB is built on, and everyone behind it, is credited in [NOTICE.md](NOTICE.md). Temperatures and fans are read with [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) through the [PawnIO](https://pawnio.eu/) driver. Fonts: [Outfit](https://fonts.google.com/specimen/Outfit) and [Inter](https://rsms.me/inter/) (SIL Open Font License).
 
-Free software under the GNU General Public License v2 or later. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Free software under the GNU General Public License v2 or later. See [LICENSE](LICENSE).

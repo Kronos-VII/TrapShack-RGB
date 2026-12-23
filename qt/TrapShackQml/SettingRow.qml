@@ -10,11 +10,11 @@ Item {
     property bool divider: true
     default property alias control: slot.data
     Layout.fillWidth: true
-    implicitHeight: Math.max(texts.implicitHeight, slot.implicitHeight) + px(31)
+    implicitHeight: Math.max(texts.implicitHeight, slot.implicitHeight) + px(26)
 
     RowLayout {
         anchors.fill: parent
-        anchors.topMargin: px(15); anchors.bottomMargin: px(15)
+        anchors.topMargin: px(12.5); anchors.bottomMargin: px(12.5)
         spacing: px(31)
         ColumnLayout {
             id: texts

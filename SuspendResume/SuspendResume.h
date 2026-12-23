@@ -22,10 +22,6 @@ protected:
 #include "SuspendResume_Windows.h"
 #endif
 
-#ifdef __APPLE__
-#include "SuspendResume_MacOS.h"
-#endif
-
 #if defined(__linux__) || defined(__FreeBSD__)
 #include "SuspendResume_Linux_FreeBSD.h"
 #endif

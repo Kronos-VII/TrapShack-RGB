@@ -2,7 +2,7 @@
 # TrapShack RGB - Upstream device sync                                        #
 #                                                                             #
 #   Once a month (or when you press "Run workflow"), pulls new device         #
-#   support from upstream OpenRGB, rebrands it, merges it, and opens a pull   #
+#   support from upstream, merges it, and opens a pull                        #
 #   request with a report. The Windows build runs on that branch, so you can  #
 #   try the new installer before merging.                                     #
 #-----------------------------------------------------------------------------#
@@ -53,7 +53,7 @@ jobs:
         with:
           branch: upstream-sync
           delete-branch: true
-          commit-message: "Sync device support from upstream OpenRGB"
+          commit-message: "Sync device support from upstream"
           title: "New device support from upstream"
           body-path: upstream/SYNC_REPORT.md
           add-paths: |
@@ -71,7 +71,6 @@ jobs:
             dependencies/**
             qt/TrapShackUI/TrapShackPeripheralList.h
             upstream/UPSTREAM_COMMIT
-            upstream/SYNC_REPORT.md
 
       - name: Build the pull request
         if: steps.pr.outputs.pull-request-number != ''

@@ -48,8 +48,6 @@ TEMPLATE    = app
 #-----------------------------------------------------------------------------------------------#
 win32:BUILDDATE         = $$system(date /t)
 linux:BUILDDATE         = $$system(date -R -d "@${SOURCE_DATE_EPOCH:-$(date +%s)}")
-freebsd:BUILDDATE       = $$system(date -j -R -r "${SOURCE_DATE_EPOCH:-$(date +%s)}")
-macx:BUILDDATE          = $$system(date -j -R -r "${SOURCE_DATE_EPOCH:-$(date +%s)}")
 GIT_COMMIT_ID           = $$system(git log -n 1 --pretty=format:"%H")
 GIT_COMMIT_DATE         = $$system(git log -n 1 --pretty=format:"%ci")
 
@@ -75,7 +73,7 @@ DEFINES += _IS_USED_MULTITHREAD=0
 INCLUDEPATH += dependencies/tinyuz
 
 #-----------------------------------------------------------------------------------------------#
-# AIO coolers and temperature screens (aio/, kept apart from the OpenRGB code)                  #
+# AIO coolers and temperature screens (aio/, kept apart from the device drivers)                #
 #   frame fitting and live faces everywhere (the app previews them); devices, the service hub   #
 #   and the screen player on Windows                                                            #
 #-----------------------------------------------------------------------------------------------#
@@ -392,20 +390,6 @@ win32:INCLUDEPATH +=                                                            
 
 win32:SOURCES += $$CONTROLLER_CPP_WINDOWS
 
-#-----------------------------------------------------------------------------------------------#
-# Exclude controllers that depend on PawnIO from the 32-bit BUILDDATE_STRING                    #
-#-----------------------------------------------------------------------------------------------#
-win32:!contains(QMAKE_TARGET.arch, x86_64) {
-    win32:SOURCES -=                                                                            \
-        Controllers/ValveSteamMachineController/RGBController_ValveSteamMachine_Windows_Linux.cpp \
-        Controllers/ValveSteamMachineController/ValveSteamMachineController_Windows.cpp         \
-        Controllers/ValveSteamMachineController/ValveSteamMachineControllerDetect_Windows.cpp   \
-
-    win32:HEADERS -=                                                                            \
-        Controllers/ValveSteamMachineController/RGBController_ValveSteamMachine_Windows_Linux.h \
-        Controllers/ValveSteamMachineController/ValveSteamMachineController_Windows.h           \
-}
-
 win32:SOURCES +=                                                                                \
     dependencies/hueplusplus-1.2.0/src/WinHttpHandler.cpp                                       \
     dependencies/NVFC/nvapi.cpp                                                                 \
@@ -459,18 +443,6 @@ win32:contains(QMAKE_TARGET.arch, x86_64) {
         -L"$$PWD/dependencies/hidapi-hotplug-win/x64/" -lhidapi-hotplug                         \
         -L"$$PWD/dependencies/mbedtls-3.2.1/lib/x64/" -lmbedcrypto -lmbedtls -lmbedx509         \
         -L"$$PWD/dependencies/PawnIO/" -lPawnIOLib                                              \
-}
-
-win32:contains(QMAKE_TARGET.arch, x86) {
-    win32:SOURCES +=                                                                            \
-        super_io/super_io.cpp                                                                   \
-
-    LIBS +=                                                                                     \
-        -lws2_32                                                                                \
-        -liphlpapi                                                                              \
-        -L"$$PWD/dependencies/libusb-1.0.27/VS2019/MS32/dll" -llibusb-1.0                       \
-        -L"$$PWD/dependencies/hidapi-hotplug-win/x86/" -lhidapi-hotplug                         \
-        -L"$$PWD/dependencies/mbedtls-3.2.1/lib/x86/" -lmbedcrypto -lmbedtls -lmbedx509         \
 }
 
 win32:DEFINES -=                                                                                \
@@ -543,16 +515,6 @@ win32:contains(QMAKE_TARGET.arch, x86_64) {
     copydata.commands += -$(COPY_FILE) \"$$shell_path($$PWD/dependencies/PawnIO/modules/SmbusNCT6793.bin             )\" \"$$shell_path($$DESTDIR)\" $$escape_expand(\n\t)
     copydata.commands += -$(COPY_FILE) \"$$shell_path($$PWD/dependencies/PawnIO/modules/LpcIO.bin                    )\" \"$$shell_path($$DESTDIR)\" $$escape_expand(\n\t)
     copydata.commands += -$(COPY_FILE) \"$$shell_path($$PWD/dependencies/PawnIO/modules/LedsValve.bin                )\" \"$$shell_path($$DESTDIR)\" $$escape_expand(\n\t)
-    first.depends = $(first) copydata
-    export(first.depends)
-    export(copydata.commands)
-    QMAKE_EXTRA_TARGETS += first copydata
-}
-
-win32:contains(QMAKE_TARGET.arch, x86) {
-    copydata.commands += -$(COPY_FILE) \"$$shell_path($$PWD/dependencies/libusb-1.0.27/VS2019/MS32/dll/libusb-1.0.dll)\" \"$$shell_path($$DESTDIR)\" $$escape_expand(\n\t)
-    copydata.commands += -$(COPY_FILE) \"$$shell_path($$PWD/dependencies/hidapi-hotplug-win/x86/hidapi-hotplug.dll   )\" \"$$shell_path($$DESTDIR)\" $$escape_expand(\n\t)
-
     first.depends = $(first) copydata
     export(first.depends)
     export(copydata.commands)
@@ -659,7 +621,7 @@ contains(QMAKE_PLATFORM, linux) {
     SPDAccessor/EE1004Accessor_Linux.cpp                                                        \
     SPDAccessor/SPD5118Accessor_Linux.cpp                                                       \
     SuspendResume/SuspendResume_Linux_FreeBSD.cpp                                               \
-    startup/main_FreeBSD_Linux_MacOS.cpp                                                        \
+    startup/main_Linux.cpp                                                                      \
     super_io/super_io.cpp                                                                       \
 
     #-------------------------------------------------------------------------------------------#
@@ -674,7 +636,6 @@ contains(QMAKE_PLATFORM, linux) {
 
     #-------------------------------------------------------------------------------------------#
     # Set up install paths                                                                      #
-    # These install paths are used for AppImage and .deb packaging                              #
     #-------------------------------------------------------------------------------------------#
     isEmpty(PREFIX) {
         PREFIX = /usr
@@ -687,230 +648,17 @@ contains(QMAKE_PLATFORM, linux) {
         TRAPSHACKRGB_SYSTEM_PLUGIN_DIRECTORY=\\"\"\"$$TRAPSHACKRGB_SYSTEM_PLUGIN_DIRECTORY\\"\"\"         \
 
     #-------------------------------------------------------------------------------------------#
-    # Add static files to installation                                                          #
+    # Install                                                                                   #
     #-------------------------------------------------------------------------------------------#
     target.path=$$PREFIX/bin/
-    desktop.path=$$PREFIX/share/applications/
-    desktop.files+=qt/TrapShackRGB.desktop
-    icon.path=$$PREFIX/share/icons/hicolor/128x128/apps/
-    icon.files+=qt/TrapShackRGB.png
-    metainfo.path=$$PREFIX/share/metainfo/
-    metainfo.files+=qt/TrapShackRGB.metainfo.xml
-    systemd_service.path=$$PREFIX/lib/systemd/system/
-    systemd_service.files+=qt/trapshackrgb.service
-    tmpfiles.path=$$PREFIX/lib/tmpfiles.d/
-    tmpfiles.files+=qt/trapshackrgb.conf
-    INSTALLS += target desktop icon metainfo systemd_service tmpfiles
+    INSTALLS += target
 }
 
-#-----------------------------------------------------------------------------------------------#
-# FreeBSD-specific Configuration                                                                #
-#-----------------------------------------------------------------------------------------------#
-contains(QMAKE_PLATFORM, freebsd) {
-    CONFIG += link_pkgconfig
-
-    PKGCONFIG +=                                                                                \
-    libusb-1.0
-
-    TARGET = $$lower($$TARGET)
-
-    HEADERS += $$CONTROLLER_H_FREEBSD
-
-    HEADERS +=                                                                                  \
-    AutoStart/AutoStart-FreeBSD.h                                                               \
-    SuspendResume/SuspendResume_Linux_FreeBSD.h                                                 \
-    super_io/super_io.h                                                                         \
-
-    HEADERS -=                                                                                  \
-    Controllers/SeagateController/RGBController_Seagate.h                                       \
-    Controllers/SeagateController/SeagateController.h                                           \
-    Controllers/ENESMBusController/ENESMBusInterface/ENESMBusInterface_ROGArion.h               \
-    $$CONTROLLER_H_WINDOWS                                                                      \
-
-    LIBS +=                                                                                     \
-    -lmbedx509                                                                                  \
-    -lmbedtls                                                                                   \
-    -lmbedcrypto                                                                                \
-
-    COMPILER_VERSION = $$system($$QMAKE_CXX " -dumpversion")
-    if (!versionAtLeast(COMPILER_VERSION, "9")) {
-         LIBS += -lstdc++fs
-    }
-
-    QT += dbus
-
-    #-------------------------------------------------------------------------------------------#
-    # Determine which hidapi to use based on availability                                       #
-    #   Prefer hidraw backend, then libusb                                                      #
-    #-------------------------------------------------------------------------------------------#
-    packagesExist(hidapi-hidraw) {
-        PKGCONFIG += hidapi-hidraw
-    } else {
-        packagesExist(hidapi-libusb) {
-            PKGCONFIG += hidapi-libusb
-        } else {
-            PKGCONFIG += hidapi
-        }
-    }
-
-    SOURCES += $$CONTROLLER_CPP_FREEBSD
-
-    SOURCES +=                                                                                  \
-    dependencies/hueplusplus-1.2.0/src/LinHttpHandler.cpp                                       \
-    serial_port/find_usb_serial_port_linux.cpp                                                  \
-    AutoStart/AutoStart-FreeBSD.cpp                                                             \
-    SuspendResume/SuspendResume_Linux_FreeBSD.cpp                                               \
-    startup/main_FreeBSD_Linux_MacOS.cpp                                                        \
-    super_io/super_io.cpp                                                                       \
-
-    SOURCES -=                                                                                  \
-    Controllers/SeagateController/RGBController_Seagate.cpp                                     \
-    Controllers/SeagateController/SeagateController.cpp                                         \
-    Controllers/SeagateController/SeagateControllerDetect.cpp                                   \
-    Controllers/ENESMBusController/ROGArionDetect.cpp                                           \
-    Controllers/ENESMBusController/ENESMBusInterface/ENESMBusInterface_ROGArion.cpp             \
-
-    #-------------------------------------------------------------------------------------------#
-    # Set up install paths                                                                      #
-    # These install paths are used for AppImage and .deb packaging                              #
-    #-------------------------------------------------------------------------------------------#
-    isEmpty(PREFIX) {
-        PREFIX = /usr
-    }
-
-    target.path=$$PREFIX/bin/
-    desktop.path=$$PREFIX/share/applications/
-    desktop.files+=qt/TrapShackRGB.desktop
-    icon.path=$$PREFIX/share/icons/hicolor/128x128/apps/
-    icon.files+=qt/TrapShackRGB.png
-    metainfo.path=$$PREFIX/share/metainfo/
-    metainfo.files+=qt/TrapShackRGB.metainfo.xml
-    INSTALLS += target desktop icon metainfo
-}
-
-unix:!macx:CONFIG(asan) {
+unix:CONFIG(asan) {
     message("ASan Mode")
     QMAKE_CFLAGS=-fsanitize=address
     QMAKE_CXXFLAGS=-fsanitize=address
     QMAKE_LFLAGS=-fsanitize=address
-}
-
-#-----------------------------------------------------------------------------------------------#
-# MacOS-specific Configuration                                                                  #
-#-----------------------------------------------------------------------------------------------#
-QMAKE_MACOSX_DEPLOYMENT_TARGET = 10.15
-
-#-----------------------------------------------------------------------------------------------#
-# Common MacOS definitions                                                                      #
-#-----------------------------------------------------------------------------------------------#
-macx {
-    CONFIG += link_pkgconfig
-    CONFIG += sdk_no_version_check
-
-    PKGCONFIG +=                                                                                \
-    libusb-1.0                                                                                  \
-
-    QMAKE_CXXFLAGS +=                                                                           \
-    -Wno-narrowing                                                                              \
-
-    HEADERS +=                                                                                  \
-    AutoStart/AutoStart-MacOS.h                                                                 \
-    qt/macutils.h                                                                               \
-    SuspendResume/SuspendResume_MacOS.h                                                         \
-
-    HEADERS += $$CONTROLLER_H_MACOS
-
-    SOURCES +=                                                                                  \
-    dependencies/hueplusplus-1.2.0/src/LinHttpHandler.cpp                                       \
-    serial_port/find_usb_serial_port_macos.cpp                                                  \
-    AutoStart/AutoStart-MacOS.cpp                                                               \
-    qt/macutils.mm                                                                              \
-    SuspendResume/SuspendResume_MacOS.cpp                                                       \
-    startup/main_FreeBSD_Linux_MacOS.cpp                                                        \
-
-    SOURCES += $$CONTROLLER_CPP_MACOS
-
-    #-------------------------------------------------------------------------------------------#
-    # Determine which hidapi to use based on availability                                       #
-    #   Prefer hidapi-hotplug if it exists                                                      #
-    #-------------------------------------------------------------------------------------------#
-    packagesExist(hidapi-hotplug) {
-        PKGCONFIG += hidapi-hotplug
-        DEFINES   += HID_HOTPLUG_ENABLED=1
-        HID_HOTPLUG_ENABLED = "true"
-
-    } else {
-        PKGCONFIG += hidapi
-    }
-
-    # Use mbedtls 3
-    MBEDTLS_PREFIX = $$system(brew --prefix mbedtls@3)
-
-    INCLUDEPATH +=                                                                              \
-    $$MBEDTLS_PREFIX/include                                                                    \
-
-    LIBS +=                                                                                     \
-    -lmbedx509                                                                                  \
-    -lmbedcrypto                                                                                \
-    -lmbedtls                                                                                   \
-    -L$$MBEDTLS_PREFIX/lib
-
-    ICON = qt/TrapShackRGB.icns
-
-    info_plist.input = mac/Info.plist.in
-    info_plist.output = $$OUT_PWD/Info.plist
-    QMAKE_SUBSTITUTES += info_plist
-    QMAKE_INFO_PLIST = $$OUT_PWD/Info.plist
-}
-
-#-----------------------------------------------------------------------------------------------#
-# Apple Silicon (arm64) Homebrew installs at /opt/homebrew                                      #
-#-----------------------------------------------------------------------------------------------#
-macx:contains(QMAKE_HOST.arch, arm64) {
-    INCLUDEPATH +=                                                                              \
-    /opt/homebrew/include                                                                       \
-
-    SOURCES +=                                                                                  \
-    scsiapi/scsiapi_macos.c                                                                     \
-    super_io/super_io.cpp                                                                       \
-
-    HEADERS +=                                                                                  \
-    super_io/super_io.h                                                                         \
-
-    LIBS +=                                                                                     \
-    -L/opt/homebrew/lib                                                                         \
-}
-
-#-----------------------------------------------------------------------------------------------#
-# Intel (x86_64) Homebrew installs at /usr/local/lib                                            #
-#-----------------------------------------------------------------------------------------------#
-macx:contains(QMAKE_HOST.arch, x86_64) {
-    INCLUDEPATH +=                                                                              \
-    dependencies/macUSPCIO                                                                      \
-    i2c_smbus/MacOS                                                                             \
-    /usr/local/include                                                                          \
-    /usr/local/homebrew/include                                                                 \
-
-    SOURCES +=                                                                                  \
-    i2c_smbus/MacOS/i2c_smbus_i801.cpp                                                          \
-    i2c_smbus/MacOS/i2c_smbus_nct6775.cpp                                                       \
-    i2c_smbus/MacOS/i2c_smbus_piix4.cpp                                                         \
-    scsiapi/scsiapi_macos.c                                                                     \
-    super_io/super_io.cpp                                                                       \
-
-    HEADERS +=                                                                                  \
-    dependencies/macUSPCIO/macUSPCIOAccess.h                                                    \
-    i2c_smbus/MacOS/i2c_smbus_i801.h                                                            \
-    i2c_smbus/MacOS/i2c_smbus_nct6775.h                                                         \
-    i2c_smbus/MacOS/i2c_smbus_piix4.h                                                           \
-    super_io/super_io.h                                                                         \
-
-    LIBS +=                                                                                     \
-    -L/usr/local/lib                                                                            \
-    -L/usr/local/homebrew/lib                                                                   \
-
-    DEFINES +=                                                                                  \
-    _MACOSX_X86_X64                                                                             \
 }
 
 #-----------------------------------------------------------------------------------------------#

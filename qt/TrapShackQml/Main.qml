@@ -125,6 +125,8 @@ Item {
     /* Coolers have a pump; a screen on its own does not */
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
+    /* One name for each, the same on every page */
+    function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
     /* Without its maker's name */
     function plainName(name) { return name.replace(/^((asus|rog|tuf gaming|corsair|nzxt|lian li|turzx|turing)\s+)+/i, "") }
     function screenSize(cooler) { 
@@ -189,7 +191,7 @@ Item {
     Item {
         id: theme
         visible: false
-        /* With "Match the app to my lighting" on and a scene like Rainbow
+        /* With "Match App to Lighting" on and a scene like Rainbow
            playing, the accent flows slowly through the scene's colours: a
            full lap every 18 seconds, a dozen small steps a second, paused
            while the app is in the background */
@@ -211,8 +213,6 @@ Item {
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
-        /* A step further round the same scene, so its colours sit side by side like an aurora */
-        readonly property color accent2: cycling ? flow(phase + 0.22) : accent
         /* The second and third line of a chart: the accent's neighbour and white.
            Beside a pale accent, the red of the logo and grey */
         readonly property color second: pale ? "#E60012" : Qt.hsva((accent.hsvHue + 0.945) % 1, 0.88, 0.92, 1)
@@ -220,7 +220,6 @@ Item {
         readonly property bool  pale:   accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25
         /* Grounds, darkest first */
         readonly property color bg0:     "#000000"
-        readonly property color bg1:     "#0A0A0A"
         readonly property color bg2:     "#161617"    /* over other things: menus, hints */
         readonly property color text:    "#F5F5F5"
         readonly property color text2:   "#C2C2C6"
@@ -486,7 +485,7 @@ Item {
     /* The lights as they are, kept under a name */
     Sheet {
         id: saveSheet
-        title: "Save as a profile"
+        title: "Save as a Profile"
         subtitle: "Keeps your PC as it is now, one click away in the list at the top."
         property string problem: ""
         /* Fans only when asked to; replacing a profile starts from what that one has */
@@ -504,7 +503,7 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
-            SettingRow { title: "Lights"; text: "Effect, colors and brightness of every device."; Chip { text: "Always" } }
+            SettingRow { title: "Lighting"; text: "Effect, colors and brightness of every device."; Chip { text: "Always" } }
             SettingRow {
                 visible: screens.any
                 title: "Screens"; text: "What each one shows, its background and brightness."
@@ -512,7 +511,7 @@ Item {
             }
             SettingRow {
                 divider: false
-                title: "Fans"; text: saveSheet.fansReady ? "The preset, and each fan's own setting." : "Only while TrapShack runs your fans."
+                title: "Cooling"; text: saveSheet.fansReady ? "The preset, and each fan's own setting." : "Only while TrapShack runs your fans."
                 Toggle { enabled: saveSheet.fansReady; opacity: enabled ? 1 : 0.4; checked: saveSheet.fansReady && saveSheet.withFans; onToggled: (on) => saveSheet.withFans = on }
             }
         }
@@ -530,7 +529,7 @@ Item {
     Sheet {
         id: peripheralsNote
         objectName: "peripheralsNote"
-        title: "Keyboards & mice"
+        title: "Keyboards & Mice"
         subtitle: "Keyboards and mice are now off until you turn them on in Devices."
         onClosed: app.setUiSetting("peripherals_note_seen", true)
         Component.onCompleted: if(!app.uiSetting("peripherals_note_seen", false)) open()

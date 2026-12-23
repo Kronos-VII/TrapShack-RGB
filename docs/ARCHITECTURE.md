@@ -44,7 +44,7 @@ The arrows point from the one asking to the one doing.
 | **Screen player** | Draws live faces and plays GIFs for a cooler's screen. It exits when no screen needs it. | `aio/faces` |
 
 Everything else (the drivers that know how to talk to each RGB device) comes from
-OpenRGB and is refreshed from there every month.
+the upstream project named in `NOTICE.md` and is refreshed from there every month.
 
 ## How they talk
 
@@ -83,6 +83,14 @@ it to each device. A saved look is re-applied after sleep and after sign-in.
 **You pick a cooler face.** The app tells the coolers hub, which saves the choice. If
 the face is live, the service starts the screen player and passes its pictures to the
 cooler.
+
+**You want to know whether a cooler's firmware is the newest.** ASUS publishes no list.
+Armoury Crate's update service (ROG Live Service) asks ASUS once a day and keeps the
+answer in `%ProgramData%\ASUS\ROG Live Service`; TrapShack reads it there and shows when
+ASUS was asked. The service can't ask while Armoury Crate is paused, so "Check now" lets
+that one service run for up to five minutes (`asus_check` in the coolers hub) while the
+rest of Armoury Crate stays paused. Without Armoury Crate, TrapShack compares with the
+newest version it was made with (`KnownNewest`).
 
 **You update a fan controller's firmware.** TrapShack never writes firmware. Settings,
 Device Updates reads the version a controller tells over USB and compares it with the
@@ -147,8 +155,8 @@ One it cannot place counts as a keyboard, so it stays off, and is named in the s
 
 ## How new device support arrives
 
-Once a month, changes are pulled in from OpenRGB (`upstream/`). Keeping our edits to
-OpenRGB's own files tiny is what makes that painless, so new features belong in
+Once a month, changes are pulled in from upstream (`upstream/`). Keeping our edits to
+upstream's own files tiny is what makes that painless, so new features belong in
 TrapShack's own folders.
 
 Windows is watched for devices being plugged in and out, so a device can be detected at

@@ -61,7 +61,7 @@ ScrollPage {
                 visible: root.aios.length > 1
                 x: px(14); y: px(14); implicitWidth: px(140); implicitHeight: px(36)
                 name: "Which cooler"
-                options: root.aios.map(function(c, i) { return { text: "Cooler " + (i + 1), value: c.key } }); value: desk.key
+                options: root.aios.map(function(c) { return { text: root.aioName(c.key), value: c.key } }); value: desk.key
                 onChose: (v) => desk.selKey = v
             }
         }
