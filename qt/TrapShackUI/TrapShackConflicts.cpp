@@ -121,12 +121,12 @@ namespace
           "Every RGB device in the PC.",
           "Only one RGB app should run the lights. Quit SignalRGB (and stop it starting with Windows)." },
 
-        { "openrgb", "OpenRGB",
+        { "openrgb", "Another RGB app",
           "openrgb",
           "",
           "",
           "Every RGB device in the PC.",
-          "TrapShack RGB replaces OpenRGB: quit it and stop it starting with Windows." },
+          "Only one RGB app should run the lights. Quit the other one, and stop it starting with Windows." },
 
         { "hwinfo", "HWiNFO",
           "hwinfo",

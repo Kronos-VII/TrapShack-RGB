@@ -46,11 +46,6 @@ public:
     /*-----------------------------------------------------*\
     | Last known state, for Home (empty preset = no reply)  |
     \*-----------------------------------------------------*/
-    QString                     HomePreset() const  { return(home_preset); }
-    bool                        HomeEnabled() const { return(home_enabled); }
-    double                      HomeCpu() const     { return(home_cpu); }
-    double                      HomeGpu() const     { return(home_gpu); }
-    int                         HomeFanCount() const { return(home_fans); }
     void                        PollOnce()          { onPoll(); }
 
     /*-----------------------------------------------------*\
@@ -135,14 +130,9 @@ private:
     QLabel*                     cpu_value           = nullptr;
     QLabel*                     gpu_value           = nullptr;
     QWidget*                    cpu_gauge           = nullptr;
-    QString                     home_preset;
     QJsonObject                 last_status;
     QString                     app_unavailable_title;
     QString                     app_unavailable_text;
-    bool                        home_enabled        = false;
-    double                      home_cpu            = -1.0;
-    double                      home_gpu            = -1.0;
-    int                         home_fans           = 0;
     QWidget*                    gpu_gauge           = nullptr;
     QLabel*                     cpu_name            = nullptr;
     QLabel*                     gpu_name            = nullptr;

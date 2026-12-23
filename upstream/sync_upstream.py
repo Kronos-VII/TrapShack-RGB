@@ -132,18 +132,22 @@ def norm(data):
     return None if data is None else data.replace(b'\r\n', b'\n')
 
 
-# Trimmed from TrapShack on purpose (other compilers' builds, examples, an
-# unused hidapi copy): never bring them back from upstream
+# Trimmed from TrapShack on purpose (other compilers' and 32-bit builds, macOS,
+# examples, an unused hidapi copy): never bring them back from upstream
 PRUNED = (
     'dependencies/hidapi-win/',
+    'dependencies/hidapi-hotplug-win/x86/',
     'dependencies/libusb-1.0.27/MinGW',
     'dependencies/libusb-1.0.27/VS2013/',
     'dependencies/libusb-1.0.27/VS2015/',
     'dependencies/libusb-1.0.27/VS2017/',
     'dependencies/libusb-1.0.27/VS2022/',
     'dependencies/libusb-1.0.27/examples/',
-    'dependencies/libusb-1.0.27/VS2019/MS32/static/',
+    'dependencies/libusb-1.0.27/VS2019/MS32/',
     'dependencies/libusb-1.0.27/VS2019/MS64/static/',
+    'i2c_smbus/MacOS/',
+    'scsiapi/scsiapi_macos.c',
+    'serial_port/find_usb_serial_port_macos.cpp',
 )
 
 

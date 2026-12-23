@@ -213,8 +213,6 @@ Item {
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
-        /* A step further round the same scene, so its colours sit side by side like an aurora */
-        readonly property color accent2: cycling ? flow(phase + 0.22) : accent
         /* The second and third line of a chart: the accent's neighbour and white.
            Beside a pale accent, the red of the logo and grey */
         readonly property color second: pale ? "#E60012" : Qt.hsva((accent.hsvHue + 0.945) % 1, 0.88, 0.92, 1)
@@ -222,7 +220,6 @@ Item {
         readonly property bool  pale:   accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25
         /* Grounds, darkest first */
         readonly property color bg0:     "#000000"
-        readonly property color bg1:     "#0A0A0A"
         readonly property color bg2:     "#161617"    /* over other things: menus, hints */
         readonly property color text:    "#F5F5F5"
         readonly property color text2:   "#C2C2C6"

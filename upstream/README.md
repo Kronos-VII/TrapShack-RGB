@@ -1,6 +1,6 @@
 # Keeping device support up to date
 
-TrapShack RGB is built on OpenRGB, which adds support for new devices almost every month. This folder brings those updates in automatically, with the TrapShack branding applied, without touching TrapShack's own work.
+The upstream project (see `NOTICE.md`) adds support for new devices almost every month. This folder brings those updates in automatically, without touching TrapShack's own work.
 
 ## Automatic (recommended)
 

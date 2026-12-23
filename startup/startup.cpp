@@ -18,10 +18,6 @@
 #include "TrapShackWindow.h"
 #include "TrapShackSmokeTest.h"
 
-#ifdef __APPLE__
-#include "macutils.h"
-#endif
-
 #ifdef __linux__
 #include <csignal>
 #endif
@@ -122,9 +118,6 @@ int startup(int argc, char* argv[], unsigned int ret_flags)
 
         if(ret_flags & RET_FLAG_START_MINIMIZED)
         {
-#ifdef __APPLE__
-            MacUtils::ToggleApplicationDocklessState(false);
-#endif
             dlg.StartMinimized();
         }
         else

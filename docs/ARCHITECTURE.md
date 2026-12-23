@@ -44,7 +44,7 @@ The arrows point from the one asking to the one doing.
 | **Screen player** | Draws live faces and plays GIFs for a cooler's screen. It exits when no screen needs it. | `aio/faces` |
 
 Everything else (the drivers that know how to talk to each RGB device) comes from
-OpenRGB and is refreshed from there every month.
+the upstream project named in `NOTICE.md` and is refreshed from there every month.
 
 ## How they talk
 
@@ -155,8 +155,8 @@ One it cannot place counts as a keyboard, so it stays off, and is named in the s
 
 ## How new device support arrives
 
-Once a month, changes are pulled in from OpenRGB (`upstream/`). Keeping our edits to
-OpenRGB's own files tiny is what makes that painless, so new features belong in
+Once a month, changes are pulled in from upstream (`upstream/`). Keeping our edits to
+upstream's own files tiny is what makes that painless, so new features belong in
 TrapShack's own folders.
 
 Windows is watched for devices being plugged in and out, so a device can be detected at

@@ -23,7 +23,7 @@ if errorlevel 1 (
 echo GitHub already does this for you once a month and opens a pull request.
 echo Use this only if you want new device support right now.
 echo.
-echo Checking upstream OpenRGB for new device support...
+echo Checking for new device support...
 echo.
 python upstream\sync_upstream.py
 echo.

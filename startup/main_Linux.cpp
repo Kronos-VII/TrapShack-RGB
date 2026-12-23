@@ -1,5 +1,5 @@
 /*---------------------------------------------------------*\
-| main_FreeBSD_Linux_MacOS.cpp                              |
+| main_Linux.cpp                                            |
 |                                                           |
 |   Entry point for the TrapShack RGB application           |
 |                                                           |
@@ -13,15 +13,6 @@
 #include "NetworkServer.h"
 #include "LogManager.h"
 #include "startup.h"
-
-#ifdef _MACOSX_X86_X64
-#include "macUSPCIOAccess.h"
-io_connect_t macUSPCIO_driver_connection;
-#endif
-
-#ifdef __APPLE__
-#include "macutils.h"
-#endif
 
 #include <condition_variable>
 #include <mutex>
@@ -67,13 +58,6 @@ void WaitWhileServerOnline(NetworkServer* srv)
 \*---------------------------------------------------------*/
 int main(int argc, char* argv[])
 {
-    /*-----------------------------------------------------*\
-    | Mac x86/x64 only - Install SMBus Driver macUSPCIO     |
-    \*-----------------------------------------------------*/
-#ifdef _MACOSX_X86_X64
-    InitMacUSPCIODriver();
-#endif
-
     /*-----------------------------------------------------*\
     | Perform CLI pre-detection processing to get return    |
     | flags                                                 |
@@ -133,13 +117,6 @@ int main(int argc, char* argv[])
     DetectionManager::get()->Cleanup();
 
     LOG_TRACE("TrapShack RGB finishing with exit code %d", exitval);
-
-    /*-----------------------------------------------------*\
-    | Mac x86/x64 only - Uninstall SMBus Driver macUSPCIO   |
-    \*-----------------------------------------------------*/
-#ifdef _MACOSX_X86_X64
-    CloseMacUSPCIODriver();
-#endif
 
     return exitval;
 }

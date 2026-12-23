@@ -61,3 +61,11 @@ build-*.flag
 # Stamped by the build script
 qt/TrapShackUI/TrapShackVersion.h
 build-version.txt
+
+# Made by the fan engine and Qt builds
+fans/TrapShackFans/bin/
+fans/TrapShackFans/obj/
+TrapShackRGB_resource.rc
+
+# Written by the device sync
+upstream/SYNC_REPORT.md
