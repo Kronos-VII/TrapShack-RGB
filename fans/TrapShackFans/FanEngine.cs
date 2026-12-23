@@ -883,6 +883,13 @@ namespace TrapShackFans
             run(60, 50, 40);
             check(a.Fan.Software && a.Fan.Applied > 0 && a.Fan.Applied < 80,
                   $"a liquid curve with no liquid reading falls back to the CPU and graphics card presets, not full speed (got {a.Fan.Applied:0}%)");
+
+            // Following the CPU from here on: that curve was drawn for the liquid, and the
+            // CPU's 50 degrees would be full speed on it
+            engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"source\":\"cpu\"}}"));
+            run(60, 50, 40);
+            check(a.Fan.Software && a.Fan.Applied > 0 && a.Fan.Applied < 80,
+                  $"a curve drawn for the liquid is never read for the CPU (got {a.Fan.Applied:0}%)");
             engine.Apply(cmd("{\"fan\":{\"id\":\"a\",\"mode\":\"preset\",\"source\":\"max\"}}"));
 
             // Identify: full speed at once so it can be spotted, then back to normal
@@ -1939,6 +1946,12 @@ namespace TrapShackFans
 
                     if(f["source"] is JsonValue src && src.TryGetValue(out string source) && (source == "cpu" || source == "gpu" || source == "max" || source == "liquid"))
                     {
+                        // An own curve is drawn on one scale, the liquid's or a chip's: on the
+                        // other it means something else, so the preset steps in until there is a new one
+                        if(s.Source != null && (s.Source == "liquid") != (source == "liquid"))
+                        {
+                            s.Curve = null;
+                        }
                         s.Source = source;
                     }
 

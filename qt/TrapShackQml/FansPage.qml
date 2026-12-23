@@ -49,6 +49,8 @@ ScrollPage {
     function shapeOf(curve) { return curve.map(function(p) { return [Math.round(p.t), Math.round(p.p)] }) }
     function apply() {
         var ids = fan ? [fan.id] : root.caseFans.map(function(f) { return f.id })
+        /* A curve is on one scale, the liquid's or a chip's: a fan on the other follows this one's source from now on */
+        if(draft && !fan) root.caseFans.forEach(function(f) { if((f.source === "liquid") !== (page.source === "liquid")) app.setFanFollow(f.id, page.source) })
         for(var i = 0; i < ids.length; i++) { if(draft) app.setFanCurve(ids[i], draft); else app.setFanFixed(ids[i], Math.round(draftFixed)) }
         holding.restart()
     }
@@ -136,7 +138,7 @@ ScrollPage {
     readonly property real most: Math.max.apply(null, points.map(function(p) { return p.p }))
     function limit(low, high) {
         var was = [least, most]
-        change(points.map(function(p) { return { t: p.t, p: p.p === was[0] ? low : p.p === was[1] ? high : Math.max(low, Math.min(high, p.p)) } }), -1, false)
+        change(points.map(function(p, i, all) { return { t: p.t, p: i === all.length - 1 && p.p === was[1] ? high : p.p === was[0] ? low : p.p === was[1] ? high : Math.max(low, Math.min(high, p.p)) } }), -1, false)
     }
 
     GridLayout {
@@ -217,7 +219,7 @@ ScrollPage {
                 id: listHead
                 text: page.pumpTab ? "Pumps" : "Fan Channels"; size: px(21)
                 Text { text: page.channels.length + (page.narrow ? "" : page.pumpTab ? " found" : page.channels.length === 1 ? " fan" : " fans"); color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
-                Rectangle { width: px(13); height: width; radius: width / 2; color: theme.good }
+                Rectangle { width: px(13); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : theme.good }
             }
             ListView {
                 x: px(11); y: listHead.height + px(6); width: parent.width - px(20); height: parent.height - y - px(8)
