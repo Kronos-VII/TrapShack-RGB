@@ -2061,6 +2061,11 @@ void TrapShackWindow::SaveHidden(const std::string& name)
 {
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
 
+    if(profile_manager == nullptr)
+    {
+        return;
+    }
+
     /*-----------------------------------------------------*\
     | A saved profile without devices would never pick up   |
     | devices again, so start that one fresh                |
