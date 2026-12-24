@@ -33,6 +33,8 @@ int main(){
   expect(TrapShackSafety::IsQuarantined("Frozen One"),"quarantine picked up from settings");
   q["quarantined"]=nlohmann::json::object(); sm.SetSettings(TrapShackSafety::SETTINGS_KEY,q);
   expect(!TrapShackSafety::IsQuarantined("Frozen One"),"Try again clears it");
+  // one that never comes back, running through the waits below
+  TrapShackSafety::BeginDetector("Stuck One");
   // ---- boot retry ----
   Dev kb("Keyboard","HID: x"), ram("RAM","I2C: SMBus 0x58"), strip("WLED Desk","WLED: aa:bb"), fan("Lian Li UNI FAN SL Wireless","Lian Li Wireless: 01");
   nlohmann::json exp; exp["expected"][TrapShackLighting::ControllerKey(&ram)]=0; exp["expected"][TrapShackLighting::ControllerKey(&strip)]=0; exp["expected"]["SMBus (motherboard and RAM lighting)"]=0;
@@ -55,4 +57,7 @@ int main(){
   // user rescans later do not trigger retries
   dm->list={&kb}; dm->Signal(DETECTIONMANAGER_UPDATE_REASON_DETECTION_COMPLETE); std::this_thread::sleep_for(std::chrono::seconds(1));
   expect(ResourceManager::get()->rescans==2,"normal rescans never loop");
+  expect(!TrapShackSafety::IsQuarantined("Stuck One"),"a slow detector gets its 90 s");
+  for(int i=0;i<45 && !TrapShackSafety::IsQuarantined("Stuck One");i++) std::this_thread::sleep_for(std::chrono::seconds(1));
+  expect(TrapShackSafety::IsQuarantined("Stuck One"),"then it is skipped from now on");
   printf("%s\n",fails?"FAILURES":"all reliability tests passed"); fflush(stdout); _Exit(fails); }
