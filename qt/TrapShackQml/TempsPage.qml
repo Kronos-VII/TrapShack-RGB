@@ -58,6 +58,10 @@ ScrollPage {
                 Btn { icon: icons.pulse; iconSize: px(22); variant: "ghost"; implicitWidth: px(36); implicitHeight: px(34); tip: "Speeds over time"; onClicked: speeds.open() }
             }
             ListView {
+                id: speedList
+                /* Four fans fit without scrolling */
+                readonly property real rowHeight: Math.max(px(36), Math.min(px(48), Math.floor(height / Math.max(1, page.rows.length))))
+                readonly property bool scrolls: rowHeight * page.rows.length > height
                 x: px(16); y: fansHead.height + px(2); width: parent.width - px(30); height: parent.height - y - px(6)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -66,7 +70,7 @@ ScrollPage {
                 delegate: Item {
                     id: row
                     readonly property var fan: page.rows[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, percent: -1 })
-                    width: ListView.view.width - (page.rows.length > 3 ? px(9) : 0); height: px(48)
+                    width: speedList.width - (speedList.scrolls ? px(9) : 0); height: speedList.rowHeight
                     Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
                     Item {
                         width: px(31); height: px(29); x: px(5); anchors.verticalCenter: parent.verticalCenter
@@ -75,7 +79,7 @@ ScrollPage {
                     }
                     Text { id: called; x: px(46); width: fast.x - x - px(6); anchors.verticalCenter: parent.verticalCenter; text: row.fan.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
                     Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
-                    Level { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), row.width - px(130) - called.implicitWidth - fast.implicitWidth)); anchors.verticalCenter: parent.verticalCenter; value: row.fan.percent }
+                    Track { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), row.width - px(130) - called.implicitWidth - fast.implicitWidth)); anchors.verticalCenter: parent.verticalCenter; part: row.fan.percent / 100 }
                     Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     HoverHandler { id: over }
                     Tip { visible: over.hovered && text !== ""; text: root.peak("fan:" + row.fan.id, " RPM"); delay: 500 }
@@ -107,7 +111,7 @@ ScrollPage {
                 Surface { look: SurfaceArt.Tile }
                 Text { x: px(14); y: px(6); text: "Pump Duty"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
                 Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
-                Level { x: px(13); width: parent.width - px(24); y: px(33); value: root.pumpPercent }
+                Track { x: px(13); width: parent.width - px(26); y: px(34); part: root.pumpPercent / 100 }
             }
             Nothing { visible: root.pumpRpm < 0; text: "No pump reports its speed." }
         }
@@ -159,15 +163,6 @@ ScrollPage {
     component Stat: StatCard { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(104) }
     component Low: Card { Layout.fillWidth: true; implicitHeight: px(205) + page.spare * 0.25; look: SurfaceArt.PanelLit }
     component Nothing: Text { anchors.centerIn: parent; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
-
-    /* How much of the most it could be */
-    component Level: Item {
-        id: level
-        property real value
-        height: px(12)
-        Track { width: parent.width; anchors.verticalCenter: parent.verticalCenter; part: level.value / 100 }
-        Rectangle { visible: level.value >= 0; x: (parent.width - width) * Math.min(100, Math.max(0, level.value)) / 100; width: px(12); height: width; radius: width / 2; color: "#FFFFFF" }
-    }
 
     /* The names of the lines; a click hides one */
     component Legend: Item {
