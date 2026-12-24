@@ -39,7 +39,7 @@ json TrapShackPairingDialog::ReadState()
 
 TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle("Lian Li wireless");
+    setWindowTitle("Lian Li Wireless");
     setMinimumSize(560, 500);
 
     QVBoxLayout* layout = new QVBoxLayout(this);

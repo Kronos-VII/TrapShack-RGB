@@ -67,7 +67,7 @@ Item {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Btn { text: "Skip Setup"; variant: "ghost"; implicitHeight: px(41); Layout.rightMargin: -px(20); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
+                Btn { text: app.settings.setupDone === true ? "Close" : "Skip Setup"; variant: "ghost"; implicitHeight: px(41); Layout.rightMargin: -px(20); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
             }
 
             Text {
@@ -143,6 +143,27 @@ Item {
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
                         SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning && !app.reducedMotion; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
                         Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+                    }
+                }
+
+                /* Nothing there: what helps, instead of an empty page */
+                Item {
+                    anchors.left: parent.left; anchors.right: parent.right
+                    height: none.implicitHeight + px(52)
+                    visible: welcome.step === 0 && !app.scanning && app.deviceCount === 0
+                    Surface { look: SurfaceArt.Tile }
+                    RowLayout {
+                        id: none
+                        anchors.fill: parent; anchors.margins: px(26)
+                        spacing: px(20)
+                        Icon { path: icons.devices; size: px(36); stroke: 1.5; color: theme.text }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: px(4)
+                            Text { text: "Nothing Answered"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Close other lighting apps and check the USB cables, then look again. Or go on and add devices later."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        }
+                        Btn { text: app.userScan ? "Looking…" : "Look Again"; icon: icons.refresh; enabled: !app.userScan; onClicked: app.rescan() }
                     }
                 }
 

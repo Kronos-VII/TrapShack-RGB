@@ -585,7 +585,7 @@ void TrapShackDevicesPage::CloseDevice()
 
 void TrapShackDevicesPage::ShowPairing()
 {
-    window->ShowPanel("Lian Li wireless", new TrapShackPairingDialog(window), [this]() { UpdateNotice(); }, "devices", true);
+    window->ShowPanel("Lian Li Wireless", new TrapShackPairingDialog(window), [this]() { UpdateNotice(); }, "devices", true);
 }
 
 void TrapShackDevicesPage::ShowSmartLights()
@@ -597,7 +597,7 @@ void TrapShackDevicesPage::ShowSmartLights()
 
     TrapShackSmartLightsDialog* lights = new TrapShackSmartLightsDialog(actions, window);
     connect(window, &TrapShackWindow::DevicesChanged, lights, &TrapShackSmartLightsDialog::Refresh);
-    window->ShowPanel("Smart lights", lights, nullptr, "devices", true);
+    window->ShowPanel("Smart Lights", lights, nullptr, "devices", true);
 }
 
 void TrapShackDevicesPage::ShowDeviceInfo()
@@ -607,7 +607,7 @@ void TrapShackDevicesPage::ShowDeviceInfo()
         return;
     }
 
-    window->ShowPanel(TrapShackNames::Name(open_controller) + " · Device info",
+    window->ShowPanel(TrapShackNames::Name(open_controller) + " · Device Info",
                       new TrapShackRGBDeviceInfoPage(open_controller), nullptr, "devices-detail");
 }
 

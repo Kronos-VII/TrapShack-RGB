@@ -3489,14 +3489,14 @@ void TrapShackWindow::OpenAdvancedPage(int page)
     {
         case ADVANCED_ENGINE:
             content = new TrapShackRGBSettingsPage();
-            title   = "Engine settings";
+            title   = "Engine Settings";
             break;
 
         case ADVANCED_MANUAL_DEVICES:
         {
             ManualDevicesSettingsPage* manual = new ManualDevicesSettingsPage();
             content = manual;
-            title   = "Network & manual devices";
+            title   = "Network & Manual Devices";
             keep    = [manual]() { return(manual->saveIfChanged()); };
             break;
         }
@@ -3505,7 +3505,7 @@ void TrapShackWindow::OpenAdvancedPage(int page)
         {
             TrapShackRGBSupportedDevicesPage* supported = new TrapShackRGBSupportedDevicesPage();
             content = supported;
-            title   = "Supported device list";
+            title   = "Supported Devices";
             keep    = [supported]() { return(supported->saveIfChanged()); };
             break;
         }

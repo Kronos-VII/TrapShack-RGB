@@ -144,7 +144,7 @@ static std::vector<TrapShackEffect> BuildEffects()
                         false, true, EFFECT_SPECTRUM, {}, EFFECT_GROUP_SCENE, true, ToRGBColor(0xFF, 0x80, 0xD0) });
 
     effects.push_back({ EFFECT_GRADIENT, "gradient", "Gradient",
-                        "Your color runs smoothly into its neighbour and back.",
+                        "Your color runs smoothly into its neighbor and back.",
                         true,  true,  EFFECT_BREATHING,
                         { "Gradient" } });
 

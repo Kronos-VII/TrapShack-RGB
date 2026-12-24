@@ -5,7 +5,7 @@
 # TrapShack RGB
 
 **One app for all your RGB and fans.**<br>
-Pick a colour, pick an effect, done. Every brand, one place, and it stays that way after every restart.
+Pick a color, pick an effect, done. Every brand, one place, and it stays that way after every restart.
 
 [![Download](https://img.shields.io/github/v/release/Kronos-VII/TrapShack-RGB?label=download&style=for-the-badge&color=e3171e)](https://github.com/Kronos-VII/TrapShack-RGB/releases/latest)
 &nbsp;
@@ -25,11 +25,11 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 
 ## Why TrapShack RGB
 
-- **One click, every device.** A colour or an effect goes to your motherboard, RAM, graphics card, fans, strips and coolers at once, whatever the brand. Keyboards and mice join in when you switch them on.
+- **One click, every device.** A color or an effect goes to your motherboard, RAM, graphics card, fans, strips and coolers at once, whatever the brand. Keyboards and mice join in when you switch them on.
 - **Remembers your look.** A tiny background service puts your lighting back at startup and after sleep, without the app open.
 - **Fan control built in.** Quiet, Balanced, Performance or your own curves. Fans follow your CPU and graphics card smoothly and never hunt up and down.
 - **Light on your PC.** Effects run on the devices themselves where they can. An idle PC costs next to nothing, and games always come first.
-- **The app matches your lights.** Pick any accent colour, or let the app follow your lighting. With Rainbow or Aurora playing, the whole app slowly flows through the same colours.
+- **The app matches your lights.** Pick any accent color, or let the app follow your lighting. With Rainbow or Aurora playing, the whole app slowly flows through the same colors.
 - **Finds everything on its own,** including devices you plug in later, Lian Li wireless fans and WLED lights on your network.
 
 ## A look around
