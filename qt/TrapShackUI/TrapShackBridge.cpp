@@ -101,21 +101,41 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
 
     /* Anything a profile holds: is it still as it was saved? */
+    edited_soon.setSingleShot(true);
+    edited_soon.setInterval(3000);
+    connect(&edited_soon, &QTimer::timeout, this, [this]()
+    {
+        profile_edited = ProfileDiffers();
+        if(profile_edited) emit profileEditedChanged();
+    });
     connect(window->LightingPage(), &TrapShackLightingPage::LookChanged,    this, &TrapShackBridge::CompareProfile);
     connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, &TrapShackBridge::CompareProfile);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,      this, &TrapShackBridge::CompareProfile);
     connect(window,                 &TrapShackWindow::ProfilesChanged,      this, &TrapShackBridge::CompareProfile);
 }
 
+bool TrapShackBridge::ProfileDiffers() const
+{
+    const QVariantMap look = TrapShackWindow::SavedLook(window->ActiveProfile());
+
+    return(window->LightingPage()->LookDiffers(look) || (look.contains("fans") && window->FansPage()->FansDiffer(look.value("fans").toByteArray()))
+           || (window->Screens() != nullptr && TrapShackScreens::Differ(look.value("screens").toList(), window->Screens()->Coolers())));
+}
+
 void TrapShackBridge::CompareProfile()
 {
-    const QVariantMap look   = TrapShackWindow::SavedLook(window->ActiveProfile());
-    const bool        edited = window->LightingPage()->LookDiffers(look) || (look.contains("fans") && window->FansPage()->FansDiffer(look.value("fans").toByteArray()));
-
-    if(edited != profile_edited)
+    if(ProfileDiffers() == profile_edited)
     {
-        profile_edited = edited;
+        edited_soon.stop();
+    }
+    else if(profile_edited)
+    {
+        profile_edited = false;
         emit profileEditedChanged();
+    }
+    else if(!edited_soon.isActive())
+    {
+        edited_soon.start();
     }
 }
 
@@ -1320,6 +1340,7 @@ QVariantList TrapShackBridge::Firmware() const
 /* The page shows a cooler's version as soon as the service has read it, and how a check with ASUS goes */
 void TrapShackBridge::CoolersChanged()
 {
+    CompareProfile();
     const QString check = window->Screens()->AsusCheck();
     QStringList   versions(check);
     for(const QVariant& cooler : window->Screens()->Coolers())

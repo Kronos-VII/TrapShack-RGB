@@ -1334,6 +1334,13 @@ void TrapShackLightingPage::ApplyLook(const QVariantMap& look)
     window->ScheduleBootSave();
 }
 
+/* A slider or color still on its way to the devices must not land on top of a profile */
+void TrapShackLightingPage::DropPending()
+{
+    live_timer.stop();
+    final_timer.stop();
+}
+
 void TrapShackLightingPage::ReleaseSync()
 {
     SettingsManager* settings = ResourceManager::get()->GetSettingsManager();

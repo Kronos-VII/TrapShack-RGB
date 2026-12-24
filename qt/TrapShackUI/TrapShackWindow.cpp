@@ -2165,6 +2165,7 @@ QString TrapShackWindow::ApplyProfile(const std::string& name)
         return(QString());
     }
 
+    lighting_page->DropPending();
     boot_save_timer.stop();
     lighting_dirty = false;
 

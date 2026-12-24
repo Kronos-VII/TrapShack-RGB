@@ -18,6 +18,7 @@
 #include <QMap>
 #include <QObject>
 #include <QRectF>
+#include <QTimer>
 #include <QVariantList>
 #include <functional>
 #include <vector>
@@ -331,6 +332,8 @@ private:
     TrapShackEyedropper* eyedropper = nullptr;
     bool                scanning = false;
     bool                profile_edited = false;
+    QTimer              edited_soon;        /* a profile takes a moment to arrive: only what stays different is a change */
+    bool                ProfileDiffers() const;
     QString             health_text;
     QString             health_action;
     QString             health_second;

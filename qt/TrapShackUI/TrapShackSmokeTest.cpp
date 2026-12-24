@@ -1013,10 +1013,21 @@ void TrapShackSmokeTest::Run()
             const int        level = app->Brightness();
             Step("a profile just applied is as it was saved", !app->property("profileEdited").toBool());
             app->setBrightness(level == 40 ? 60 : 40);
-            Settle(300);
+            Settle(3500);
             Step("a change to the lights shows on it", app->property("profileEdited").toBool());
+            QVariantList dimmed = window->Screens()->Coolers();
+            for(QVariant& cooler : dimmed)
+            {
+                QVariantMap one = cooler.toMap();
+                one["brightness"] = 35;
+                cooler = one;
+            }
+            const QVariantList kept = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
+            Step("so does a change to a screen", !TrapShackScreens::Differ(kept, window->Screens()->Coolers()) && TrapShackScreens::Differ(kept, dimmed));
+            app->setBrightness(level == 40 ? 70 : 50);          /* still on its way when the profile comes */
             window->ApplyProfile("Smoke Test");
-            Settle(500);
+            Settle(2500);
+            Step("a change still on its way is dropped, and the profile stays the startup look", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
             Step("and putting it back clears that", !app->property("profileEdited").toBool() && app->Brightness() == level, QString::number(app->Brightness()));
         }
 

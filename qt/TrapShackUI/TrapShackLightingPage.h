@@ -94,6 +94,7 @@ public:
     | Effect grid + speed, shown on the Effects page        |
     \*-----------------------------------------------------*/
     QWidget*                    EffectsPanel()      { return(effects_panel); }
+    void                        DropPending();
     void                        ReleaseSync();
 
     /*-----------------------------------------------------*\
