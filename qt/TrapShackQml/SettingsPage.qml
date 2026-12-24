@@ -12,8 +12,7 @@ Item {
         { id: "general",    name: "General",         icon: icons.settings },
         { id: "appearance", name: "Appearance",      icon: icons.colour },
         { id: "profiles",   name: "Profiles",        icon: icons.looks },
-        { id: "startup",    name: "Startup",         icon: icons.power },
-        { id: "service",    name: "Service",         icon: icons.pulse },
+        { id: "service",    name: "Startup & Service", icon: icons.power },
         { id: "hardware",   name: "Hardware",        icon: icons.cpu },
         { id: "apps",       name: "Other Apps",      icon: icons.alert },
         { id: "updates",    name: "App Updates",     icon: icons.refresh },
@@ -24,7 +23,7 @@ Item {
 
     /* The app asks for some by older names */
     function known(id) {
-        var now = { lighting: "advanced", fans: "general", coolers: "hardware", devices: "hardware" }[id] || id
+        var now = { startup: "service", lighting: "advanced", fans: "general", coolers: "hardware", devices: "hardware" }[id] || id
         return sections.some(function(x) { return x.id === now }) ? now : "general"
     }
     property string section: known(app.uiSetting("settings_section", "general"))
@@ -42,7 +41,7 @@ Item {
 
         Card {
             id: list
-            Layout.preferredWidth: page.width < px(1101) ? px(232) : px(266)
+            Layout.preferredWidth: page.width < px(1101) ? px(256) : px(266)
             Layout.fillHeight: true
             ColumnLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -91,14 +90,10 @@ Item {
 
                     Section {
                         visible: page.section === "general"
-                        SettingRow { title: "Start with Windows"; text: "Opens quietly in the tray when you sign in. Not needed with the background service on."
-                            Toggle { name: "Start with Windows"; checked: page.s.launchAtLogin === true; onToggled: (on) => app.setSetting("launchAtLogin", on) } }
                         SettingRow { title: "Minimize to System Tray"; text: "The close button hides the window, so quick colors stay one click away."
                             Toggle { name: "Minimize to System Tray"; checked: page.s.keepInTray === true; onToggled: (on) => app.setSetting("keepInTray", on) } }
                         SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the window minimizes to the tray." : "Quick colors and profiles next to the clock while the app is open."
                             Toggle { name: "Show System Tray Icon"; enabled: page.s.keepInTray !== true; opacity: enabled ? 1 : 0.4; checked: page.s.trayIcon === true; onToggled: (on) => app.setSetting("trayIcon", on) } }
-                        SettingRow { visible: page.s.windows === true; title: "Check for Updates"; text: "Looks when the app opens, and asks before installing."
-                            Toggle { name: "Check for Updates"; checked: page.s.autoUpdates === true; onToggled: (on) => app.setSetting("autoUpdates", on) } }
                         SettingRow { title: "Sensor Refresh Rate"; text: "How often temperatures and speeds are read while you look at them."
                             Dropdown {
                                 implicitWidth: px(200)
@@ -158,15 +153,11 @@ Item {
                     SavedLooks { visible: page.section === "profiles"; Layout.fillWidth: true }
 
                     Section {
-                        visible: page.section === "startup"
-                        SettingRow { title: "Restore Lighting"; text: page.s.serviceOn === true ? "The background service puts your lights back when the PC starts and after sleep." : "Needs the background service, which puts your lights back when the PC starts and after sleep."
-                            Btn { text: "Service"; onClicked: page.show("service") } }
-                        SettingRow { divider: false; title: "Startup Profile"; text: app.profiles.some(function(p) { return p.startup }) ? "\u201c" + app.profiles.find(function(p) { return p.startup }).name + "\u201d comes on with the PC." : "Your last look comes on with the PC."
-                            Btn { text: "Profiles"; onClicked: page.show("profiles") } }
-                    }
-
-                    Section {
                         visible: page.section === "service"
+                        SettingRow { title: "Start with Windows"; text: "Opens quietly in the tray when you sign in. Not needed with the background service on."
+                            Toggle { name: "Start with Windows"; checked: page.s.launchAtLogin === true; onToggled: (on) => app.setSetting("launchAtLogin", on) } }
+                        SettingRow { title: "Startup Profile"; text: app.profiles.some(function(p) { return p.startup }) ? "\u201c" + app.profiles.find(function(p) { return p.startup }).name + "\u201d comes on with the PC." : "Your last look comes on with the PC."
+                            Btn { text: "Profiles"; onClicked: page.show("profiles") } }
                         SettingRow {
                             visible: page.s.serviceSupported === true
                             title: "Background Service"
@@ -245,7 +236,7 @@ Item {
                             title: page.s.version || ""; text: page.s.updateText || ""
                             Btn { enabled: page.s.updateChecking !== true; text: page.s.updateButton || "Check for Updates"; variant: page.s.updateAvailable ? "primary" : "secondary"; onClicked: app.checkUpdates() }
                         }
-                        SettingRow { divider: false; title: "Check at Startup"; text: "Shows what's new and asks before installing. Nothing downloads on its own."
+                        SettingRow { divider: false; title: "Check for Updates at Startup"; text: "Shows what's new and asks before installing. Nothing downloads on its own."
                             Toggle { checked: page.s.autoUpdates === true; onToggled: (on) => app.setSetting("autoUpdates", on) } }
                     }
 

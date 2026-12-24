@@ -720,7 +720,7 @@ void TrapShackSmokeTest::Run()
     Shot(window, "page-settings-apps");
     if(window->Bridge() != nullptr)
     {
-        for(const char* section : { "general", "profiles", "startup", "service", "hardware", "updates", "advanced", "about" })
+        for(const char* section : { "general", "profiles", "service", "hardware", "updates", "advanced", "about" })
         {
             emit window->Bridge()->settingsSectionRequested(section);
             Settle(300);
@@ -958,12 +958,16 @@ void TrapShackSmokeTest::Run()
              && looked[1].toMap().value("layout").toByteArray().contains("widgets"));
         Step("and a copy of the picture behind it, only where there is one", looked.size() == 2 && looked[1].toMap().value("kept").toString().size() == 32
              && !looked[0].toMap().contains("kept"));
-        Step("and the page says what it holds", [this]()
+        Step("and the page says what it holds, in its own colors", [this]()
         {
             for(const QVariant& entry : window->Bridge()->Profiles())
             {
                 const QVariantMap profile = entry.toMap();
-                if(profile.value("name").toString() == "Smoke Test") return(profile.value("fans").toBool() && profile.value("screens").toBool());
+                if(profile.value("name").toString() == "Smoke Test")
+                {
+                    return(profile.value("fans").toBool() && profile.value("screens").toBool() && profile.value("effect").toInt() == window->LightingPage()->CurrentEffect()
+                           && QColor(profile.value("color").toString()) == window->LightingPage()->CurrentColor());
+                }
             }
             return(false);
         }());

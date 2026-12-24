@@ -57,7 +57,7 @@ ScrollPage {
         StatCard {
             readonly property bool pump: root.pumps.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: pump ? icons.fan : icons.gauge; label: pump ? "Pump" : "Memory"
+            icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
             value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
             detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"
         }
@@ -111,7 +111,8 @@ ScrollPage {
             look: SurfaceArt.PanelLit
             /* Your own curves: the first case fan's */
             readonly property var own: app.fanPreset === "custom" ? root.caseFans.find(function(f) { return f.mode === "curve" && f.curve.length > 1 }) : undefined
-            readonly property string source: own ? own.source || "cpu" : "cpu"
+            readonly property var followed: own ? [own.source || "cpu"] : root.follows(root.caseFans)
+            readonly property string source: root.leading(followed)
             readonly property var presets: [{ text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom", value: "custom" }]
             readonly property bool works: app.fansProblem === "" && app.fans.length > 0
             PanelHead {
@@ -128,10 +129,10 @@ ScrollPage {
             }
             CurveEditor {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
-                points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, "cpu") : []
+                points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, cooling.source) : []
                 fixed: app.fanPreset === "full" ? 100 : -1
                 liquid: cooling.source === "liquid"
-                temp: cooling.source === "liquid" ? app.liquidTemp : cooling.source === "gpu" ? app.gpuTemp : cooling.source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
+                temp: cooling.followed.length > 1 ? 0 : root.heat(cooling.source)
                 percent: cooling.own ? cooling.own.percent : root.fanPercent
                 dimmed: !app.fansEnabled || !cooling.works
             }

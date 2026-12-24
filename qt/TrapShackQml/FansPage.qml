@@ -59,16 +59,11 @@ ScrollPage {
 
     readonly property string mode: fan ? (fan.mode === "" ? "preset" : fan.mode) : app.fanPreset === "custom" ? "curve" : "preset"
     readonly property string preset: fan && fan.preset ? fan.preset : app.fanPreset
-    /* The temperatures the shown fans follow, each once. Fans at a fixed speed follow none */
-    readonly property var followed: {
-        var list = fan ? [fan] : root.caseFans.filter(function(f) { return f.mode !== "fixed" && f.mode !== "auto" }), out = []
-        for(var i = 0; i < list.length; i++) { var s = list[i].source || "cpu"; if(out.indexOf(s) < 0) out.push(s) }
-        return out
-    }
+    readonly property var followed: fan ? [fan.source || "cpu"] : root.follows(root.caseFans)
     readonly property bool mixed: followed.length > 1
     /* Liquid curves have a scale of their own: one curve can't be shaped for both */
     readonly property bool twoScales: mixed && followed.indexOf("liquid") >= 0
-    readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : mixed ? followed.find(function(s) { return s !== "liquid" }) : followed.length > 0 ? followed[0] : "cpu"
+    readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : root.leading(followed)
     /* A cooler on the AIO Display page runs with fan control off too */
     readonly property bool adjustable: app.fansEnabled || (fan !== null && fan.ownSwitch === true)
     readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
@@ -81,7 +76,7 @@ ScrollPage {
 
     /* Following the liquid only once a cooler reports it; until then the engine follows the CPU and graphics card */
     readonly property bool onLiquid: source === "liquid" && app.liquidTemp > 0
-    readonly property real temp: onLiquid ? app.liquidTemp : source === "gpu" ? app.gpuTemp : source === "max" || source === "liquid" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp
+    readonly property real temp: root.heat(source === "liquid" && !onLiquid ? "max" : source)
     readonly property real percent: fan ? fan.percent : root.fanPercent
     readonly property var points: draft ? draft : mode === "curve" && lead && lead.curve.length > 1 ? lead.curve : presetPoints(source)
     function presetPoints(follows) {
@@ -150,7 +145,7 @@ ScrollPage {
         Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "Not reported"; series: "liquid" }
         Stat {
             readonly property bool pump: root.pumps.length > 0
-            icon: icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
+            icon: pump ? icons.cooler : icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
         }
     }
 

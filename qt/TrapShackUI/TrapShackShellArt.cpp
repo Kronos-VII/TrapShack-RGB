@@ -160,14 +160,14 @@ namespace
         const float w = b.Width(), h = b.Height(), foot = h - 1.0f;
         /* A band of graphite and two lines of light lean across it, clear of the buttons on the right */
         const float x = w - 676.0f;
-        /* In a small window the title reaches under them, so they step back */
-        const float lit = std::clamp((x - 300.0f) / 260.0f, 0.22f, 1.0f);
+        /* In a small window the title reaches under them, so they go dark */
+        const float lit = std::clamp((x - 480.0f) / 200.0f, 0.0f, 1.0f);
         b.Plate({ { x - 620, 0 }, { x - 167, 0 }, { x - 247, foot }, { x - 700, foot } }, { x - 620, 40 }, 0.012f, { x - 200, 30 }, 0.082f);
         b.Edge({ x - 167, 0 }, { x - 247, foot }, 0.16f, 0.05f);
         b.Beam({ x, 0 }, { x - 82, foot }, { 1.0f, 0.72f, 0.5f, 78.0f, 0.92f * lit, 0.95f, -1 });
         b.Beam({ x + 31, 0 }, { x - 57, foot }, { 0.0f, 1.0f, 1.1f, 10.0f, 0.42f * lit, 0.0f, -1 });
         b.Edge({ 0, foot }, { w, foot }, 0.17f, 0.15f);
-        b.Beam({ x - 230, foot }, { x + 40, foot }, { 0.55f, 0.27f, 0.22f, 12.0f, 1.0f, 0.75f, 0 });
+        b.Beam({ x - 230, foot }, { x + 40, foot }, { 0.55f, 0.27f, 0.22f, 12.0f, 0.3f + 0.7f * lit, 0.75f, 0 });
     }
 
     /* Measured from its foot: the lines climb to its right edge */

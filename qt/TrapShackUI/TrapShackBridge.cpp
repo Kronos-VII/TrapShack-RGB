@@ -683,6 +683,17 @@ QVariantList TrapShackBridge::Profiles() const
         const QVariantMap look = TrapShackWindow::SavedLook(name);
         item["screens"] = !look.value("screens").toList().isEmpty();
         item["fans"]    = look.contains("fans");
+
+        /* How it lights things. Nothing where only the engine's own file was kept */
+        if(look.contains("effect"))
+        {
+            const TrapShackEffect& effect = TrapShackLighting::Effect(TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString()));
+            item["effect"]     = effect.id;
+            item["effectName"] = QString::fromStdString(effect.name);
+            item["color"]      = look.value("color");
+            item["brightness"] = look.value("brightness", 100);
+            item["speed"]      = look.value("speed", 50);
+        }
         list.append(item);
     }
 

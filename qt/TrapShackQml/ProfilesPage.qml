@@ -28,9 +28,21 @@ ScrollPage {
                 Card {
                     id: entry
                     readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false })
+                    readonly property bool lit: p.effect !== undefined
                     Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
+                    /* Its own light, as a fan's ring shows it */
+                    EffectSwatch {
+                        visible: entry.lit
+                        x: px(13); y: px(11); width: px(64); height: width
+                        effect: entry.lit ? entry.p.effect : 0; color: entry.lit ? entry.p.color : "#000000"
+                        brightness: entry.lit ? entry.p.brightness : 0; speed: entry.lit ? entry.p.speed : 50
+                        glow: true; inner: 0.72
+                        animate: hover.hovered && root.inFront && !app.reducedMotion
+                    }
+                    HoverHandler { id: hover }
                     Item {
+                        visible: !entry.lit
                         x: px(18); y: px(17); width: px(54); height: px(52)
                         Surface { look: SurfaceArt.Badge; radius: px(11) }
                         Icon { anchors.centerIn: parent; path: icons.layers; size: px(34); stroke: 1.5; color: theme.text }
@@ -39,7 +51,7 @@ ScrollPage {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
                         Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: entry.p.active ? entry.p.startup ? "Active  ·  Applied at startup" : "Active" : entry.p.startup ? "Applied at startup" : "Saved"; color: entry.p.active ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {
@@ -65,8 +77,20 @@ ScrollPage {
                     RowLayout {
                         x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
                         spacing: px(8)
-                        Btn { Layout.fillWidth: true; Layout.fillHeight: true; text: entry.p.active ? "Active" : "Apply"; icon: icons.check; variant: "primary"; enabled: !entry.p.active; onClicked: app.applyProfile(entry.p.name) }
-                        Small { icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
+                        Item {
+                            visible: entry.p.active
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            Accessible.role: Accessible.StaticText; Accessible.name: "Active"
+                            Surface { look: SurfaceArt.Bright }
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: px(10)
+                                Icon { anchors.verticalCenter: parent.verticalCenter; path: icons.check; size: px(20); stroke: 2.2; color: activeWord.color }
+                                Text { id: activeWord; text: "Active"; color: rename.bright ? "#0A0A0E" : "#FFFFFF"; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                            }
+                        }
+                        Btn { visible: !entry.p.active; Layout.fillWidth: true; Layout.fillHeight: true; text: "Apply"; onClicked: app.applyProfile(entry.p.name) }
+                        Small { id: rename; icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
                         Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
                         Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }
                     }
