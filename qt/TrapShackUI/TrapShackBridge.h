@@ -199,6 +199,7 @@ public:
     /*-----------------------------------------------------*\
     | Actions                                               |
     \*-----------------------------------------------------*/
+    Q_INVOKABLE QVariantMap heat(const QString& kind, double celsius) const;    /* { color, word, warm, hot } of a temperature; kind: cpu, gpu, liquid or vrm */
     Q_INVOKABLE void    applyColor(const QColor& color);
     Q_INVOKABLE void    applyEffect(int effect);
     Q_INVOKABLE void    starEffect(int effect, bool on);

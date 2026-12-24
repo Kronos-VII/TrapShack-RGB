@@ -73,15 +73,15 @@ ColumnLayout {
     Line_ {
         label: "Color"
         Item { Layout.fillWidth: true }
-        ColorButton { implicitWidth: px(32); implicitHeight: px(32); usual: form.one.colour !== undefined; value: hex.value; onPicked: (c) => form.ed.style("colour", String(c)); onCleared: form.ed.style("colour", "") }
-        HexField { id: hex; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.colour || (form.logo ? theme.accent : theme.text); onPicked: (c) => form.ed.style("colour", String(c)) }
+        ColorButton { implicitWidth: px(32); implicitHeight: px(32); usual: form.one.colour !== undefined; value: hex.value; usualTip: form.ed.usualTip(form.one); onPicked: (c) => form.ed.style("colour", String(c)); onCleared: form.ed.style("colour", "") }
+        HexField { id: hex; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.colour || form.ed.usual(form.one); onPicked: (c) => form.ed.style("colour", String(c)) }
     }
     Line_ {
         visible: form.metric && form.one.style !== "plain" && form.one.style !== "number"
         label: "Accent"
         Item { Layout.fillWidth: true }
         ColorButton { name: "Accent Color"; implicitWidth: px(32); implicitHeight: px(32); usual: form.one.light !== undefined; value: glow.value; onPicked: (c) => form.ed.style("light", String(c)); onCleared: form.ed.style("light", "") }
-        HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.light || form.one.colour || theme.accent; onPicked: (c) => form.ed.style("light", String(c)) }
+        HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.light || form.ed.usualLight(form.one); onPicked: (c) => form.ed.style("light", String(c)) }
     }
     Line_ {
         label: "Background"

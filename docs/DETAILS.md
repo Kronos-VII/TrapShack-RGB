@@ -4,7 +4,7 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 
 ## What you get
 
-- **One-click lighting.** A colour wheel and pure LED-true quick colours that apply to every device at once, with a live preview of exactly what you picked.
+- **One-click lighting.** A color wheel and pure LED-true quick colors that apply to every device at once, with a live preview of exactly what you picked.
 - **Twenty-six effects.** Fourteen in your color (Static, Breathing, Gradient, Wave, Ripple, Marquee, Meteor, Comet, Pulse, Rain, Visor, Strobe, Starlight and Candle) and twelve scenes with their own colors (Rainbow, Aurora, Color Cycle, Fire, Ocean, Neon, Sunset, Galaxy, Dark Matter, Arctic, Forest and Candy).
 - **Favorites first.** The star on an effect moves it to the front of the list.
 - **Effects run on the devices themselves.** TrapShack RGB maps each effect onto every device's own hardware modes, so nothing has to keep animating on your CPU. When a device doesn't have an effect built in, the background service draws it for that device so everything matches (Settings → Advanced can turn this off).
@@ -14,12 +14,13 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 - **Screens you lay out yourself.** Start from a template on the AIO Display or Temperature Display page, or build your own: temperatures, usage, graphs, a clock, text, your logo, and a background, picture or GIF behind it all. Drag things into line, change their order, hide them, undo and redo, and keep the result as a template. The screen itself only changes when you press Apply.
 - **Profiles.** One-click Quick looks (Crimson, Ice, Toxic, Rainbow, Stealth and more), plus your own saved looks like "Gaming" or "Night", from the app or the tray menu, which also has the cooling presets. Change something after applying one and it says so: save the change, or put the profile back. A profile always keeps the lights, and if you like also the screens (what each one shows, a picture or GIF too, with its background and brightness) and the fans (the preset and each fan's own setting). A profile never turns fan control itself on or off.
 - **Profiles for games.** Give a profile a game (Windows): it comes on when the game starts, and everything as it was comes back when it closes. TrapShack has to be running, in its window or next to the clock.
+- **Temperatures you read at a glance.** Green is good, amber is warm and red is hot, by the same scale everywhere: the cards, the charts' numbers, the fan page and the cooler and case screens. A processor is warm from 75 °C and hot from 85, a graphics card from 73 and 83, the liquid in a cooler from 40 and 45, and the parts that power the processor (VRM) from 90 and 100. A part of a screen that was given a color of its own keeps it until it is warm.
 - **A day of readings.** The charts on Overview and Monitoring go back 5 minutes to 24 hours. Drag across a chart to look at that stretch up close. While the app is closed the background service keeps count.
 - **The menu by the clock.** The temperatures, the lights on and off, their brightness, your profiles and the cooling presets, without opening the app.
 - **Shared screen designs.** Save a template of your own as a `.trapscreen` file and open one from someone else (Custom templates on both display pages).
-- **Per-device control when you want it.** Open any device for its own effects, colour, brightness, speed and LED counts, and a Paint mode to colour single lights by dragging across them. The full engine controls are under "Advanced".
+- **Per-device control when you want it.** Open any device for its own effects, color, brightness, speed and LED counts, and a Paint mode to color single lights by dragging across them. The full engine controls are under "Advanced".
 - **Which one is it?** Find It blinks a device's lights for a few seconds, to tell two alike apart. Afterwards they are as they were. Devices that would store every blink in their memory don't have the button.
-- **Your colours.** Black and red by default, with ten accent themes or any custom colour. "Match the app to my lighting" makes the accent follow your lighting; with a scene like Rainbow it flows slowly through the scene's colours (a lap every 18 seconds, paused while the app is in the background). The logo, window and tray icons follow the accent too.
+- **Your colors.** Black and red by default, with ten accent themes or any custom color. "Match the app to my lighting" makes the accent follow your lighting; with a scene like Rainbow it flows slowly through the scene's colors (a lap every 18 seconds, paused while the app is in the background). The logo, window and tray icons follow the accent too.
 
 ## Lian Li wireless fans and Strimers
 
@@ -36,7 +37,7 @@ Each effect is rendered once, compressed and uploaded to the devices, which play
 Off by default (Sync Mode on the RGB Lighting page). Every brand runs hardware effects on its own clock, so a rainbow on the motherboard, RAM and keyboard drifts apart. With sync on, moving effects are drawn by the background service and streamed to every device that supports direct control. That's 20 frames a second, or 10 for motherboard and RAM lighting, whose bus is slower. Everything moves together, even with the app closed.
 
 - It only writes to the volatile "Direct" mode, never to modes that save to device memory, so it can't wear anything out.
-- It uses a little CPU while a moving effect is on, and none at all for static colours, Off, or when sync is off.
+- It uses a little CPU while a moving effect is on, and none at all for static colors, Off, or when sync is off.
 - Devices without direct control, and Lian Li wireless devices, keep their hardware effect at the same speed.
 - Saved profiles remember whether they were synced.
 

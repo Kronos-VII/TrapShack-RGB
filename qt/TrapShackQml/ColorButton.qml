@@ -9,6 +9,7 @@ Item {
     property color value
     property string name: "Color"
     property bool usual: false
+    property string usualTip: "The usual color"
     signal picked(color c)
     signal cleared()
     implicitWidth: px(38); implicitHeight: px(38)
@@ -30,7 +31,7 @@ Item {
             Row {
                 spacing: px(10)
                 HexField { width: px(140); value: button.value; onPicked: (c) => button.picked(c) }
-                Btn { visible: button.usual; width: px(92); text: "Auto"; tip: "The usual color"; onClicked: button.cleared() }
+                Btn { visible: button.usual; width: px(92); text: "Auto"; tip: button.usualTip; onClicked: button.cleared() }
             }
         }
     }

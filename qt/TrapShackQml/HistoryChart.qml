@@ -118,7 +118,7 @@ ChartFrame {
                     visible: line.on
                     spacing: px(9)
                     LineKey { anchors.verticalCenter: parent.verticalCenter; line: entry.line }
-                    Text { text: root.real(entry.line.key, entry.value) ? root.figure(entry.line.key, entry.value) + chart.mark : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                    Text { text: root.real(entry.line.key, entry.value) ? root.figure(entry.line.key, entry.value) + chart.mark : "--"; color: root.tone(entry.line.key, entry.value); font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                 }
             }
             Text { visible: chart.part === null; text: "Drag to look closer"; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }

@@ -31,6 +31,7 @@
 #include "TrapShackDeviceView.h"
 #include "TrapShackProfilesPage.h"
 #include "TrapShackLighting.h"
+#include "TrapShackHeat.h"
 #include "TrapShackNames.h"
 #include "TrapShackPeripherals.h"
 #include "TrapShackTheme.h"
@@ -716,6 +717,19 @@ void TrapShackBridge::pickFromScreen()
 }
 
 void TrapShackBridge::pickColor(const QColor& color)    { window->LightingPage()->PickColorLive(color); }
+QVariantMap TrapShackBridge::heat(const QString& kind, double celsius) const
+{
+    const TrapShackHeat::Scale* scale = TrapShackHeat::Of(kind.toStdString());
+
+    if(scale == nullptr)
+    {
+        return(QVariantMap());
+    }
+
+    const TrapShackHeat::Colour colour = TrapShackHeat::Paint(*scale, celsius);
+    return(QVariantMap { { "color", QColor(colour.r, colour.g, colour.b) }, { "word", TrapShackHeat::Word(*scale, celsius) }, { "warm", scale->warm }, { "hot", scale->hot } });
+}
+
 void TrapShackBridge::setTarget(const QString& key, bool included) { window->LightingPage()->SetDeviceIncluded(key, included); }
 QStringList TrapShackBridge::RecentColors() const       { return(window->LightingPage()->RecentColors()); }
 

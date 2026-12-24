@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackScreenFaces.h"
+#include "TrapShackHeat.h"
 #include "TrapShackLogo.h"
 #include "TrapShackWordmark.h"
 
@@ -33,8 +34,6 @@ namespace
     const QColor    TEXT(242, 242, 245);
     const QColor    TEXT2(156, 156, 168);
     const QColor    TRACK(255, 255, 255, 22);
-    const QColor    WARM(251, 191, 36);
-    const QColor    HOT(248, 113, 113);
 
     QString Display()
     {
@@ -66,10 +65,17 @@ namespace
         return(font);
     }
 
-    /* Temperatures wear the accent until they're warm or hot (as in the app) */
-    QColor TempColor(double celsius, const QColor& accent, double warm, double hot)
+    /* A temperature is coloured by how warm it is, as in the app. One given a
+       colour of its own (own) keeps that until it is warm */
+    QColor TempColor(const char* kind, double celsius, const QColor& own)
     {
-        return(celsius >= hot ? HOT : (celsius >= warm ? WARM : accent));
+        const TrapShackHeat::Scale& scale = *TrapShackHeat::Of(kind);
+
+        if(celsius < 0)                              return(own.isValid() ? own : TEXT2);
+        if(own.isValid() && celsius < scale.warm)    return(own);
+
+        const TrapShackHeat::Colour colour = TrapShackHeat::Paint(scale, celsius);
+        return(QColor(colour.r, colour.g, colour.b));
     }
 
     QString Degrees(double celsius, const Values& v, bool tenths = false)
@@ -404,18 +410,18 @@ namespace
         QString     unit;       /* beside a temperature */
     };
 
-    Reading Temperature(const char* label, double celsius, const QColor& accent, const Values& v)
+    Reading Temperature(const char* label, const char* kind, double celsius, const QColor& own, const Values& v)
     {
-        return(Reading { label, Degrees(celsius, v), celsius < 0 ? 0 : celsius / 100.0, TempColor(celsius, accent, 70, 85), Unit(v) });
+        return(Reading { label, Degrees(celsius, v), celsius < 0 ? 0 : celsius / 100.0, TempColor(kind, celsius, own), Unit(v) });
     }
 
     /* The liquid from 20 C to 50 C */
-    Reading Liquid(const QColor& accent, const Values& v)
+    Reading Liquid(const QColor& own, const Values& v)
     {
-        return(Reading { "LIQUID", Degrees(v.coolant, v, true), v.coolant < 0 ? 0 : qBound(0.04, (v.coolant - 20.0) / 30.0, 1.0), TempColor(v.coolant, accent, 38, 45), Unit(v) });
+        return(Reading { "LIQUID", Degrees(v.coolant, v, true), v.coolant < 0 ? 0 : qBound(0.04, (v.coolant - 20.0) / 30.0, 1.0), TempColor("liquid", v.coolant, own), Unit(v) });
     }
 
-    void DrawOne(QPainter& p, const QRectF& area, const Reading& reading)
+    void DrawOne(QPainter& p, const QRectF& area, const Reading& reading, const QColor& number)
     {
         double  unit   = qMin(area.width(), area.height()) / 240.0;
         double  radius = 104 * unit;
@@ -423,7 +429,7 @@ namespace
         double  size   = reading.text.size() <= 3 ? 86 : (reading.text.size() == 4 ? 72 : 58);
 
         Ring(p, centre, radius, 13 * unit, reading.share, reading.color);
-        Text(p, QRectF(centre.x() - radius, centre.y() - 60 * unit, radius * 2, 100 * unit), reading.text, Font(Display(), size * unit, QFont::Bold), TEXT);
+        Text(p, QRectF(centre.x() - radius, centre.y() - 60 * unit, radius * 2, 100 * unit), reading.text, Font(Display(), size * unit, QFont::Bold), number);
         Text(p, QRectF(centre.x() - radius, centre.y() + 46 * unit, radius * 2, 30 * unit), reading.label, Font(Body(), 22 * unit, QFont::DemiBold), TEXT2);
     }
 
@@ -521,17 +527,19 @@ namespace
         QString     widest;
     };
 
-    Metric MetricOf(const QString& kind, const QColor& accent, const Values& v)
+    /* own: the colour it was given, if any */
+    Metric MetricOf(const QString& kind, const QColor& own, const QColor& accent, const Values& v)
     {
+        const QColor  plain   = own.isValid() ? own : accent;
         const QString degrees = QString::fromUtf8(v.fahrenheit ? "188°" : "88°");
 
-        if(kind == "cpu_load")  return(Metric { Reading { "CPU", Percent(v.cpu_load), v.cpu_load / 100.0, accent, "" }, "100%" });
-        if(kind == "gpu_load")  return(Metric { Reading { "GPU", Percent(v.gpu_load), v.gpu_load / 100.0, accent, "" }, "100%" });
-        if(kind == "cpu_temp")  return(Metric { Temperature("CPU", v.cpu, accent, v), degrees });
-        if(kind == "gpu_temp")  return(Metric { Temperature("GPU", v.gpu, accent, v), degrees });
-        if(kind == "coolant")   return(Metric { Liquid(accent, v), QString::fromUtf8(v.fahrenheit ? "188.8°" : "88.8°") });
-        if(kind == "pump")      return(Metric { Reading { "PUMP", Rpm(v.pump_rpm), v.pump_rpm / 3600.0, accent, "" }, "8,888" });
-        return(Metric { Reading { "FAN", Rpm(v.fan_rpm), v.fan_rpm / 2400.0, accent, "" }, "8,888" });
+        if(kind == "cpu_load")  return(Metric { Reading { "CPU", Percent(v.cpu_load), v.cpu_load / 100.0, plain, "" }, "100%" });
+        if(kind == "gpu_load")  return(Metric { Reading { "GPU", Percent(v.gpu_load), v.gpu_load / 100.0, plain, "" }, "100%" });
+        if(kind == "cpu_temp")  return(Metric { Temperature("CPU", "cpu", v.cpu, own, v), degrees });
+        if(kind == "gpu_temp")  return(Metric { Temperature("GPU", "gpu", v.gpu, own, v), degrees });
+        if(kind == "coolant")   return(Metric { Liquid(own, v), QString::fromUtf8(v.fahrenheit ? "188.8°" : "88.8°") });
+        if(kind == "pump")      return(Metric { Reading { "PUMP", Rpm(v.pump_rpm), v.pump_rpm / 3600.0, plain, "" }, "8,888" });
+        return(Metric { Reading { "FAN", Rpm(v.fan_rpm), v.fan_rpm / 2400.0, plain, "" }, "8,888" });
     }
 
     bool IsRow(const QString& kind)
@@ -699,7 +707,7 @@ namespace
             Text(p, QRectF(box.left(), box.top(), h * ROW_LABEL, h), !named.isEmpty() ? named : cpu ? "CPU" : "GPU", Font(Body(), h * 0.44, QFont::DemiBold), TEXT2, Qt::AlignLeft | Qt::AlignVCenter);
             Text(p, QRectF(box.left() + h * ROW_LABEL, box.top(), h * ROW_LOAD, h), Percent(cpu ? v.cpu_load : v.gpu_load), big, plain, Qt::AlignRight | Qt::AlignVCenter);
             Text(p, QRectF(box.right() - h * ROW_TEMP, box.top(), h * ROW_TEMP, h), Degrees(temp, v), big,
-                 temp < 0 ? TEXT2 : TempColor(temp, chosen.isValid() ? chosen : accent, 70, 85), Qt::AlignRight | Qt::AlignVCenter);
+                 temp < 0 ? TEXT2 : TempColor(cpu ? "cpu" : "gpu", temp, chosen), Qt::AlignRight | Qt::AlignVCenter);
             return;
         }
 
@@ -711,7 +719,11 @@ namespace
         }
 
         const QString style  = widget.value("style").toString();
-        Metric        metric = MetricOf(kind, light, v);
+        Metric        metric = MetricOf(kind, lit.isValid() ? lit : chosen, accent, v);
+        /* The number: the colour given to it, a temperature's own, or plain */
+        const bool    warmth = !metric.reading.unit.isEmpty() && !chosen.isValid();
+        const QColor  degree = warmth ? MetricOf(kind, QColor(), accent, v).reading.color : TEXT;
+        const QColor  figure = chosen.isValid() ? chosen : degree;
 
         if(!named.isEmpty())
         {
@@ -720,7 +732,7 @@ namespace
 
         if(style == "plain")
         {
-            DrawNumber(p, box, family, h * 0.95, metric.reading, plain);
+            DrawNumber(p, box, family, h * 0.95, metric.reading, figure);
             return;
         }
 
@@ -732,7 +744,7 @@ namespace
             full.setWidth(qMax(track.height(), track.width() * qBound(0.0, metric.reading.share, 1.0)));
 
             Text(p, words, metric.reading.label, Font(Body(), h * 0.36, QFont::DemiBold), TEXT2, Qt::AlignLeft | Qt::AlignVCenter);
-            Text(p, words, metric.reading.text, Font(family, h * 0.56, QFont::Bold), TEXT, Qt::AlignRight | Qt::AlignVCenter);
+            Text(p, words, metric.reading.text, Font(family, h * 0.56, QFont::Bold), degree, Qt::AlignRight | Qt::AlignVCenter);
             p.setPen(Qt::NoPen);
             p.setBrush(TRACK);
             p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
@@ -747,7 +759,7 @@ namespace
         if(style == "row")
         {
             Text(p, box, metric.reading.label, Font(Body(), h * 0.34, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            DrawNumber(p, box, family, h * 0.62, metric.reading, plain, Qt::AlignRight | Qt::AlignVCenter);
+            DrawNumber(p, box, family, h * 0.62, metric.reading, figure, Qt::AlignRight | Qt::AlignVCenter);
             return;
         }
 
@@ -759,7 +771,7 @@ namespace
             full.setWidth(qMax(track.height(), track.width() * qBound(0.0, metric.reading.share, 1.0)));
 
             Text(p, box, metric.reading.label, Font(Body(), words, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            Text(p, box, metric.reading.text, Font(family, words, QFont::DemiBold), plain, Qt::AlignRight | Qt::AlignVCenter);
+            Text(p, box, metric.reading.text, Font(family, words, QFont::DemiBold), figure, Qt::AlignRight | Qt::AlignVCenter);
             p.setPen(Qt::NoPen);
             p.setBrush(TRACK);
             p.drawRoundedRect(track, 2, 2);
@@ -773,14 +785,14 @@ namespace
 
         if(style == "ring")
         {
-            DrawOne(p, box, metric.reading);
+            DrawOne(p, box, metric.reading, degree);
             return;
         }
 
         if(style == "graph")
         {
             Text(p, QRectF(box.left(), box.top(), box.width(), h * 0.30), metric.reading.label, Font(Body(), h * 0.20, QFont::DemiBold), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            DrawNumber(p, QRectF(box.left(), box.top(), box.width(), h * 0.30), family, h * 0.24, metric.reading, plain, Qt::AlignRight | Qt::AlignVCenter);
+            DrawNumber(p, QRectF(box.left(), box.top(), box.width(), h * 0.30), family, h * 0.24, metric.reading, figure, Qt::AlignRight | Qt::AlignVCenter);
             DrawPast(p, box.adjusted(0, h * 0.38, 0, 0), v.past, kind, metric.reading.share, light);
             return;
         }
@@ -790,13 +802,13 @@ namespace
             const double side = h * 0.34, left = box.left() + side * 1.32;
             DrawSign(p, QRectF(box.left(), box.top() + h * 0.02, side, side), kind, light);
             Text(p, QRectF(left, box.top(), box.right() - left, h * 0.22), metric.reading.label, Font(Body(), h * 0.19, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
-            DrawNumber(p, QRectF(left - h * 0.02, box.top() + h * 0.24, box.right() - left, h * 0.40), family, h * 0.42, metric.reading, plain, Qt::AlignLeft | Qt::AlignVCenter);
+            DrawNumber(p, QRectF(left - h * 0.02, box.top() + h * 0.24, box.right() - left, h * 0.40), family, h * 0.42, metric.reading, figure, Qt::AlignLeft | Qt::AlignVCenter);
             DrawPast(p, QRectF(box.left(), box.top() + h * 0.74, box.width(), h * 0.26), v.past, kind, metric.reading.share, light);
             return;
         }
 
         Text(p, QRectF(box.left(), box.top(), box.width(), h * 0.24), metric.reading.label, Font(Body(), h * 0.21, QFont::Medium), TEXT);
-        DrawNumber(p, QRectF(box.left(), box.top() + h * 0.26, box.width(), h * 0.74), family, h * 0.70, metric.reading, plain);
+        DrawNumber(p, QRectF(box.left(), box.top() + h * 0.26, box.width(), h * 0.74), family, h * 0.70, metric.reading, figure);
     }
 
     QVariantMap Widget(const char* kind, int x, int y, int height, const char* style = "number")
@@ -847,13 +859,13 @@ QRectF WidgetBox(const QJsonObject& widget, QSize size, const Values& values)
     }
     else if(widget.value("style").toString() == "card")
     {
-        const Metric  metric = MetricOf(kind, TEXT, values);
-        const QString widest = metric.reading.unit.isEmpty() ? metric.widest : MetricOf("coolant", TEXT, values).widest;       /* cards of temperatures are all as wide */
+        const Metric  metric = MetricOf(kind, TEXT, TEXT, values);
+        const QString widest = metric.reading.unit.isEmpty() ? metric.widest : MetricOf("coolant", TEXT, TEXT, values).widest;       /* cards of temperatures are all as wide */
         w = h * 0.34 * 1.32 + NumberWidth(family, h * 0.42, widest, metric.reading.unit) + h * 0.04;
     }
     else if(widget.value("style").toString() != "ring")
     {
-        const Metric metric = MetricOf(kind, TEXT, values);
+        const Metric metric = MetricOf(kind, TEXT, TEXT, values);
         w = NumberWidth(family, h * (widget.value("style").toString() == "plain" ? 0.95 : 0.70), metric.widest, metric.reading.unit) + h * 0.1;
     }
 
@@ -1002,7 +1014,7 @@ bool Past::Add(const Values& v)
     for(const char* kind : { "cpu_temp", "gpu_temp", "cpu_load", "gpu_load", "coolant", "pump", "fan" })
     {
         std::deque<float>& own = seen[kind];
-        own.push_back((float)qBound(0.0, MetricOf(kind, TEXT, v).reading.share, 1.0));
+        own.push_back((float)qBound(0.0, MetricOf(kind, TEXT, TEXT, v).reading.share, 1.0));
         if(own.size() > MOST) own.pop_front();
     }
     return(true);

@@ -76,6 +76,11 @@ Item {
     /* The one a shared curve is shown for. The liquid has a scale of its own, so a chip goes first */
     function leading(sources) { return sources.find(function(s) { return s !== "liquid" }) || sources[0] || "cpu" }
     function heat(source) { return source === "liquid" ? app.liquidTemp : source === "vrm" ? app.vrmTemp : source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp }
+    /* Green, amber or red by how warm it is; anything that is no temperature is plain */
+    function warmth(key, v) { return Readings.HEAT.indexOf(key) >= 0 && v > 0 ? app.heat(key, v) : null }
+    function tone(key, v) { var h = warmth(key, v); return h ? h.color : theme.text }
+    /* The part a followed temperature comes from */
+    function origin(source) { return source !== "max" ? source : app.gpuTemp > app.cpuTemp ? "gpu" : "cpu" }
     function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
     readonly property var temperatureLines: [
         { key: "cpu",    name: "CPU",    color: theme.bright, on: true,                value: app.cpuTemp },

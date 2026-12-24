@@ -62,7 +62,7 @@ Card {
             ColorButton {
                 enabled: bar.ed.one !== null
                 usual: bar.one.colour !== undefined
-                value: bar.one.colour || (bar.logo ? theme.accent : theme.text)
+                value: bar.one.colour || bar.ed.usual(bar.one); usualTip: bar.ed.usualTip(bar.one)
                 onPicked: (c) => bar.ed.style("colour", String(c))
                 onCleared: bar.ed.style("colour", "")
             }
