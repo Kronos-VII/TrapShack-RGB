@@ -13,8 +13,10 @@ Card {
     property string series              /* a reading kept in root.history */
     property real least: unit === "RPM" ? 200 : 8              /* a change smaller than this stays small */
     property bool hot: false
+    property string open: ""            /* the page a click leads to; none where it is empty */
     readonly property bool slim: width < px(300)        /* the line goes beside the detail, under the value */
     look: SurfaceArt.Stat
+    hovered: way.containsMouse
     implicitHeight: px(109)
 
     Item {
@@ -46,4 +48,5 @@ Card {
         lineWidth: px(card.slim ? 3 : 4); halo: px(4)
         fill: 0
     }
+    Clickable { id: way; visible: card.open !== ""; name: card.label + ", " + card.value + (card.value === "--" ? "" : " " + card.unit); round: theme.rHero; anchors.fill: parent; onClicked: root.go(card.open) }
 }

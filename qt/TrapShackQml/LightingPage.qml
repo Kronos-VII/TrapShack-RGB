@@ -160,11 +160,16 @@ ScrollPage {
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 440
             implicitHeight: px(264) + page.spare * 0.65
+            id: colors
+            /* With the height for it the wheel is as large as fits, the ways to an exact color
+               and the last ones used under it; else those sit beside the wheel */
+            readonly property bool tall: height >= px(350)
             PanelHead { text: "Color"; icon: icons.colour }
             ColorPickerBox {
                 id: wheel
-                x: px(22); y: px(51) + (parent.height - px(51) - height) / 2 - px(1)
-                width: Math.min(parent.width - px(226), parent.height - px(62)); height: width
+                readonly property real high: height + (colors.tall ? px(56) : 0)
+                x: px(22); y: px(51) + (parent.height - px(51) - high) / 2 - px(1)
+                width: Math.min(parent.width - px(colors.tall ? 187 : 226), parent.height - px(colors.tall ? 126 : 62)); height: width
                 value: app.color
                 onPicked: (c) => app.pickColor(c)
             }
@@ -172,40 +177,50 @@ ScrollPage {
                 id: swatches
                 readonly property real start: wheel.x + wheel.width
                 x: start + (parent.width - start - width) / 2
-                anchors.verticalCenter: wheel.verticalCenter
+                y: wheel.y + (wheel.height - height - (colors.tall ? 0 : exact.height + px(13))) / 2
                 spacing: px(6)
                 Text { text: "Presets"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
                 Grid {
-                    columns: 4; spacing: px(6)
+                    columns: colors.tall ? 3 : 4; spacing: px(6)
                     Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; onPicked: (c) => app.applyColor(c) } }
                 }
+            }
+            Row {
+                id: exact
+                x: colors.tall ? wheel.x : swatches.x
+                y: colors.tall ? wheel.y + wheel.height + px(18) : swatches.y + swatches.height + px(13)
+                height: px(38); spacing: px(9)
+                Item {
+                    width: px(40); height: px(38)
+                    Surface { look: SurfaceArt.Button; hovered: dropper.containsMouse; pressed: dropper.pressed }
+                    Icon { anchors.centerIn: parent; path: icons.dropper; size: px(23); stroke: 1.6; color: theme.text }
+                    Clickable { id: dropper; name: "Pick a color from the screen"; round: theme.r; anchors.fill: parent; onClicked: app.pickFromScreen() }
+                    Tip { visible: dropper.containsMouse; text: "Pick a color from the screen"; delay: 400 }
+                }
+                HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: app.color; onPicked: (c) => app.applyColor(c) }
                 Row {
-                    topPadding: px(7)
-                    spacing: px(9)
-                    Item {
-                        width: px(40); height: px(38)
-                        Surface { look: SurfaceArt.Button; hovered: dropper.containsMouse; pressed: dropper.pressed }
-                        Icon { anchors.centerIn: parent; path: icons.dropper; size: px(23); stroke: 1.6; color: theme.text }
-                        Clickable { id: dropper; name: "Pick a color from the screen"; round: theme.r; anchors.fill: parent; onClicked: app.pickFromScreen() }
-                        Tip { visible: dropper.containsMouse; text: "Pick a color from the screen"; delay: 400 }
-                    }
-                    HexField { width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: app.color; onPicked: (c) => app.applyColor(c) }
-                    Item {
-                        width: px(30); height: px(38)
-                        Rectangle { anchors.centerIn: parent; width: px(28); height: width; radius: px(6); color: app.color; border.color: Qt.rgba(1, 1, 1, 0.22) }
-                        Clickable { id: recent; name: "Recent colors"; round: theme.rSmall; anchors.fill: parent; onClicked: recents.opened ? recents.close() : recents.open() }
-                        Tip { visible: recent.containsMouse && !recents.opened; text: "Recent colors"; delay: 400 }
-                        Popup {
-                            id: recents
-                            x: parent.width - width; y: -height - px(8)
-                            padding: px(14)
-                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                            background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
-                            contentItem: Column {
-                                spacing: px(9)
-                                Text { text: app.recentColors.length > 0 ? "Recent colors" : "Colors you use show up here."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
-                                Row { spacing: px(6); Repeater { model: app.recentColors; ColorDot { swatch: modelData; onPicked: (c) => { app.applyColor(c); recents.close() } } } }
-                            }
+                    visible: colors.tall
+                    anchors.verticalCenter: parent.verticalCenter
+                    leftPadding: px(6); spacing: px(6)
+                    Text { visible: app.recentColors.length > 0; anchors.verticalCenter: parent.verticalCenter; rightPadding: px(3); text: "Recent"; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Repeater { model: colors.tall ? app.recentColors.slice(0, 4) : []; ColorDot { width: px(33); swatch: modelData; onPicked: (c) => app.applyColor(c) } }
+                }
+                Item {
+                    visible: !colors.tall
+                    width: px(30); height: px(38)
+                    Rectangle { anchors.centerIn: parent; width: px(28); height: width; radius: px(6); color: app.color; border.color: Qt.rgba(1, 1, 1, 0.22) }
+                    Clickable { id: recent; name: "Recent colors"; round: theme.rSmall; anchors.fill: parent; onClicked: recents.opened ? recents.close() : recents.open() }
+                    Tip { visible: recent.containsMouse && !recents.opened; text: "Recent colors"; delay: 400 }
+                    Popup {
+                        id: recents
+                        x: parent.width - width; y: -height - px(8)
+                        padding: px(14)
+                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                        background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
+                        contentItem: Column {
+                            spacing: px(9)
+                            Text { text: app.recentColors.length > 0 ? "Recent colors" : "Colors you use show up here."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                            Row { spacing: px(6); Repeater { model: app.recentColors; ColorDot { swatch: modelData; onPicked: (c) => { app.applyColor(c); recents.close() } } } }
                         }
                     }
                 }

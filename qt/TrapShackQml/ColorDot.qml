@@ -16,7 +16,7 @@ Item {
     property string name: "Color " + swatch
     property bool current: Qt.colorEqual(app.color, dot.swatch) && app.usesColor
     signal picked(color c)
-    width: px(37); height: px(34)
+    implicitWidth: px(37); implicitHeight: px(34)
 
     Rectangle {
         anchors.centerIn: parent

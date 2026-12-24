@@ -9,7 +9,7 @@ Item {
     property real size: 20
     property real stroke: 1.8
     property color fill: "transparent"
-    width: size; height: size
+    implicitWidth: size; implicitHeight: size       /* a layout follows these when the window changes size */
 
     Shape {
         width: 24; height: 24

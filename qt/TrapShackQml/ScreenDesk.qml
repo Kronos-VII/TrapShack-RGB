@@ -19,7 +19,9 @@ Item {
     property string held: ""                /* those it stands still at */
     onLiveChanged: { tick++; held = live ? "" : root.readings }
     onActiveChanged: if(active) screens.followAccent(app.accent)
-    Component.onCompleted: if(active) screens.followAccent(app.accent)
+    Component.onCompleted: { if(active) screens.followAccent(app.accent); takeWanted() }
+    function takeWanted() { if(devices.some(function(c) { return c.key === root.wantedScreen })) { selKey = root.wantedScreen; root.wantedScreen = "" } }
+    Connections { target: root; function onWantedScreenChanged() { desk.takeWanted() } }
     Connections { target: app; enabled: desk.active; function onLookChanged() { screens.followAccent(app.accent) } }
     Timer { interval: root.inFront ? 1000 : 5000; repeat: true; running: desk.active && desk.live; onTriggered: desk.tick++ }
 

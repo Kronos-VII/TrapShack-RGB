@@ -187,6 +187,9 @@ Item {
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
         updateClassicArea()
     }
+    /* A screen's own page, on that screen: its desk takes it from here */
+    property string wantedScreen: ""
+    function openScreen(p, key) { wantedScreen = key; go(p) }
     function saveLights() { saveSheet.open() }
     signal settingsAsked(string section)
     function openSettings(section) { app.setUiSetting("settings_section", section); settingsAsked(section); go("settings") }
