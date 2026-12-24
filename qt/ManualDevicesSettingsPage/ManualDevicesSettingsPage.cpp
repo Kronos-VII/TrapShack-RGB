@@ -115,25 +115,41 @@ void ManualDevicesSettingsPage::removeEntry(int row)
     delete entry;
 }
 
-void ManualDevicesSettingsPage::reloadEntries(const std::string& typeName)
+/*---------------------------------------------------------*\
+| The Nanoleaf window saves by itself. What was removed     |
+| from the list and not saved yet stays removed, unless it  |
+| was paired again                                          |
+\*---------------------------------------------------------*/
+void ManualDevicesSettingsPage::reloadNanoleaf()
 {
-    std::vector<ManualDeviceTypeBlock> blocks = ManualDevicesTypeManager::get()->getRegisteredTypes();
-    for(std::size_t i = 0; i < blocks.size(); i++)
+    const auto devices = [](const json& all) { return all.value("NanoleafDevices", json::object()).value("devices", json::object()); };
+    const json saved   = devices(savedResult);
+    const json listed  = devices(collectSettings(true));
+
+    for(int row = (int)entries.size() - 1; row >= 0; row--)
     {
-        if(blocks[i].name != typeName)
+        if(entries[row]->getSettingsSection() == "NanoleafDevices")
         {
-            continue;
+            removeEntry(row);
         }
+    }
 
-        for(int row = (int)entries.size() - 1; row >= 0; row--)
+    for(const ManualDeviceTypeBlock& block : ManualDevicesTypeManager::get()->getRegisteredTypes())
+    {
+        if(block.settingsSection == "NanoleafDevices")
         {
-            if(entries[row]->getSettingsSection() == blocks[i].settingsSection)
-            {
-                removeEntry(row);
-            }
+            addEntries(block);
         }
+    }
 
-        addEntries(blocks[i]);
+    for(int row = (int)entries.size() - 1; row >= 0; row--)
+    {
+        NanoleafSettingsEntry* entry = dynamic_cast<NanoleafSettingsEntry*>(entries[row]);
+
+        if(entry && !listed.contains(entry->getLocation()) && saved.value(entry->getLocation(), json()) == entry->saveSettings())
+        {
+            removeEntry(row);
+        }
     }
 
     setUnsavedChanges(true);
@@ -425,9 +441,9 @@ void ManualDevicesSettingsPage::onAddDeviceItemSelected(QAction* action)
     else
     {
         /*-----------------------------------------------------*\
-        | It had a window of its own, which has saved already    |
+        | Nanoleaf has a window of its own, which saved already  |
         \*-----------------------------------------------------*/
-        reloadEntries(entryName);
+        reloadNanoleaf();
     }
 }
 

@@ -65,7 +65,7 @@ private:
     QListWidgetItem* addEntry(BaseManualDeviceEntry* entry);
     void addEntries(const ManualDeviceTypeBlock&);
     void removeEntry(int row);
-    void reloadEntries(const std::string& typeName);
+    void reloadNanoleaf();
     void clearList();
     json collectSettings(bool withBlanks);
     void storeSettings(const json& result);
