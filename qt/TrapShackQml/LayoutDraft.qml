@@ -202,6 +202,13 @@ Item {
         setWidgets(list)
         chosen = to
     }
+    /* Larger or smaller by one of its handles, times what it was when the drag began. The side
+       across from the handle stays where it is. across and down: -1, 0 or 1 */
+    function stretch(was, box, across, down, times) {
+        if(!one) return
+        var size = Math.max(5, Math.min(100, Math.round(was.size * times))), grown = size / was.size - 1
+        set({ size: size, x: Math.max(0, Math.min(1000, Math.round(was.x + across * grown * box.w / 2))), y: Math.max(0, Math.min(1000, Math.round(was.y + down * grown * box.h / 2))) })
+    }
     function toggleHidden(index) {
         begin()
         setWidgets(mine.map(function(w, i) {

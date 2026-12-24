@@ -62,7 +62,7 @@ ScrollPage {
             if(draft) app.setFanCurve(f.id, draft, (f.source === "liquid") === (page.source === "liquid") ? f.source : page.source)
             else app.setFanFixed(f.id, Math.round(draftFixed))
         })
-        if(draft) app.toast("Fan curve saved")
+        app.toast(draft ? "Curve saved" : "Speed saved")
         holding.restart()
     }
     /* The new shape stays until the fan engine reports it back */
@@ -344,6 +344,7 @@ ScrollPage {
                 }
             }
             CurveEditor {
+                objectName: "fanCurve"
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.bottom: now.top
                 anchors.leftMargin: px(4); anchors.rightMargin: px(20); anchors.topMargin: px(11); anchors.bottomMargin: px(8)
                 points: page.points
@@ -354,7 +355,7 @@ ScrollPage {
                 temp: page.mixed || (page.source === "liquid" && !page.onLiquid) ? 0 : page.temp
                 percent: page.percent
                 dimmed: page.handsOff
-                onEdited: (pts) => page.change(pts, -1, true)
+                onEdited: (pts) => page.change(pts, -1, dragging)
                 onDraggingChanged: page.held = false
             }
             Rectangle {

@@ -433,6 +433,27 @@ void TrapShackSmokeTest::Run()
         QMetaObject::invokeMethod(page, "undo");
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
 
+        /* A click on the line adds a point where the line is, a right click takes it away */
+        if(QObject* chart = InterfaceItem("fanCurve"))
+        {
+            const auto points = [&]()
+            {
+                const QVariant held = chart->property("points");
+                return((held.canConvert<QJSValue>() ? held.value<QJSValue>().toVariant() : held).toList());
+            };
+            const bool shaping = chart->property("shaping").toBool();
+            change(40, false);
+            QMetaObject::invokeMethod(chart, "add", Q_ARG(QVariant, 55));
+            const QVariantList added = points();
+            QMetaObject::invokeMethod(chart, "add", Q_ARG(QVariant, 56));      /* too close to the one just added */
+            const bool full = points().size() == added.size();
+            QMetaObject::invokeMethod(chart, "takeOut", Q_ARG(QVariant, 1));
+            QMetaObject::invokeMethod(chart, "takeOut", Q_ARG(QVariant, 0));   /* two are the fewest */
+            Step("a fan curve gets and loses a point", !shaping || (added.size() == 3 && added[1].toMap().value("p").toInt() == 70 && full && points().size() == 2),
+                 QString("%1 points, then %2").arg(added.size()).arg(points().size()));
+            QMetaObject::invokeMethod(page, "drop");
+        }
+
         /* The lowest and highest speed of a curve that is flat can still be moved apart */
         const QVariantList flat { QVariantMap{ { "t", 30 }, { "p", 50 } }, QVariantMap{ { "t", 80 }, { "p", 50 } } };
         QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(flat)), Q_ARG(QVariant, -1), Q_ARG(QVariant, false));
@@ -542,6 +563,18 @@ void TrapShackSmokeTest::Run()
             }
             QMetaObject::invokeMethod(editor, "undo");
             Step("a run of small moves is one step back", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
+
+            /* By its right handle: half the size, the left side where it was */
+            const auto left = [&]() { return(editor->property("boxes").toList().value(1).toMap().value("x").toDouble()); };
+            const QVariant was   = editor->property("one");
+            const QVariant box   = editor->property("boxes").toList().value(1);
+            const double   start = left();
+            QMetaObject::invokeMethod(editor, "begin");
+            QMetaObject::invokeMethod(editor, "stretch", Q_ARG(QVariant, was), Q_ARG(QVariant, box), Q_ARG(QVariant, 1), Q_ARG(QVariant, 0), Q_ARG(QVariant, 0.5));
+            const int      half  = editor->property("widgets").toList().value(1).toMap().value("size").toInt();
+            const double   held  = left();
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("a widget gets another size by its handle", half == 33 && qAbs(held - start) < 12, QString("%1, %2 and %3").arg(half).arg(start).arg(held));
 
             /* The picture behind a layout leaves the preview, and the screen only once applied */
             QObject* desk = editor->property("desk").value<QObject*>();

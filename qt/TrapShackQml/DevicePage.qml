@@ -103,6 +103,7 @@ ScrollPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: px(38)
                     Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
+                    Btn { visible: page.painting; Layout.rightMargin: px(8); text: "Fill All"; implicitHeight: px(38); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                     Segmented {
                         visible: page.d.canPaint === true
                         small: true
@@ -117,13 +118,13 @@ ScrollPage {
                     visible: page.painting
                     Layout.fillWidth: true
                     spacing: px(8)
-                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { opacity: width < px(90) ? 0 : 1; text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); Layout.fillWidth: true; elide: Text.ElideRight }
                     Repeater {
                         model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
                         ColorDot { swatch: modelData; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
                     }
+                    ColorButton { name: "Paint with any color"; value: page.brush; onPicked: (c) => page.brush = c }
                     Btn { icon: icons.power; implicitHeight: px(41); tip: "Off: paint lights dark"; onClicked: page.brush = "#000000" }
-                    Btn { text: "Fill All"; implicitHeight: px(41); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                 }
                 /* Big glow for devices with only a few lights */
                 Item {

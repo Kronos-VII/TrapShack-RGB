@@ -1,7 +1,8 @@
 import QtQuick
 import TrapShack 1.0
 
-/* Lies over the picture of a screen: drag widgets into place, or the picture
+/* Lies over the picture of a screen: drag widgets into place, or by a handle
+   to another size, or the picture
    you are about to put on it. A file can be dropped on it too */
 Item {
     id: stage
@@ -55,10 +56,34 @@ Item {
             Repeater {
                 model: piece.on ? 8 : 0
                 Rectangle {
+                    id: handle
                     readonly property int spot: index < 4 ? index : index + 1
+                    readonly property int across: spot % 3 - 1
+                    readonly property int down: Math.floor(spot / 3) - 1
                     readonly property real side: Math.max(px(5), Math.min(px(10), piece.height * 0.12))
                     x: (spot % 3) / 2 * piece.width - side / 2; y: Math.floor(spot / 3) / 2 * piece.height - side / 2
-                    width: side; height: side; color: "#FFFFFF"
+                    z: 1
+                    width: side; height: side; color: pull.containsMouse || pull.pressed ? theme.bright : "#FFFFFF"
+                    MouseArea {
+                        id: pull
+                        anchors.fill: parent; anchors.margins: -Math.min(px(6), piece.height * 0.1)
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: handle.across === 0 ? Qt.SizeVerCursor : handle.down === 0 ? Qt.SizeHorCursor : handle.across === handle.down ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                        property var was: null
+                        property var box: null
+                        property point from
+                        property bool moved: false
+                        onPressed: (m) => { stage.forceActiveFocus(); was = stage.ed.one; box = piece.box; from = mapToItem(stage, m.x, m.y); moved = false }
+                        onPositionChanged: (m) => {
+                            if(!pressed || !was || !box) return
+                            var at = mapToItem(stage, m.x, m.y), w = handle.across * box.w / 1000 * stage.width, h = handle.down * box.h / 1000 * stage.height
+                            var times = 1 + ((at.x - from.x) * w + (at.y - from.y) * h) / Math.max(1, w * w + h * h)
+                            if(!moved && Math.round(was.size * times) === was.size) return
+                            if(!moved) { stage.ed.begin(); moved = true }
+                            stage.ed.stretch(was, box, handle.across, handle.down, times)
+                        }
+                    }
                 }
             }
             MouseArea {

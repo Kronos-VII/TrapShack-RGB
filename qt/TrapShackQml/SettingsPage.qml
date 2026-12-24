@@ -93,7 +93,7 @@ Item {
                         visible: page.section === "general"
                         SettingRow { title: "Close to System Tray"; text: "The close button hides the window. Profiles, cooling and quick colors stay one click away."
                             Toggle { name: "Close to System Tray"; checked: page.s.keepInTray === true; onToggled: (on) => app.setSetting("keepInTray", on) } }
-                        SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the window minimizes to the tray." : "Profiles, cooling and quick colors next to the clock while the app is open."
+                        SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the close button hides the window." : "Profiles, cooling and quick colors next to the clock while the app is open."
                             Toggle { name: "Show System Tray Icon"; enabled: page.s.keepInTray !== true; opacity: enabled ? 1 : 0.4; checked: page.s.trayIcon === true; onToggled: (on) => app.setSetting("trayIcon", on) } }
                         SettingRow { title: "Sensor Refresh Rate"; text: "How often temperatures and speeds are read while you look at them."
                             Dropdown {
@@ -172,9 +172,9 @@ Item {
                             SettingRow {
                                 readonly property var c: root.aios.concat(screens.coolers.filter(function(s) { return s.pump_floor === undefined }))[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
-                                title: bar ? "Temperature Display" : root.aioName(c.key)
+                                title: bar ? root.barName(c.key) : root.aioName(c.key)
                                 text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its screen, and its pump and VRM fan once you switch them on in Fan & Pump." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
-                                Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
+                                Btn { text: "Open"; onClicked: root.openScreen(bar ? "screens" : "aio", c.key) }
                             }
                         }
                         SettingRow { title: "Rescan Devices"; text: "Devices are found when TrapShack RGB starts and when you plug them in. Use this only if something you just connected did not show up."

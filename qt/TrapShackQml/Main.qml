@@ -141,6 +141,9 @@ Item {
     readonly property int connected: aios.length + bars.length + app.devices.length      /* every one the Devices page shows */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
+    function barName(key) { return "Temperature Display" + (bars.length > 1 ? " " + (bars.findIndex(function(c) { return c.key === key }) + 1) : "") }
+    /* A time of day, on the clock Windows is set to */
+    function clock(t) { return Qt.formatTime(new Date(t), /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat)) ? "h:mm:ss AP" : "HH:mm:ss") }
     /* Without its maker's name */
     function plainName(name) { return name.replace(/^((asus|rog|tuf gaming|corsair|nzxt|lian li|turzx|turing)\s+)+/i, "") }
     function screenSize(cooler) { 

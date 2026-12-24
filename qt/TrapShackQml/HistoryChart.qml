@@ -77,7 +77,7 @@ ChartFrame {
             id: told
             x: px(13); y: px(9)
             spacing: 2
-            Text { text: chart.picked ? Qt.formatTime(new Date(chart.picked.sample.t), "hh:mm:ss") : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+            Text { text: chart.picked ? root.clock(chart.picked.sample.t) : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
             Repeater {
                 model: chart.lines.length
                 Row {
