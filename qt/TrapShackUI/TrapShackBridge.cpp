@@ -40,6 +40,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QJsonObject>
+#include <QtMath>
 #include <QJSEngine>
 #include <QPointer>
 
@@ -411,6 +412,17 @@ void TrapShackBridge::setPeripheral(const QString& name, bool on)
 /*---------------------------------------------------------*\
 | Fans                                                      |
 \*---------------------------------------------------------*/
+static QVariantList CurveList(const QJsonArray& points)
+{
+    QVariantList curve;
+    for(const QJsonValue& point : points)
+    {
+        const QJsonArray pair = point.toArray();
+        if(pair.size() == 2) curve.append(QVariantMap({ { "t", pair[0].toDouble() }, { "p", pair[1].toDouble() } }));
+    }
+    return(curve);
+}
+
 QVariantList TrapShackBridge::Fans() const
 {
     QVariantList list;
@@ -438,6 +450,13 @@ QVariantList TrapShackBridge::Fans() const
         item["percent"]  = fan.value("percent").toDouble(-1);
         item["gpu"]      = fan.value("gpu").toBool();
         item["pump"]     = fan.value("pump").toBool();
+        item["role"]     = fan.value("role").toString();        /* fans | radiator | pump | vrm | aio */
+        item["part"]     = fan.value("part").toBool();          /* a pump or VRM fan: it has its own switch */
+        item["on"]       = fan.value("on").toBool();
+        item["plug"]     = fan.value("plug").toBool();          /* the user can say what is on it */
+        item["unnamed"]  = fan.value("unnamed").toBool();
+        item["floor"]    = qCeil(fan.value("floor").toDouble(20));
+        item["level"]    = fan.value("level").toDouble(0);
         item["cardAuto"] = fan.value("card_auto").toBool();
         item["driven"]   = fan.value("software").toBool();
         item["mode"]     = fan.value("mode").toString();
@@ -446,13 +465,8 @@ QVariantList TrapShackBridge::Fans() const
         item["source"]   = fan.value("source").toString();
         item["fixed"]    = fan.value("fixed").toDouble(50);
 
-        QVariantList curve;
-        for(const QJsonValue& point : fan.value("curve").toArray())
-        {
-            QJsonArray pair = point.toArray();
-            if(pair.size() == 2) curve.append(QVariantMap({ { "t", pair[0].toDouble() }, { "p", pair[1].toDouble() } }));
-        }
-        item["curve"]    = curve;
+        item["curve"]    = CurveList(fan.value("curve").toArray());
+        item["shape"]    = CurveList(fan.value("shape").toArray());     /* a pump's or VRM fan's, on its preset */
         list.append(item);
     }
 
@@ -472,7 +486,7 @@ QVariantList TrapShackBridge::Fans() const
 
 /*---------------------------------------------------------*\
 | Move a fan one place up (-1) or down (+1) among its own   |
-| kind: pumps with pumps, fans with fans                    |
+| kind: a cooler's parts together, fans with fans           |
 \*---------------------------------------------------------*/
 void TrapShackBridge::moveFan(const QString& id, int step)
 {
@@ -491,10 +505,10 @@ void TrapShackBridge::moveFan(const QString& id, int step)
         return;
     }
 
-    bool pump = fans[from].toMap().value("pump").toBool();
+    const bool part = fans[from].toMap().value("part").toBool();
     for(int to = from + step; to >= 0 && to < order.size(); to += step)
     {
-        if(fans[to].toMap().value("pump").toBool() == pump)
+        if(fans[to].toMap().value("part").toBool() == part)
         {
             order.swapItemsAt(from, to);
             TrapShackTheme::Settings()->setValue("fans/order", order);
@@ -531,6 +545,8 @@ double TrapShackBridge::GpuTemp() const     { return(Reading(window->FansPage()-
 double TrapShackBridge::CpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "cpu_load")); }
 double TrapShackBridge::GpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "gpu_load")); }
 double TrapShackBridge::LiquidTemp() const  { return(Reading(window->FansPage()->LastStatus(), "liquid")); }
+double TrapShackBridge::VrmTemp() const     { return(Reading(window->FansPage()->LastStatus(), "vrm")); }
+QVariantMap TrapShackBridge::Tuning() const { return(window->FansPage()->LastStatus().value("tuning").toObject().toVariantMap()); }
 
 /*---------------------------------------------------------*\
 | Memory in use, from Windows itself                        |
@@ -1491,17 +1507,24 @@ void TrapShackBridge::openDevice(int index)
     window->OpenDeviceAt(index);
 }
 
-void TrapShackBridge::setCoolerPreset(const QString& cooler, const QString& preset)
+void TrapShackBridge::setPartOn(const QString& id, bool on)
 {
-    for(const QVariant& entry : Fans())
-    {
-        const QString id = entry.toMap().value("id").toString();
-        if(id.startsWith(cooler + ":"))
-        {
-            window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
-        }
-    }
-    pollFans();
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "on", on } });
+}
+
+void TrapShackBridge::setPartPreset(const QString& id, const QString& preset)
+{
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
+}
+
+void TrapShackBridge::namePlug(const QString& id, const QString& role, const QString& cooler)
+{
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "role", role }, { "cooler", cooler } });
+}
+
+void TrapShackBridge::findQuiet(const QString& id, const QString& step)
+{
+    window->FansPage()->SendCommand(QJsonObject { { "cmd", "find_quiet" }, { "id", id }, { "do", step } });
 }
 
 void TrapShackBridge::setFansEnabled(bool on)
@@ -1541,21 +1564,20 @@ static QJsonArray CurveJson(const QVariantList& points)
     return(array);
 }
 
-void TrapShackBridge::setFanMode(const QString& id, const QString& mode, const QVariantList& curve)
+void TrapShackBridge::setFanMode(const QString& id, const QString& mode)
 {
     QJsonObject changes;
     changes["mode"] = mode;
-    if(mode == "curve" && !curve.isEmpty()) changes["curve"] = CurveJson(curve);
     window->FansPage()->SendFanFromApp(id, changes);
 }
 
-void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve)
+void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve, const QString& source)
 {
     QJsonObject changes;
-    changes["mode"]  = QString("curve");
-    changes["curve"] = CurveJson(curve);
+    changes["mode"]   = QString("curve");
+    changes["curve"]  = CurveJson(curve);
+    changes["source"] = source;
     window->FansPage()->SendFanFromApp(id, changes);
-    emit toast("Fan curve saved");
 }
 
 void TrapShackBridge::setFanFixed(const QString& id, int percent)

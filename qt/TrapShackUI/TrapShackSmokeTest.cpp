@@ -386,10 +386,20 @@ void TrapShackSmokeTest::Run()
         {
             const QVariantMap fan  = entry.toMap();
             const QString     mode = fan.value("mode").toString();
-            if(!fan.value("gpu").toBool() && !fan.value("pump").toBool() && mode != "fixed" && mode != "auto") followed.insert(fan.value("source").toString());
+            if(!fan.value("gpu").toBool() && !fan.value("part").toBool() && mode != "fixed" && mode != "auto") followed.insert(fan.value("source").toString());
         }
         Step("All Fans shows the temperature they follow", followed.size() > 1 ? page->property("mixed").toBool()
              : followed.size() == 1 && !page->property("mixed").toBool() && followed.contains(page->property("source").toString()), QStringList(followed.values()).join(' '));
+
+        /* The pump and VRM fan are under Cooler, with their floors, and nowhere else */
+        page->setProperty("tab", "cooler");
+        Settle(100);
+        const bool pump_there = page->property("floor").toInt() == 50 && page->property("part").toBool();
+        page->setProperty("selId", "0b05-1bcb-sample:fan");
+        Settle(100);
+        Step("Cooler shows the pump and VRM fan with their floors", pump_there && page->property("floor").toInt() == 30, page->property("floor").toString());
+        page->setProperty("tab", "fans");
+        Settle(100);
 
         /* Undo takes back one change at a time, a whole drag being one */
         const auto change = [&](int percent, bool dragging)
@@ -476,7 +486,7 @@ void TrapShackSmokeTest::Run()
         for(const QVariant& fan : bridge->Fans())
         {
             const QVariantMap entry = fan.toMap();
-            if(!entry.value("gpu").toBool() && !entry.value("pump").toBool()) wanted.append(entry.value("id").toString());
+            if(!entry.value("gpu").toBool() && !entry.value("part").toBool()) wanted.append(entry.value("id").toString());
         }
         const QJSValue case_fans = window->QuickView()->rootObject()->property("caseFans").value<QJSValue>();
         for(int i = 0; i < case_fans.property("length").toInt(); i++)

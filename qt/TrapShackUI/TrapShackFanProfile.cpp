@@ -110,7 +110,7 @@ json TrapShackFanProfile::Keep(const json& status)
     for(const json& fan : status["fans"])
     {
         json kept = json::object();
-        for(const char* key : { "id", "mode", "preset", "source", "fixed", "curve" })
+        for(const char* key : { "id", "mode", "preset", "level", "source", "fixed", "curve" })
         {
             if(fan.contains(key)) kept[key] = fan[key];
         }
@@ -160,17 +160,33 @@ std::vector<json> TrapShackFanProfile::Commands(const json& kept, const json& st
         }
 
         /* A preset puts every fan on it but those left to the motherboard.
-           Custom gives each fan back a setting that can't be known here */
+           Custom gives each fan back a setting that can't be known here.
+           Neither touches a pump or VRM fan, and whether TrapShack runs one
+           at all is never up to a profile */
+        const bool  part       = On(*now, "part");
         std::string mode_now   = Text(*now, "mode");
         std::string preset_now = Text(*now, "preset");
 
-        if(changed && !custom)
+        if(part && (mode_now == "auto" || Text(fan, "mode") == "auto"))
+        {
+            continue;
+        }
+
+        if(changed && !custom && !part)
         {
             mode_now   = mode_now == "auto" ? "auto" : "preset";
             preset_now = preset;
         }
 
-        json changes = FanChanges(fan, *now, mode_now, preset_now, !(changed && custom));
+        json changes = FanChanges(fan, *now, mode_now, preset_now, part || !(changed && custom));
+
+        /* A preset puts its quiet speed aside, so that goes with it */
+        const json level = fan.value("level", json());
+        if(part && level.is_number() && Text(fan, "mode") == "preset" && HasCurve(Text(fan, "preset")) && (changes.contains("preset") || level != now->value("level", json())))
+        {
+            changes["preset"] = Text(fan, "preset");
+            changes["level"]  = level;
+        }
 
         if(!changes.empty())
         {

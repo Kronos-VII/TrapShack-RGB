@@ -477,6 +477,15 @@ void TrapShackWindow::BuildInterface()
     page_stack->addWidget(effects_page);
     page_stack->addWidget(devices_page);
     page_stack->addWidget(fans_page);
+    connect(fans_page, &TrapShackFansPage::StatusChanged, this, [this]()
+    {
+        const QString stopped = fans_page->LastStatus().value("pump_stopped").toString();
+        if(stopped != stopped_pump)
+        {
+            stopped_pump = stopped;
+            UpdateHealth();
+        }
+    });
     page_stack->addWidget(profiles_page);
     page_stack->addWidget(settings_slot);
     page_stack->addWidget(home_slot);
@@ -2539,7 +2548,11 @@ QWidget* TrapShackWindow::BuildHealthBanner()
 
         if(reply.value("ok").toBool(true))
         {
-            TrapShackTheme::Settings()->setValue("health/fans_enabled", reply.value("enabled").toBool(false));
+            /* A pump or VRM fan runs with fan control off too */
+            const QJsonArray list = reply.value("fans").toArray();
+            const bool       runs = std::any_of(list.begin(), list.end(), [](const QJsonValue& fan) { return(fan.toObject().value("software").toBool()); });
+            TrapShackTheme::Settings()->setValue("health/fans_enabled", runs || reply.value("enabled").toBool(false));
+            stopped_pump = reply.value("pump_stopped").toString();
         }
 
         UpdateHealth();
@@ -2686,6 +2699,15 @@ void TrapShackWindow::UpdateHealth(bool tick)
                 run    = [this]() { if(bridge) emit bridge->pageRequested("aio"); };
             }
         }
+    }
+
+    /* The same for a pump on a motherboard plug, which the fan engine watches */
+    if(id.isEmpty() && !stopped_pump.isEmpty())
+    {
+        id     = "cooling";
+        text   = QString("%1 reads 0 RPM, so TrapShack runs everything at full speed. Save your work and check its cable. If it is spinning, switch it off in Fan & Pump, under Cooler.").arg(stopped_pump);
+        action = "Open Fan & Pump";
+        run    = [this]() { if(bridge) emit bridge->pageRequested("fans"); };
     }
 
     /*-----------------------------------------------------*\

@@ -1289,6 +1289,9 @@ namespace TrapShackFans
             engine.Apply(cmd("{\"preset\":\"quiet\"}"));
             run(5, 50, none, none);
             check(sent("one") < 0, "a PC whose motherboard ran the fans before the update gets the new rules at once");
+            engine.fans.Add(new Fan { Id = "block", ExternalVrm = true, OwnSwitch = true, Control = new SimControl(), HardwareName = "Simulated", AutoName = "VRM Fan" });
+            run(60, 50, 38, none);
+            check(sent("block") > 60, $"a cooler's VRM fan that ran before keeps the liquid's curve (got {sent("block"):0}%)");
             run(330, 50, none, none);
             check(!engine.keeping, "the new rules are complete a few minutes after an update");
 
@@ -1455,6 +1458,9 @@ namespace TrapShackFans
                 {
                     s.Preset = ranBefore && IsPreset(preset) ? preset : "balanced";
                 }
+
+                // It followed the liquid then, on that curve
+                if(RoleOf(fan) == "vrm" && s.Source == null && s.Mode != "curve") s.Source = "liquid";
             }
 
             if(clock >= KeepsForSeconds)
@@ -1702,10 +1708,10 @@ namespace TrapShackFans
 
         string SourceFor(Fan fan, FanSettings s)
         {
+            string role = RoleOf(fan);
+            if(role == "pump" && s.Mode != "curve") return double.IsNaN(liquidControl) ? "cpu" : "liquid";
             if(s.Source != null) return s.Source;
             if(fan.IsGpu)        return "gpu";
-
-            string role = RoleOf(fan);
             if(role == "vrm") return double.IsNaN(vrmControl) ? "cpu" : "vrm";
 
             // Case fans clear heat from everything. A CPU cooler follows the CPU,
@@ -2524,6 +2530,8 @@ namespace TrapShackFans
                         s.Mode   = "preset";
                         s.Own    = null;
                     }
+
+                    if(f["level"] is JsonValue le && le.TryGetValue(out double level)) s.Level = Math.Max(0, Math.Min(100, level));
 
                     if(f["source"] is JsonValue src && src.TryGetValue(out string source) && (source == "cpu" || source == "gpu" || source == "max" || source == "liquid" || source == "vrm"))
                     {

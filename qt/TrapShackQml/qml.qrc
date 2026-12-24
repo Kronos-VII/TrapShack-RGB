@@ -20,6 +20,8 @@
         <file>EmptyState.qml</file>
         <file>FanRow.qml</file>
         <file>FansPage.qml</file>
+        <file>PlugSetup.qml</file>
+        <file>QuietSpeed.qml</file>
         <file>Field.qml</file>
         <file>FocusRing.qml</file>
         <file>HardwareCard.qml</file>

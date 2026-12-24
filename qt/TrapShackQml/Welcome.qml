@@ -79,7 +79,7 @@ Item {
                 lineHeight: 1.25
                 text: ["TrapShack RGB controls them all from one place. More can be added any time from Devices.",
                        "It goes on every device at once. You can change it whenever you like.",
-                       "Presets follow your CPU and GPU temperature. You can tune each fan later in Fan & Pump.",
+                       "Presets follow your CPU and GPU temperature. Fan & Pump then asks what is on each plug, so a pump is never run like a fan.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
                 color: theme.text2; font.family: theme.body; font.pixelSize: px(17)

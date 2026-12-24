@@ -104,7 +104,7 @@ Item {
                             } }
                         SettingRow { title: "Fan Control"; text: "Runs your fans from the background service. Off gives them back to your motherboard."
                             Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
-                        SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps are left alone."
+                        SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps and VRM fans are left alone."
                             Toggle { enabled: app.fansEnabled; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
                         SettingRow { divider: false; title: "Welcome Guide"; text: "The quick setup from your first start: devices, a look, fans and startup."
                             Btn { text: "Open"; onClicked: app.showWelcome() } }
@@ -178,7 +178,7 @@ Item {
                                 readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
                                 title: bar ? "Temperature Display" : root.aioName(c.key)
-                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
+                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its screen, and its pump and VRM fan once you switch them on in Fan & Pump." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
                                 Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
                             }
                         }
