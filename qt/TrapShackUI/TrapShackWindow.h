@@ -356,6 +356,9 @@ private:
     QMenu*                          tray_menu           = nullptr;
     QMenu*                          tray_profiles_menu  = nullptr;
     QMenu*                          tray_cooling_menu   = nullptr;
+    QMenu*                          tray_brightness_menu = nullptr;
+    QAction*                        tray_readings       = nullptr;
+    QAction*                        tray_lights         = nullptr;
     bool                            started_minimized   = false;
 
     /*-----------------------------------------------------*\

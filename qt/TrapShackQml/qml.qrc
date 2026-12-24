@@ -65,6 +65,7 @@
         <file>Toasts.qml</file>
         <file>Toggle.qml</file>
         <file>Welcome.qml</file>
+        <file>WholeSpan.qml</file>
         <file>WidgetForm.qml</file>
         <file>LayoutDraft.qml</file>
         <file>ScreenStage.qml</file>

@@ -68,6 +68,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::statusChanged);
     connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
     connect(window,                 &TrapShackWindow::DevicesChanged,    this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
+    connect(window->LightingPage(), &TrapShackLightingPage::FindingChanged, this, &TrapShackBridge::findingChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::lookChanged); });
     connect(window,                 &TrapShackWindow::FrameStateChanged, this, &TrapShackBridge::frameChanged);
@@ -397,10 +398,33 @@ QVariantList TrapShackBridge::Devices() const
         item["kind"]   = kind;
         item["type"]   = KindLabel(kind);
         item["leds"]   = (int)controller->GetLEDCount();
+        item["findable"] = TrapShackBlink::Mode(controller) >= 0;
         list.append(item);
     }
 
     return(list);
+}
+
+int TrapShackBridge::Finding() const
+{
+    const std::vector<RGBController*> all = window->Controllers();
+    const auto                        at  = std::find(all.begin(), all.end(), window->LightingPage()->Finding());
+
+    return(at == all.end() ? -1 : (int)(at - all.begin()));
+}
+
+void TrapShackBridge::findDevice(int index)
+{
+    const std::vector<RGBController*> all = window->Controllers();
+
+    if(index == Finding())
+    {
+        window->LightingPage()->StopFinding();
+    }
+    else if(index >= 0 && index < (int)all.size() && !window->IsDetecting())
+    {
+        window->LightingPage()->Find(all[index]);
+    }
 }
 
 int TrapShackBridge::DeviceCount() const
@@ -873,6 +897,8 @@ QVariantMap TrapShackBridge::Device() const
     size_t                      place = std::find(all.begin(), all.end(), controller) - all.begin();
 
     out["key"]           = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+    out["index"]         = (int)place;
+    out["findable"]      = TrapShackBlink::Mode(controller) >= 0;
     out["name"]          = TrapShackNames::Name(controller);
     out["title"]         = place < all.size() ? Titles(all)[(int)place] : out["name"].toString();
     out["originalName"]  = TrapShackNames::OriginalName(controller);
@@ -915,7 +941,7 @@ QStringList TrapShackBridge::deviceLeds() const
     return(view ? view->AppLeds() : QStringList());
 }
 
-#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { view->call; }
+#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { window->LightingPage()->StopFinding(); view->call; }
 void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelectMode(mode)) }
 void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
 void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
@@ -927,6 +953,7 @@ void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color)
     {
         return;
     }
+    window->LightingPage()->StopFinding();
 
     /* A painted device keeps its own colours: the main look (and its
        moving effects) leave it alone until you hand it back */
@@ -1632,7 +1659,17 @@ void TrapShackBridge::healthRun()                       { window->HealthRun(fals
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
-void TrapShackBridge::pollFans()                        { if(!window->isMinimized()) window->FansPage()->PollOnce(); }
+
+/* Minimized, only the temperatures of the icon by the clock need it */
+void TrapShackBridge::pollFans()
+{
+    if(window->isMinimized() && (!window->ShowsTrayIcon() || (polled.isValid() && polled.elapsed() < 30000)))
+    {
+        return;
+    }
+    polled.start();
+    window->FansPage()->PollOnce();
+}
 
 /* Toasts call a preset what its button is called */
 void TrapShackBridge::setFanPreset(const QString& key)

@@ -1260,6 +1260,7 @@ void TrapShackWindow::BuildTray()
     /* What is on now is ticked: asked for as the menu opens, and again once the fans have answered */
     connect(tray_menu, &QMenu::aboutToShow, this, [this]() { UpdateTrayState(); fans_page->PollOnce(); });
     connect(fans_page, &TrapShackFansPage::StatusChanged, this, &TrapShackWindow::UpdateTrayState);
+    connect(lighting_page, &TrapShackLightingPage::LookChanged, this, &TrapShackWindow::UpdateTrayState);
 
     connect(tray_icon, &QSystemTrayIcon::activated, this, &TrapShackWindow::onTrayActivated);
 
@@ -1293,6 +1294,8 @@ void TrapShackWindow::UpdateTrayMenu()
     tray_menu->clear();
     tray_profiles_menu->clear();
 
+    tray_readings = tray_menu->addAction(QString());
+    tray_readings->setEnabled(false);
     AddMenuAction(tray_menu, QIcon(), "Open TrapShack RGB", this, [this]() { ShowFromTray(); });
     tray_menu->addSeparator();
 
@@ -1344,15 +1347,29 @@ void TrapShackWindow::UpdateTrayMenu()
     }
 
     AddMenuAction(tray_menu, QIcon(), "Rainbow", this, [this]() { lighting_page->ApplyEffectId(EFFECT_RAINBOW); });
-    AddMenuAction(tray_menu, QIcon(), "Lights Off", this, [this]() { lighting_page->ApplyEffectId(EFFECT_OFF); });
+
+    tray_brightness_menu = tray_menu->addMenu("Brightness");
+
+    for(int level : { 100, 75, 50, 25 })
+    {
+        QAction* action = AddMenuAction(tray_brightness_menu, QIcon(), QString("%1 %").arg(level), this, [this, level]() { lighting_page->SetBrightness(level); });
+        action->setData(level);
+        action->setCheckable(true);
+    }
+
+    tray_lights = AddMenuAction(tray_menu, QIcon(), "Lights On", this, [this]() { lighting_page->Power(); });
+    tray_lights->setCheckable(true);
 
     tray_menu->addSeparator();
     AddMenuAction(tray_menu, QIcon(), "Exit", this, [this]() { ExitApplication(); });
+
+    UpdateTrayState();
 }
 
 /*---------------------------------------------------------*\
-| Ticks the profile and the preset that are on. A preset    |
-| can be picked only while TrapShack runs the fans          |
+| The temperatures, and a tick at the profile, the preset   |
+| and the brightness that are on. A preset can be picked    |
+| only while TrapShack runs the fans                        |
 \*---------------------------------------------------------*/
 void TrapShackWindow::UpdateTrayState()
 {
@@ -1372,6 +1389,32 @@ void TrapShackWindow::UpdateTrayState()
     {
         action->setChecked(runs && (action->data().toString() == status.value("preset").toString()));
     }
+
+    tray_lights->setChecked(lighting_page->IsOn());
+    tray_brightness_menu->setEnabled(lighting_page->IsOn());
+
+    for(QAction* action : tray_brightness_menu->actions())
+    {
+        action->setChecked(action->data().toInt() == lighting_page->CurrentBrightness());
+    }
+
+    /* Nothing is said of what nobody reads */
+    const bool  fahrenheit = TrapShackTheme::Settings()->value("ui/fahrenheit", false).toBool();
+    QStringList readings;
+
+    for(const auto& part : { std::pair<const char*, const char*> { "cpu", "CPU" }, { "gpu", "GPU" }, { "liquid", "Liquid" } })
+    {
+        const double celsius = fans_page->UnavailableTitle().isEmpty() ? status.value(part.first).toDouble(-1.0) : -1.0;
+
+        if(celsius > 0.0)
+        {
+            readings << QString("%1 %2 %3").arg(part.second).arg(qRound(fahrenheit ? celsius * 1.8 + 32.0 : celsius)).arg(fahrenheit ? "°F" : "°C");
+        }
+    }
+
+    tray_readings->setText(readings.join("   "));
+    tray_readings->setVisible(!readings.isEmpty());
+    tray_icon->setToolTip(readings.isEmpty() ? QString("TrapShack RGB") : "TrapShack RGB\n" + readings.join("   "));
 }
 
 void TrapShackWindow::UpdateTrayVisibility()
@@ -1767,6 +1810,7 @@ void TrapShackWindow::closeEvent(QCloseEvent* event)
     }
 
     exiting = true;
+    lighting_page->StopFinding();
 
     if(lighting_dirty || boot_save_timer.isActive())
     {
@@ -2066,6 +2110,8 @@ void TrapShackWindow::SaveHidden(const std::string& name)
         return;
     }
 
+    lighting_page->StopFinding();
+
     /*-----------------------------------------------------*\
     | A saved profile without devices would never pick up   |
     | devices again, so start that one fresh                |
@@ -2288,6 +2334,8 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         if(error) *error = "No devices found yet, so there is nothing to save.";
         return(false);
     }
+
+    lighting_page->StopFinding();
 
     const QByteArray fans = with_fans ? fans_page->FansForProfile() : QByteArray();
 

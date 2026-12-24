@@ -53,6 +53,13 @@ ScrollPage {
         spacing: px(10)
         Btn { text: "All Devices"; icon: icons.left; onClicked: root.go("devices") }
         Item { Layout.fillWidth: true }
+        Btn {
+            readonly property bool blinks: page.d.index !== undefined && app.finding === page.d.index
+            visible: page.d.findable === true
+            text: blinks ? "Stop" : "Find It"; icon: icons.target; variant: blinks ? "primary" : "secondary"
+            tip: blinks ? "" : "Its lights blink for a few seconds, so you can see which one it is"
+            onClicked: app.findDevice(page.d.index)
+        }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
         Btn { text: "Device Info"; variant: "ghost"; onClicked: infoSheet.open() }
         Btn { text: "Advanced"; icon: icons.settings; onClicked: app.deviceAdvanced() }

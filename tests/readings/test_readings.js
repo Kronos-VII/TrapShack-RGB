@@ -35,6 +35,17 @@ for(const m of [5, 60, 360, 1440]) {
     check(m + " minutes: a whole line without breaks", ok, line.length)
 }
 
+/* A stretch of the day, looked at closely */
+const at = NOW - 40000 * 1000, part = kept.series(day, "cpu", 60, 0, 100, at + 30 * MINUTE)
+ends = kept.extremes(day, "cpu", 60, at + 30 * MINUTE)
+check("a stretch has its own highest", ends[1] === 97 && kept.extremes(day, "cpu", 60, at - 30 * MINUTE)[1] < 56, ends)
+check("and a line from one end to the other", part.length > 100 && part[0] < 0.03 && part[part.length - 2] > 0.95 && part[part.length - 2] <= 1, [part[0], part[part.length - 2]])
+check("a stretch asked for stays inside the day", (() => {
+    const p = kept.part(day, NOW - 2 * HOUR, NOW - HOUR), late = kept.part(day, NOW - 10 * MINUTE, NOW + HOUR), early = kept.part(day, NOW - 30 * HOUR, NOW - 23 * HOUR)
+    return p.end === NOW - HOUR && p.minutes === 60 && late.end === NOW && late.minutes === 10 && early.end - early.minutes * MINUTE >= day[0].t
+})())
+check("never so short that there is nothing to see", kept.part(day, NOW - 5 * HOUR, NOW - 5 * HOUR + 1000).minutes === 20 && kept.part(day, NOW - 5000, NOW - 4000).minutes === 1)
+
 /* The PC was off for three hours */
 const off = day.filter(s => s.t < NOW - 5 * HOUR || s.t > NOW - 2 * HOUR), line = kept.series(off, "cpu", 1440, 0, 100)
 let breaks = 0

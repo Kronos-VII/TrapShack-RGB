@@ -10,6 +10,9 @@ ScrollPage {
     objectName: "tempsPage"
     spacing: px(16)
     readonly property bool narrow: width < px(1180)
+    /* A stretch looked at closely, on every chart here and in the summary */
+    property var part: null
+    Connections { target: root; function onHistoryMinutesChanged() { page.part = null } }
     property var hidden: ({})               /* line key -> switched off in the legend */
     readonly property real spare: narrow ? 0 : Math.max(0, room - px(104) - px(320) - px(205) - spacing * 2 - 1)
 
@@ -130,7 +133,7 @@ ScrollPage {
         }
         Low {
             Layout.preferredWidth: 557; Layout.columnSpan: page.narrow ? 2 : 1
-            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(" + root.lately + ")"; icon: icons.pulse; size: px(21) }
+            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(" + (page.part ? root.hour(page.part.end - page.part.minutes * 60000) + " \u2013 " + root.hour(page.part.end) : root.lately) + ")"; icon: icons.pulse; size: px(21) }
             Rectangle { x: parent.width / 2; y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
             Repeater {
                 model: 2
@@ -149,11 +152,12 @@ ScrollPage {
             { key: "fans", name: "Fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm },
             { key: "pump", name: "Pump", color: theme.third, on: root.pumps.length > 0, value: root.pumpRpm }
         ]
-        HistoryChart { Layout.fillWidth: true; Layout.preferredHeight: px(330); minutes: root.historyMinutes; unit: " RPM"; lines: speeds.lines }
+        HistoryChart { Layout.fillWidth: true; Layout.preferredHeight: px(330); minutes: root.historyMinutes; part: page.part; onLooked: (part) => page.part = part; unit: " RPM"; lines: speeds.lines }
         Legend { Layout.fillWidth: true; Layout.preferredHeight: px(36); lines: speeds.lines; unit: " RPM" }
         RowLayout {
             Layout.fillWidth: true
             SpanPicker { }
+            WholeSpan { visible: page.part !== null; onClicked: page.part = null }
             Item { Layout.fillWidth: true }
             Btn { text: "Done"; variant: "primary"; onClicked: speeds.close() }
         }
@@ -176,7 +180,7 @@ ScrollPage {
                 id: line
                 readonly property var sensor: summary.list[index]
                 readonly property bool given: root.real(sensor.key, sensor.now)
-                readonly property var ends: page.visible && given ? root.extremes(sensor.key, root.historyMinutes) : []
+                readonly property var ends: page.visible && given ? page.part ? root.extremes(sensor.key, page.part.minutes, page.part.end) : root.extremes(sensor.key, root.historyMinutes) : []
                 y: (index + 1) * summary.step; width: summary.width; height: summary.step
                 Text { id: called; anchors.verticalCenter: parent.verticalCenter; text: line.sensor.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
                 Text { anchors.baseline: called.baseline; anchors.left: called.right; anchors.leftMargin: px(6); text: line.sensor.unit; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
@@ -233,11 +237,11 @@ ScrollPage {
         Layout.fillWidth: true; Layout.preferredWidth: 665
         implicitHeight: px(320) + page.spare * 0.75
         look: SurfaceArt.PanelLit
-        PanelHead { id: head; text: over.title; SpanPicker { implicitWidth: px(174) } }
+        PanelHead { id: head; text: over.title; WholeSpan { visible: page.part !== null; onClicked: page.part = null } SpanPicker { implicitWidth: px(174) } }
         HistoryChart {
             objectName: over.chartName
             x: px(4); width: parent.width - px(26); y: head.height + px(8); height: parent.height - y - px(48)
-            minutes: root.historyMinutes; unit: over.unit; ceiling: over.ceiling; zoom: over.zoom
+            minutes: root.historyMinutes; part: page.part; onLooked: (part) => page.part = part; unit: over.unit; ceiling: over.ceiling; zoom: over.zoom
             lines: over.lines.map(function(l) { return { key: l.key, color: l.color, dashed: l.dashed, on: l.on && page.hidden[l.key] !== true } })
         }
         Legend { width: parent.width; height: px(36); anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); lines: over.lines; unit: over.unit }

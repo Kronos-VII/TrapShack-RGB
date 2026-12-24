@@ -57,6 +57,7 @@ function extremes(list, key, minutes, now) {
     var lo = Infinity, hi = -Infinity, sum = 0, n = 0
     for(var i = minutes === Infinity ? 0 : firstFrom(list, now - minutes * MINUTE); i < list.length; i++) {
         var s = list[i], v = s[key]
+        if(minutes !== Infinity && s.t > now) break
         if(!real(key, v)) continue
         var many = s.n || 1, least = s.lo ? s.lo[key] : undefined, most = s.hi ? s.hi[key] : undefined
         lo = Math.min(lo, least === undefined ? v : least); hi = Math.max(hi, most === undefined ? v : most)
@@ -66,14 +67,16 @@ function extremes(list, key, minutes, now) {
 }
 
 /* Chart points (x, y, x, y ... from 0 to 1), thinned to what a chart can
-   show. Temperatures of 0 and breaks in the readings are gaps */
-function series(list, key, minutes, lo, hi) {
+   show. Temperatures of 0 and breaks in the readings are gaps. Up to the last
+   reading, or to the time given */
+function series(list, key, minutes, lo, hi, end) {
     var out = []
     if(list.length < 2) return out
-    var now = list[list.length - 1].t, span = minutes * MINUTE, wide = span / 240, sum = 0, n = 0, slot = -1, t = 0
+    var now = end || list[list.length - 1].t, span = minutes * MINUTE, wide = span / 240, sum = 0, n = 0, slot = -1, t = 0
     function close() { if(slot >= 0) out.push(1 - (now - t) / span, n > 0 ? Math.max(0, Math.min(1, (sum / n - lo) / (hi - lo))) : -1); sum = 0; n = 0 }
     for(var i = firstFrom(list, now - span); i < list.length; i++) {
         var s = list[i], at = Math.floor(s.t / wide), v = s[key]
+        if(s.t > now) break
         var gap = slot >= 0 && s.t - t > Math.max(reach(s), reach(list[i - 1]))
         if(at !== slot || gap) { close(); if(gap) out.push(1 - (now - s.t) / span, -1); slot = at }
         t = s.t
@@ -81,6 +84,16 @@ function series(list, key, minutes, lo, hi) {
     }
     close()
     return out
+}
+
+/* A stretch picked on a chart: { minutes, end }. No shorter than there is something to see in, and inside the day */
+function part(list, from, to) {
+    var last = list[list.length - 1].t, first = list[0].t
+    var least = (last - to > 60 * MINUTE ? 20 : last - to > 15 * MINUTE ? 5 : 1) * MINUTE
+    if(to - from < least) { var middle = (from + to) / 2; from = middle - least / 2; to = middle + least / 2 }
+    if(from < first) { to = Math.max(to, first + least); from = first }
+    if(to > last) { from = Math.max(first, Math.min(from, last - least)); to = last }
+    return { minutes: (to - from) / MINUTE, end: to }
 }
 
 /* The one closest to a time; none in a break or before the first */

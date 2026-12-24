@@ -39,5 +39,16 @@ Card {
         name: card.part ? card.part.name : ""; round: theme.rTile; anchors.fill: parent
         onClicked: card.part.cooler ? root.openScreen(card.part.open, card.part.cooler) : card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
     }
+    /* Which of two alike it is: its lights blink */
+    HoverHandler { id: over }
+    readonly property bool blinks: part !== null && part.device !== undefined && app.finding === part.device
+    Btn {
+        visible: card.tall && card.part !== null && card.part.findable === true && (over.hovered || card.blinks)
+        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(12)
+        implicitWidth: px(42); implicitHeight: px(40); iconSize: px(23)
+        variant: card.blinks ? "primary" : "secondary"
+        icon: icons.target; tip: card.blinks ? "Stop" : "Find it: its lights blink"
+        onClicked: app.findDevice(card.part.device)
+    }
     Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : called.truncated ? called.text : ""; delay: 600 }
 }

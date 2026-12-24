@@ -127,3 +127,32 @@ public:
 
     static RGBColor                             ScaleColor(RGBColor color, int percent);
 };
+
+/*---------------------------------------------------------*\
+| Blinks one device, so it can be told from others like it. |
+| Keeps how it was from the start, and puts that back       |
+\*---------------------------------------------------------*/
+class TrapShackBlink
+{
+public:
+    /*-----------------------------------------------------*\
+    | The mode it blinks in, or -1: never one that is       |
+    | written to the device's own memory                    |
+    \*-----------------------------------------------------*/
+    static int                                  Mode(RGBController* controller);
+
+    explicit TrapShackBlink(RGBController* device);
+
+    void                                        Show(bool lit);
+    void                                        PutBack();
+
+private:
+    RGBController*                              controller;
+    int                                         mode;
+    int                                         active;
+    unsigned int                                color_mode;
+    unsigned int                                brightness;
+    std::vector<RGBColor>                       mode_colors;
+    std::vector<RGBColor>                       led_colors;
+    std::vector<int>                            zone_modes;
+};

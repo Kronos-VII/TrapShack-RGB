@@ -34,6 +34,7 @@
 #include <QSlider>
 #include <QStringList>
 #include <QVBoxLayout>
+#include <algorithm>
 
 /*---------------------------------------------------------*\
 | Quick picks                                               |
@@ -95,6 +96,9 @@ static RGBColor ToRGB(const QColor& color)
 TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : QWidget(parent_window)
 {
     window = parent_window;
+
+    find_timer.setInterval(400);
+    connect(&find_timer, &QTimer::timeout, this, &TrapShackLightingPage::onFindTimer);
 
     LoadState();
 
@@ -290,8 +294,67 @@ QStringList TrapShackLightingPage::RecentColors() const
     return(TrapShackTheme::Settings()->value("lighting/recent").toStringList());
 }
 
+void TrapShackLightingPage::Find(RGBController* controller)
+{
+    StopFinding();
+
+    if(TrapShackBlink::Mode(controller) < 0)
+    {
+        return;
+    }
+
+    found     = controller;
+    found_key = TrapShackLighting::ControllerKey(controller);
+    find_step = 0;
+    blink     = std::make_unique<TrapShackBlink>(controller);
+    PushSyncConfig(false);
+    find_timer.start();
+    emit FindingChanged();
+}
+
+void TrapShackLightingPage::StopFinding()
+{
+    if(found == nullptr)
+    {
+        return;
+    }
+
+    find_timer.stop();
+
+    /* A rescan makes every device anew: then there is nothing to put back */
+    const std::vector<RGBController*> controllers = window->Controllers();
+
+    if(!window->IsDetecting() && (std::find(controllers.begin(), controllers.end(), found) != controllers.end()))
+    {
+        blink->PutBack();
+    }
+
+    blink.reset();
+    found = nullptr;
+    PushSyncConfig(false);
+    emit FindingChanged();
+}
+
+void TrapShackLightingPage::onFindTimer()
+{
+    static const int BLINKS = 4;
+
+    const std::vector<RGBController*> controllers = window->Controllers();
+
+    if((find_step == BLINKS * 2) || window->IsDetecting() || (std::find(controllers.begin(), controllers.end(), found) == controllers.end()))
+    {
+        StopFinding();
+        return;
+    }
+
+    blink->Show(find_step % 2 == 0);
+    find_step++;
+}
+
 void TrapShackLightingPage::SetDeviceIncluded(const QString& key, bool included)
 {
+    StopFinding();
+
     for(QPushButton* chip : chips_container->findChildren<QPushButton*>())
     {
         if(chip->property("device_key").toString() == key)
@@ -1117,6 +1180,8 @@ void TrapShackLightingPage::onFinalTimer()
 
 void TrapShackLightingPage::ApplyNow(TrapShackLighting::ApplyPhase phase)
 {
+    StopFinding();
+
     /*-----------------------------------------------------*\
     | Tell the sync engine first: when sync stops, it must  |
     | let go of the devices before they get their hardware  |
@@ -1160,6 +1225,12 @@ TrapShackSync::Config TrapShackLightingPage::CurrentSyncConfig() const
     for(const QString& key : excluded_devices)
     {
         config.excluded.push_back(key.toStdString());
+    }
+
+    /* The engine leaves a device alone while it blinks */
+    if(found != nullptr)
+    {
+        config.excluded.push_back(found_key);
     }
 
     return(config);
@@ -1339,6 +1410,7 @@ void TrapShackLightingPage::DropPending()
 {
     live_timer.stop();
     final_timer.stop();
+    StopFinding();
 }
 
 void TrapShackLightingPage::ReleaseSync()
@@ -1349,6 +1421,8 @@ void TrapShackLightingPage::ReleaseSync()
     {
         return;
     }
+
+    StopFinding();
 
     /*-----------------------------------------------------*\
     | A still effect makes the engine let go of everything  |

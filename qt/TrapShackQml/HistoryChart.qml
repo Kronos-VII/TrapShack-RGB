@@ -2,11 +2,16 @@ import QtQuick
 import TrapShack 1.0
 import "Readings.js" as Readings
 
-/* Readings over time. lines: [{ key, color, dashed, on }], keys of root.history */
+/* Readings over time. lines: [{ key, color, dashed, on }], keys of root.history.
+   A drag across it asks for that stretch alone; whoever has the chart sets it */
 ChartFrame {
     id: chart
     property var lines: []
     property int minutes: 30
+    property var part: null             /* { minutes, end } of a stretch looked at closely; none: up to now */
+    signal looked(var part)
+    readonly property real wide: part ? part.minutes : minutes
+    readonly property real end: part ? part.end : 0
     property string unit                /* none: temperatures, in °C or °F as chosen */
     readonly property bool heat: unit === ""
     readonly property string mark: heat ? " " + root.degree : unit
@@ -19,7 +24,7 @@ ChartFrame {
         var lo = Infinity, hi = 0
         for(var i = 0; i < lines.length; i++) {
             if(!lines[i].on) continue
-            var ends = root.extremes(lines[i].key, minutes)
+            var ends = root.extremes(lines[i].key, wide, end)
             lo = Math.min(lo, seen(ends[0])); hi = Math.max(hi, seen(ends[1]))
         }
         return zoom ? around(lo, hi) : upTo(hi)
@@ -41,7 +46,12 @@ ChartFrame {
     gutter: unit === " RPM" ? px(105) : px(74)
     ys: { var out = [], n = span.steps; for(var i = 0; i <= n; i++) out.push({ at: i / n, text: Math.round(low + (high - low) * i / n) + mark }); return out }
     function ago(m) { return m === 0 ? "Now" : "-" + (minutes >= 360 ? m / 60 + "h" : minutes % 6 === 0 ? m + "m" : m.toFixed(1) + "m") }
-    xs: { var out = []; for(var i = 0; i <= 6; i++) { var m = minutes * (6 - i) / 6; out.push({ at: i / 6, text: ago(m) }) } return out }
+    xs: {
+        var out = []
+        if(part) { for(var n = 0; n <= 4; n++) { var t = end - wide * 60000 * (4 - n) / 4; out.push({ at: n / 4, text: wide < 8 ? root.clock(t) : root.hour(t) }) } return out }
+        for(var i = 0; i <= 6; i++) { var m = minutes * (6 - i) / 6; out.push({ at: i / 6, text: ago(m) }) }
+        return out
+    }
 
     Repeater {
         model: chart.lines.length
@@ -53,7 +63,7 @@ ChartFrame {
             /* White lies over the colours under it, so it needs less */
             fill: chart.lines[index].dashed ? 0 : chart.lines[index].color.hsvSaturation < 0.25 ? 0.09 : 0.15
             dashed: chart.lines[index].dashed === true
-            points: visible ? root.series(chart.lines[index].key, chart.minutes, chart.heat ? root.celsius(chart.low) : chart.low, chart.heat ? root.celsius(chart.high) : chart.high) : []
+            points: visible ? root.series(chart.lines[index].key, chart.wide, chart.heat ? root.celsius(chart.low) : chart.low, chart.heat ? root.celsius(chart.high) : chart.high, chart.end) : []
         }
     }
 
@@ -61,8 +71,27 @@ ChartFrame {
     function nearest(at) {
         var h = root.history
         if(h.length < 2) return null
-        var wide = minutes * 60000, from = h[h.length - 1].t - wide, sample = Readings.nearest(h, from + Math.max(0, Math.min(1, at)) * wide)
-        return !sample || sample.t < from ? null : { at: (sample.t - from) / wide, sample: sample }
+        var span = wide * 60000, last = end || h[h.length - 1].t, from = last - span, sample = Readings.nearest(h, from + Math.max(0, Math.min(1, at)) * span)
+        return !sample || sample.t < from || sample.t > last ? null : { at: (sample.t - from) / span, sample: sample }
+    }
+
+    /* A drag picks a stretch */
+    MouseArea {
+        id: drag
+        property real from: 0
+        readonly property real to: Math.max(0, Math.min(width, mouseX))
+        readonly property bool wideEnough: pressed && Math.abs(to - from) > px(8)
+        anchors.fill: parent
+        enabled: root.history.length > 1
+        preventStealing: true
+        onPressed: (mouse) => { root.leaveField(); from = mouse.x }
+        onReleased: {
+            if(Math.abs(to - from) <= px(8)) return
+            var last = chart.end || root.history[root.history.length - 1].t, span = chart.wide * 60000
+            chart.looked(Readings.part(root.history, last - span * (1 - Math.min(from, to) / width), last - span * (1 - Math.max(from, to) / width)))
+        }
+        onDoubleClicked: if(chart.part) chart.looked(null)
+        Rectangle { visible: drag.wideEnough; x: Math.min(drag.from, drag.to); width: Math.abs(drag.to - drag.from); height: parent.height; color: Qt.rgba(1, 1, 1, 0.09); border.color: theme.thumb }
     }
 
     /* What it was where the mouse points */
@@ -79,7 +108,7 @@ ChartFrame {
             id: told
             x: px(13); y: px(9)
             spacing: 2
-            Text { text: chart.picked ? root.clock(chart.picked.sample.t) : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+            Text { text: chart.picked ? (new Date(chart.picked.sample.t).getDate() !== new Date().getDate() ? "Yesterday, " : "") + root.clock(chart.picked.sample.t) : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
             Repeater {
                 model: chart.lines.length
                 Row {
@@ -92,6 +121,7 @@ ChartFrame {
                     Text { text: root.real(entry.line.key, entry.value) ? root.figure(entry.line.key, entry.value) + chart.mark : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                 }
             }
+            Text { visible: chart.part === null; text: "Drag to look closer"; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
         }
     }
     Text {

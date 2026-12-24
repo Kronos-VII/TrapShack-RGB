@@ -123,8 +123,8 @@ Item {
     }
 
     /* Over the last minutes: chart points, and the lowest, highest and average */
-    function series(key, minutes, lo, hi) { return Readings.series(history, key, minutes, lo, hi) }
-    function extremes(key, minutes) { return Readings.extremes(history, key, minutes, Date.now()) }
+    function series(key, minutes, lo, hi, end) { return Readings.series(history, key, minutes, lo, hi, end) }
+    function extremes(key, minutes, end) { return Readings.extremes(history, key, minutes, end || Date.now()) }
     /* From a little under its lowest to a little over its highest, at least this far apart */
     function rangeOf(key, minutes, least) {
         var ends = extremes(key, minutes), lo = ends[0], hi = ends[1]
@@ -142,7 +142,9 @@ Item {
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
     function barName(key) { return "Temperature Display" + (bars.length > 1 ? " " + (bars.findIndex(function(c) { return c.key === key }) + 1) : "") }
     /* A time of day, on the clock Windows is set to */
-    function clock(t) { return Qt.formatTime(new Date(t), /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat)) ? "h:mm:ss AP" : "HH:mm:ss") }
+    readonly property bool halfDays: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    function clock(t) { return Qt.formatTime(new Date(t), halfDays ? "h:mm:ss AP" : "HH:mm:ss") }
+    function hour(t) { return Qt.formatTime(new Date(t), halfDays ? "h:mm AP" : "HH:mm") }
     /* Without its maker's name */
     function plainName(name) { return name.replace(/^((asus|rog|tuf gaming|corsair|nzxt|lian li|turzx|turing)\s+)+/i, "") }
     function screenSize(cooler) { 

@@ -201,10 +201,13 @@ ScrollPage {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             implicitHeight: parent.tall
             look: SurfaceArt.PanelLit
-            PanelHead { text: "Temperature History"; SpanPicker { id: span } }
+            id: past
+            property var part: null         /* a stretch looked at closely */
+            PanelHead { text: "Temperature History"; WholeSpan { visible: past.part !== null; onClicked: past.part = null } SpanPicker { id: span; onMinutesChanged: past.part = null } }
             HistoryChart {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
                 minutes: span.minutes; ceiling: 100
+                part: past.part; onLooked: (part) => past.part = part
                 lines: root.temperatureLines
             }
             RowLayout {
@@ -225,7 +228,7 @@ ScrollPage {
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
-                                Text { id: degrees; text: root.shown(Math.max(parent.parent.parent.line.value, root.extremes(parent.parent.parent.line.key, span.minutes)[1])); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { id: degrees; text: root.shown(past.part ? root.extremes(parent.parent.parent.line.key, past.part.minutes, past.part.end)[1] : Math.max(parent.parent.parent.line.value, root.extremes(parent.parent.parent.line.key, span.minutes)[1])); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
                                 Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
                             }
                         }

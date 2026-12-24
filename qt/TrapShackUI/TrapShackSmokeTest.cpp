@@ -1056,6 +1056,42 @@ void TrapShackSmokeTest::Run()
             Step("the tray menu ticks what is on", ticked == QStringList({ "Balanced", "Smoke Test" }), ticked.join(", "));
         }
 
+        /* The menu by the clock turns the lights off and back on, and dims them */
+        {
+            const int level = lighting->CurrentBrightness();
+            auto      pick  = [this](const QString& text) { for(QAction* action : window->findChildren<QAction*>()) if(action->text() == text) { action->trigger(); return(true); } return(false); };
+            const bool off  = pick("Lights On");
+            Settle(400);
+            const bool dark = !lighting->IsOn();
+            const bool on   = pick("Lights On");
+            Settle(400);
+            Step("the tray menu turns the lights off and back on", off && dark && on && lighting->IsOn());
+            const bool dimmed = pick("25 %");
+            Settle(600);
+            Step("and dims them", dimmed && lighting->CurrentBrightness() == 25, QString::number(lighting->CurrentBrightness()));
+            lighting->SetBrightness(level);
+            Settle(600);
+        }
+
+        /* A device that is looked for blinks, and is then as it was */
+        {
+            TrapShackBridge* app        = window->Bridge();
+            RGBController*   controller = window->Controllers().front();
+            const int        mode       = controller->GetActiveMode();
+            const RGBColor   colour     = controller->GetColor(0);
+            app->findDevice(0);
+            const bool started = app->Finding() == 0;
+            Settle(600);
+            const bool lit = controller->GetColor(0) == ToRGBColor(255, 255, 255);
+            Settle(4000);
+            Step("a device that is looked for blinks", started && lit);
+            Step("and is then as it was", app->Finding() == -1 && controller->GetActiveMode() == mode && controller->GetColor(0) == colour);
+            app->findDevice(1);
+            Settle(600);
+            app->findDevice(1);
+            Step("a second click ends it", app->Finding() == -1);
+        }
+
         /* A profile that was changed says so, until it is put back */
         {
             TrapShackBridge* app   = window->Bridge();

@@ -13,6 +13,7 @@
 #pragma once
 
 #include <QColor>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJSValue>
 #include <QMap>
@@ -62,6 +63,7 @@ class TrapShackBridge : public QObject
     /* Devices */
     Q_PROPERTY(QJSValue devices READ DevicesScript NOTIFY devicesChanged)
     Q_PROPERTY(int     deviceCount READ DeviceCount NOTIFY devicesChanged)
+    Q_PROPERTY(int     finding     READ Finding     NOTIFY findingChanged)      /* the device that blinks, by its index; -1: none */
     Q_PROPERTY(bool    scanning    READ Scanning    NOTIFY devicesChanged)
     Q_PROPERTY(bool    userScan    READ UserScan    NOTIFY devicesChanged)
 
@@ -122,6 +124,7 @@ public:
     int             Speed() const;
     bool            Reverse() const;
     bool            UsesDirection() const;
+    int             Finding() const;
     bool            IsOn() const;
     bool            UsesColor() const;
     bool            UsesSpeed() const;
@@ -266,6 +269,7 @@ public:
     Q_INVOKABLE void    power();
     Q_INVOKABLE void    openPage(const QString& page);
     Q_INVOKABLE void    openDevice(int index);
+    Q_INVOKABLE void    findDevice(int index);                          /* its lights blink for a few seconds; again: they stop */
     Q_INVOKABLE void    rescan();
     Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
@@ -298,6 +302,7 @@ signals:
     void            healthChanged();
     void            pageRequested(QString page);
     void            targetsChanged();
+    void            findingChanged();
     void            frameChanged();
     void            deviceChanged();
     void            toast(QString text);
@@ -345,6 +350,7 @@ private:
     TrapShackEyedropper* eyedropper = nullptr;
     bool                scanning = false;
     bool                profile_edited = false;
+    QElapsedTimer       polled;
     QTimer              edited_soon;        /* a profile takes a moment to arrive: only what stays different is a change */
     QString             health_text;
     QString             health_action;
