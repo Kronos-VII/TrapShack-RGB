@@ -76,8 +76,7 @@ TrapShackUpdateDialog::TrapShackUpdateDialog(const TrapShackUpdater::Release& up
     notes->setOpenExternalLinks(true);
     notes->setMarkdown(release.notes.trimmed().isEmpty() ? QString("Improvements and fixes.") : release.notes);
     notes->setMinimumHeight(120);
-    notes->setMaximumHeight(240);
-    layout->addWidget(notes);
+    layout->addWidget(notes, 1);
     layout->addSpacing(16);
 
     /*-----------------------------------------------------*\
@@ -104,9 +103,9 @@ TrapShackUpdateDialog::TrapShackUpdateDialog(const TrapShackUpdater::Release& up
     QHBoxLayout* buttons = new QHBoxLayout();
     buttons->setSpacing(10);
 
-    skip    = new QPushButton("Skip this version", this);
+    skip    = new QPushButton("Skip This Version", this);
     later   = new QPushButton("Later", this);
-    install = new QPushButton("Update now", this);
+    install = new QPushButton("Update Now", this);
 
     TrapShackUi::SetVariant(skip,    "ghost");
     TrapShackUi::SetVariant(later,   "ghost");
@@ -151,7 +150,7 @@ void TrapShackUpdateDialog::Failed(const QString& message)
 {
     SetBusy(false);
     progress->setVisible(false);
-    install->setText("Try again");
+    install->setText("Try Again");
     status->setText(message);
 }
 

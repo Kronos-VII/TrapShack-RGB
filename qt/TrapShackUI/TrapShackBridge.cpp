@@ -68,6 +68,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::statusChanged);
     connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
     connect(window,                 &TrapShackWindow::DevicesChanged,    this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
+    connect(window->DevicesPage(),  &TrapShackDevicesPage::NoticesChanged, this, &TrapShackBridge::noticesChanged);
     connect(window->LightingPage(), &TrapShackLightingPage::FindingChanged, this, &TrapShackBridge::findingChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::lookChanged); });
@@ -424,6 +425,33 @@ void TrapShackBridge::findDevice(int index)
     else if(index >= 0 && index < (int)all.size() && !window->IsDetecting())
     {
         window->LightingPage()->Find(all[index]);
+    }
+}
+
+QVariantList TrapShackBridge::Notices() const
+{
+    QVariantList list;
+    for(const TrapShackDevicesPage::Notice& notice : window->DevicesPage()->Notices())
+    {
+        list.append(QVariantMap { { "text", notice.text }, { "action", notice.run ? notice.action : QString() } });
+    }
+    return(list);
+}
+
+void TrapShackBridge::refreshNotices()  { window->DevicesPage()->RefreshNotices(); }
+void TrapShackBridge::openPairing()     { window->DevicesPage()->ShowPairing(); }
+void TrapShackBridge::openSmartLights() { window->DevicesPage()->ShowSmartLights(); }
+
+void TrapShackBridge::runNotice(const QString& text)
+{
+    for(const TrapShackDevicesPage::Notice& notice : window->DevicesPage()->Notices())
+    {
+        if(notice.text == text && notice.run)
+        {
+            const std::function<void()> run = notice.run;      /* the list is made anew meanwhile */
+            run();
+            return;
+        }
     }
 }
 
@@ -1163,7 +1191,7 @@ void TrapShackBridge::checkUpdates()
 
 void TrapShackBridge::collectDiagnostics()
 {
-    QString folder = TrapShackDiagnostics::Collect(window->Controllers());
+    QString folder = TrapShackDiagnostics::Collect(DiagnosticsFacts());
     if(folder.isEmpty())
     {
         emit problem("Couldn't make a folder on your Desktop. Use Copy instead");
@@ -1189,7 +1217,9 @@ void TrapShackBridge::copyDiagnostics()
     emit toast("Copied. Paste it into your message");
 }
 
-QString TrapShackBridge::DiagnosticsText() const
+QString TrapShackBridge::DiagnosticsText() const { return(TrapShackDiagnostics::Summary(DiagnosticsFacts())); }
+
+TrapShackDiagnostics::Facts TrapShackBridge::DiagnosticsFacts() const
 {
     TrapShackDiagnostics::Facts facts;
     QString version = TrapShackUpdater::CurrentVersion();
@@ -1201,7 +1231,7 @@ QString TrapShackBridge::DiagnosticsText() const
     facts.fans    = window->FansPage()->LastStatus();
     facts.coolers = window->Screens() ? window->Screens()->Coolers() : QVariantList();
     facts.devices = window->Controllers();
-    return(TrapShackDiagnostics::Summary(facts));
+    return(facts);
 }
 
 void TrapShackBridge::openAdvanced(const QString& which)

@@ -41,7 +41,7 @@ namespace
           "lightingservice|armourycrateservice|rog live",
           "",
           "RAM and graphics card lighting (it shares their connection), and ASUS Ryujin III coolers: it takes the cooler's replies.",
-          "TrapShack can now run the Ryujin III pump, fan and screen itself (Screens page), and pause Armoury Crate while it does. "
+          "TrapShack can run the Ryujin III pump, fan and screen itself (AIO Display and Fan & Pump), and pause Armoury Crate while it does. "
           "If you keep it for other things, turn off Aura Sync for the devices TrapShack runs." },
 
         { "icue", "Corsair iCUE",

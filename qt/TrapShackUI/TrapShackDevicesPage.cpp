@@ -102,22 +102,13 @@ QWidget* TrapShackDevicesPage::BuildListView()
     pair_button->setToolTip("Pair Lian Li wireless fans and Strimers to this PC");
     pair_button->setCursor(Qt::PointingHandCursor);
     pair_button->setVisible(false);
-    connect(pair_button, &QPushButton::clicked, this, [this]()
-    {
-        TrapShackPairingDialog dialog(window);
-        dialog.exec();
-        UpdateNotice();
-    });
+    connect(pair_button, &QPushButton::clicked, this, &TrapShackDevicesPage::ShowPairing);
     header->addWidget(pair_button, 0, Qt::AlignBottom);
 
     QPushButton* smart = new QPushButton("Smart lights", page);
     smart->setToolTip("WLED, Philips Hue, Nanoleaf and other lights on your network");
     smart->setCursor(Qt::PointingHandCursor);
-    connect(smart, &QPushButton::clicked, this, [this]()
-    {
-        TrapShackSmartLightsDialog dialog(window);
-        dialog.exec();
-    });
+    connect(smart, &QPushButton::clicked, this, &TrapShackDevicesPage::ShowSmartLights);
     header->addWidget(smart, 0, Qt::AlignBottom);
     header->addWidget(rescan, 0, Qt::AlignBottom);
 
@@ -592,6 +583,23 @@ void TrapShackDevicesPage::CloseDevice()
     views->setCurrentIndex(0);
 }
 
+void TrapShackDevicesPage::ShowPairing()
+{
+    window->ShowPanel("Lian Li wireless", new TrapShackPairingDialog(window), [this]() { UpdateNotice(); }, "devices", true);
+}
+
+void TrapShackDevicesPage::ShowSmartLights()
+{
+    TrapShackSmartLightsDialog::Actions actions;
+    actions.devices = [this]() { return(window->Controllers()); };
+    actions.rescan  = [this]() { window->RescanDevices(); };
+    actions.others  = [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES); };
+
+    TrapShackSmartLightsDialog* lights = new TrapShackSmartLightsDialog(actions, window);
+    connect(window, &TrapShackWindow::DevicesChanged, lights, &TrapShackSmartLightsDialog::Refresh);
+    window->ShowPanel("Smart lights", lights, nullptr, "devices", true);
+}
+
 void TrapShackDevicesPage::ShowDeviceInfo()
 {
     if(open_controller == nullptr)
@@ -627,14 +635,8 @@ void TrapShackDevicesPage::onDevicesChanged()
 
 void TrapShackDevicesPage::UpdateNotice()
 {
-    struct Notice
-    {
-        QString                 text;
-        QString                 action;
-        std::function<void()>   run;
-    };
+    notices.clear();
 
-    std::vector<Notice> notices;
     SettingsManager*    settings = ResourceManager::get()->GetSettingsManager();
 
     /*-----------------------------------------------------*\
@@ -673,11 +675,7 @@ void TrapShackDevicesPage::UpdateNotice()
                 text = QString("%1 are running and can change the same lights. Check them, or tell TrapShack to ignore them.").arg(names.join(", "));
             }
 
-            Notice notice;
-            notice.text   = text;
-            notice.action = "Review";
-            notice.run    = [this]() { window->ShowConflicts(); };
-            notices.push_back(notice);
+            notices.push_back({ text, "Review", [this]() { window->ShowConflicts(); } });
         }
     }
 
@@ -685,14 +683,13 @@ void TrapShackDevicesPage::UpdateNotice()
     {
         /* The receiver is locked by L-Connect: one click closes it */
         QString status = QString::fromStdString(wireless.value("status", std::string()));
-        Notice  notice;
-        notice.text = status;
+        Notice  locked { status, QString(), nullptr };
         if(status.contains("L-Connect") && window->Bridge() != nullptr)
         {
-            notice.action = "Close L-Connect";
-            notice.run    = [this]() { window->Bridge()->refreshConflicts(); window->Bridge()->turnOffConflict("lconnect"); };
+            locked.action = "Close L-Connect";
+            locked.run    = [this]() { window->Bridge()->refreshConflicts(); window->Bridge()->turnOffConflict("lconnect"); };
         }
-        notices.push_back(notice);
+        notices.push_back(locked);
     }
 
     pair_button->setVisible(receiver);
@@ -711,7 +708,7 @@ void TrapShackDevicesPage::UpdateNotice()
             notices.push_back({ "Windows Dynamic Lighting is on. It takes control of motherboard and other lighting "
                                 "controllers, so some of your lights may ignore TrapShack RGB. Turn off "
                                 "\"Use Dynamic Lighting on my devices\" in Windows Settings.",
-                                "Open settings",
+                                "Open Settings",
                                 []() { QDesktopServices::openUrl(QUrl("ms-settings:personalization-lighting")); } });
         }
     }
@@ -741,7 +738,7 @@ void TrapShackDevicesPage::UpdateNotice()
             notices.push_back({ QString("To keep everything else working, TrapShack RGB skipped %1 because it %2 during an earlier scan. "
                                         "That's usually a driver or firmware problem with that device.")
                                     .arg(names.join(", "), froze ? "froze" : "crashed"),
-                                "Try again",
+                                "Try Again",
                                 [this, settings]()
                                 {
                                     nlohmann::json cleared;
@@ -786,7 +783,7 @@ void TrapShackDevicesPage::UpdateNotice()
                 if(health.value("pawnio_bundled", false))
                 {
                     notices.push_back({ "Motherboard and RAM lighting needs the PawnIO driver, which isn't installed yet.",
-                                        "Install driver",
+                                        "Install Driver",
                                         [run_elevated]() { run_elevated(L"--install-pawnio"); } });
                 }
                 else
@@ -816,15 +813,10 @@ void TrapShackDevicesPage::UpdateNotice()
         signature += n.text + "|" + n.action + "\n";
     }
 
-    if(notice_count != (int)notices.size())
-    {
-        notice_count = (int)notices.size();
-        emit NoticesChanged();
-    }
-
     if(signature != notice_signature)
     {
         notice_signature = signature;
+        emit NoticesChanged();
 
         while(QLayoutItem* item = notice_layout->takeAt(0))
         {

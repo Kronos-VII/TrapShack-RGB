@@ -20,6 +20,7 @@ namespace TrapShackUpdater
         QString     version;        /* "2026.11.28.1712"            */
         QString     url;            /* the installer's download     */
         qint64      size = 0;       /* bytes, to check the download */
+        QString     digest;         /* "sha256:...", GitHub's own   */
         QString     notes;
     };
 
@@ -32,6 +33,11 @@ namespace TrapShackUpdater
     | True when a is newer than b ("1.2.10" > "1.2.9")      |
     \*-----------------------------------------------------*/
     bool        IsNewer(const QString& a, const QString& b);
+
+    /*-----------------------------------------------------*\
+    | A file is exactly the one with this "sha256:..."      |
+    \*-----------------------------------------------------*/
+    bool        Matches(const QString& path, const QString& digest);
 
     /*-----------------------------------------------------*\
     | Blocking: run off the interface thread               |

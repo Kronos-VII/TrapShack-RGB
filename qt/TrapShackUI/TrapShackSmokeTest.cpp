@@ -8,6 +8,7 @@
 #include "TrapShackSmokeTest.h"
 #include <algorithm>
 #include <QCheckBox>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -41,6 +42,7 @@
 #include <QImage>
 #include <QJSValue>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QTextStream>
 #include <QTimer>
 
@@ -1286,20 +1288,46 @@ void TrapShackSmokeTest::Run()
     | Dialogs                                               |
     \*-----------------------------------------------------*/
     {
-        TrapShackPairingDialog pairing(window);
-        pairing.resize(560, 480);
-        pairing.show();
+        window->Bridge()->openPairing();
         Settle(1200);
-        Shot(&pairing, "dialog-wireless-pairing");
-        pairing.close();
+        Step("wireless pairing opens", !window->findChildren<TrapShackPairingDialog*>().isEmpty());
+        Shot(window, "page-wireless-pairing");
+        window->ClosePanel();
+        Settle(200);
     }
 
     {
-        TrapShackSmartLightsDialog smart(window);
-        smart.resize(560, 520);
-        smart.show();
-        Shot(&smart, "dialog-smart-lights");
-        smart.close();
+        auto open   = [this]() { return(window->findChild<TrapShackSmartLightsDialog*>()); };
+        auto press  = [](QWidget* in, const QString& text) { for(QPushButton* button : in->findChildren<QPushButton*>()) if(button->text() == text) { button->click(); return(true); } return(false); };
+        window->Bridge()->openSmartLights();
+        Settle(200);
+        Step("smart lights open", open() != nullptr);
+        if(open() != nullptr)
+        {
+            open()->findChild<QLineEdit*>()->setText("127.0.0.77");
+            const bool added = press(open(), "Add");
+            Settle(200);
+            Shot(window, "page-smart-lights");
+            const bool removed = press(open(), "Remove");
+            Settle(200);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            Step("an address can be added and removed", added && removed && !press(open(), "Remove"));
+            press(open(), "Set Up");
+            Settle(500);
+            QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+            Step("the page for other lights takes its place", open() == nullptr);
+        }
+        window->ClosePanel();
+        Settle(200);
+    }
+
+    /* A download is run only when it is what was published */
+    {
+        QTemporaryFile file;
+        const bool     made = file.open() && file.write("abc") == 3 && file.flush();
+        Step("a download is checked against its published fingerprint",
+             made && TrapShackUpdater::Matches(file.fileName(), "sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD")
+             && !TrapShackUpdater::Matches(file.fileName(), "sha256:00") && !TrapShackUpdater::Matches(file.fileName(), ""));
     }
 
     /*-----------------------------------------------------*\
