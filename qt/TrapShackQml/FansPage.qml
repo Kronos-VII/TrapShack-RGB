@@ -356,7 +356,12 @@ ScrollPage {
                 onEdited: (pts) => page.change(pts, -1, true)
                 onDraggingChanged: page.held = false
             }
+            Rectangle {
+                visible: runner.visible; anchors.centerIn: runner; width: runner.width + px(32); height: runner.height + px(20)
+                radius: theme.rSmall; color: theme.bg2; border.color: theme.lineHi
+            }
             Text {
+                id: runner
                 visible: page.handsOff || page.twoScales
                 anchors.horizontalCenter: parent.horizontalCenter; y: px(150); width: Math.min(implicitWidth, parent.width * 0.6)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -425,11 +430,14 @@ ScrollPage {
                 title: page.coolerTab ? "Presets" : "Fan Presets"; icon: icons.layers
                 implicitHeight: px(127); Layout.fillHeight: true
                 /* With room for it, each says what it does */
-                GridLayout {
+                Flow {
                     id: tiles
                     readonly property bool told: height >= px(245)
                     x: px(11); y: px(42); width: parent.width - px(22); height: parent.height - y - px(11)
-                    columns: told ? 1 : 5; columnSpacing: px(5); rowSpacing: px(6)
+                    /* Three over two where there is some height, all in a line where there is none */
+                    readonly property bool paired: !told && height >= px(125)
+                    readonly property int rows: told ? 5 : paired ? 2 : 1
+                    spacing: px(6)
                     enabled: page.adjustable && !page.handsOff && !page.twoScales && !page.fullOnly; opacity: enabled ? 1 : 0.5
                     Repeater {
                         model: [ { value: "quiet", does: "Slower and quieter, a little warmer" }, { value: "balanced", does: "Quiet at rest, faster under load" }, { value: "performance", does: "Faster and cooler, more noise" }, { value: "full", does: "Always 100 %" }, { value: "custom", does: "The curve you draw" } ]
@@ -437,7 +445,8 @@ ScrollPage {
                             id: way
                             readonly property bool on: page.tile === modelData.value
                             readonly property string name: root.presetNames[modelData.value]
-                            Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13); Layout.preferredHeight: px(13)
+                            readonly property int beside: tiles.told ? 1 : !tiles.paired ? 5 : index < 3 ? 3 : 2      /* tiles in its row */
+                            width: Math.floor((tiles.width + tiles.spacing) / beside - tiles.spacing); height: Math.floor((tiles.height + tiles.spacing) / tiles.rows - tiles.spacing)
                             Surface { look: way.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse; pressed: wm.pressed }
                             Icon { x: tiles.told ? px(16) : (parent.width - width) / 2; y: (parent.height - height) / 2 - (tiles.told ? 0 : px(14)); path: icons.preset(modelData.value); size: px(28); stroke: 1.5; color: theme.text }
                             Text { visible: !tiles.told; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: way.name; color: theme.text; font.family: theme.body; font.pixelSize: px(12.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }

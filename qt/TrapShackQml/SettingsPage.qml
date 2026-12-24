@@ -91,8 +91,8 @@ Item {
 
                     Section {
                         visible: page.section === "general"
-                        SettingRow { title: "Minimize to System Tray"; text: "The close button hides the window, so quick colors stay one click away."
-                            Toggle { name: "Minimize to System Tray"; checked: page.s.keepInTray === true; onToggled: (on) => app.setSetting("keepInTray", on) } }
+                        SettingRow { title: "Close to System Tray"; text: "The close button hides the window. Profiles, cooling and quick colors stay one click away."
+                            Toggle { name: "Close to System Tray"; checked: page.s.keepInTray === true; onToggled: (on) => app.setSetting("keepInTray", on) } }
                         SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the window minimizes to the tray." : "Quick colors and profiles next to the clock while the app is open."
                             Toggle { name: "Show System Tray Icon"; enabled: page.s.keepInTray !== true; opacity: enabled ? 1 : 0.4; checked: page.s.trayIcon === true; onToggled: (on) => app.setSetting("trayIcon", on) } }
                         SettingRow { title: "Sensor Refresh Rate"; text: "How often temperatures and speeds are read while you look at them."

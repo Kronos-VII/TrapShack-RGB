@@ -99,6 +99,24 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
+
+    /* Anything a profile holds: is it still as it was saved? */
+    connect(window->LightingPage(), &TrapShackLightingPage::LookChanged,    this, &TrapShackBridge::CompareProfile);
+    connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, &TrapShackBridge::CompareProfile);
+    connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,      this, &TrapShackBridge::CompareProfile);
+    connect(window,                 &TrapShackWindow::ProfilesChanged,      this, &TrapShackBridge::CompareProfile);
+}
+
+void TrapShackBridge::CompareProfile()
+{
+    const QVariantMap look   = TrapShackWindow::SavedLook(window->ActiveProfile());
+    const bool        edited = window->LightingPage()->LookDiffers(look) || (look.contains("fans") && window->FansPage()->FansDiffer(look.value("fans").toByteArray()));
+
+    if(edited != profile_edited)
+    {
+        profile_edited = edited;
+        emit profileEditedChanged();
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -1524,7 +1542,7 @@ void TrapShackBridge::healthRun()                       { window->HealthRun(fals
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
-void TrapShackBridge::pollFans()                        { window->FansPage()->PollOnce(); }
+void TrapShackBridge::pollFans()                        { if(!window->isMinimized()) window->FansPage()->PollOnce(); }
 
 /* Toasts call a preset what its button is called */
 void TrapShackBridge::setFanPreset(const QString& key)

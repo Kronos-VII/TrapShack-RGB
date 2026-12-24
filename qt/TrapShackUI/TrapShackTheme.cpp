@@ -925,7 +925,7 @@ QScrollBar::add-page, QScrollBar::sub-page {
 /* ---------- Menus ---------- */
 
 QMenu {
-    background: {RAISED};
+    background: #0B0B0D;
     border: 1px solid {BORDER};
     border-radius: 10px;
     padding: 6px;

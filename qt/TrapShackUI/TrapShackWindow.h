@@ -243,6 +243,7 @@ private:
     QWidget*                        BuildSidebar();
     void                            BuildTray();
     void                            UpdateTrayMenu();
+    void                            UpdateTrayState();
     void                            UpdateTrayVisibility();
     void                            UpdateSidebarStatus();
     void                            CheckServiceBuild();
@@ -340,6 +341,7 @@ private:
     QSystemTrayIcon*                tray_icon           = nullptr;
     QMenu*                          tray_menu           = nullptr;
     QMenu*                          tray_profiles_menu  = nullptr;
+    QMenu*                          tray_cooling_menu   = nullptr;
     bool                            started_minimized   = false;
 
     /*-----------------------------------------------------*\

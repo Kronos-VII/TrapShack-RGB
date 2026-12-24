@@ -86,6 +86,7 @@ public:
     \*-----------------------------------------------------*/
     QVariantMap                 ExportLook() const;
     bool                        LookIsSynced(const QVariantMap& look) const;
+    bool                        LookDiffers(const QVariantMap& look) const;
     void                        RestoreLook(const QVariantMap& look);
     void                        ApplyLook(const QVariantMap& look);   /* restore + send to devices */
 

@@ -8,6 +8,7 @@
 #include "TrapShackSmokeTest.h"
 #include <algorithm>
 #include <QCheckBox>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QQuickItem>
@@ -989,6 +990,35 @@ void TrapShackSmokeTest::Run()
         Settle(500);
         Step("a profile brings the fans back", left.isEmpty() && TrapShackWindow::SavedLook("Smoke Test").value("fans").toByteArray().contains("\"preset\":\"balanced\""), left);
         Step("apply profile", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
+
+        /* The tray menu ticks the preset and the profile that are on */
+        {
+            QStringList ticked;
+            window->FansPage()->PollOnce();
+            for(const QMenu* menu : window->findChildren<QMenu*>())
+            {
+                if(menu->title() != "Cooling" && menu->title() != "Profiles") continue;
+                for(const QAction* action : menu->actions())
+                {
+                    if(action->isChecked()) ticked.append(action->text());
+                }
+            }
+            ticked.sort();
+            Step("the tray menu ticks what is on", ticked == QStringList({ "Balanced", "Smoke Test" }), ticked.join(", "));
+        }
+
+        /* A profile that was changed says so, until it is put back */
+        {
+            TrapShackBridge* app   = window->Bridge();
+            const int        level = app->Brightness();
+            Step("a profile just applied is as it was saved", !app->property("profileEdited").toBool());
+            app->setBrightness(level == 40 ? 60 : 40);
+            Settle(300);
+            Step("a change to the lights shows on it", app->property("profileEdited").toBool());
+            window->ApplyProfile("Smoke Test");
+            Settle(500);
+            Step("and putting it back clears that", !app->property("profileEdited").toBool() && app->Brightness() == level, QString::number(app->Brightness()));
+        }
 
         /* The Look remembers the two screens that are switched on, not the cooler that is off */
         QVariantList looked = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();

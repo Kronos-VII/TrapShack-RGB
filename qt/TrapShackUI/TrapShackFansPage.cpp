@@ -680,7 +680,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors…", QString(), ACTION_NONE);
 
     poll_timer.setInterval(1000);
-    connect(&poll_timer, &QTimer::timeout, this, &TrapShackFansPage::onPoll);
+    connect(&poll_timer, &QTimer::timeout, this, [this]() { if(!window->isMinimized()) onPoll(); });
 }
 
 QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key, const QString& source)
@@ -900,11 +900,6 @@ void TrapShackFansPage::hideEvent(QHideEvent* event)
 
 void TrapShackFansPage::onPoll()
 {
-    if(window->isMinimized())
-    {
-        return;
-    }
-
     /*-----------------------------------------------------*\
     | Screenshot runs have no fans: show a sample set       |
     \*-----------------------------------------------------*/
@@ -1097,6 +1092,17 @@ bool TrapShackFansPage::RestoreFans(const QByteArray& kept)
     catching_up++;
     client->CatchUp();
     return(true);
+}
+
+bool TrapShackFansPage::FansDiffer(const QByteArray& kept) const
+{
+    /* On their way back to it, or nobody knows how they are */
+    if(!restoring.isEmpty() || !app_unavailable_title.isEmpty())
+    {
+        return(false);
+    }
+
+    return(!TrapShackFanProfile::Commands(nlohmann::json::parse(kept.toStdString(), nullptr, false), ToRules(last_status)).empty());
 }
 
 void TrapShackFansPage::onCaughtUp(QJsonObject status)

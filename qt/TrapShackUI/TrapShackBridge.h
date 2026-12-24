@@ -98,6 +98,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    reducedMotion READ ReducedMotion CONSTANT)     /* Windows is set to show no animations */
     Q_PROPERTY(bool    softwareRendering READ SoftwareRendering CONSTANT)
     Q_PROPERTY(bool    demo READ Demo CONSTANT)
+    Q_PROPERTY(bool    profileEdited READ ProfileEdited NOTIFY profileEditedChanged)     /* the active profile isn't as it was saved */
     Q_PROPERTY(QVariantMap device READ Device NOTIFY deviceChanged)
     Q_PROPERTY(QVariantMap settings READ Settings NOTIFY settingsChanged)
     Q_PROPERTY(QJSValue accentPresets READ AccentPresetsScript CONSTANT)
@@ -294,6 +295,7 @@ signals:
     void            welcomeRequested();
     void            welcomeDismissRequested();
     void            profilesChanged();
+    void            profileEditedChanged();
 
 private:
     /*-----------------------------------------------------*\
@@ -316,6 +318,8 @@ private:
     QJSValue        AccentPresetsScript() const;
     QJSValue        ConflictsScript() const;
     QJSValue        FirmwareScript() const;
+    bool            ProfileEdited() const   { return(profile_edited); }
+    void            CompareProfile();
     bool            FirmwareReading() const { return(firmware_reading); }
     void            ReadAsus();
     void            TellAsusAnswer();
@@ -326,6 +330,7 @@ private:
     TrapShackWindow*    window;
     TrapShackEyedropper* eyedropper = nullptr;
     bool                scanning = false;
+    bool                profile_edited = false;
     QString             health_text;
     QString             health_action;
     QString             health_second;

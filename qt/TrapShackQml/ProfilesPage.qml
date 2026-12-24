@@ -27,6 +27,7 @@ ScrollPage {
                     id: entry
                     readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false, fanPreset: "" })
                     readonly property bool lit: p.effect !== undefined
+                    readonly property bool edited: p.active && app.profileEdited
                     Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
                     /* Its own light, as a fan's ring shows it */
@@ -49,7 +50,7 @@ ScrollPage {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
                         Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {
@@ -77,7 +78,7 @@ ScrollPage {
                         x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
                         spacing: px(8)
                         Item {
-                            visible: entry.p.active
+                            visible: entry.p.active && !entry.edited
                             Layout.fillWidth: true; Layout.fillHeight: true
                             Accessible.role: Accessible.StaticText; Accessible.name: "Active"
                             Surface { look: SurfaceArt.Bright }
@@ -88,7 +89,8 @@ ScrollPage {
                                 Text { id: activeWord; text: "Active"; color: rename.bright ? "#0A0A0E" : "#FFFFFF"; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                             }
                         }
-                        Btn { visible: !entry.p.active; Layout.fillWidth: true; Layout.fillHeight: true; text: "Apply"; onClicked: app.applyProfile(entry.p.name) }
+                        Btn { visible: !entry.p.active || entry.edited; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: entry.edited ? "Put Back" : "Apply"; tip: entry.edited ? "Back to how you saved it" : ""; onClicked: app.applyProfile(entry.p.name) }
+                        Btn { visible: entry.edited; variant: "primary"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: "Save"; tip: "Keeps your changes in this profile"; onClicked: root.saveLights() }
                         Small { id: rename; icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
                         Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
                         Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }

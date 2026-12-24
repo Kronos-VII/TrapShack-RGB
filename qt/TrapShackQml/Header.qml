@@ -19,7 +19,7 @@ Item {
         "temps":    ["Monitoring", "Last " + (root.historyMinutes === 60 ? "hour" : root.historyMinutes + " minutes") + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
         "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : root.connected + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
         "devices-detail": ["Devices", app.device.leds > 0 ? app.device.title + " · " + counted(app.device.leds, "LED") : "Effect, colors & zones"],
-        "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" : "")],
+        "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" + (app.profileEdited ? ", changed since" : "") : "")],
         "settings": ["Settings", "Changes are saved straight away"]
     })
     readonly property string overall: root.scanShown ? "Looking for devices" : root.silent > 0 ? counted(root.silent, "device") + " not answering"
@@ -72,8 +72,13 @@ Item {
                 currentIndex = Qt.binding(function() { return active })
             }
         }
-        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a Profile"; onClicked: root.saveLights() }
-        
+        Tool {
+            id: save
+            readonly property bool edited: app.profileEdited && profile.active >= 0
+            boxed: true; icon: icons.save; tip: edited ? "\u201c" + app.profiles[profile.active].name + "\u201d has changes that aren't saved" : "Save as a Profile"
+            onClicked: root.saveLights()
+            Rectangle { visible: save.edited; x: parent.width - px(9); y: -px(4); width: px(13); height: width; radius: width / 2; color: theme.bright }
+        }
         Tool {
             id: bell
             icon: icons.bell
