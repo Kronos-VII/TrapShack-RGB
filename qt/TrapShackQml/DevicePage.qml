@@ -13,6 +13,11 @@ ScrollPage {
     property color brush: app.color
     /* Paint a few lights at once; the view answers with the live colours */
     function paint(list) { app.paintLeds(list, brush); var copy = leds.slice(); for(var i = 0; i < list.length; i++) copy[list[i]] = brush.toString(); leds = copy }
+    /* What each zone's lights may take up, so that together they fill the panel */
+    readonly property real zoneRoom: {
+        var zones = Math.max(1, (d.zones || []).length)
+        return Math.max(px(82), (room - body.y - px(51) - liveHead.height - px(41) - (painting ? px(61) : few ? px(353) : 0)) / zones - px(66))
+    }
     function range(start, count) { var out = []; for(var i = 0; i < count; i++) out.push(start + i); return out }
     /* Few lights: show one big glow of what it's showing instead of a sparse strip */
     readonly property bool few: (d.leds || 0) > 0 && (d.leds || 0) <= 16
@@ -150,7 +155,7 @@ ScrollPage {
                             Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
                             Btn { visible: page.painting; Layout.leftMargin: px(10); implicitHeight: px(36); text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
                         }
-                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; painting: page.painting; onPaint: (i) => page.paint([i]) }
+                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; room: page.zoneRoom; painting: page.painting; onPaint: (i) => page.paint([i]) }
                         Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: px(8); height: 1; color: theme.line }
                     }
                 }
