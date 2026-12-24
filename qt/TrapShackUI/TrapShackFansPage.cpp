@@ -479,40 +479,7 @@ public:
 
         name_label->setText(name);
 
-        QString follows = (source == "vrm") ? QString("VRMs") : (source == "gpu") ? QString("GPU") : (source == "max") ? QString("hottest of CPU and GPU")
-                        : (source == "liquid") ? QString("cooler's liquid") : QString("CPU");
-        QString how;
-
-        if((!enabled && !driven) || mode == "auto")
-        {
-            how = unnamed ? "BIOS control until you say what it is" : "BIOS control";
-        }
-        else if(fan.value("card_auto").toBool())
-        {
-            how = "Controlled by the graphics card";
-        }
-        else if(fan.value("pump").toBool() && mode == "preset" && preset != "full")
-        {
-            how = "Steady pump speed";
-        }
-        else if(fan.value("synced").toBool())
-        {
-            how = QString("Matched at %1 RPM").arg(QLocale().toString(qRound(fan.value("target_rpm").toDouble())));
-        }
-        else if(preset == "full")
-        {
-            how = "Full speed";
-        }
-        else if(mode == "fixed")
-        {
-            how = QString("Fixed at %1%").arg(qRound(fan.value("fixed").toDouble(50)));
-        }
-        else
-        {
-            how = QString("Follows the %1").arg(follows);
-        }
-
-        detail_label->setText(QString("%1  ·  %2").arg(fan.value("hardware").toString(), how));
+        detail_label->setText(QString("%1  ·  %2").arg(fan.value("hardware").toString(), HowItRuns(fan, preset, enabled)));
 
         rpm_label->setText((rpm >= 0) ? QString("%1 RPM").arg(QLocale().toString(qRound(rpm))) : QString());
         percent_label->setText((percent >= 0 && (driven || percent > 0)) ? QString("%1%").arg(qRound(percent)) : QString("--"));
@@ -583,6 +550,42 @@ public:
     }
 
 private:
+    /* In words: who runs this fan right now, and by what */
+    static QString HowItRuns(const QJsonObject& fan, const QString& preset, bool enabled)
+    {
+        const QString mode   = fan.value("mode").toString("preset");
+        const QString source = fan.value("source").toString("cpu");
+
+        if((!enabled && !fan.value("software").toBool()) || mode == "auto")
+        {
+            return(fan.value("unnamed").toBool() ? "BIOS control until you say what it is" : "BIOS control");
+        }
+        if(fan.value("card_auto").toBool())
+        {
+            return("Controlled by the graphics card");
+        }
+        if(fan.value("pump").toBool() && mode == "preset" && preset != "full")
+        {
+            return("Steady pump speed");
+        }
+        if(fan.value("synced").toBool())
+        {
+            return(QString("Matched at %1 RPM").arg(QLocale().toString(qRound(fan.value("target_rpm").toDouble()))));
+        }
+        if(preset == "full")
+        {
+            return("Full speed");
+        }
+        if(mode == "fixed")
+        {
+            return(QString("Fixed at %1%").arg(qRound(fan.value("fixed").toDouble(50))));
+        }
+
+        const QString follows = (source == "vrm") ? "VRMs" : (source == "gpu") ? "GPU" : (source == "max") ? "hottest of CPU and GPU"
+                              : (source == "liquid") ? "cooler's liquid" : "CPU";
+        return(QString("Follows the %1").arg(follows));
+    }
+
     void ShowModeControls(const QString& mode)
     {
         fixed_row->setVisible(mode == "fixed");
