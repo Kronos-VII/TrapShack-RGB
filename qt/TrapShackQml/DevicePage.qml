@@ -11,6 +11,19 @@ ScrollPage {
     property var leds: []
     property bool painting: false
     property color brush: app.color
+
+    /* A rescan makes every device anew: this one opens again once it is back, else the list does */
+    property string key: ""
+    readonly property bool gone: d.key === undefined
+    onDChanged: if(d.key === undefined) Qt.callLater(find); else key = d.key
+    Connections { target: app; function onDevicesChanged() { Qt.callLater(page.find) } function onTargetsChanged() { Qt.callLater(page.find) } }
+    function find() {
+        if(!gone || root.page !== "devices-detail") return
+        var at = app.targets.findIndex(function(t) { return t.key === page.key })
+        if(at >= 0) app.openDevice(at)
+        else if(!app.scanning) root.go("devices")
+    }
+
     /* Paint a few lights at once; the view answers with the live colours */
     function paint(list) { app.paintLeds(list, brush); var copy = leds.slice(); for(var i = 0; i < list.length; i++) copy[list[i]] = brush.toString(); leds = copy }
     /* What each zone's lights may take up, so that together they fill the panel */
@@ -63,7 +76,7 @@ ScrollPage {
             spacing: px(6)
             Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.DemiBold; elide: Text.ElideRight }
             Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight }
-            StatusDot { text: "Connected"; shade: theme.good }
+            StatusDot { text: page.gone ? "Looking for it…" : "Connected"; shade: page.gone ? theme.muted : theme.good }
         }
         Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: px(26); anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
     }
@@ -125,8 +138,6 @@ ScrollPage {
                             GradientStop { position: 0.5; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.10) }
                             GradientStop { position: 1.0; color: Qt.rgba(page.average.r, page.average.g, page.average.b, 0.0) }
                         }
-                        SequentialAnimation on scale { loops: Animation.Infinite; running: page.few && !app.softwareRendering && root.inFront
-                            NumberAnimation { to: 1.06; duration: 2200; easing.type: Easing.InOutSine } NumberAnimation { to: 1.0; duration: 2200; easing.type: Easing.InOutSine } }
                     }
                     readonly property bool dark: (page.average.r + page.average.g + page.average.b) < 0.08
                     Rectangle {
@@ -200,7 +211,7 @@ ScrollPage {
                 ColorPickerBox {
                     visible: page.d.takesColor === true
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: px(200); Layout.preferredHeight: px(200)
+                    Layout.preferredWidth: px(172); Layout.preferredHeight: px(172)
                     value: page.d.color || "#FF0000"
                     onPicked: (c) => app.setDeviceColor(c)
                 }
@@ -247,7 +258,7 @@ ScrollPage {
         id: renameSheet
         parent: page.parent ? page.parent : page
         title: "Rename Device"
-        subtitle: "Give it a name you'll recognise. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
+        subtitle: "Give it a name you'll recognize. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: px(59); radius: theme.r
@@ -296,7 +307,7 @@ ScrollPage {
             Layout.topMargin: px(8)
             Item { Layout.fillWidth: true }
             Btn {
-                text: "Copy all"
+                text: "Copy All"
                 onClicked: {
                     var lines = []
                     var list = page.d.details || []

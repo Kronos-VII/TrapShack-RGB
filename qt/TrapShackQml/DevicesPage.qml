@@ -18,9 +18,6 @@ ScrollPage {
         return out
     }
 
-    /* How many of them need a look */
-    readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length
-
     /* Nothing yet and still looking: placeholder cards */
     GridLayout {
         visible: root.scanShown && page.parts.length === 0
@@ -40,7 +37,7 @@ ScrollPage {
         PanelHead {
             id: head
             text: "Connected Devices"
-            Text { visible: page.width > px(900); text: page.parts.length + (page.parts.length === 1 ? " device" : " devices") + (page.silent > 0 ? ", " + page.silent + " not answering" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+            Text { visible: page.width > px(900); text: page.parts.length + (page.parts.length === 1 ? " device" : " devices") + (root.silent > 0 ? ", " + root.silent + " not answering" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
             Btn { text: app.firmware.some(function(one) { return one.standing === "older" }) ? "Update Available" : "Device Updates"; icon: icons.arrowDown; implicitHeight: px(38); onClicked: root.openSettings("firmware") }
             Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; implicitHeight: px(38); enabled: !app.userScan; onClicked: app.rescan() }
         }

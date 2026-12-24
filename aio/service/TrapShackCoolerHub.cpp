@@ -1679,11 +1679,12 @@ std::vector<TrapShackFanChannel> CoolerHub::FanChannels()
         {
             TrapShackFanChannel fan;
             fan.id          = cooler.candidate.key + ":fan" + (channel == 0 ? std::string() : std::to_string(channel + 1));
-            fan.name        = "Block fan" + (spec.fan_channels > 1 ? " " + std::to_string(channel + 1) : std::string());
+            fan.name        = "VRM Fan" + (spec.fan_channels > 1 ? " " + std::to_string(channel + 1) : std::string());
             fan.hardware    = cooler.model.name;
             fan.rpm         = (channel == 0 && cooler.reading && cooler.reading->fan_rpm) ? *cooler.reading->fan_rpm : -1;
             fan.percent     = (channel == 0 && cooler.reading && cooler.reading->fan_percent) ? (int)*cooler.reading->fan_percent : -1;
             fan.min_percent = spec.fan_floor_percent;
+            fan.vrm         = true;
             fan.own_switch  = true;
             fan.liquid_celsius = cooler.Coolant();
             channels.push_back(fan);

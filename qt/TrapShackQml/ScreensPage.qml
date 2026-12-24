@@ -68,7 +68,7 @@ ScrollPage {
                                 enabled: !modelData.kind || !draft.full
                                 on: draft.one !== null && modelData.kind !== undefined && (modelData.look === "graph" ? draft.one.style === "graph"
                                     : draft.one.style !== "graph" && draft.group !== null && draft.group.kinds.indexOf(modelData.kind) >= 0 && (!draft.group.add || modelData.kind !== "gpu" || draft.one.kind === "gpu"))
-                                onClicked: if(modelData.kind) draft.add(modelData.kind, modelData.look); else desk.pickFile(screens.browse(), true)
+                                onClicked: if(modelData.kind) draft.add(modelData.kind, modelData.look); else desk.pickFile(screens.browse(modelData.title === "GIF" ? "gif" : "picture"), true)
                             }
                         }
                     }

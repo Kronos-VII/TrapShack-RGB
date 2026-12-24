@@ -208,7 +208,7 @@ void TrapShackLightingPage::UpdateHero()
         float val = color.valueF();
 
         if(val < 0.18f)                     color_name = "Black";
-        else if(sat < 0.18f)                color_name = (val > 0.8f) ? "White" : "Grey";
+        else if(sat < 0.18f)                color_name = (val > 0.8f) ? "White" : "Gray";
         else if(sat < 0.45f && val > 0.85f) color_name = (hue >= 15 && hue < 70) ? "Warm White" : "Pastel";
         else if(hue < 12 || hue >= 345)     color_name = "Red";
         else if(hue < 38)                   color_name = "Orange";

@@ -10,6 +10,8 @@ ChartFrame {
     property bool liquid: false             /* liquid sits far below the CPU, so it gets its own scale */
     property real fixed: -1                 /* a flat speed instead of a curve */
     property bool dashed: false
+    property int floor: 0                   /* it never runs slower, so no point goes below it */
+    property bool showFloor: false
     property real temp: 0
     property real percent: -1
     property bool dimmed: false
@@ -36,6 +38,18 @@ ChartFrame {
             out.push(1, p[p.length - 1].p / 100)
             return out
         }
+    }
+
+    /* The safe minimum */
+    Item {
+        visible: chart.showFloor
+        y: (1 - chart.floor / 100) * parent.height; width: parent.width; height: parent.height - y
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.32) }
+        Row {
+            y: -1; width: parent.width; height: 2; clip: true; spacing: px(6)
+            Repeater { model: Math.ceil(parent.width / px(15)); Rectangle { width: px(9); height: 2; color: theme.soft } }
+        }
+        Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(7); text: "Safe minimum " + chart.floor + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(15); font.weight: Font.Medium }
     }
 
     /* Now */
@@ -91,7 +105,7 @@ ChartFrame {
                     var lo = index > 0 ? pts[index - 1].t + 2 : chart.tMin
                     var hi = index < pts.length - 1 ? pts[index + 1].t - 2 : chart.tMax
                     pts[index] = { t: Math.round(Math.max(lo, Math.min(hi, chart.tMin + at.x / plot.width * (chart.tMax - chart.tMin)))),
-                                   p: Math.round(Math.max(0, Math.min(100, (1 - at.y / plot.height) * 100))) }
+                                   p: Math.round(Math.max(chart.floor, Math.min(100, (1 - at.y / plot.height) * 100))) }
                     chart.edited(pts)
                 }
             }

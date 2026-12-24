@@ -231,6 +231,13 @@ namespace TrapShackFans
                         if(command["id"] is JsonValue id && id.TryGetValue(out string fanId)) engine.Identify(fanId);
                         return "{\"ok\":true}";
 
+                    case "find_quiet":
+                        if(command["id"] is JsonValue part && part.TryGetValue(out string partId) && command["do"] is JsonValue step && step.TryGetValue(out string what))
+                        {
+                            engine.FindQuiet(partId, what);
+                        }
+                        return engine.Status().ToJsonString();
+
                     case "shutdown":
                         stop.Set();
                         return "{\"ok\":true}";

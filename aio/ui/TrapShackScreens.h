@@ -114,7 +114,7 @@ public:
     | file), place it in the preview, then send. Whatever   |
     | its size or speed, it is made to fit the screen first |
     \*-----------------------------------------------------*/
-    Q_INVOKABLE QString     browse();
+    Q_INVOKABLE QString     browse(const QString& kind = QString());     /* "picture", "gif" or both */
     Q_INVOKABLE QVariantMap choose(const QString& key, const QString& file, bool behind);
     Q_INVOKABLE void        setFit(const QString& key, const QString& fit);             /* "cover", "contain" or "blur": all of it, its own blur around it */
     Q_INVOKABLE void        setZoom(const QString& key, double zoom);                   /* 1 to 4 */

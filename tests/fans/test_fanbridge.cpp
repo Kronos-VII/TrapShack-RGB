@@ -79,7 +79,7 @@ int main(){
   // bridge routing to a registered driver
   FakeController fake; TrapShackFanRegistry::Register(&fake);
   auto list=nlohmann::json::parse(TrapShackFanBridge::Handle("{\"cmd\":\"list\"}"));
-  expect(list["fans"].size()==2 && list["fans"][1]["pump"]==true && list["fans"][0]["min"]==25,"bridge lists driver fans with pump flag and minimum");
+  expect(list["fans"].size()==2 && list["fans"][1]["pump"]==true && list["fans"][0]["min"]==25 && list["fans"][0]["vrm"]==false,"bridge lists driver fans with pump and VRM flags and minimum");
   expect(list["fans"][1]["liquid"]==33.5 && !list["fans"][0].contains("liquid"),"bridge sends an AIO's liquid temperature, and nothing for a fan without one");
   TrapShackFanBridge::Handle("{\"cmd\":\"set\",\"id\":\"fake:1:0\",\"percent\":42}");
   expect(fake.speed["fake:1:0"]==42,"set reaches the right driver");

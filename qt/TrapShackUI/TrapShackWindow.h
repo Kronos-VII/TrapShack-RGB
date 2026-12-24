@@ -326,6 +326,7 @@ private:
     TrapShackLightingPage*          lighting_page       = nullptr;
     TrapShackEffectsPage*           effects_page        = nullptr;
     TrapShackFansPage*              fans_page           = nullptr;
+    QString                         stopped_pump;                       /* its name, by the fan engine; empty: none */
     TrapShackDevicesPage*           devices_page        = nullptr;
     TrapShackProfilesPage*          profiles_page       = nullptr;
     QWidget*                        status_box          = nullptr;

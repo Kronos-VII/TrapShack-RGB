@@ -5,7 +5,8 @@ import TrapShack 1.0
 
 /* Fan & Pump: all fans or one on the left, its curve in the middle, what
    the curve is made of on the right. Presets for all fans work at once; a
-   curve or a fixed speed you are still shaping waits for Apply */
+   curve or a fixed speed you are still shaping waits for Apply. A cooler's
+   pump and VRM fan have their own tab, and each its own switch */
 ScrollPage {
     id: page
     objectName: "fansPage"
@@ -15,12 +16,20 @@ ScrollPage {
     property string selId: ""               /* "": all the fans */
     onTabChanged: { selId = ""; drop() }
     onSelIdChanged: drop()
+    /* To another tab or fan; a change that waits is asked about first */
+    function turnTo(where, id) {
+        if(where === tab && id === selId) return
+        leaving.where = where; leaving.id = id
+        if(pending) leaving.open(); else leaving.go()
+    }
 
-    readonly property bool pumpTab: tab === "pump"
-    readonly property var channels: app.fans.filter(function(f) { return f.pump === page.pumpTab })
+    readonly property bool coolerTab: tab === "cooler"
+    readonly property var channels: app.fans.filter(function(f) { return f.part === page.coolerTab })
+    readonly property var plugs: app.fans.filter(function(f) { return f.plug })
+    property bool later: app.uiSetting("plugs_later", false)       /* naming the plugs was put off */
     readonly property var fan: {
         for(var i = 0; i < channels.length; i++) if(channels[i].id === selId) return channels[i]
-        return pumpTab && channels.length > 0 ? channels[0] : null
+        return coolerTab && channels.length > 0 ? channels[0] : null
     }
     /* With all fans chosen, the first one's own curve stands for them */
     readonly property var lead: fan || root.caseFans.find(function(f) { return f.mode === "curve" }) || null
@@ -48,10 +57,12 @@ ScrollPage {
     readonly property bool strayed: mode === "curve" && !handsOff && !twoScales && JSON.stringify(shapeOf(points)) !== JSON.stringify(shapeOf(presetShape))
     function shapeOf(curve) { return curve.map(function(p) { return [Math.round(p.t), Math.round(p.p)] }) }
     function apply() {
-        var ids = fan ? [fan.id] : root.caseFans.map(function(f) { return f.id })
-        /* A curve is on one scale, the liquid's or a chip's: a fan on the other follows this one's source from now on */
-        if(draft && !fan) root.caseFans.forEach(function(f) { if((f.source === "liquid") !== (page.source === "liquid")) app.setFanFollow(f.id, page.source) })
-        for(var i = 0; i < ids.length; i++) { if(draft) app.setFanCurve(ids[i], draft); else app.setFanFixed(ids[i], Math.round(draftFixed)) }
+        (fan ? [fan] : root.caseFans).forEach(function(f) {
+            /* A curve is on one scale, the liquid's or a chip's: a fan on the other follows this one's source from now on */
+            if(draft) app.setFanCurve(f.id, draft, (f.source === "liquid") === (page.source === "liquid") ? f.source : page.source)
+            else app.setFanFixed(f.id, Math.round(draftFixed))
+        })
+        if(draft) app.toast("Fan curve saved")
         holding.restart()
     }
     /* The new shape stays until the fan engine reports it back */
@@ -64,15 +75,23 @@ ScrollPage {
     /* Liquid curves have a scale of their own: one curve can't be shaped for both */
     readonly property bool twoScales: mixed && followed.indexOf("liquid") >= 0
     readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : root.leading(followed)
-    /* A cooler on the AIO Display page runs with fan control off too */
-    readonly property bool adjustable: app.fansEnabled || (fan !== null && fan.ownSwitch === true)
+    /* A pump or VRM fan by its own switch, a plug once it is named */
+    readonly property bool adjustable: app.fansProblem !== "" ? false : part ? fan.on : app.fansEnabled && !(fan !== null && fan.unnamed && !fan.on)
     readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
     readonly property bool handsOff: mode === "auto" || driverOwned || !adjustable
-    /* The cooler this pump or block fan belongs to, whose parts share a preset */
-    readonly property string coolerKey: {
-        var own = fan ? root.aios.find(function(c) { return page.fan.id.indexOf(c.key + ":") === 0 }) : undefined
-        return own ? own.key : ""
-    }
+    /* Only what has run on real hardware is called tested */
+    readonly property bool untried: part && !(cooler && cooler.support === "verified")
+    /* Fan control may be on while every plug still waits for its name */
+    readonly property bool active: app.fansEnabled && (root.unnamed.length === 0 || app.fans.some(function(f) { return f.on && !f.part }))
+    readonly property bool part: fan !== null && fan.part
+    readonly property string partName: fan === null ? "" : fan.role === "vrm" ? "VRM fan" : fan.role === "aio" ? "cooler" : "pump"
+    readonly property int floor: fan ? fan.floor : 20
+    /* A pump nobody can vouch for has one speed: full */
+    readonly property bool fullOnly: part && floor >= 100
+    /* The cooler this part belongs to; none for one on a motherboard plug */
+    readonly property var cooler: part ? root.aios.find(function(c) { return page.fan.id.indexOf(c.key + ":") === 0 }) || null : null
+    /* A cooler takes both speeds in one message, so the part that is off is held at a safe one */
+    readonly property bool heldAlong: cooler !== null && !fan.on && channels.some(function(f) { return f.on && f.id.indexOf(page.cooler.key + ":") === 0 })
 
     /* Following the liquid only once a cooler reports it; until then the engine follows the CPU and graphics card */
     readonly property bool onLiquid: source === "liquid" && app.liquidTemp > 0
@@ -81,27 +100,30 @@ ScrollPage {
     readonly property var points: draft ? draft : mode === "curve" && lead && lead.curve.length > 1 ? lead.curve : presetPoints(source)
     function presetPoints(follows) {
         var key = ["quiet", "balanced", "performance"].indexOf(preset) >= 0 ? preset : "balanced"
-        return app.presetCurve(key, fan && fan.pump && follows === "liquid" ? "pump" : follows)
+        if(part && follows === fan.source && fan.shape.length > 1) return fan.shape
+        return app.presetCurve(key, follows).map(function(p) { return { t: p.t, p: Math.max(page.part ? page.floor : 0, p.p) } })
     }
+    function said(f) { return f.floor >= 100 ? "Full speed" : f.level > 0 ? "Your quiet speed" : { quiet: "Silent", performance: "Performance" }[f.preset] || "Balanced" }
     function degrees(t) { return t > 0 ? "  (" + Math.round(t) + " °C)" : "" }
     readonly property var sources: {
-        var list = [{ text: "CPU" + degrees(app.cpuTemp), value: "cpu" }, { text: "GPU" + degrees(app.gpuTemp), value: "gpu" }, { text: "Hottest of Both" + degrees(Math.max(app.cpuTemp, app.gpuTemp)), value: "max" }]
+        var list = [{ text: "CPU" + degrees(app.cpuTemp), value: "cpu" }]
+        if(!part) list.push({ text: "GPU" + degrees(app.gpuTemp), value: "gpu" }, { text: "Hottest of Both" + degrees(Math.max(app.cpuTemp, app.gpuTemp)), value: "max" })
+        if(part && fan.role === "vrm" && (app.vrmTemp > 0 || source === "vrm")) list.unshift({ text: "VRM" + degrees(app.vrmTemp), value: "vrm" })
         if(app.liquidTemp > 0 || source === "liquid") list.push({ text: "Liquid" + degrees(app.liquidTemp), value: "liquid" })
         if(mixed) list.push({ text: "Mixed", value: "mixed" })
         return list
     }
     function follow(next) {
         if(next === "mixed") return
-        var list = fan ? [fan] : root.caseFans
-        for(var i = 0; i < list.length; i++) {
-            app.setFanFollow(list[i].id, next)
+        (fan ? [fan] : root.caseFans).forEach(function(f) {
             /* An own curve is drawn on one scale: switching to or from the liquid starts it again from that scale's preset */
-            if(list[i].mode === "curve" && (next === "liquid") !== (list[i].source === "liquid")) app.setFanMode(list[i].id, "curve", presetPoints(next))
-        }
+            if(f.mode === "curve" && (next === "liquid") !== (f.source === "liquid")) app.setFanCurve(f.id, presetPoints(next), next)
+            else app.setFanFollow(f.id, next)
+        })
         drop()
     }
-    /* How it runs. A cooler's parts share a preset; any other single fan follows the one for all fans */
-    readonly property bool plain: fan !== null && coolerKey === ""
+    /* How it runs. A pump or VRM fan has a preset of its own; any other single fan follows the one for all fans */
+    readonly property bool plain: fan !== null && !part
     readonly property var ways: fan === null ? [ { text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom Curve", value: "custom" } ]
         : plain ? [ { text: "Follow Preset", value: "preset" }, { text: "Custom Curve", value: "curve" }, { text: "Fixed Speed", value: "fixed" }, { text: "Motherboard", value: "auto" } ]
         : [ { text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Custom Curve", value: "curve" }, { text: "Fixed Speed", value: "fixed" } ]
@@ -111,9 +133,9 @@ ScrollPage {
         drop()
         if(!fan) app.setFanPreset(v)
         else if(v === "fixed") app.setFanFixed(fan.id, Math.round(fan.fixed))
-        else if(v === "curve") app.setFanMode(fan.id, v, shape)
-        else if(v === "preset" || v === "auto") app.setFanMode(fan.id, v, [])
-        else app.setCoolerPreset(coolerKey, v)
+        else if(v === "curve") app.setFanCurve(fan.id, shape, source)
+        else if(v === "preset" || v === "auto") app.setFanMode(fan.id, v)
+        else app.setPartPreset(fan.id, v)
     }
     /* The four tiles. One plain fan gets the preset's shape as a curve of its own, once applied */
     readonly property string tile: {
@@ -128,7 +150,7 @@ ScrollPage {
     }
 
     /* The lowest and highest speed of the curve. Moving one takes the points beyond it along */
-    readonly property bool curved: !handsOff && !twoScales && (draft !== null || (mode !== "fixed" && preset !== "full") || (mode === "curve" && draftFixed < 0))
+    readonly property bool curved: !handsOff && !fullOnly && !twoScales && (draft !== null || (mode !== "fixed" && preset !== "full") || (mode === "curve" && draftFixed < 0))
     readonly property real least: Math.min.apply(null, points.map(function(p) { return p.p }))
     readonly property real most: Math.max.apply(null, points.map(function(p) { return p.p }))
     function limit(low, high) {
@@ -154,20 +176,20 @@ ScrollPage {
         implicitHeight: px(56)
         Segmented {
             x: px(4); anchors.verticalCenter: parent.verticalCenter; height: px(48); wide: px(page.narrow ? 180 : 246)
-            options: [ { text: "Fans", value: "fans", icon: icons.fan }, { text: "Pump", value: "pump", icon: icons.cooler } ]; current: page.tab; onPicked: (v) => page.tab = v
+            options: [ { text: "Fans", value: "fans", icon: icons.fan }, { text: "Cooler", value: "cooler", icon: icons.cooler } ]; current: page.tab; onPicked: (v) => page.turnTo(v, "")
         }
         RowLayout {
             anchors.right: parent.right; anchors.rightMargin: px(18); anchors.verticalCenter: parent.verticalCenter
             spacing: px(12)
             Text { visible: page.pending && !page.narrow; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: px(17) }
             Btn { visible: page.pending; implicitHeight: px(40); text: "Undo"; tip: "Takes back the last change"; onClicked: page.undo() }
-            Btn { visible: page.pending || holding.running; implicitWidth: px(130); implicitHeight: px(40); Layout.rightMargin: px(14); text: holding.running ? "Applied" : "Apply"; icon: icons.check; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
-            Rectangle { width: px(16); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : app.fansEnabled ? theme.good : theme.muted }
-            Text { text: "Cooling: " + (app.fansProblem !== "" ? "Needs a look" : app.fansEnabled ? "Active" : "Motherboard"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+            Btn { visible: page.pending || holding.running; implicitWidth: px(130); implicitHeight: px(40); Layout.rightMargin: px(14); text: holding.running ? "Applied" : "Apply"; icon: icons.check; variant: "primary"; enabled: page.pending && page.adjustable; onClicked: page.apply() }
+            Rectangle { width: px(16); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : page.active ? theme.good : theme.muted }
+            Text { text: "Cooling: " + (app.fansProblem !== "" ? "Needs a look" : page.active ? "Active" : "Motherboard"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
             Toggle {
-                name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on)
+                name: "Fan control"; checked: app.fansEnabled; enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; onToggled: (on) => app.setFansEnabled(on)
                 HoverHandler { id: overControl }
-                Tip { visible: overControl.hovered; text: app.fansEnabled ? "TrapShack runs your fans. Off gives them back to the motherboard" : "Your motherboard runs the fans" }
+                Tip { visible: overControl.hovered; text: (app.fansEnabled ? "TrapShack runs your fans. Off gives them back to the motherboard." : "Your motherboard runs the fans.") + " A pump and a VRM fan have their own switches under Cooler."; width: px(400) }
             }
         }
     }
@@ -186,18 +208,50 @@ ScrollPage {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: px(4)
-                Text { visible: app.fansProblem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem !== "" ? app.fansProblemText : app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             }
+            Btn { visible: text !== ""; text: app.fansAction; variant: "primary"; onClicked: app.fixFans() }
+        }
+    }
+
+    /* Plugs nobody has named: one could be the pump */
+    Card {
+        visible: app.fansProblem === "" && root.unnamed.length > 0 && !page.later
+        Layout.fillWidth: true
+        implicitHeight: invite.implicitHeight + px(28)
+        RowLayout {
+            id: invite
+            anchors.left: parent.left; anchors.right: parent.right; anchors.leftMargin: px(20); anchors.rightMargin: px(18); anchors.verticalCenter: parent.verticalCenter
+            spacing: px(15)
+            Icon { path: icons.target; size: px(28); stroke: 1.6; color: theme.text }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: px(2)
+                Text { Layout.fillWidth: true; elide: Text.ElideRight; text: root.unnamed.length === 1 ? "Say what is on one plug" : "Say what is on your " + root.unnamed.length + " plugs"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                Text {
+                    Layout.fillWidth: true; wrapMode: Text.WordWrap
+                    text: root.unnamed.some(function(f) { return f.on }) ? "They run as before. Once you say which one is a pump or a VRM fan, it gets its own safe limits."
+                                                                        : "One of them could be a pump, so your motherboard runs them until you do. It takes a minute."
+                    color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+                }
+            }
+            Btn { text: "Later"; variant: "ghost"; onClicked: { app.setUiSetting("plugs_later", true); page.later = true } }
+            Btn { text: "Set Up"; variant: "primary"; onClicked: plugSetup.start("") }
         }
     }
 
     EmptyState {
-        visible: page.channels.length === 0
-        icon: page.pumpTab ? icons.cooler : icons.fan
-        title: page.pumpTab ? "No pump found" : "No fans found yet"
-        text: page.pumpTab ? "A pump shows up here when a supported cooler is connected, or when one is plugged into a pump header on your motherboard."
-                           : "Fans show up here once the background service has read them, usually within a few seconds."
+        readonly property bool asleep: page.coolerTab && root.aios.some(function(c) { return !c.control })
+        visible: page.channels.length === 0 && (page.coolerTab || app.fansProblem === "")
+        icon: page.coolerTab ? icons.cooler : icons.fan
+        title: page.coolerTab ? "No pump or VRM fan yet" : "No fans found yet"
+        text: !page.coolerTab ? "Fans show up here once the background service has read them, usually within a few seconds."
+            : asleep ? "Switch on TrapShack Control for your cooler on its AIO Display page. Its pump and VRM fan then show up here, both off until you turn them on."
+            : page.plugs.length > 0 ? "Say what is on each motherboard plug, and a pump or VRM fan among them shows up here, off until you turn it on."
+            : "They show up here when a supported cooler is connected."
+        action: asleep ? "Open AIO Display" : page.coolerTab && page.plugs.length > 0 ? "Set Up Plugs" : ""
+        onActed: if(asleep) root.go("aio"); else plugSetup.start("")
     }
 
     GridLayout {
@@ -212,27 +266,65 @@ ScrollPage {
             Layout.preferredWidth: px(page.narrow ? 300 : 337); implicitHeight: split.tall
             PanelHead {
                 id: listHead
-                text: page.pumpTab ? "Pumps" : "Fan Channels"; size: px(21)
-                Text { text: page.channels.length + (page.narrow ? "" : page.pumpTab ? " found" : page.channels.length === 1 ? " fan" : " fans"); color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                text: page.coolerTab ? "Cooler" : "Fan Channels"; size: px(21)
+                Text { text: page.channels.length + (page.narrow ? "" : page.coolerTab ? (page.channels.length === 1 ? " part" : " parts") : page.channels.length === 1 ? " fan" : " fans"); color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
                 Rectangle { width: px(13); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : theme.good }
             }
             ListView {
-                x: px(11); y: listHead.height + px(6); width: parent.width - px(20); height: parent.height - y - px(8)
+                x: px(11); y: listHead.height + px(6); width: parent.width - px(20); height: (partCard.visible ? partCard.y : plugsRow.visible ? plugsRow.y : parent.height) - y - px(8)
                 clip: true; spacing: px(5)
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ThinBar { }
                 model: page.channels.length
                 delegate: FanRow {
-                    readonly property var f: page.channels[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, mode: "", gpu: false, cardAuto: false, fixed: 0 })
+                    readonly property var f: page.channels[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, mode: "", gpu: false, cardAuto: false, fixed: 0, part: false, on: false, unnamed: false, role: "" })
                     width: ListView.view.width
                     title: f.name
-                    detail: f.gpu && f.cardAuto ? "Graphics driver" : f.mode === "curve" ? "Custom curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" ? "Motherboard" : f.gpu ? "Graphics card, preset" : "Follows preset"
+                    detail: f.part && !f.on ? "Off" : f.gpu && f.cardAuto ? "Graphics driver" : f.mode === "curve" ? "Custom curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" || (f.unnamed && !f.on) ? "Motherboard" : f.part ? page.said(f) : f.gpu ? "Graphics card, preset" : "Follows preset"
                     speed: f.hasRpm && f.rpm >= 0 ? root.speed(f.rpm) + " RPM" : "--"
-                    rpm: f.rpm; pump: f.pump === true
+                    rpm: f.rpm; pump: f.role === "pump" || f.role === "aio"
                     selected: page.fan !== null && page.fan.id === f.id
                     ticked: selected || (page.fan === null && !f.gpu)
-                    onClicked: page.selId = selected && !page.pumpTab ? "" : f.id
+                    onClicked: page.turnTo(page.tab, selected && !page.coolerTab ? "" : f.id)
                 }
+            }
+
+            /* The switch of the pump or VRM fan chosen above */
+            Item {
+                id: partCard
+                visible: page.part
+                x: px(11); width: parent.width - px(20); height: partText.y + partText.implicitHeight + px(14)
+                y: (plugsRow.visible ? plugsRow.y : parent.height - px(3)) - height - px(8)
+                Surface { look: SurfaceArt.Tile }
+                Text { x: px(14); y: px(14); width: partSwitch.x - x - px(8); elide: Text.ElideRight; text: "Run This " + (page.partName === "VRM fan" ? "Fan" : page.partName === "cooler" ? "Cooler" : "Pump"); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                Toggle {
+                    id: partSwitch
+                    anchors.right: parent.right; anchors.rightMargin: px(12); y: px(11)
+                    objectName: "partSwitch"; name: "Let TrapShack run this " + page.partName
+                    checked: page.part && page.fan.on; enabled: page.part && (page.fan.on || !page.fan.unnamed)
+                    opacity: enabled ? 1 : 0.4
+                    onToggled: (on) => { page.drop(); app.setPartOn(page.fan.id, on) }
+                }
+                Text {
+                    id: partText
+                    x: px(14); y: px(48); width: parent.width - px(28); wrapMode: Text.WordWrap
+                    text: !page.part ? "" : page.fan.unnamed && !page.fan.on ? "Say which cooler this is first, so its " + page.partName + " gets the right limits."
+                        : page.heldAlong ? "Held at a safe speed for the liquid. This cooler takes both speeds in one message, so this one can't be left alone while the other is on."
+                        : !page.fan.on ? "Off. " + (page.cooler ? "Your cooler" : "Your motherboard") + " runs it, and TrapShack only reads its speed." + (page.untried ? " Experimental: not tested on this cooler yet." : "")
+                        : page.fullOnly ? "Runs at full speed. Nothing says this pump can be slowed safely."
+                        : "Never below " + page.floor + " %. Hot liquid, a hot CPU or a stopped pump brings it to full speed."
+                    color: theme.text2; font.family: theme.body; font.pixelSize: px(15.5); lineHeight: 1.1
+                }
+            }
+            Item {
+                id: plugsRow
+                visible: page.plugs.length > 0
+                x: px(11); y: parent.height - height - px(11); width: parent.width - px(20); height: px(44)
+                Surface { look: SurfaceArt.Tile; hovered: pm.containsMouse; pressed: pm.pressed }
+                Icon { x: px(13); anchors.verticalCenter: parent.verticalCenter; path: icons.target; size: px(23); stroke: 1.6; color: theme.text }
+                Text { x: px(48); width: parent.width - x - px(36); elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: "What's on Each Plug"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold }
+                Icon { anchors.right: parent.right; anchors.rightMargin: px(6); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(21); stroke: 1.8; color: theme.text }
+                Clickable { id: pm; name: "What's on Each Plug"; round: theme.rTile; anchors.fill: parent; onClicked: plugSetup.start("") }
             }
         }
 
@@ -240,11 +332,11 @@ ScrollPage {
             Layout.fillWidth: true; implicitHeight: split.tall
             PanelHead {
                 id: head
-                text: page.pumpTab ? "Pump Curve" : "Fan Curve"; aside: "(" + (page.fan ? page.fan.name : "All Fans") + ")"; size: px(21)
+                text: page.coolerTab ? "Speed Curve" : "Fan Curve"; aside: "(" + (page.fan ? page.fan.name : "All Fans") + ")"; size: px(21)
                 PickOne {
                     implicitWidth: px(page.narrow ? 180 : 207); implicitHeight: px(38)
-                    enabled: page.adjustable
-                    icon: page.pumpTab ? icons.cooler : icons.fan
+                    enabled: page.adjustable && !page.fullOnly
+                    icon: page.coolerTab ? icons.cooler : icons.fan
                     name: "How it runs"; options: page.ways; value: page.way
                     onChose: (v) => page.choose(v)
                 }
@@ -253,9 +345,10 @@ ScrollPage {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.bottom: now.top
                 anchors.leftMargin: px(4); anchors.rightMargin: px(20); anchors.topMargin: px(11); anchors.bottomMargin: px(8)
                 points: page.points
-                fixed: page.draft ? -1 : page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? page.fan.fixed : page.mode === "preset" && page.preset === "full" ? 100 : -1
+                fixed: page.fullOnly ? 100 : page.draft ? -1 : page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? Math.max(page.floor, page.fan.fixed) : page.mode === "preset" && page.preset === "full" ? 100 : -1
                 liquid: page.source === "liquid"
-                editable: !page.handsOff && !page.twoScales
+                editable: !page.handsOff && !page.twoScales && !page.fullOnly
+                floor: page.floor; showFloor: page.part && !page.fullOnly && !page.handsOff
                 temp: page.mixed || (page.source === "liquid" && !page.onLiquid) ? 0 : page.temp
                 percent: page.percent
                 dimmed: page.handsOff
@@ -266,7 +359,8 @@ ScrollPage {
                 visible: page.handsOff || page.twoScales
                 anchors.horizontalCenter: parent.horizontalCenter; y: px(150); width: Math.min(implicitWidth, parent.width * 0.6)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                text: page.driverOwned ? "The graphics card runs this fan on presets" : page.handsOff ? "Your motherboard runs " + (page.fan ? "this " + (page.pumpTab ? "pump" : "fan") : "the fans")
+                text: app.fansProblem !== "" ? app.fansProblem : page.driverOwned ? "The graphics card runs this fan on presets" : page.handsOff ? page.heldAlong ? "This " + page.partName + " is held at a safe speed" : page.part ? (page.cooler ? "Your cooler" : "Your motherboard") + " runs this " + page.partName
+                    : "Your motherboard runs " + (page.fan ? "this fan" : "the fans")
                     : "These fans follow different temperatures. Pick one on the right, or a single fan, to shape a curve."
                 color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
             }
@@ -274,7 +368,7 @@ ScrollPage {
                 id: now
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: px(13)
                 height: px(65); spacing: px(12)
-                Now { icon: page.pumpTab ? icons.cooler : icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
+                Now { icon: page.fan && page.fan.role === "vrm" ? icons.fan : page.coolerTab ? icons.cooler : icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
                 Now { icon: icons.gauge; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
                 Now { icon: icons.temp; title: "Current Temp"; value: page.mixed ? "--" : root.shown(page.temp); unit: "°C" }
             }
@@ -292,7 +386,7 @@ ScrollPage {
                 implicitHeight: px(80); Layout.fillHeight: true
                 PickOne {
                     x: px(52); y: px(35); width: parent.width - px(66); height: px(35)
-                    enabled: (page.mode === "preset" || page.mode === "curve") && !page.handsOff && !(page.fan === null && page.preset === "full")
+                    enabled: (page.mode === "preset" && page.partName !== "pump" || page.mode === "curve") && !page.fullOnly && !page.handsOff && !(page.fan === null && page.preset === "full")
                     name: "Temperature it follows"
                     options: page.sources; value: page.mixed ? "mixed" : page.source
                     onChose: (v) => page.follow(v)
@@ -306,7 +400,7 @@ ScrollPage {
                     x: px(42); y: px(37); width: parent.width - px(56)
                     spacing: px(4)
                     enabled: page.curved; opacity: enabled ? 1 : 0.5
-                    Duty { title: "Minimum Duty"; value: Math.round(page.least); most: Math.round(page.most); tip: "The slowest the curve lets it run"; onAsked: (v) => page.limit(v, Math.max(v, page.most)) }
+                    Duty { title: "Minimum Duty"; value: Math.round(page.least); least: page.floor; most: Math.round(page.most); tip: "The slowest the curve lets it run"; onAsked: (v) => page.limit(v, Math.max(v, page.most)) }
                     Duty { title: "Maximum Duty"; value: Math.round(page.most); least: Math.round(page.least); tip: "The fastest the curve lets it run"; onAsked: (v) => page.limit(Math.min(v, page.least), v) }
                 }
                 RowLayout {
@@ -316,7 +410,8 @@ ScrollPage {
                     AccentSlider {
                         id: fixedSlider
                         Layout.fillWidth: true
-                        enabled: page.adjustable
+                        enabled: page.adjustable && !page.fullOnly
+                        from: page.floor
                         Accessible.name: "Fixed speed"
                         onMoved2: (v) => page.change(null, v, pressed)
                         onPressedChanged: page.held = false
@@ -326,12 +421,12 @@ ScrollPage {
                 }
             }
             Part {
-                title: page.pumpTab ? "Pump Presets" : "Fan Presets"; icon: icons.layers
+                title: page.coolerTab ? "Presets" : "Fan Presets"; icon: icons.layers
                 implicitHeight: px(121); Layout.fillHeight: true
                 RowLayout {
                     x: px(15); y: px(36); width: parent.width - px(20); height: parent.height - y - px(11)
                     spacing: px(7)
-                    enabled: page.adjustable && !page.handsOff && !page.twoScales; opacity: enabled ? 1 : 0.5
+                    enabled: page.adjustable && !page.handsOff && !page.twoScales && !page.fullOnly; opacity: enabled ? 1 : 0.5
                     Repeater {
                         model: [ { t: "Silent", v: "quiet" }, { t: "Balanced", v: "balanced" }, { t: "Performance", v: "performance" }, { t: "Custom", v: "custom" } ]
                         Item {
@@ -341,17 +436,21 @@ ScrollPage {
                             Surface { look: way.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: wm.containsMouse; pressed: wm.pressed }
                             Icon { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 - px(28); path: icons.preset(modelData.v); size: px(28); stroke: 1.5; color: theme.text }
                             Text { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height / 2 + px(5); text: modelData.t; color: theme.text; font.family: theme.body; font.pixelSize: px(12.8); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
-                            Clickable { id: wm; name: modelData.t; round: theme.rTile; anchors.fill: parent; onClicked: if(!way.on) page.pickTile(modelData.v) }
+                            Clickable { id: wm; name: modelData.t; round: theme.rTile; anchors.fill: parent; onClicked: if(!way.on || (page.part && page.fan.level > 0)) page.pickTile(modelData.v) }
                         }
                     }
                 }
             }
-            Part {
-                title: "Advanced"; icon: icons.settings
-                implicitHeight: px(47); Layout.fillHeight: page.narrow
-                hovered: am.containsMouse
-                Icon { anchors.right: parent.right; anchors.rightMargin: px(13); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(22); stroke: 2; color: theme.text }
-                Clickable { id: am; name: "Advanced"; round: theme.rHero; anchors.fill: parent; onClicked: more.open() }
+            RowLayout {
+                Layout.fillWidth: true; Layout.fillHeight: page.narrow
+                spacing: px(8)
+                Link {
+                    visible: page.coolerTab
+                    title: "Quiet Speed"; icon: icons.leaf; tip: "Find the slowest speed that is quiet enough for you, by ear"
+                    enabled: page.adjustable && !page.fullOnly; opacity: enabled ? 1 : 0.5
+                    onOpened: quietSpeed.start(page.fan)
+                }
+                Link { title: "Advanced"; icon: icons.settings; onOpened: more.open() }
             }
         }
     }
@@ -365,10 +464,10 @@ ScrollPage {
         Row {
             anchors.left: to.right; anchors.leftMargin: px(19); anchors.verticalCenter: parent.verticalCenter
             spacing: px(12)
-            Choice { anchors.verticalCenter: parent.verticalCenter; width: px(130); text: page.pumpTab ? "This Pump" : "Selected Fan"; on: page.fan !== null; onClicked: if(!page.fan) page.selId = page.channels[0].id }
-            Choice { anchors.verticalCenter: parent.verticalCenter; visible: !page.pumpTab; width: px(108); text: "All Fans"; tip: "Every fan in the case. A graphics card's own fans are set one by one"; on: page.fan === null; onClicked: page.selId = "" }
+            Choice { anchors.verticalCenter: parent.verticalCenter; width: px(130); text: page.coolerTab ? (page.fan && page.fan.role === "vrm" ? "This Fan" : "This Pump") : "Selected Fan"; on: page.fan !== null; onClicked: if(!page.fan) page.turnTo(page.tab, page.channels[0].id) }
+            Choice { anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab; width: px(108); text: "All Fans"; tip: "Every fan in the case. A graphics card's own fans are set one by one"; on: page.fan === null; onClicked: page.turnTo(page.tab, "") }
             Rectangle { visible: sync.visible; width: 1; height: px(52); color: Qt.rgba(1, 1, 1, 0.14); anchors.verticalCenter: parent.verticalCenter }
-            Choice { id: sync; anchors.verticalCenter: parent.verticalCenter; visible: !page.pumpTab && root.caseFans.length > 1; width: px(146); text: "Sync All"; icon: icons.refresh; tip: "Slows faster fans to the slowest, so they sound like one"; enabled: app.fansEnabled; on: app.fanSync; onClicked: app.setFanSync(!on) }
+            Choice { id: sync; anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab && root.caseFans.length > 1; width: px(146); text: "Sync All"; icon: icons.refresh; tip: "Slows faster fans to the slowest, so they sound like one"; enabled: app.fansEnabled && app.fansProblem === ""; on: app.fanSync; onClicked: app.setFanSync(!on) }
         }
         ProfileTools { anchors.right: parent.right; anchors.rightMargin: px(20); anchors.verticalCenter: parent.verticalCenter; title: "Cooling Profile"; wide: !page.narrow }
     }
@@ -397,8 +496,13 @@ ScrollPage {
             }
             SettingRow {
                 visible: page.fan !== null
-                title: "Find It"; text: "Its speed changes for a moment, so you can hear which one it is."
+                title: "Find It"; text: "It speeds up for five seconds, so you can hear which one it is."
                 Btn { text: "Find"; icon: icons.target; onClicked: app.identifyFan(page.fan.id) }
+            }
+            SettingRow {
+                visible: page.fan !== null && page.fan.plug
+                title: "What's on This Plug"; text: page.fan && !page.fan.unnamed ? ({ fans: "Case fans", radiator: "Radiator fans", pump: "Pump", vrm: "VRM fan", aio: "Whole cooler on one cable" })[page.fan.role] || "" : "Not named yet."
+                Btn { text: page.fan && !page.fan.unnamed ? "Change" : "Set Up"; onClicked: { var id = page.fan.id; more.close(); plugSetup.start(id) } }
             }
             SettingRow {
                 visible: page.fan !== null && page.channels.length > 1
@@ -410,7 +514,7 @@ ScrollPage {
                 }
             }
             SettingRow {
-                title: "Back to the preset's shape"; text: "Starts your curve again from " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it."
+                title: "Back to the Preset's Shape"; text: "Starts your curve again from " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it."
                 enabled: page.strayed; opacity: enabled ? 1 : 0.4
                 Btn { text: "Start Again"; onClicked: { page.change(page.presetShape, -1, false); more.close() } }
             }
@@ -422,6 +526,27 @@ ScrollPage {
         }
     }
 
+    Sheet {
+        id: leaving
+        parent: root
+        property string where: "fans"
+        property string id: ""
+        title: "Apply your change first?"
+        subtitle: "You changed " + (page.fan ? page.fan.name : "all fans") + ", and it isn't applied yet."
+        function go() { page.tab = where; page.selId = id }
+        function discard() { close(); go() }
+        RowLayout {
+            Layout.fillWidth: true
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: leaving.close() }
+            Item { Layout.fillWidth: true }
+            Btn { text: "Discard"; onClicked: leaving.discard() }
+            Btn { text: "Apply"; icon: icons.check; variant: "primary"; enabled: page.adjustable; onClicked: { page.apply(); leaving.discard() } }
+        }
+    }
+
+    PlugSetup { id: plugSetup; parent: root; onFinished: page.turnTo("cooler", "") }
+    QuietSpeed { id: quietSpeed; parent: root }
+
     component Stat: StatCard { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(100) }
     component Part: Card {
         id: part
@@ -430,6 +555,16 @@ ScrollPage {
         Layout.fillWidth: true
         Icon { x: px(14); y: px(8); path: part.icon; size: px(28); stroke: 1.5; color: theme.text }
         Text { x: px(55); y: px(9); text: part.title; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+    }
+    component Link: Part {
+        id: link
+        property string tip: ""
+        signal opened()
+        Layout.fillHeight: true; Layout.preferredWidth: px(13); implicitHeight: px(47)
+        hovered: lm.containsMouse
+        Icon { anchors.right: parent.right; anchors.rightMargin: px(page.coolerTab ? 6 : 13); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(22); stroke: 2; color: theme.text }
+        Clickable { id: lm; name: link.title; round: theme.rHero; anchors.fill: parent; onClicked: link.opened() }
+        Tip { visible: link.tip !== "" && lm.containsMouse; text: link.tip; width: px(333); delay: 500 }
     }
     component Duty: Item {
         id: duty

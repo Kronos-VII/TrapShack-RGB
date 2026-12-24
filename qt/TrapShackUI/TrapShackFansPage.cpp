@@ -23,6 +23,7 @@
 #include <QAbstractButton>
 #include <QButtonGroup>
 #include <QCheckBox>
+#include <QtMath>
 #include <QComboBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -340,6 +341,7 @@ public:
         source_combo->addItem("Follows the GPU temperature", "gpu");
         source_combo->addItem("Follows whichever is hotter", "max");
         source_combo->addItem("Follows the cooler's liquid", "liquid");
+        source_combo->addItem("Follows the VRM temperature", "vrm");
 
         mode_combo = new QComboBox(details);
         mode_combo->addItem("Use the preset", "preset");
@@ -347,6 +349,32 @@ public:
         mode_combo->addItem("Fixed speed", "fixed");
         mode_combo->addItem("Let the BIOS control it", "auto");
 
+        /* What is on a plug: only you can say, and a pump needs its own limits */
+        role_combo = new QComboBox(details);
+        role_combo->setAccessibleName("What is on this plug");
+        role_combo->addItem("What's on this plug?",                       "");
+        role_combo->addItem("Case fans",                                  "fans");
+        role_combo->addItem("Radiator fans",                              "radiator");
+        role_combo->addItem("VRM fan",                                    "vrm");
+        role_combo->addItem("Pump, full speed only",                      "pump unknown");
+        role_combo->addItem("Pump, Arctic Liquid Freezer III",            "pump arctic");
+        role_combo->addItem("Pump its maker says can be slowed",          "pump adjustable");
+        role_combo->addItem("Whole cooler, full speed only",              "aio unknown");
+        role_combo->addItem("Whole cooler, Arctic Liquid Freezer III",    "aio arctic");
+        role_combo->addItem("Whole cooler whose pump can be slowed",      "aio adjustable");
+
+        run_check = new QCheckBox("Let TrapShack run it", details);
+
+        QObject::connect(role_combo, QOverload<int>::of(&QComboBox::activated), this, [this](int)
+        {
+            const QStringList said = role_combo->currentData().toString().split(' ');
+            if(!said[0].isEmpty()) page->SendFan(id, QJsonObject { { "role", said[0] }, { "cooler", said.value(1) } });
+        });
+
+        QObject::connect(run_check, &QCheckBox::clicked, this, [this](bool on) { page->SendFan(id, QJsonObject { { "on", on } }); });
+
+        choices->addWidget(role_combo);
+        choices->addWidget(run_check);
         choices->addWidget(mode_combo);
         choices->addWidget(source_combo);
         choices->addStretch(1);
@@ -371,7 +399,8 @@ public:
             if((mode == "curve") && curve->Points().size() < 2)
             {
                 QString base = page->CurrentPreset();
-                QVector<QPointF> start = TrapShackFansPage::PresetCurve((base == "custom" || base == "full") ? QString("balanced") : base);
+                QVector<QPointF> start = shape.size() >= 2 ? shape : TrapShackFansPage::PresetCurve((base == "custom" || base == "full") ? QString("balanced") : base);
+                if(shape.size() >= 2) change["source"] = source_combo->currentData().toString();
                 curve->SetPoints(start);
                 change["curve"] = CurveToJson(start);
             }
@@ -433,7 +462,7 @@ public:
         ShowModeControls("preset");
     }
 
-    void Update(const QJsonObject& fan, const QString& preset, bool enabled, double cpu, double gpu, double liquid)
+    void Update(const QJsonObject& fan, const QString& preset, bool enabled, double cpu, double gpu, double liquid, double vrm)
     {
         QString name    = fan.value("name").toString();
         QString mode    = fan.value("mode").toString("preset");
@@ -441,43 +470,16 @@ public:
         double  rpm     = fan.value("rpm").toDouble(-1);
         double  percent = fan.value("percent").toDouble(-1);
         bool    driven  = fan.value("software").toBool();
+        bool    part    = fan.value("part").toBool();           /* a pump or VRM fan: it has its own switch */
+        bool    plug    = fan.value("plug").toBool();
+        bool    unnamed = fan.value("unnamed").toBool();
+
+        /* A plug nobody has named stays with the motherboard */
+        enabled = (part || unnamed) ? fan.value("on").toBool() : enabled;
 
         name_label->setText(name);
 
-        QString follows = (source == "gpu") ? QString("GPU") : (source == "max") ? QString("hottest of CPU and GPU")
-                        : (source == "liquid") ? QString("cooler's liquid") : QString("CPU");
-        QString how;
-
-        if((!enabled && !driven) || mode == "auto")
-        {
-            how = "BIOS control";
-        }
-        else if(fan.value("card_auto").toBool())
-        {
-            how = "Controlled by the graphics card";
-        }
-        else if(fan.value("pump").toBool() && mode == "preset" && preset != "full")
-        {
-            how = "Steady pump speed";
-        }
-        else if(fan.value("synced").toBool())
-        {
-            how = QString("Matched at %1 RPM").arg(QLocale().toString(qRound(fan.value("target_rpm").toDouble())));
-        }
-        else if(preset == "full")
-        {
-            how = "Full speed";
-        }
-        else if(mode == "fixed")
-        {
-            how = QString("Fixed at %1%").arg(qRound(fan.value("fixed").toDouble(50)));
-        }
-        else
-        {
-            how = QString("Follows the %1").arg(follows);
-        }
-
-        detail_label->setText(QString("%1  ·  %2").arg(fan.value("hardware").toString(), how));
+        detail_label->setText(QString("%1  ·  %2").arg(fan.value("hardware").toString(), HowItRuns(fan, preset, enabled)));
 
         rpm_label->setText((rpm >= 0) ? QString("%1 RPM").arg(QLocale().toString(qRound(rpm))) : QString());
         percent_label->setText((percent >= 0 && (driven || percent > 0)) ? QString("%1%").arg(qRound(percent)) : QString("--"));
@@ -494,9 +496,23 @@ public:
             mode_combo->setCurrentIndex(qMax(0, mode_combo->findData(mode)));
         }
 
+        role_combo->setVisible(plug);
+        run_check->setVisible(part);
+        run_check->setEnabled(!unnamed || enabled);
+        run_check->setChecked(part && enabled);
+
+        if(!role_combo->view()->isVisible())
+        {
+            const QString role  = unnamed ? QString() : fan.value("role").toString();
+            const double  floor = fan.value("floor").toDouble();
+            const QString limit = (role == "pump" || role == "aio") ? (floor >= 100 ? " unknown" : floor >= 60 ? " adjustable" : " arctic") : "";
+            role_combo->setCurrentIndex(qMax(0, role_combo->findData(role + limit)));
+        }
+
         if(!fixed_slider->isSliderDown())
         {
             fixed_slider->blockSignals(true);
+            fixed_slider->setMinimum(qBound(0, qCeil(fan.value("floor").toDouble(20)), 100));
             fixed_slider->setValue(qRound(fan.value("fixed").toDouble(50)));
             fixed_slider->blockSignals(false);
             fixed_value->setText(QString("%1%").arg(fixed_slider->value()));
@@ -504,14 +520,20 @@ public:
 
         QVector<QPointF> points = CurveFromJson(fan.value("curve").toArray());
 
-        if(points.size() < 2)
+        shape = CurveFromJson(fan.value("shape").toArray());
+
+        if(points.size() < 2 && shape.size() >= 2)
+        {
+            points = shape;
+        }
+        else if(points.size() < 2)
         {
             points = TrapShackFansPage::PresetCurve((preset == "custom" || preset == "full") ? QString("balanced") : preset, source);
         }
 
         curve->SetPoints(points);
 
-        double temp = (source == "gpu") ? gpu : (source == "max") ? qMax(cpu, gpu) : (source == "liquid" && liquid >= 0) ? liquid : cpu;
+        double temp = (source == "gpu") ? gpu : (source == "max") ? qMax(cpu, gpu) : (source == "liquid" && liquid >= 0) ? liquid : (source == "vrm" && vrm >= 0) ? vrm : cpu;
         curve->SetLive(temp, percent);
 
         ShowModeControls(mode);
@@ -528,6 +550,42 @@ public:
     }
 
 private:
+    /* In words: who runs this fan right now, and by what */
+    static QString HowItRuns(const QJsonObject& fan, const QString& preset, bool enabled)
+    {
+        const QString mode   = fan.value("mode").toString("preset");
+        const QString source = fan.value("source").toString("cpu");
+
+        if((!enabled && !fan.value("software").toBool()) || mode == "auto")
+        {
+            return(fan.value("unnamed").toBool() ? "BIOS control until you say what it is" : "BIOS control");
+        }
+        if(fan.value("card_auto").toBool())
+        {
+            return("Controlled by the graphics card");
+        }
+        if(fan.value("pump").toBool() && mode == "preset" && preset != "full")
+        {
+            return("Steady pump speed");
+        }
+        if(fan.value("synced").toBool())
+        {
+            return(QString("Matched at %1 RPM").arg(QLocale().toString(qRound(fan.value("target_rpm").toDouble()))));
+        }
+        if(preset == "full")
+        {
+            return("Full speed");
+        }
+        if(mode == "fixed")
+        {
+            return(QString("Fixed at %1%").arg(qRound(fan.value("fixed").toDouble(50))));
+        }
+
+        const QString follows = (source == "vrm") ? "VRMs" : (source == "gpu") ? "GPU" : (source == "max") ? "hottest of CPU and GPU"
+                              : (source == "liquid") ? "cooler's liquid" : "CPU";
+        return(QString("Follows the %1").arg(follows));
+    }
+
     void ShowModeControls(const QString& mode)
     {
         fixed_row->setVisible(mode == "fixed");
@@ -552,6 +610,9 @@ private:
     MeterBar*           speed_bar;
     QPushButton*        adjust;
     QWidget*            details;
+    QComboBox*          role_combo;
+    QCheckBox*          run_check;
+    QVector<QPointF>    shape;              /* a pump's or VRM fan's preset */
     QComboBox*          source_combo;
     QComboBox*          mode_combo;
     QWidget*            fixed_row;
@@ -593,16 +654,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     unavailable_action->setCursor(Qt::PointingHandCursor);
     TrapShackUi::SetVariant(unavailable_action, "primary");
 
-    connect(unavailable_action, &QPushButton::clicked, this, [this]()
-    {
-        switch(unavailable_kind)
-        {
-            case ACTION_TURN_ON_SERVICE:    window->SetServiceEnabled(true);    break;
-            case ACTION_UPDATE_SERVICE:     window->UpdateService();            break;
-            case ACTION_RETRY:              misses = 0; onPoll();               break;
-            default:                                                            break;
-        }
-    });
+    connect(unavailable_action, &QPushButton::clicked, this, &TrapShackFansPage::FixUnavailable);
 
     message->addWidget(unavailable_title);
     message->addWidget(unavailable_text);
@@ -625,7 +677,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     body->addStretch(1);
 
     content->setVisible(false);
-    ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+    ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors…", QString(), ACTION_NONE);
 
     poll_timer.setInterval(1000);
     connect(&poll_timer, &QTimer::timeout, this, &TrapShackFansPage::onPoll);
@@ -634,14 +686,9 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
 QVector<QPointF> TrapShackFansPage::PresetCurve(const QString& key, const QString& source)
 {
     /*-----------------------------------------------------*\
-    | Same liquid, CPU and pump curves as the fan engine    |
+    | Same liquid and CPU curves as the fan engine, which   |
+    | sends a pump's or VRM fan's own along with its status |
     \*-----------------------------------------------------*/
-    if(source == "pump")
-    {
-        const double level = (key == "quiet") ? 55 : (key == "performance") ? 85 : 70;
-        return(QVector<QPointF>{ QPointF(30, level), QPointF(40, level), QPointF(45, 100) });
-    }
-
     if(source == "liquid")
     {
         if(key == "quiet")       return(QVector<QPointF>{ QPointF(30, 25), QPointF(35, 35), QPointF(39, 55), QPointF(43, 100) });
@@ -864,23 +911,26 @@ void TrapShackFansPage::onPoll()
     if(TrapShackSmokeTest::Enabled())
     {
         QJsonArray fans;
-        auto add = [&fans](const char* id, const char* name, const char* hw, double rpm, double percent, bool gpu, bool pump, const char* source, const char* preset = "balanced")
+        auto add = [&fans](const char* id, const char* name, const char* hw, double rpm, double percent, bool gpu, const char* role, const char* source, const char* preset = "balanced", const QJsonArray& shape = QJsonArray())
         {
             QJsonObject fan;
             fan["id"] = id; fan["name"] = name; fan["auto_name"] = name; fan["hardware"] = hw;
             fan["gpu"] = gpu; fan["rpm"] = rpm; fan["has_rpm"] = true; fan["percent"] = percent; fan["target"] = percent;
             fan["software"] = !gpu; fan["ever_spun"] = true; fan["mode"] = "preset"; fan["source"] = source; fan["preset"] = preset;
-            fan["pump"] = pump; fan["card_auto"] = gpu; fan["synced"] = false; fan["target_rpm"] = -1;
-            fan["max_rpm"] = -1; fan["fixed"] = 50; fan["floor"] = 20;
+            const QString what = role;
+            const bool    part = what == "pump" || what == "vrm";
+            fan["pump"] = what == "pump"; fan["role"] = role; fan["part"] = part; fan["on"] = !gpu; fan["shape"] = shape; fan["level"] = 0;
+            fan["plug"] = QString(id).size() == 2 && !gpu; fan["unnamed"] = false; fan["card_auto"] = gpu; fan["synced"] = false; fan["target_rpm"] = -1;
+            fan["max_rpm"] = -1; fan["fixed"] = 50; fan["floor"] = what == "pump" ? 50 : part ? 30 : 20;
             fans.append(fan);
         };
-        add("s1", "CPU cooler",   "ITE IT8696E",            1240, 38, false, false, "cpu");
-        add("s2", "Front intake", "ITE IT8696E",             912, 34, false, false, "max");
-        add("s3", "Rear exhaust", "ITE IT8696E",             887, 34, false, false, "max");
-        add("0b05-1bcb-sample:pump", "Pump",      "ASUS ROG Ryujin III Extreme", 2290, 55, false, true,  "liquid", "quiet");
-        add("0b05-1bcb-sample:fan",  "Block fan", "ASUS ROG Ryujin III Extreme", 1240, 30, false, false, "liquid", "quiet");
-        add("s5", "Top fans",     "Lian Li UNI HUB AL",      905, 34, false, false, "max");
-        add("s6", "GPU Fan 1",    "NVIDIA GeForce RTX 5080",   0,  0, true,  false, "gpu");
+        add("s1", "CPU cooler",   "ITE IT8696E",            1240, 38, false, "radiator", "cpu");
+        add("s2", "Front intake", "ITE IT8696E",             912, 34, false, "fans", "max");
+        add("s3", "Rear exhaust", "ITE IT8696E",             887, 34, false, "fans", "max");
+        add("0b05-1bcb-sample:pump", "Pump",      "ASUS ROG Ryujin III Extreme", 2100, 50, false, "pump", "liquid", "quiet", { QJsonArray { 40, 50 }, QJsonArray { 45, 100 } });
+        add("0b05-1bcb-sample:fan",  "VRM Fan", "ASUS ROG Ryujin III Extreme", 1240, 30, false, "vrm", "cpu", "quiet", { QJsonArray { 55, 30 }, QJsonArray { 75, 40 }, QJsonArray { 85, 65 }, QJsonArray { 95, 100 } });
+        add("s5", "Top fans",     "Lian Li UNI HUB AL",      905, 34, false, "fans", "max");
+        add("s6", "GPU Fan 1",    "NVIDIA GeForce RTX 5080",   0,  0, true,  "fans", "gpu");
 
         QJsonObject status;
         status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
@@ -896,7 +946,7 @@ void TrapShackFansPage::onPoll()
     {
         ShowUnavailable("Fan Control runs in the background service",
                         "Turn on the background service so TrapShack can control your fans, and keep them under control with the app closed.",
-                        "Turn on background service", ACTION_TURN_ON_SERVICE);
+                        "Turn On Service", ACTION_TURN_ON_SERVICE);
         return;
     }
 
@@ -904,7 +954,7 @@ void TrapShackFansPage::onPoll()
     {
         ShowUnavailable("Update the background service",
                         "Your background service is from an older version that doesn't include Fan Control yet.",
-                        "Update now", ACTION_UPDATE_SERVICE);
+                        "Update Now", ACTION_UPDATE_SERVICE);
         return;
     }
 
@@ -931,7 +981,7 @@ void TrapShackFansPage::onUnreachable()
         {
             LOG_INFO("[TrapShack Fans] Background service is stopped, starting it");
             std::thread([]() { TrapShackService::StartAndWait(15000); }).detach();
-            ShowUnavailable("Starting Fan Control", "The background service had stopped. Starting it again...", QString(), ACTION_NONE);
+            ShowUnavailable("Starting Fan Control", "The background service had stopped. Starting it again…", QString(), ACTION_NONE);
             return;
         }
     }
@@ -940,8 +990,8 @@ void TrapShackFansPage::onUnreachable()
     if(misses >= 8)
     {
         ShowUnavailable("Fan Control isn't running",
-                        "The background service couldn't start TrapShack Fan Control. Try again, or use Collect diagnostics in Settings and send the result.",
-                        "Try again", ACTION_RETRY);
+                        "The background service couldn't start TrapShack Fan Control. Try again, or save a Diagnostics folder under Settings, Advanced and send that.",
+                        "Try Again", ACTION_RETRY);
     }
 }
 
@@ -949,13 +999,14 @@ void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& tex
 {
     app_unavailable_title = title;
     app_unavailable_text  = text;
+    app_unavailable_action = action;
+    unavailable_kind = action_kind;
     emit StatusChanged();
 
     unavailable_title->setText(title);
     unavailable_text->setText(text);
     unavailable_action->setText(action);
     unavailable_action->setVisible(!action.isEmpty() && !window->ServiceBusy());
-    unavailable_kind = action_kind;
 
     unavailable_card->setVisible(true);
     content->setVisible(false);
@@ -968,10 +1019,28 @@ void TrapShackFansPage::SendCommand(const QJsonObject& command)
     PollOnce();
 }
 
+/* Nothing to press while Windows is still asking for permission */
+QString TrapShackFansPage::UnavailableAction() const
+{
+    return(window->ServiceBusy() ? QString() : app_unavailable_action);
+}
+
+void TrapShackFansPage::FixUnavailable()
+{
+    switch(unavailable_kind)
+    {
+        case ACTION_TURN_ON_SERVICE:    window->SetServiceEnabled(true);    break;
+        case ACTION_UPDATE_SERVICE:     window->UpdateService();            break;
+        case ACTION_RETRY:              misses = 0; onPoll();               break;
+        default:                                                            break;
+    }
+}
+
 void TrapShackFansPage::ShowContent()
 {
     app_unavailable_title.clear();
     app_unavailable_text.clear();
+    app_unavailable_action.clear();
 
     unavailable_card->setVisible(false);
     content->setVisible(true);
@@ -1109,7 +1178,7 @@ void TrapShackFansPage::onReply(QJsonObject status)
     \*-----------------------------------------------------*/
     if(!status.value("ready").toBool(true))
     {
-        ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+        ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors…", QString(), ACTION_NONE);
         return;
     }
 
@@ -1163,8 +1232,8 @@ void TrapShackFansPage::onReply(QJsonObject status)
     else
     {
         mode_note->setText((preset == "performance")
-            ? QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans. Pumps stay at full speed.")
-            : QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans, so they can rest at idle. Pumps run at a steady speed."));
+            ? QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans. Pumps and VRM fans have settings of their own.")
+            : QString("Case fans follow whichever runs hotter, the CPU or the graphics card. The graphics card keeps control of its own fans, so they can rest at idle. Pumps and VRM fans have settings of their own."));
     }
 
     /*-----------------------------------------------------*\
@@ -1230,7 +1299,7 @@ void TrapShackFansPage::onReply(QJsonObject status)
 
         if(visible && !row->IsBusy())
         {
-            row->Update(fan, preset, enabled, cpu_temp, gpu_temp, liquid_temp);
+            row->Update(fan, preset, enabled, cpu_temp, gpu_temp, liquid_temp, status.value("vrm").toDouble(-1.0));
         }
     }
 

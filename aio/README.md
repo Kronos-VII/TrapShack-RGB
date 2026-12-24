@@ -17,7 +17,7 @@ Everything TrapShack RGB does with AIO coolers and their screens lives in this f
 
 - Nothing is written until the cooler reports a firmware its model trusts (`AURJ…` for the Ryujin III). A cooler that stops answering loses that trust until it answers again.
 - Experimental devices accept no writes until the user switches on control of that device on its own page.
-- The pump never goes below its floor (20 %), and the fan in the block never below the speed it reliably spins at (30 %).
+- The pump never goes below its floor (20 %; the fan engine keeps it at 50 % or more), and the VRM fan in the block never below the speed it reliably spins at (30 %).
 - A cooler TrapShack never wrote to is never touched when control ends. One it did drive is handed back to a level set by the liquid temperature: pump 60 % and fan 35 % up to 35 °C, rising to 100 % at 45 °C, and pump 100 % / fan 60 % without a reading. The level follows the liquid while the service runs. When the service stops, it uses the liquid temperature plus 5 °C, and the next start carries on from there if the cooler still runs at that level. With control off, a cooler another program sets is let go of.
 - Frames that come faster than a screen takes them are dropped before any work is done on them. A screen keeps its last frame by itself; once a second the service asks the Ryujin whether it still does, and sends it again only if not.
 - A screen that only one program can have open (the Turzx) is opened only while its switch is on, and closed when it goes off. A slow screen is sent to from a thread of its own.
@@ -46,7 +46,7 @@ Protocol sources: [killryujin](https://github.com/kuroame-dev/killryujin) (MIT) 
 ## Still to check on real hardware
 
 1. The cooler answers while Armoury Crate is paused, the readings match Armoury Crate's, and Armoury Crate comes back when control is switched off.
-2. The pump and the block fan follow Fan Control, and the 20 % and 30 % floors are sensible.
+2. The pump and the VRM fan follow Fan & Pump once each is switched on, and the 20 % and 30 % floors are sensible.
 3. A picture stays on the screen for minutes.
 4. Live faces update every second, GIFs play smoothly, and turning and brightness do what they say.
 5. Switching control off puts the screen back to its own display, and leaves the pump at the hand-back level.

@@ -13,7 +13,9 @@
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QUrl>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFileInfo>
 #include "TrapShackConflicts.h"
 #include "TrapShackDiagnostics.h"
 #include "TrapShackScreens.h"
@@ -40,6 +42,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QJsonObject>
+#include <QtMath>
 #include <QJSEngine>
 #include <QPointer>
 
@@ -411,10 +414,22 @@ void TrapShackBridge::setPeripheral(const QString& name, bool on)
 /*---------------------------------------------------------*\
 | Fans                                                      |
 \*---------------------------------------------------------*/
+static QVariantList CurveList(const QJsonArray& points)
+{
+    QVariantList curve;
+    for(const QJsonValue& point : points)
+    {
+        const QJsonArray pair = point.toArray();
+        if(pair.size() == 2) curve.append(QVariantMap({ { "t", pair[0].toDouble() }, { "p", pair[1].toDouble() } }));
+    }
+    return(curve);
+}
+
 QVariantList TrapShackBridge::Fans() const
 {
     QVariantList list;
     QJsonArray   fans = window->FansPage()->LastStatus().value("fans").toArray();
+    const bool   live = window->FansPage()->UnavailableTitle().isEmpty();
 
     for(const QJsonValue& value : fans)
     {
@@ -433,11 +448,18 @@ QVariantList TrapShackBridge::Fans() const
         item["name"]     = fan.value("name").toString();
         item["autoName"] = fan.value("auto_name").toString();
         item["hardware"] = fan.value("hardware").toString();
-        item["rpm"]      = fan.value("rpm").toDouble(-1);
+        item["rpm"]      = live ? fan.value("rpm").toDouble(-1) : -1.0;
         item["hasRpm"]   = fan.value("has_rpm").toBool(true);
-        item["percent"]  = fan.value("percent").toDouble(-1);
+        item["percent"]  = live ? fan.value("percent").toDouble(-1) : -1.0;
         item["gpu"]      = fan.value("gpu").toBool();
         item["pump"]     = fan.value("pump").toBool();
+        item["role"]     = fan.value("role").toString();        /* fans | radiator | pump | vrm | aio */
+        item["part"]     = fan.value("part").toBool();          /* a pump or VRM fan: it has its own switch */
+        item["on"]       = fan.value("on").toBool();
+        item["plug"]     = fan.value("plug").toBool();          /* the user can say what is on it */
+        item["unnamed"]  = fan.value("unnamed").toBool();
+        item["floor"]    = qCeil(fan.value("floor").toDouble(20));
+        item["level"]    = fan.value("level").toDouble(0);
         item["cardAuto"] = fan.value("card_auto").toBool();
         item["driven"]   = fan.value("software").toBool();
         item["mode"]     = fan.value("mode").toString();
@@ -446,13 +468,8 @@ QVariantList TrapShackBridge::Fans() const
         item["source"]   = fan.value("source").toString();
         item["fixed"]    = fan.value("fixed").toDouble(50);
 
-        QVariantList curve;
-        for(const QJsonValue& point : fan.value("curve").toArray())
-        {
-            QJsonArray pair = point.toArray();
-            if(pair.size() == 2) curve.append(QVariantMap({ { "t", pair[0].toDouble() }, { "p", pair[1].toDouble() } }));
-        }
-        item["curve"]    = curve;
+        item["curve"]    = CurveList(fan.value("curve").toArray());
+        item["shape"]    = CurveList(fan.value("shape").toArray());     /* a pump's or VRM fan's, on its preset */
         list.append(item);
     }
 
@@ -472,7 +489,7 @@ QVariantList TrapShackBridge::Fans() const
 
 /*---------------------------------------------------------*\
 | Move a fan one place up (-1) or down (+1) among its own   |
-| kind: pumps with pumps, fans with fans                    |
+| kind: a cooler's parts together, fans with fans           |
 \*---------------------------------------------------------*/
 void TrapShackBridge::moveFan(const QString& id, int step)
 {
@@ -491,10 +508,10 @@ void TrapShackBridge::moveFan(const QString& id, int step)
         return;
     }
 
-    bool pump = fans[from].toMap().value("pump").toBool();
+    const bool part = fans[from].toMap().value("part").toBool();
     for(int to = from + step; to >= 0 && to < order.size(); to += step)
     {
-        if(fans[to].toMap().value("pump").toBool() == pump)
+        if(fans[to].toMap().value("part").toBool() == part)
         {
             order.swapItemsAt(from, to);
             TrapShackTheme::Settings()->setValue("fans/order", order);
@@ -518,19 +535,23 @@ QString TrapShackBridge::CpuName() const     { return(window->FansPage()->LastSt
 QString TrapShackBridge::GpuName() const     { return(window->FansPage()->LastStatus().value("gpu_name").toString()); }
 QString TrapShackBridge::FansProblem() const     { return(window->FansPage()->UnavailableTitle()); }
 QString TrapShackBridge::FansProblemText() const { return(window->FansPage()->UnavailableText()); }
+QString TrapShackBridge::FansAction() const      { return(window->FansPage()->UnavailableAction()); }
+void    TrapShackBridge::fixFans()               { window->FansPage()->FixUnavailable(); }
 QString TrapShackBridge::FansNote() const        { return(window->FansPage()->LastStatus().value("error").toString()); }
 
-/* A reading of the fan engine; -1: none */
-static double Reading(const QJsonObject& status, const char* name)
+/* A reading of the fan engine; -1: none. What it last said is no reading once it has stopped answering */
+double TrapShackBridge::Reading(const char* name) const
 {
-    return(status.value(name).toDouble(-1.0));
+    return(window->FansPage()->UnavailableTitle().isEmpty() ? window->FansPage()->LastStatus().value(name).toDouble(-1.0) : -1.0);
 }
 
-double TrapShackBridge::CpuTemp() const     { return(Reading(window->FansPage()->LastStatus(), "cpu")); }
-double TrapShackBridge::GpuTemp() const     { return(Reading(window->FansPage()->LastStatus(), "gpu")); }
-double TrapShackBridge::CpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "cpu_load")); }
-double TrapShackBridge::GpuLoad() const     { return(Reading(window->FansPage()->LastStatus(), "gpu_load")); }
-double TrapShackBridge::LiquidTemp() const  { return(Reading(window->FansPage()->LastStatus(), "liquid")); }
+double TrapShackBridge::CpuTemp() const     { return(Reading("cpu")); }
+double TrapShackBridge::GpuTemp() const     { return(Reading("gpu")); }
+double TrapShackBridge::CpuLoad() const     { return(Reading("cpu_load")); }
+double TrapShackBridge::GpuLoad() const     { return(Reading("gpu_load")); }
+double TrapShackBridge::LiquidTemp() const  { return(Reading("liquid")); }
+double TrapShackBridge::VrmTemp() const     { return(Reading("vrm")); }
+QVariantMap TrapShackBridge::Tuning() const { return(window->FansPage()->LastStatus().value("tuning").toObject().toVariantMap()); }
 
 /*---------------------------------------------------------*\
 | Memory in use, from Windows itself                        |
@@ -628,8 +649,16 @@ QString TrapShackBridge::LitDevices() const
     return(count == 1 ? QString("1 device") : QString("%1 devices").arg(count));
 }
 
+/* Saying it was applied to none helps nobody */
+void TrapShackBridge::TellLook(const QString& what)
+{
+    const QString lit = LitDevices();
+    if(lit == "0 devices") emit problem("No device is ticked in RGB Lighting, so nothing changed");
+    else                   emit toast(what + " applied to " + lit);
+}
+
 QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
-void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); emit toast("Look applied to " + LitDevices()); }
+void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); TellLook("Look"); }
 void TrapShackBridge::applyProfile(const QString& name)
 {
     const QString left = window->ApplyProfile(name.toStdString());
@@ -642,7 +671,8 @@ void TrapShackBridge::copyProfile(const QString& name)
 {
     QString           error;
     const std::string copy = window->CopyProfile(name.toStdString(), &error);
-    emit toast(copy.empty() ? error : QString("%1 saved").arg(QString::fromStdString(copy)));
+    if(copy.empty()) emit problem(error);
+    else             emit toast(QString("%1 saved").arg(QString::fromStdString(copy)));
 }
 
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
@@ -664,7 +694,7 @@ QString TrapShackBridge::saveProfile(const QString& name, bool with_screens, boo
         emit toast(QString("%1 saved").arg(name.trimmed()));
         return(QString());
     }
-    return(error.isEmpty() ? QString("Couldn't save that look") : error);
+    return(error.isEmpty() ? QString("Couldn't save that profile") : error);
 }
 
 QVariantList TrapShackBridge::Profiles() const
@@ -735,6 +765,7 @@ QVariantMap TrapShackBridge::Device() const
     std::vector<RGBController*> all   = window->Controllers();
     size_t                      place = std::find(all.begin(), all.end(), controller) - all.begin();
 
+    out["key"]           = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
     out["name"]          = TrapShackNames::Name(controller);
     out["title"]         = place < all.size() ? Titles(all)[(int)place] : out["name"].toString();
     out["originalName"]  = TrapShackNames::OriginalName(controller);
@@ -817,7 +848,7 @@ void TrapShackBridge::followMainLook()
     emit deviceChanged();
     emit toast(TrapShackNames::Name(view->Controller()) + " follows the main look again");
 }
-void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) emit toast("Color applied to " + LitDevices()); }
+void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) TellLook("Color"); }
 void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
 #undef WITH_VIEW
 void TrapShackBridge::renameDevice(const QString& name)
@@ -852,6 +883,7 @@ QVariantMap TrapShackBridge::Settings() const
     out["launchAtLogin"]   = window->LaunchAtLogin();
     out["keepInTray"]      = window->KeepInTray();
     out["trayIcon"]        = window->ShowsTrayIcon();
+    out["setupDone"]       = ini->value("setup/done", false).toBool();
     out["autoUpdates"]     = ini->value("updates/auto", true).toBool();
 
     bool supported = window->ServiceSupported();
@@ -861,7 +893,7 @@ QVariantMap TrapShackBridge::Settings() const
     out["serviceSupported"] = supported;
     out["serviceBusy"]      = busy;
     out["serviceOn"]        = installed;
-    out["serviceText"]      = busy ? QString("Waiting for Windows permission...")
+    out["serviceText"]      = busy ? QString("Waiting for Windows permission…")
                             : running ? QString("Running. Your lighting is restored at startup and after sleep.")
                             : installed ? QString("Installed but not running. It starts with Windows next time.")
                             : QString("Off. Lighting is only restored while the app is open.");
@@ -882,7 +914,7 @@ QVariantMap TrapShackBridge::Settings() const
     bool    checking = false, available = false;
     switch(window->GetUpdateState())
     {
-        case TrapShackWindow::UPDATE_CHECKING:  text = "Checking for a new version..."; checking = true; break;
+        case TrapShackWindow::UPDATE_CHECKING:  text = "Checking for a new version…"; checking = true; break;
         case TrapShackWindow::UPDATE_AVAILABLE: text = QString("TrapShack RGB %1 is ready to install.").arg(window->UpdateVersion()); button = "See What's New"; available = true; break;
         case TrapShackWindow::UPDATE_CURRENT:   text = QString("You're on the latest version%1.").arg(when.isEmpty() ? QString() : "  ·  checked " + when); break;
         case TrapShackWindow::UPDATE_FAILED:    text = QString("Couldn't check: %1.").arg(window->UpdateError()); break;
@@ -1005,6 +1037,16 @@ void TrapShackBridge::collectDiagnostics()
     }
     emit toast("Diagnostics saved to your Desktop");
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+void TrapShackBridge::openDocument(const QString& file)
+{
+    const QString path = QCoreApplication::applicationDirPath() + "/" + file;
+
+    if(!QFileInfo::exists(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+    {
+        emit problem(QString("%1 couldn't be opened. It is in the folder TrapShack RGB is installed in").arg(file));
+    }
 }
 
 void TrapShackBridge::copyDiagnostics()
@@ -1425,8 +1467,17 @@ void TrapShackBridge::finishWelcome(bool service, const QString& fans)
     TrapShackTheme::Settings()->setValue("setup/done", true);
     TrapShackTheme::Settings()->sync();
 
-    if(fans == "bios")      setFansEnabled(false);
-    else if(!fans.isEmpty()) { setFansEnabled(true); setFanPreset(fans); }
+    /* Only what is new: a preset sent again would put every fan back on it. What isn't known counts as new */
+    const bool known = FansProblem().isEmpty();
+    if(fans == "bios")
+    {
+        if(!known || FansEnabled()) setFansEnabled(false);
+    }
+    else if(!fans.isEmpty() && (!known || !FansEnabled() || fans != FanPreset()))
+    {
+        setFanPreset(fans);
+    }
+    emit settingsChanged();
 
     if(service && window->ServiceSupported() && !window->ServiceInstalled())
     {
@@ -1491,17 +1542,24 @@ void TrapShackBridge::openDevice(int index)
     window->OpenDeviceAt(index);
 }
 
-void TrapShackBridge::setCoolerPreset(const QString& cooler, const QString& preset)
+void TrapShackBridge::setPartOn(const QString& id, bool on)
 {
-    for(const QVariant& entry : Fans())
-    {
-        const QString id = entry.toMap().value("id").toString();
-        if(id.startsWith(cooler + ":"))
-        {
-            window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
-        }
-    }
-    pollFans();
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "on", on } });
+}
+
+void TrapShackBridge::setPartPreset(const QString& id, const QString& preset)
+{
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "preset", preset } });
+}
+
+void TrapShackBridge::namePlug(const QString& id, const QString& role, const QString& cooler)
+{
+    window->FansPage()->SendFanFromApp(id, QJsonObject { { "role", role }, { "cooler", cooler } });
+}
+
+void TrapShackBridge::findQuiet(const QString& id, const QString& step)
+{
+    window->FansPage()->SendCommand(QJsonObject { { "cmd", "find_quiet" }, { "id", id }, { "do", step } });
 }
 
 void TrapShackBridge::setFansEnabled(bool on)
@@ -1541,21 +1599,20 @@ static QJsonArray CurveJson(const QVariantList& points)
     return(array);
 }
 
-void TrapShackBridge::setFanMode(const QString& id, const QString& mode, const QVariantList& curve)
+void TrapShackBridge::setFanMode(const QString& id, const QString& mode)
 {
     QJsonObject changes;
     changes["mode"] = mode;
-    if(mode == "curve" && !curve.isEmpty()) changes["curve"] = CurveJson(curve);
     window->FansPage()->SendFanFromApp(id, changes);
 }
 
-void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve)
+void TrapShackBridge::setFanCurve(const QString& id, const QVariantList& curve, const QString& source)
 {
     QJsonObject changes;
-    changes["mode"]  = QString("curve");
-    changes["curve"] = CurveJson(curve);
+    changes["mode"]   = QString("curve");
+    changes["curve"]  = CurveJson(curve);
+    changes["source"] = source;
     window->FansPage()->SendFanFromApp(id, changes);
-    emit toast("Fan curve saved");
 }
 
 void TrapShackBridge::setFanFixed(const QString& id, int percent)

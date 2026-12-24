@@ -23,8 +23,8 @@ Item {
         else if(e.key === Qt.Key_Up) ed.nudge(0, -step)
         else if(e.key === Qt.Key_Down) ed.nudge(0, step)
         else if(e.key === Qt.Key_Delete) ed.remove()
+        else if(control && (e.key === Qt.Key_Y || (e.key === Qt.Key_Z && e.modifiers & Qt.ShiftModifier))) ed.redo()
         else if(e.key === Qt.Key_Z && control) ed.undo()
-        else if(e.key === Qt.Key_Y && control) ed.redo()
         else if(e.key === Qt.Key_D && control) ed.copy()
         else return
         e.accepted = true

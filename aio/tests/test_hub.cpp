@@ -210,6 +210,7 @@ TEST(hub_offers_no_fans_until_control_is_switched_on)
     CHECK(channels[0].rpm == 1260 && channels[0].percent == 30);
     CHECK(channels[1].id == std::string(kKey) + ":fan" && !channels[1].pump && channels[1].min_percent == 30);
     CHECK(channels[1].hardware == "ASUS ROG Ryujin III Extreme");
+    CHECK(channels[1].vrm && !channels[0].vrm && channels[1].name == "VRM Fan");
 
     /* Its switch is the one on the Screens page, not the one for case fans */
     CHECK(channels[0].own_switch && channels[1].own_switch);

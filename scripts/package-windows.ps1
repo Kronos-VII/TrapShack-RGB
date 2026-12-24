@@ -95,6 +95,7 @@ if ($crt) {
 # Licence (GPL requires it to travel with the program)                        #
 #-----------------------------------------------------------------------------#
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $out "LICENSE.txt")
+Copy-Item (Join-Path $root "NOTICE.md") (Join-Path $out "NOTICE.txt")
 
 }
 finally {

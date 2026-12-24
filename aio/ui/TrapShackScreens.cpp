@@ -696,10 +696,17 @@ void TrapShackScreens::followAccent(const QColor& colour)
 /*---------------------------------------------------------*\
 | Pictures and GIFs                                         |
 \*---------------------------------------------------------*/
-QString TrapShackScreens::browse()
+QString TrapShackScreens::browse(const QString& kind)
 {
-    return(QFileDialog::getOpenFileName(nullptr, "Choose a picture or GIF", QString(),
-                                        "Pictures and GIFs (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"));
+    const QString both = "Pictures and GIFs (*.png *.jpg *.jpeg *.bmp *.gif *.webp)";
+    const bool    gif  = kind == "gif";
+
+    if(kind.isEmpty())
+    {
+        return(QFileDialog::getOpenFileName(nullptr, "Choose a picture or GIF", QString(), both));
+    }
+    return(QFileDialog::getOpenFileName(nullptr, gif ? "Choose a GIF" : "Choose a picture", QString(),
+                                        QString(gif ? "GIFs (*.gif *.webp)" : "Pictures (*.png *.jpg *.jpeg *.bmp *.webp)") + ";;" + both));
 }
 
 /* What was moved or deleted since is left out */

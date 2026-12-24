@@ -37,7 +37,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/lighting.png" alt="RGB Lighting"><br><b>RGB Lighting.</b> Twenty-six effects and scenes, each with its own moving preview. Pick a color, a speed and a direction, for every device or just one.</td>
-    <td width="50%"><img src="docs/screenshots/fans.png" alt="Fan & Pump"><br><b>Fan & Pump.</b> Presets, live temperatures and a curve you can drag for every fan.</td>
+    <td width="50%"><img src="docs/screenshots/fans.png" alt="Fan & Pump"><br><b>Fan & Pump.</b> Presets, live temperatures and a curve you can drag for every fan. A pump and VRM fan each have their own switch and safe limits, both off until you turn them on.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/aio.png" alt="AIO Display"><br><b>AIO Display.</b> Your cooler's screen: ready layouts, your own pictures and GIFs, or a layout you build yourself.</td>

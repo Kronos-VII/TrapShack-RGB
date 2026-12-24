@@ -31,6 +31,8 @@ Item {
     onSectionChanged: { flick.contentY = 0; if(section === "apps") app.refreshConflicts(); if(section === "firmware") app.readFirmware() }
     Component.onCompleted: if(section === "firmware") app.readFirmware()
     Connections { target: app; function onSettingsSectionRequested(id) { page.show(id) } }
+    /* Back from Windows' own settings, or from closing another app */
+    Connections { target: Qt.application; function onStateChanged() { if(Qt.application.state === Qt.ApplicationActive && page.visible && page.section === "apps") app.refreshConflicts() } }
     Connections { target: root; function onSettingsAsked(id) { page.show(id) } }
 
     RowLayout {
@@ -102,10 +104,10 @@ Item {
                                 currentIndex: Math.max(0, model.findIndex(function(m) { return m.value === root.refreshSeconds }))
                                 onActivated: (i) => { root.refreshSeconds = model[i].value; app.setUiSetting("refresh_seconds", root.refreshSeconds) }
                             } }
-                        SettingRow { title: "Fan Control"; text: "Runs your fans from the background service. Off gives them back to your motherboard."
-                            Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
-                        SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps are left alone."
-                            Toggle { enabled: app.fansEnabled; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
+                        SettingRow { title: "Fan Control"; text: app.fansProblem !== "" ? app.fansProblem + ". Fan & Pump shows what to do." : "Runs your fans from the background service. Off gives them back to your motherboard."
+                            Toggle { enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
+                        SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps and VRM fans are left alone."
+                            Toggle { enabled: app.fansEnabled && app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
                         SettingRow { divider: false; title: "Welcome Guide"; text: "The quick setup from your first start: devices, a look, fans and startup."
                             Btn { text: "Open"; onClicked: app.showWelcome() } }
                     }
@@ -175,10 +177,10 @@ Item {
                         Repeater {
                             model: screens.coolers.length
                             SettingRow {
-                                readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
+                                readonly property var c: root.aios.concat(screens.coolers.filter(function(s) { return s.pump_floor === undefined }))[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
                                 title: bar ? "Temperature Display" : root.aioName(c.key)
-                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its pump, fan and screen." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
+                                text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its screen, and its pump and VRM fan once you switch them on in Fan & Pump." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
                                 Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
                             }
                         }
@@ -306,9 +308,14 @@ Item {
                                     Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
                                 }
                                 Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
-                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
                             }
                         }
+                        SettingRow { title: "What's New"; text: "Every version and what changed in it. Opens in your browser."
+                            Btn { text: "Open"; onClicked: Qt.openUrlExternally("https://github.com/Kronos-VII/TrapShack-RGB/releases") } }
+                        SettingRow { title: "License"; text: "Free software, under the GNU General Public License v2 or later."
+                            Btn { text: "Read"; onClicked: app.openDocument("LICENSE.txt") } }
+                        SettingRow { divider: false; title: "Credits"; text: "The projects and people whose work is part of this app."
+                            Btn { text: "Read"; onClicked: app.openDocument("NOTICE.txt") } }
                     }
                 }
             }

@@ -21,6 +21,7 @@ ScrollPage {
     readonly property real spare: narrow ? 0 : Math.max(0, room - px(307) - px(260) - px(86) - spacing * 2 - 1) / 2
 
     readonly property bool all: app.targets.every(function(t) { return t.included })
+    readonly property bool none: app.targets.length > 0 && !app.targets.some(function(t) { return t.included })
     property bool choosing: false       /* picking devices, before the first one is left out */
     function followAll() {
         choosing = false
@@ -36,8 +37,8 @@ ScrollPage {
             implicitHeight: px(307) + page.spare
             PanelHead {
                 text: "Device Selection"; icon: icons.layers
-                Text { text: root.scanShown ? "Looking for devices…" : app.targets.length + (app.targets.length === 1 ? " Device Detected" : " Devices Detected"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-                Rectangle { visible: app.targets.length > 0; implicitWidth: px(16); implicitHeight: px(16); radius: width / 2; color: theme.good }
+                Text { text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : app.targets.length + (app.targets.length === 1 ? " Device Detected" : " Devices Detected"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Rectangle { visible: app.targets.length > 0; implicitWidth: px(16); implicitHeight: px(16); radius: width / 2; color: page.none ? theme.warn : theme.good }
             }
             ListView {
                 id: devices
@@ -45,6 +46,8 @@ ScrollPage {
                 topMargin: px(6); bottomMargin: px(6)
                 clip: true
                 spacing: px(7)
+                /* Four show without scrolling */
+                readonly property real rowHeight: Math.max(px(52), Math.min(px(72), (height - topMargin - bottomMargin + spacing) / Math.max(1, count) - spacing))
                 boundsBehavior: Flickable.StopAtBounds
                 model: app.targets.length
                 ScrollBar.vertical: ThinBar { }
@@ -52,7 +55,7 @@ ScrollPage {
                     id: row
                     readonly property var target: app.targets[index] || ({ key: "", name: "", included: false })
                     readonly property var device: app.devices[index] || ({ kind: "", name: "", type: "", leds: 0 })
-                    width: devices.width; height: px(72)
+                    width: devices.width; height: devices.rowHeight
                     Card {
                         anchors.fill: parent; anchors.leftMargin: px(21); anchors.rightMargin: px(18)
                         look: row.target.included ? SurfaceArt.RowOn : SurfaceArt.Tile
@@ -136,7 +139,7 @@ ScrollPage {
                         effect: cell.look ? cell.entry.effect : cell.entry.id
                         title: cell.entry.name
                         detail: cell.look ? "A ready-made look: " + cell.entry.name : cell.entry.description
-                        swatch: cell.look ? cell.entry.color : "transparent"
+                        swatch: cell.look ? cell.entry.color : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
                         active: !cell.look && app.isOn && app.effect === effect
                         canStar: !cell.look; starred: cell.entry.starred === true
                         onClicked: if(cell.look) app.applyQuickLook(index - app.effects.length); else app.applyEffect(effect)

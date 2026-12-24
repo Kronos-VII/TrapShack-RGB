@@ -76,12 +76,15 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(double  cpuLoad     READ CpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuLoad     READ GpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
+    Q_PROPERTY(double  vrmTemp     READ VrmTemp     NOTIFY fansChanged)     /* the motherboard's; -1 where it reports none */
+    Q_PROPERTY(QVariantMap tuning  READ Tuning      NOTIFY fansChanged)     /* finding a quiet speed: id, state, reason, percent */
     Q_PROPERTY(double  memoryUsed  READ MemoryUsed  NOTIFY fansChanged)     /* GB; -1: unknown */
     Q_PROPERTY(double  memoryTotal READ MemoryTotal NOTIFY fansChanged)
     Q_PROPERTY(QString cpuName     READ CpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblemText READ FansProblemText NOTIFY fansChanged)
+    Q_PROPERTY(QString fansAction READ FansAction NOTIFY fansChanged)     /* what the button that fixes it says; empty: nothing to press */
     Q_PROPERTY(QString fansNote READ FansNote NOTIFY fansChanged)
 
     /* App */
@@ -101,7 +104,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QJSValue conflicts READ ConflictsScript NOTIFY conflictsChanged)
     Q_PROPERTY(QJSValue firmware READ FirmwareScript NOTIFY firmwareChanged)      /* fan controllers and coolers: their versions */
     Q_PROPERTY(bool firmwareReading READ FirmwareReading NOTIFY firmwareChanged)
-    Q_PROPERTY(bool dynamicLighting READ DynamicLighting CONSTANT)
+    Q_PROPERTY(bool dynamicLighting READ DynamicLighting NOTIFY conflictsChanged)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
@@ -156,6 +159,8 @@ public:
     double          CpuLoad() const;
     double          GpuLoad() const;
     double          LiquidTemp() const;
+    double          VrmTemp() const;
+    QVariantMap     Tuning() const;
     double          MemoryUsed() const;
     double          MemoryTotal() const;
     QString         CpuName() const;
@@ -163,6 +168,7 @@ public:
     QString         FansProblem() const;
     QString         FansProblemText() const;
     QString         FansNote() const;
+    QString         FansAction() const;
 
     bool            ServiceOn() const;
     QString         HealthText() const      { return(health_text); }
@@ -170,6 +176,8 @@ public:
     QString         HealthSecond() const    { return(health_second); }
     QString         Version() const;
     QString         LitDevices() const;
+    void            TellLook(const QString& what);
+    double          Reading(const char* name) const;
     QString         UpdateVersion() const;
 
     /*-----------------------------------------------------*\
@@ -201,6 +209,8 @@ public:
     Q_INVOKABLE void    collectDiagnostics();
     Q_INVOKABLE void    copyDiagnostics();
     Q_INVOKABLE void    openAdvanced(const QString& which);
+    Q_INVOKABLE void    fixFans();
+    Q_INVOKABLE void    openDocument(const QString& file);          /* the licence or the credits, installed next to the app */
     Q_INVOKABLE void    refreshConflicts();
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);
     Q_INVOKABLE void    turnOffConflict(const QString& id);
@@ -210,8 +220,8 @@ public:
 
     /* Fans: a mode, curve, fixed speed or temperature source for one fan */
     Q_INVOKABLE QVariantList presetCurve(const QString& key, const QString& source) const;
-    Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode, const QVariantList& curve);
-    Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve);
+    Q_INVOKABLE void    setFanMode(const QString& id, const QString& mode);
+    Q_INVOKABLE void    setFanCurve(const QString& id, const QVariantList& curve, const QString& source);     /* source: what the curve is drawn against */
     Q_INVOKABLE void    setFanFixed(const QString& id, int percent);
     Q_INVOKABLE void    setFanFollow(const QString& id, const QString& source);
     Q_INVOKABLE void    renameFan(const QString& id, const QString& name);
@@ -246,7 +256,10 @@ public:
     Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
-    Q_INVOKABLE void    setCoolerPreset(const QString& cooler, const QString& preset);   /* its pump and fans only */
+    Q_INVOKABLE void    setPartOn(const QString& id, bool on);                  /* let TrapShack run this pump or VRM fan */
+    Q_INVOKABLE void    setPartPreset(const QString& id, const QString& preset);
+    Q_INVOKABLE void    namePlug(const QString& id, const QString& role, const QString& cooler);     /* cooler: arctic | adjustable | unknown */
+    Q_INVOKABLE void    findQuiet(const QString& id, const QString& step);      /* start | keep | stop */
     Q_INVOKABLE void    setFanSync(bool on);
     Q_INVOKABLE void    identifyFan(const QString& id);
     Q_INVOKABLE void    healthRun();

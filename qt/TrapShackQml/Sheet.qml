@@ -47,7 +47,7 @@ FocusScope {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: px(5)
-                    Text { text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.Bold }
+                    Text { Layout.fillWidth: true; elide: Text.ElideRight; text: sheet.title; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.Bold }
                     Text { visible: sheet.subtitle !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.subtitle; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
                 }
                 Btn { Layout.alignment: Qt.AlignTop; icon: icons.close; variant: "ghost"; tip: "Close"; onClicked: sheet.close() }

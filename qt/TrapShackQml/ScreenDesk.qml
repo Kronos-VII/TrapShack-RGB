@@ -116,7 +116,7 @@ Item {
     readonly property string blocked: screenUsable || !cooler ? ""
                                    : screenOnly && controlled ? "The screen works once its own app lets go of it."
                                    : hasScreen && !cooler.screen.available && armouryRunning ? "Armoury Crate is using this screen. Pause it in Display Settings and TrapShack takes over by itself."
-                                   : hasScreen && !cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and fan can be run for now."
+                                   : hasScreen && !cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and VRM fan can be run for now."
                                    : controlled && !ready ? "The screen works once the cooler answers."
                                    : "Set it up here first if you like. It goes on the screen once you switch on TrapShack control."
 
@@ -148,8 +148,8 @@ Item {
                 "Nothing is stored on the screen. Switching off turns it black and frees it for its own app."
             ] : [
                 "Support for this cooler is Experimental: it was written from published protocol notes and has not been confirmed on real hardware yet.",
-                "The pump never drops below " + (desk.cooler ? desk.cooler.pump_floor : 20) + "% and the fan in the block never below " + (desk.cooler ? desk.cooler.fan_floor : 30) + "%.",
-                "Switching off puts the screen back to its own display and leaves the pump and fan at a safe speed for the liquid temperature."
+                "This is for its screen. The pump and VRM fan stay as they are: each has its own switch in Fan & Pump, under Cooler.",
+                "Switching off puts the screen back to its own display. A pump or VRM fan TrapShack ran goes to a safe speed for the liquid temperature."
             ]
             RowLayout {
                 Layout.fillWidth: true

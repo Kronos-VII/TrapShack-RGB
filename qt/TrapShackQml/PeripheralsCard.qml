@@ -54,7 +54,7 @@ Card {
         Btn {
             Layout.topMargin: px(18)
             implicitHeight: px(44)
-            text: card.expanded ? "Show less" : "Show other brands"
+            text: card.expanded ? "Show Less" : "Show Other Brands"
             onClicked: card.expanded = !card.expanded
         }
 

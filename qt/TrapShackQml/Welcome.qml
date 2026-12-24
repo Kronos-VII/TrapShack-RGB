@@ -17,10 +17,19 @@ Item {
     property string fans: ""
     property bool service: true
     property int look: -1
-    readonly property bool hasNotes: app.dynamicLighting || app.conflicts.length > 0
-    readonly property int steps: hasNotes ? 5 : 4
+    readonly property var notes: app.conflicts.filter(function(c) { return !c.ignored && c.relevant })
+    readonly property bool hasNotes: app.dynamicLighting || notes.length > 0
+    readonly property int steps: hasNotes || step === 4 ? 5 : 4
 
-    function open()  { step = 0; look = -1; fans = app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : "balanced"; service = app.settings.serviceSupported === true; opacity = 1 }
+    /* The first time it recommends; opened again it starts from how things are, and leaves the
+       fans alone while they aren't known */
+    function open()  {
+        var again = app.settings.setupDone === true
+        step = 0; look = -1
+        fans = again && app.fansProblem !== "" ? "" : app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : again ? "bios" : "balanced"
+        service = app.settings.serviceSupported === true && (!again || app.settings.serviceOn === true)
+        opacity = 1
+    }
     function finish(){ app.finishWelcome(service, fans); opacity = 0; app.toast("You're all set") }
     function next()  { if(step >= steps - 1) finish(); else step++ }
 
@@ -37,12 +46,12 @@ Item {
         look: SurfaceArt.Panel
         anchors.centerIn: parent
         width: Math.min(parent.width - (parent.width < px(1152) ? px(41) : px(102)), px(973))
-        height: Math.min(parent.height - (parent.height < px(896) ? px(31) : px(77)), px(717))
+        height: Math.min(parent.height - (parent.height < px(896) ? px(31) : px(77)), px(660))
         scale: 0.97 + 0.03 * welcome.opacity
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: panel.height < px(666) || panel.width < px(768) ? px(28) : px(46)
+            anchors.margins: panel.height < px(560) || panel.width < px(768) ? px(28) : px(46)
             spacing: 0
 
             /* Progress */
@@ -70,7 +79,7 @@ Item {
                        "How should your fans run?",
                        "Keep your lighting after restarts",
                        "A couple of things to check"][welcome.step]
-                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < px(676) ? px(31) : px(36); font.weight: Font.DemiBold
+                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < px(570) ? px(31) : px(36); font.weight: Font.DemiBold
             }
             Text {
                 Layout.topMargin: px(10)
@@ -79,7 +88,7 @@ Item {
                 lineHeight: 1.25
                 text: ["TrapShack RGB controls them all from one place. More can be added any time from Devices.",
                        "It goes on every device at once. You can change it whenever you like.",
-                       "Presets follow your CPU and GPU temperature. You can tune each fan later in Fan & Pump.",
+                       "Presets follow your CPU and GPU temperature. Fan & Pump then asks what is on each plug, so a pump is never run like a fan.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
                        "These can stop some lights from listening to TrapShack RGB."][welcome.step]
                 color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
@@ -91,7 +100,7 @@ Item {
                 id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: panel.height < px(666) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
+                Layout.topMargin: panel.height < px(560) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
                 clip: true
                 contentWidth: width - px(31)
                 /* Room for the light round a chosen one */
@@ -132,7 +141,7 @@ Item {
                         visible: app.scanning
                         width: px(205); height: px(67); radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
-                        SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
+                        SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning && !app.reducedMotion; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
                         Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                     }
                 }
@@ -148,7 +157,7 @@ Item {
                         EffectTile {
                             readonly property var look: app.quickLooks[index]
                             Layout.fillWidth: true; Layout.preferredWidth: px(128); Layout.preferredHeight: px(118)
-                            effect: look.effect; swatch: look.color; title: look.name
+                            effect: look.effect; swatch: look.color; plainSwatch: look.uses_color; title: look.name
                             active: welcome.look === index
                             onClicked: { welcome.look = index; app.applyQuickLook(index) }
                         }
@@ -166,7 +175,7 @@ Item {
                             { key: "quiet",       name: "Silent",      text: "Slow and silent until things get warm." },
                             { key: "balanced",    name: "Balanced",    text: "A good mix of quiet and cool. Recommended." },
                             { key: "performance", name: "Performance", text: "Cooler under load, a little louder." },
-                            { key: "bios",        name: "Leave to BIOS", text: "TrapShack RGB won't touch your fans." }
+                            { key: "bios",        name: "Motherboard", text: "TrapShack RGB won't touch your fans." }
                         ]
                         Item {
                             id: plan
@@ -177,7 +186,7 @@ Item {
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: px(23)
                                 spacing: px(18)
-                                FanRotor { width: px(38); height: px(38); rpm: plan.sel && modelData.key !== "bios" && root.inFront ? 900 : 0; color: plan.sel ? theme.accent : theme.text }
+                                Icon { path: modelData.key === "bios" ? icons.board : icons.preset(modelData.key); size: px(38); stroke: 1.5; color: theme.text }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: px(4)
@@ -238,10 +247,14 @@ Item {
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
                     }
+                    Text {
+                        visible: !welcome.hasNotes
+                        text: "All sorted. Nothing left to check."
+                        color: theme.text; font.family: theme.body; font.pixelSize: px(18)
+                    }
                     Repeater {
-                        model: app.conflicts
+                        model: welcome.notes
                         Item {
-                            visible: !modelData.ignored
                             Layout.fillWidth: true
                             implicitHeight: cr.implicitHeight + px(41)
                             Surface { look: SurfaceArt.Tile }

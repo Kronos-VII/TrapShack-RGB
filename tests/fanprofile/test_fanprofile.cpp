@@ -59,6 +59,22 @@ int main()
     Check("a cooler's own preset comes back after the main one", to_mixed.size() == 2 && to_mixed[0]["preset"] == "balanced"
           && to_mixed[1] == json({ { "cmd", "set" }, { "fan", { { "id", "pump" }, { "preset", "performance" } } } }));
 
+    /* A pump: no preset for the fans touches it, and only the user switches it */
+    json pump = Fan("pump", "preset", "balanced", "liquid");
+    pump["part"]  = true;
+    pump["level"] = 55;
+    json louder = pump;
+    louder["preset"] = "performance";
+    louder["level"]  = 0;
+    const std::vector<json> to_pump = Commands(Keep(Status("quiet", { Fan("a", "preset", "quiet"), pump })), Status("balanced", { Fan("a", "preset"), louder }));
+    Check("a pump's own quiet speed comes back",             to_pump.size() == 2
+          && to_pump[1] == json({ { "cmd", "set" }, { "fan", { { "id", "pump" }, { "preset", "balanced" }, { "level", 55 } } } }));
+    Check("another preset for the fans asks nothing of it",  Commands(Keep(Status("quiet", json::array({ pump }))), Status("balanced", json::array({ pump }))).size() == 1);
+    json board_pump = pump;
+    board_pump["mode"] = "auto";
+    Check("a profile never switches a pump on or off",       Commands(Keep(Status("quiet", json::array({ pump }))), Status("quiet", json::array({ board_pump }))).empty()
+          && Commands(Keep(Status("quiet", json::array({ board_pump }))), Status("quiet", json::array({ pump }))).empty());
+
     /* A fan the motherboard runs */
     const json board = Status("quiet", { Fan("a", "auto", "quiet"), Fan("b", "preset", "quiet") });
     const std::vector<json> to_board = Commands(Keep(board), balanced);

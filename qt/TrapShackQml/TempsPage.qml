@@ -23,19 +23,30 @@ ScrollPage {
     readonly property var sensors: [
         { name: "CPU Temperature", ok: app.cpuTemp > 0 }, { name: "GPU Temperature", ok: app.gpuTemp > 0 }, { name: "Liquid Temperature", ok: app.liquidTemp > 0 },
         { name: "Fan Sensors (" + told(app.fans.filter(function(f) { return !f.pump })) + ")", ok: told(app.fans.filter(function(f) { return !f.pump })) > 0 }, { name: "Pump Sensor", ok: told(root.pumps) > 0 },
-        { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
+        { name: "VRM Temperature", ok: app.vrmTemp > 0 }, { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
     ]
     function told(list) { return list.filter(function(f) { return f.hasRpm && f.rpm >= 0 }).length }
 
-    GridLayout {
+    /* Five in a row, or three over two that fill the width as well */
+    Grid {
+        id: stats
+        readonly property real one: (width - spacing * 4) / 5
         Layout.fillWidth: true
-        columns: page.narrow ? 3 : 5
-        columnSpacing: px(13); rowSpacing: px(13)
-        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
-        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "N/A"; series: "liquid" }
-        Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : "N/A"; series: "fans" }
-        Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : "N/A"; series: "pump" }
+        columns: page.narrow ? 1 : 2
+        spacing: px(13)
+        RowLayout {
+            width: page.narrow ? stats.width : stats.one * 3 + stats.spacing * 2
+            spacing: stats.spacing
+            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
+            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
+            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "N/A"; series: "liquid" }
+        }
+        RowLayout {
+            width: page.narrow ? stats.width : stats.one * 2 + stats.spacing
+            spacing: stats.spacing
+            Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : "N/A"; series: "fans" }
+            Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : "N/A"; series: "pump" }
+        }
     }
 
     GridLayout {
@@ -59,9 +70,10 @@ ScrollPage {
             }
             ListView {
                 id: speedList
-                /* Four fans fit without scrolling */
-                readonly property real rowHeight: Math.max(px(36), Math.min(px(48), Math.floor(height / Math.max(1, page.rows.length))))
-                readonly property bool scrolls: rowHeight * page.rows.length > height
+                /* Five fans fit without scrolling; with more, whole rows show */
+                readonly property int  fit: Math.max(1, Math.floor(height / px(30)))
+                readonly property bool scrolls: page.rows.length > fit
+                readonly property real rowHeight: Math.min(px(48), height / Math.max(1, Math.min(fit, page.rows.length)))
                 x: px(16); y: fansHead.height + px(2); width: parent.width - px(30); height: parent.height - y - px(6)
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -73,13 +85,13 @@ ScrollPage {
                     width: speedList.width - (speedList.scrolls ? px(9) : 0); height: speedList.rowHeight
                     Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
                     Item {
-                        width: px(31); height: px(29); x: px(5); anchors.verticalCenter: parent.verticalCenter
+                        width: px(31); height: Math.min(px(29), row.height - px(4)); x: px(5); anchors.verticalCenter: parent.verticalCenter
                         Surface { look: SurfaceArt.Badge; radius: px(7) }
                         FanRotor { anchors.centerIn: parent; width: px(22); height: width; rpm: root.inFront && page.visible ? row.fan.rpm : 0; color: theme.text }
                     }
                     Text { id: called; x: px(46); width: fast.x - x - px(6); anchors.verticalCenter: parent.verticalCenter; text: row.fan.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
                     Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
-                    Track { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), row.width - px(130) - called.implicitWidth - fast.implicitWidth)); anchors.verticalCenter: parent.verticalCenter; part: row.fan.percent / 100 }
+                    Track { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), speedList.width - px(318))); anchors.verticalCenter: parent.verticalCenter; part: row.fan.percent / 100 }
                     Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     HoverHandler { id: over }
                     Tip { visible: over.hovered && text !== ""; text: root.peak("fan:" + row.fan.id, " RPM"); delay: 500 }
@@ -143,7 +155,7 @@ ScrollPage {
     Sheet {
         id: speeds
         parent: root
-        title: "Speeds over time"
+        title: "Speeds Over Time"
         subtitle: "The average of your fans, and the pump."
         panelWidth: Math.min(root.width - px(80), px(1000))
         readonly property var lines: [

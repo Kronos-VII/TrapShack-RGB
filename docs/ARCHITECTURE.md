@@ -107,8 +107,12 @@ it. A cooler that comes back with firmware TrapShack doesn't know is left to Arm
 
 ## What keeps the hardware safe
 
-- **Minimum speeds.** The fan engine never sets a fan below 20% or a pump below 50%.
-- **Too hot.** At 95 °C (CPU) or 88 °C (graphics card), fans go to 100%.
+- **Minimum speeds.** The fan engine never sets a fan below 20%, a VRM fan below 30% or a
+  pump below 50%. A pump nobody can vouch for only runs at 100%.
+- **Opt-in.** A pump or VRM fan runs only once its own switch is on, and a motherboard plug
+  only once the user said what is on it, since it may be a pump.
+- **Too hot.** At 95 °C (CPU), 88 °C (graphics card) or 50 °C (liquid), or when a pump stops,
+  everything it runs goes to 100%.
 - **No temperature reading.** A motherboard or graphics card fan goes back to the BIOS.
 - **Engine stops.** It hands the fans back first. It also watches the service, and hands
   them back if the service disappears.

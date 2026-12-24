@@ -1,9 +1,10 @@
 import QtQuick
 
-/* Short confirmations, and what went wrong, that slide up near the foot of the window and fade */
+/* Short confirmations, and what went wrong: they drop in under the profile list, clear of the
+   buttons a page has at its foot, and fade. A click goes through them */
 Item {
     id: toasts
-    width: Math.min(px(794), parent.width - px(61)); height: px(243)
+    width: Math.min(px(500), parent.width - px(61)); height: px(320)
     ListModel { id: items }
     property int made: 0
 
@@ -21,20 +22,18 @@ Item {
 
     ListView {
         anchors.fill: parent
-        verticalLayoutDirection: ListView.BottomToTop
         spacing: px(10)
         interactive: false
         model: items
-        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: theme.move } NumberAnimation { properties: "y"; from: 40; duration: theme.move; easing.type: Easing.OutCubic } }
+        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: theme.move } NumberAnimation { properties: "x"; from: px(40); duration: theme.move; easing.type: Easing.OutCubic } }
         displaced: Transition { NumberAnimation { properties: "y"; duration: theme.move; easing.type: Easing.OutCubic } }
         remove: Transition { NumberAnimation { properties: "opacity"; to: 0; duration: theme.move } }
         delegate: Item {
             width: ListView.view.width; height: box.height + px(5)
             Rectangle {
                 id: box
-                anchors.horizontalCenter: parent.horizontalCenter
                 height: Math.max(px(51), words.height + px(26)); radius: theme.r
-                width: words.x + words.width + px(20)
+                width: parent.width
                 color: Qt.rgba(0.09, 0.09, 0.11, 0.96)
                 border.color: theme.lineHi
                 Rectangle {
@@ -46,7 +45,7 @@ Item {
                 Text {
                     id: words
                     x: px(59); anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, toasts.width - px(79))
+                    width: box.width - x - px(20)
                     wrapMode: Text.WordWrap
                     text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
                 }

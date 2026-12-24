@@ -39,7 +39,8 @@ Item {
     property int refreshSeconds: app.uiSetting("refresh_seconds", 1)      /* between readings while you watch them */
     property int historyMinutes: app.uiSetting("history_minutes", 30)     /* how far back the charts look */
 
-    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu && !f.pump })
+    readonly property var caseFans: app.fans.filter(function(f) { return !f.gpu && !f.part })
+    readonly property var unnamed: app.fans.filter(function(f) { return f.unnamed })       /* plugs nobody has said what is on */
     readonly property var pumps: app.fans.filter(function(f) { return f.pump })
     readonly property int fanRpm: average(caseFans, "rpm")
     readonly property int fanPercent: average(caseFans, "percent")
@@ -63,7 +64,7 @@ Item {
     }
     /* The one a shared curve is shown for. The liquid has a scale of its own, so a chip goes first */
     function leading(sources) { return sources.find(function(s) { return s !== "liquid" }) || sources[0] || "cpu" }
-    function heat(source) { return source === "liquid" ? app.liquidTemp : source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp }
+    function heat(source) { return source === "liquid" ? app.liquidTemp : source === "vrm" ? app.vrmTemp : source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp }
     function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
     readonly property var temperatureLines: [
         { key: "cpu",    name: "CPU",    color: theme.bright, on: true,                value: app.cpuTemp },
@@ -134,6 +135,7 @@ Item {
     /* Coolers have a pump; a screen on its own does not */
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
+    readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length     /* how many need a look */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
     /* Without its maker's name */
@@ -455,11 +457,10 @@ Item {
     /* The edge of the window catches the light */
     Surface { visible: app.customFrame && !app.maximized; look: SurfaceArt.Frame; radius: 8 }
 
-    /* Confirmations, near the foot of the window */
+    /* Confirmations, at the top right */
     Toasts {
-        anchors.horizontalCenter: contentArea.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: px(28)
+        anchors.right: contentArea.right; anchors.rightMargin: px(26)
+        anchors.top: header.bottom; anchors.topMargin: px(20)
         z: 50
     }
 

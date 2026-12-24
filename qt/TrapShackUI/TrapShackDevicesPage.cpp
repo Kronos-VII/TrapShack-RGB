@@ -455,7 +455,7 @@ void TrapShackDevicesPage::RenameDevice()
 
     bool    ok   = false;
     QString name = QInputDialog::getText(this, "Rename device",
-                                         QString("A name you'll recognise, like \"Front fans\" or \"RAM\". Leave it empty to use \"%1\".")
+                                         QString("A name you'll recognize, like \"Front fans\" or \"RAM\". Leave it empty to use \"%1\".")
                                              .arg(TrapShackNames::OriginalName(open_controller)),
                                          QLineEdit::Normal, TrapShackNames::Name(open_controller), &ok);
 
