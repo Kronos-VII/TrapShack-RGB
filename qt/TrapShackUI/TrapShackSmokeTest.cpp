@@ -1077,19 +1077,35 @@ void TrapShackSmokeTest::Run()
         {
             TrapShackBridge* app        = window->Bridge();
             RGBController*   controller = window->Controllers().front();
-            const int        mode       = controller->GetActiveMode();
-            const RGBColor   colour     = controller->GetColor(0);
+            auto             shown      = [controller]() { std::vector<RGBColor> out; for(unsigned int i = 0; i < controller->GetLEDCount(); i++) out.push_back(controller->GetColor(i)); return(out); };
+
+            /* A still look: a moving one is another color a moment later anyway */
+            lighting->ApplyEffectId(EFFECT_STATIC);
+            Settle(1000);
+            const int                   mode    = controller->GetActiveMode();
+            const std::vector<RGBColor> colours = shown();
             app->findDevice(0);
             const bool started = app->Finding() == 0;
             Settle(600);
             const bool lit = controller->GetColor(0) == ToRGBColor(255, 255, 255);
             Settle(4000);
             Step("a device that is looked for blinks", started && lit);
-            Step("and is then as it was", app->Finding() == -1 && controller->GetActiveMode() == mode && controller->GetColor(0) == colour);
-            app->findDevice(1);
+            Step("and is then as it was", app->Finding() == -1 && controller->GetActiveMode() == mode && shown() == colours,
+                 QString("finding %1, mode %2 -> %3").arg(app->Finding()).arg(mode).arg(controller->GetActiveMode()));
+
+            /* A moving look goes on where it was drawn */
+            lighting->ApplyEffectId(EFFECT_AURORA);
+            Settle(1000);
+            app->findDevice(0);
             Settle(600);
-            app->findDevice(1);
+            app->findDevice(0);
             Step("a second click ends it", app->Finding() == -1);
+            Settle(600);
+            const std::vector<RGBColor> before = shown();
+            Settle(1500);
+            Step("and a moving look goes on", shown() != before);
+            window->ApplyProfile("Smoke Test");
+            Settle(800);
         }
 
         /* A profile that was changed says so, until it is put back */
