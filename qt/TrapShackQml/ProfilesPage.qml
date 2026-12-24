@@ -15,8 +15,6 @@ ScrollPage {
         PanelHead {
             id: head
             text: "Your Profiles"
-            Text { text: app.profiles.length + (app.profiles.length === 1 ? " profile" : " profiles"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-            Btn { text: "Save as a Profile"; icon: icons.save; implicitHeight: px(38); onClicked: root.saveLights() }
         }
         GridLayout {
             id: cards
@@ -27,8 +25,9 @@ ScrollPage {
                 model: app.profiles.length
                 Card {
                     id: entry
-                    readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false })
+                    readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false, fanPreset: "" })
                     readonly property bool lit: p.effect !== undefined
+                    readonly property bool edited: p.active && app.profileEdited
                     Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
                     /* Its own light, as a fan's ring shows it */
@@ -51,26 +50,27 @@ ScrollPage {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
                         Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {
                         x: px(18); y: px(88); width: parent.width - px(36)
                         spacing: px(8)
                         Repeater {
-                            model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: "Cooling", icon: icons.fan, has: entry.p.fans } ]
+                            model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: root.presetNames[entry.p.fanPreset] || "Cooling", icon: icons.preset(entry.p.fanPreset || "balanced"), has: entry.p.fans } ]
                             Item {
+                                id: held
                                 width: (parent.width - px(16)) / 3; height: px(48)
                                 opacity: modelData.has ? 1 : 0.35
                                 Surface { look: SurfaceArt.Field }
                                 Row {
                                     anchors.centerIn: parent
-                                    spacing: px(8)
-                                    Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(24); stroke: 1.5; color: theme.text }
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                                    spacing: px(6)
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(23); stroke: 1.5; color: theme.text }
+                                    Text { width: Math.min(implicitWidth, held.width - px(38)); anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12) }
                                 }
                                 HoverHandler { id: over }
-                                Tip { visible: over.hovered; text: modelData.has ? "Comes back with this profile" : "Stays as it is when you apply this profile" }
+                                Tip { visible: over.hovered; text: modelData.has ? (index === 2 ? "Cooling comes back with this profile" : "Comes back with this profile") : "Stays as it is when you apply this profile" }
                             }
                         }
                     }
@@ -78,7 +78,7 @@ ScrollPage {
                         x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
                         spacing: px(8)
                         Item {
-                            visible: entry.p.active
+                            visible: entry.p.active && !entry.edited
                             Layout.fillWidth: true; Layout.fillHeight: true
                             Accessible.role: Accessible.StaticText; Accessible.name: "Active"
                             Surface { look: SurfaceArt.Bright }
@@ -89,7 +89,8 @@ ScrollPage {
                                 Text { id: activeWord; text: "Active"; color: rename.bright ? "#0A0A0E" : "#FFFFFF"; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                             }
                         }
-                        Btn { visible: !entry.p.active; Layout.fillWidth: true; Layout.fillHeight: true; text: "Apply"; onClicked: app.applyProfile(entry.p.name) }
+                        Btn { visible: !entry.p.active || entry.edited; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: entry.edited ? "Put Back" : "Apply"; tip: entry.edited ? "Back to how you saved it" : ""; onClicked: app.applyProfile(entry.p.name) }
+                        Btn { visible: entry.edited; variant: "primary"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: "Save"; tip: "Keeps your changes in this profile"; onClicked: root.saveLights() }
                         Small { id: rename; icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
                         Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
                         Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }

@@ -24,15 +24,15 @@ Card {
 
     ColumnLayout {
         visible: !bar.placing
-        x: px(24); width: parent.width - px(44); y: head.height + px(5); height: parent.height - y - px(9)
-        spacing: px(6)
+        x: px(24); width: parent.width - px(44); y: head.height + px(6) + (parent.height - head.height - px(14) - height) / 2; height: Math.min(parent.height - head.height - px(14), px(110))
+        spacing: px(8)
         RowLayout {
             Layout.fillWidth: true
             spacing: px(11)
             Field {
                 id: field
                 objectName: "elementText"
-                Layout.fillWidth: true; implicitHeight: px(37)
+                Layout.fillWidth: true; implicitHeight: px(40)
                 enabled: bar.named; opacity: enabled ? 1 : 0.4
                 maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
                 placeholderText: bar.ed.one ? bar.named ? "Automatic label" : bar.ed.nameOf(bar.one) : "Type to add text"
@@ -73,7 +73,7 @@ Card {
             Repeater {
                 model: bar.words ? [ { key: "bold", text: "B", tip: "Bold" }, { key: "italic", text: "I", tip: "Italic" }, { key: "underline", text: "U", tip: "Underlined" } ] : []
                 Choice {
-                    Layout.preferredWidth: px(62); implicitHeight: px(35)
+                    Layout.preferredWidth: px(62); implicitHeight: px(38)
                     enabled: bar.ed.one !== null
                     name: modelData.tip; tip: modelData.tip
                     on: bar.one[modelData.key] === true
@@ -98,7 +98,7 @@ Card {
             Repeater {
                 model: [ { icon: icons.textLeft, tip: "To the left" }, { icon: icons.textMiddle, tip: "To the middle" }, { icon: icons.textRight, tip: "To the right" } ]
                 Choice {
-                    Layout.preferredWidth: px(bar.words ? 64 : 48); implicitHeight: px(35)
+                    Layout.preferredWidth: px(bar.words ? 64 : 48); implicitHeight: px(38)
                     enabled: bar.ed.one !== null
                     icon: modelData.icon; name: modelData.tip; tip: modelData.tip
                     on: bar.ed.one !== null && Math.abs(screens.place(bar.ed.key, bar.one, index, 1).x - bar.one.x) <= 2
@@ -106,9 +106,9 @@ Card {
                 }
             }
             Item { Layout.fillWidth: bar.words || bar.logo }
-            Btn { implicitWidth: px(56); implicitHeight: px(35); icon: icons.sliders; tip: "Everything about this part"; enabled: bar.ed.one !== null; onClicked: bar.more() }
+            Btn { implicitWidth: px(56); implicitHeight: px(38); icon: icons.sliders; tip: "Everything about this part"; enabled: bar.ed.one !== null; onClicked: bar.more() }
         }
     }
 
-    component Pick: PickOne { implicitHeight: px(37) }
+    component Pick: PickOne { implicitHeight: px(40) }
 }

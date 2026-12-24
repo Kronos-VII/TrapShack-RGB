@@ -32,19 +32,16 @@
         <file>HistoryChart.qml</file>
         <file>HomePage.qml</file>
         <file>Icon.qml</file>
-        <file>ProfileTools.qml</file>
         <file>ProfileSheets.qml</file>
         <file>BarTitle.qml</file>
         <file>CheckMark.qml</file>
         <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
-        <file>LightingSettings.qml</file>
         <file>Main.qml</file>
         <file>PanelHead.qml</file>
         <file>PeripheralsCard.qml</file>
         <file>ProfilesPage.qml</file>
         <file>Ray.qml</file>
-        <file>SavedLooks.qml</file>
         <file>ScreenDesk.qml</file>
         <file>ScreenNotice.qml</file>
         <file>ScreenSettings.qml</file>

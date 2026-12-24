@@ -818,7 +818,7 @@ QRectF WidgetBox(const QJsonObject& widget, QSize size, const Values& values)
     }
     else if(kind == "wordmark")
     {
-        w = h * TrapShackWordmarkItem::Shape(TrapShackWordmarkItem::Stacked);
+        w = h * TrapShackWordmarkItem::Shape();
     }
     else if(IsRow(kind))
     {

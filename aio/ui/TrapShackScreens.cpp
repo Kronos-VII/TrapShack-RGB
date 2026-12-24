@@ -26,6 +26,9 @@
 #include <QUrl>
 #include <QUuid>
 
+#include <algorithm>
+#include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -483,10 +486,16 @@ void TrapShackScreens::drawLayout(const QString& key, const QVariantMap& layout)
     emit previewChanged();
 }
 
+/* A layout as the service keeps it, so two that say the same are the same */
+static std::optional<std::string> Clean(const QByteArray& layout)
+{
+    return(aio::CleanLayout(layout.toStdString()));
+}
+
 bool TrapShackScreens::unsent(const QString& key) const
 {
-    const auto clean = [](const QJsonObject& layout) { return(aio::CleanLayout(QJsonDocument(layout).toJson(QJsonDocument::Compact).toStdString())); };
-    return(drafts.contains(key) && clean(drafts[key]) != clean(Cooler(key).value("layout").toObject()));
+    const auto json = [](const QJsonObject& layout) { return(QJsonDocument(layout).toJson(QJsonDocument::Compact)); };
+    return(drafts.contains(key) && Clean(json(drafts[key])) != Clean(json(Cooler(key).value("layout").toObject())));
 }
 
 void TrapShackScreens::keepLayout(const QString& key) const
@@ -585,6 +594,30 @@ static QString KeptFor(const QVariantList& look, const QString& key)
     return(QString());
 }
 
+/* Its face is a layout of your own */
+static bool OwnLayout(const QVariantMap& cooler)
+{
+    return(cooler.value("mode").toString() == "face" && cooler.value("face").toString() == "custom");
+}
+
+static bool HasPicture(const QVariantMap& cooler)
+{
+    const QString mode = cooler.value("mode").toString();
+    return(mode == "picture" || mode == "gif" || (OwnLayout(cooler) && cooler.value("behind").toBool()));
+}
+
+/* What a look holds of a screen, its picture aside */
+static QVariantMap Shown(const QVariantMap& cooler)
+{
+    QVariantMap screen { { "key", cooler.value("key") }, { "mode", cooler.value("mode") }, { "face", cooler.value("face") },
+                         { "brightness", cooler.value("brightness") }, { "back", cooler.value("back") } };
+    if(OwnLayout(cooler))
+    {
+        screen["layout"] = QJsonDocument(QJsonObject::fromVariantMap(cooler.value("layout").toMap())).toJson(QJsonDocument::Compact);
+    }
+    return(screen);
+}
+
 QVariantList TrapShackScreens::ForLook(const QVariantList& replaced)
 {
     QVariantList saved;
@@ -592,18 +625,11 @@ QVariantList TrapShackScreens::ForLook(const QVariantList& replaced)
     for(const QVariant& entry : coolers)
     {
         const QVariantMap cooler = entry.toMap();
-        const QString     mode   = cooler.value("mode").toString();
 
-        if(cooler.value("control").toBool() && !mode.isEmpty())
+        if(cooler.value("control").toBool() && !cooler.value("mode").toString().isEmpty())
         {
-            const bool  own = mode == "face" && cooler.value("face").toString() == "custom";
-            QVariantMap screen { { "key", cooler.value("key") }, { "mode", mode }, { "face", cooler.value("face") },
-                                 { "brightness", cooler.value("brightness") }, { "back", cooler.value("back") } };
-            if(own)
-            {
-                screen["layout"] = QJsonDocument(QJsonObject::fromVariantMap(cooler.value("layout").toMap())).toJson(QJsonDocument::Compact);
-            }
-            if(mode == "picture" || mode == "gif" || (own && cooler.value("behind").toBool()))
+            QVariantMap screen = Shown(cooler);
+            if(HasPicture(cooler))
             {
                 const QString key    = screen.value("key").toString();
                 const QString before = KeptFor(replaced, key);
@@ -616,6 +642,33 @@ QVariantList TrapShackScreens::ForLook(const QVariantList& replaced)
     }
 
     return(saved);
+}
+
+bool TrapShackScreens::Differ(const QVariantList& saved, const QVariantList& coolers)
+{
+    for(const QVariant& entry : coolers)
+    {
+        const QVariantMap cooler = entry.toMap();
+        const auto        kept   = std::find_if(saved.begin(), saved.end(), [&cooler](const QVariant& one) { return(one.toMap().value("key") == cooler.value("key")); });
+
+        if(kept == saved.end() || !cooler.value("control").toBool() || cooler.value("mode").toString().isEmpty())
+        {
+            continue;
+        }
+
+        const QVariantMap before = kept->toMap();
+        const QVariantMap now    = Shown(cooler);
+        const bool        face   = now.value("mode").toString() == "face";
+        const auto        other  = [&before, &now](const char* setting) { return(before.value(setting).toString() != now.value(setting).toString()); };
+
+        if(other("mode") || other("brightness") || (face && (other("face") || other("back"))) || HasPicture(cooler) == before.value("kept").toString().isEmpty()
+           || (now.contains("layout") && Clean(before.value("layout").toByteArray()) != Clean(now.value("layout").toByteArray())))
+        {
+            return(true);
+        }
+    }
+
+    return(false);
 }
 
 void TrapShackScreens::RestoreLook(const QVariantList& saved)

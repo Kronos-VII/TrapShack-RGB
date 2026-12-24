@@ -24,7 +24,6 @@ class TrapShackWordmarkItem : public TrapShackPaintedItem
 public:
     enum Setting
     {
-        OneLine,
         Stacked,        /* RGB under TrapShack                        */
         Upright         /* the same, standing straight: the side bar  */
     };
@@ -34,13 +33,13 @@ public:
     void                paint(QPainter* painter) override;
 
     /* As large as fits in the middle of area. It keeps its shape */
-    static qreal        Shape(Setting setting);         /* its width in heights */
+    static qreal        Shape();                        /* its width in heights, stacked */
     static void         Draw(QPainter* painter, const QRectF& area, Setting setting, const QColor& accent);
 
 signals:
     void                Changed();
 
 private:
-    Setting             setting = OneLine;
+    Setting             setting = Stacked;
     QColor              accent  = QColor(0xE5, 0x09, 0x14);
 };

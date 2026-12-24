@@ -37,7 +37,7 @@ Card {
     Clickable {
         id: cm
         name: card.part ? card.part.name : ""; round: theme.rTile; anchors.fill: parent
-        onClicked: card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
+        onClicked: card.part.cooler ? root.openScreen(card.part.open, card.part.cooler) : card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
     }
     Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : ""; delay: 600 }
 }

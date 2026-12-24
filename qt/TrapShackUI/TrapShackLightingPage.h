@@ -86,6 +86,7 @@ public:
     \*-----------------------------------------------------*/
     QVariantMap                 ExportLook() const;
     bool                        LookIsSynced(const QVariantMap& look) const;
+    bool                        LookDiffers(const QVariantMap& look) const;
     void                        RestoreLook(const QVariantMap& look);
     void                        ApplyLook(const QVariantMap& look);   /* restore + send to devices */
 
@@ -93,6 +94,7 @@ public:
     | Effect grid + speed, shown on the Effects page        |
     \*-----------------------------------------------------*/
     QWidget*                    EffectsPanel()      { return(effects_panel); }
+    void                        DropPending();
     void                        ReleaseSync();
 
     /*-----------------------------------------------------*\

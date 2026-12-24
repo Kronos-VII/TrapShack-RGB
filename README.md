@@ -49,7 +49,7 @@ Pick a colour, pick an effect, done. Every brand, one place, and it stays that w
   </tr>
   <tr>
     <td><img src="docs/screenshots/device.png" alt="One device"><br><b>One device.</b> A live view of every light, with its own color, brightness and speed.</td>
-    <td><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings.</b> Accent color, profiles, startup, the background service and updates. Everything saves straight away.</td>
+    <td><img src="docs/screenshots/settings.png" alt="Settings"><br><b>Settings.</b> Accent color, startup, the background service and updates. Everything saves straight away.</td>
   </tr>
 </table>
 

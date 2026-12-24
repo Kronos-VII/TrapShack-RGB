@@ -10,7 +10,8 @@ ScrollPage {
     readonly property var deskRef: desk
     readonly property var editRef: draft
     readonly property real gap: px(14)
-    readonly property real tall: Math.max(px(430), room - px(150) - px(58) - gap * 2 - 1 - (notice.visible ? notice.height + spacing : 0))
+    readonly property real strips: px(236)
+    readonly property real tall: Math.max(px(430), room - strips - px(58) - gap * 2 - 1 - (notice.visible ? notice.height + spacing : 0))
     spacing: gap
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.bars; active: root.page === "screens" }
     LayoutDraft { id: draft; parent: page.parent || page; startChosen: true; desk: page.deskRef }
@@ -78,8 +79,8 @@ ScrollPage {
             GridLayout {
                 Layout.fillWidth: true
                 columns: page.width < px(1100) ? 1 : 2; columnSpacing: page.gap; rowSpacing: page.gap
-                TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 598; implicitHeight: px(150); below: true; group: "system"; desk: page.deskRef; ed: page.editRef }
-                MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 454; implicitHeight: px(150); below: true; desk: page.deskRef; ed: page.editRef }
+                TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 598; implicitHeight: page.strips; below: true; group: "system"; desk: page.deskRef; ed: page.editRef }
+                MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 454; implicitHeight: page.strips; below: true; desk: page.deskRef; ed: page.editRef }
             }
         }
         Card {

@@ -139,6 +139,8 @@ public:
     \*-----------------------------------------------------*/
     QVariantList            ForLook(const QVariantList& replaced);
     void                    RestoreLook(const QVariantList& saved);
+    /* Whether any screen that is here shows something else than its look holds. A picture is told from none, not from another */
+    static bool             Differ(const QVariantList& saved, const QVariantList& coolers);
     void                    ForgetLook(const QVariantList& saved, const QVariantList& but_for = QVariantList());
 
 signals:

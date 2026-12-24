@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-/* Overview: a glance at the whole PC. The four readings that matter, what is
-   connected as it looks right now, the cooling preset, and the temperatures
-   over time */
+/* Overview: the whole PC at a glance, and what is changed most within reach. The
+   lights, the four readings that matter, what is connected as it looks right
+   now, the cooling preset, and the temperatures over time */
 ScrollPage {
     id: page
     objectName: "homePage"
@@ -32,8 +32,53 @@ ScrollPage {
         return out
     }
     /* Every one the Devices page shows, also where a card here stands for several */
-    readonly property int connected: Math.max(hardware.length, root.aios.length + root.bars.length + app.devices.length)
+    readonly property int connected: Math.max(hardware.length, root.connected)
     readonly property int columns: width < px(1000) ? 2 : width < px(1700) ? 3 : 4
+
+    /* What the lights do now; a ready-made look is one click */
+    Card {
+        id: lighting
+        Layout.fillWidth: true
+        implicitHeight: px(149)
+        look: SurfaceArt.PanelLit
+        readonly property bool slim: width < px(1000)
+        PanelHead {
+            text: "Lighting"; aside: app.isOn ? "(" + app.lookTitle + ")" : "(Off)"; line: false
+            Icon { visible: !lighting.slim; path: icons.sun; size: px(26); stroke: 1.5; color: theme.text; opacity: bright.opacity }
+            AccentSlider {
+                id: bright
+                implicitWidth: px(lighting.slim ? 130 : 220); enabled: app.isOn
+                value: app.brightness; Accessible.name: "Brightness"
+                onMoved2: (v) => app.setBrightness(v)
+            }
+            Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: app.brightness + " %"; color: theme.text; opacity: bright.opacity; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
+            Item { implicitWidth: px(8) }
+            Toggle { id: lights; name: "Lights"; checked: app.isOn; onToggled: app.power()
+                HoverHandler { id: overLights }
+                Tip { visible: overLights.hovered; text: app.isOn ? "Turn every light off. Your look is kept." : "Turn the lights back on"; delay: 400 } }
+        }
+        RowLayout {
+            anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(10)
+            spacing: px(10)
+            Repeater {
+                model: Math.min(app.quickLooks.length, Math.max(3, Math.floor((lighting.width - px(32)) / px(142)) - 1))
+                EffectTile {
+                    readonly property var entry: app.quickLooks[index]
+                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
+                    effect: entry.effect; title: entry.name; swatch: entry.color; plainSwatch: entry.uses_color
+                    active: app.isOn && app.effect === entry.effect && (!entry.uses_color || Qt.colorEqual(app.color, entry.color))
+                    onClicked: app.applyQuickLook(index)
+                }
+            }
+            Item {
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
+                Surface { look: SurfaceArt.Tile; hovered: every.containsMouse }
+                Icon { anchors.horizontalCenter: parent.horizontalCenter; y: (parent.height - px(29) - height) / 2 + px(3); path: icons.right; size: px(34); stroke: 1.6; color: theme.text }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); text: "All Effects"; color: theme.text; font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
+                Clickable { id: every; name: "All effects"; round: theme.r; anchors.fill: parent; onClicked: root.go("lighting") }
+            }
+        }
+    }
 
     GridLayout {
         Layout.fillWidth: true
@@ -42,26 +87,26 @@ ScrollPage {
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
-            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"
+            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
         }
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
-            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"
+            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
         }
         StatCard {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
             value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
-            detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"
+            detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
         }
         StatCard {
             readonly property bool pump: root.pumps.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
             value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
-            detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"
+            detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"; open: "temps"
         }
     }
 
@@ -103,7 +148,7 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.width < px(1152) ? 1 : 2
         columnSpacing: px(18); rowSpacing: px(18)
-        readonly property real tall: Math.max(px(299), page.room - y)
+        readonly property real tall: Math.max(px(292), page.room - y)
 
         /* The preset, where it puts the fans, and where they are on it now */
         Card {
@@ -115,19 +160,12 @@ ScrollPage {
             readonly property var own: app.fanPreset === "custom" ? root.caseFans.find(function(f) { return f.mode === "curve" && f.curve.length > 1 }) : undefined
             readonly property var followed: own ? [own.source || "cpu"] : root.follows(root.caseFans)
             readonly property string source: root.leading(followed)
-            readonly property var presets: [{ text: "Silent", value: "quiet" }, { text: "Balanced", value: "balanced" }, { text: "Performance", value: "performance" }, { text: "Full Speed", value: "full" }, { text: "Custom", value: "custom" }]
+            readonly property var presets: ["quiet", "balanced", "performance", "full", "custom"]
             readonly property bool works: app.fansProblem === "" && app.fans.length > 0
             PanelHead {
-            text: "Cooling Profile"
-            Dropdown {
-                implicitWidth: px(188); implicitHeight: px(38); icon: icons.preset(app.fanPreset)
-                enabled: app.fansEnabled && cooling.works; opacity: enabled ? 1 : 0.4
-                Accessible.name: "Cooling profile"
-                readonly property int at: cooling.presets.findIndex(function(p) { return p.value === app.fanPreset })
-                model: cooling.presets
-                currentIndex: at
-                onActivated: (i) => { app.setFanPreset(cooling.presets[i].value); currentIndex = Qt.binding(function() { return at }) }
-            }
+                text: "Cooling Preset"
+                Icon { visible: root.fanRpm >= 0; path: icons.fan; size: px(26); stroke: 1.5; color: theme.text }
+                Text { visible: root.fanRpm >= 0; text: root.speed(root.fanRpm) + " RPM" + (root.fanPercent >= 0 ? "  \u00b7  " + root.fanPercent + " %" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
             }
             CurveEditor {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
@@ -148,13 +186,13 @@ ScrollPage {
             RowLayout {
                 id: buttons
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.leftMargin: px(31); anchors.rightMargin: px(19); anchors.bottomMargin: px(14)
-                spacing: px(16)
+                anchors.leftMargin: px(20); anchors.rightMargin: px(20); anchors.bottomMargin: px(14)
+                spacing: px(10)
                 enabled: app.fansEnabled && cooling.works
                 Repeater {
-                    model: cooling.presets.filter(function(p) { return p.value !== "full" })
+                    model: cooling.presets
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(34); text: modelData.text; icon: buttons.width >= px(480) ? icons.preset(modelData.value) : ""; on: app.fanPreset === modelData.value; onClicked: if(!on) app.setFanPreset(modelData.value); else if(modelData.value === "custom") root.go("fans") }
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(20); text: root.presetNames[modelData]; size: px(17); icon: buttons.width >= px(760) ? icons.preset(modelData) : ""; on: app.fanPreset === modelData; onClicked: if(!on) app.setFanPreset(modelData); else if(modelData === "custom") root.go("fans") }
                 }
             }
         }
@@ -171,7 +209,7 @@ ScrollPage {
             }
             RowLayout {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                anchors.leftMargin: px(70); anchors.rightMargin: px(40); anchors.bottomMargin: px(12)
+                anchors.leftMargin: px(20); anchors.rightMargin: px(20); anchors.bottomMargin: px(12)
                 height: px(44)
                 Repeater {
                     model: root.temperatureLines.length
@@ -181,13 +219,13 @@ ScrollPage {
                         Layout.fillWidth: true; Layout.preferredWidth: 10; Layout.fillHeight: true
                         Row {
                             anchors.centerIn: parent
-                            spacing: px(12)
+                            spacing: px(10)
                             LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.parent.line }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name + " Peak"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
-                                Text { id: degrees; text: root.shown(app[parent.parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { id: degrees; text: root.shown(Math.max(parent.parent.parent.line.value, root.extremes(parent.parent.parent.line.key, span.minutes)[1])); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
                                 Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
                             }
                         }

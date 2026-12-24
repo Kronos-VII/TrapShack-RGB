@@ -69,6 +69,7 @@ public:
     \*-----------------------------------------------------*/
     QByteArray                  FansForProfile() const;
     bool                        RestoreFans(const QByteArray& kept);
+    bool                        FansDiffer(const QByteArray& kept) const;    /* they were changed since */
 
 signals:
     void                        StatusChanged();

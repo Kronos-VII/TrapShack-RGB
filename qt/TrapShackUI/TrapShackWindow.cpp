@@ -1239,6 +1239,21 @@ void TrapShackWindow::BuildTray()
 
     tray_menu           = new QMenu(this);
     tray_profiles_menu  = new QMenu("Profiles", tray_menu);
+    tray_cooling_menu   = new QMenu("Cooling", tray_menu);
+
+    static const struct { const char* key; const char* name; } presets[] = { { "quiet", "Silent" }, { "balanced", "Balanced" }, { "performance", "Performance" }, { "full", "Full Speed" }, { "custom", "Custom" } };
+
+    for(const auto& preset : presets)
+    {
+        const QString key = preset.key;
+        QAction* action = AddMenuAction(tray_cooling_menu, QIcon(), preset.name, this, [this, key]() { fans_page->SetPresetFromApp(key); });
+        action->setData(key);
+        action->setCheckable(true);
+    }
+
+    /* What is on now is ticked: asked for as the menu opens, and again once the fans have answered */
+    connect(tray_menu, &QMenu::aboutToShow, this, [this]() { UpdateTrayState(); fans_page->PollOnce(); });
+    connect(fans_page, &TrapShackFansPage::StatusChanged, this, &TrapShackWindow::UpdateTrayState);
 
     connect(tray_icon, &QSystemTrayIcon::activated, this, &TrapShackWindow::onTrayActivated);
 
@@ -1263,7 +1278,7 @@ void TrapShackWindow::UpdateTrayMenu()
 
     for(QMenu* submenu : submenus)
     {
-        if(submenu != tray_profiles_menu)
+        if((submenu != tray_profiles_menu) && (submenu != tray_cooling_menu))
         {
             submenu->deleteLater();
         }
@@ -1282,7 +1297,9 @@ void TrapShackWindow::UpdateTrayMenu()
 
     for(const std::string& profile : profiles)
     {
-        AddMenuAction(tray_profiles_menu, QIcon(), QString::fromStdString(profile), this, [this, profile]() { ApplyProfile(profile); });
+        QAction* action = AddMenuAction(tray_profiles_menu, QIcon(), QString::fromStdString(profile).replace("&", "&&"), this, [this, profile]() { ApplyProfile(profile); });
+        action->setData(QString::fromStdString(profile));
+        action->setCheckable(true);
     }
 
     if(profiles.empty())
@@ -1292,11 +1309,12 @@ void TrapShackWindow::UpdateTrayMenu()
     }
 
     tray_menu->addMenu(tray_profiles_menu);
+    tray_menu->addMenu(tray_cooling_menu);
 
     /*-----------------------------------------------------*\
     | Quick colours                                         |
     \*-----------------------------------------------------*/
-    QMenu* colors_menu = tray_menu->addMenu("Quick colors");
+    QMenu* colors_menu = tray_menu->addMenu("Quick Colors");
 
     struct QuickColor { const char* name; QColor color; };
 
@@ -1320,10 +1338,34 @@ void TrapShackWindow::UpdateTrayMenu()
     }
 
     AddMenuAction(tray_menu, QIcon(), "Rainbow", this, [this]() { lighting_page->ApplyEffectId(EFFECT_RAINBOW); });
-    AddMenuAction(tray_menu, QIcon(), "Lights off", this, [this]() { lighting_page->ApplyEffectId(EFFECT_OFF); });
+    AddMenuAction(tray_menu, QIcon(), "Lights Off", this, [this]() { lighting_page->ApplyEffectId(EFFECT_OFF); });
 
     tray_menu->addSeparator();
     AddMenuAction(tray_menu, QIcon(), "Exit", this, [this]() { ExitApplication(); });
+}
+
+/*---------------------------------------------------------*\
+| Ticks the profile and the preset that are on. A preset    |
+| can be picked only while TrapShack runs the fans          |
+\*---------------------------------------------------------*/
+void TrapShackWindow::UpdateTrayState()
+{
+    const QString profile = QString::fromStdString(ActiveProfile());
+
+    for(QAction* action : tray_profiles_menu->actions())
+    {
+        action->setChecked(!profile.isEmpty() && (action->data().toString() == profile));
+    }
+
+    const QJsonObject status = fans_page->LastStatus();
+    const bool        runs   = fans_page->UnavailableTitle().isEmpty() && status.value("enabled").toBool() && !status.value("fans").toArray().isEmpty();
+
+    tray_cooling_menu->setEnabled(runs);
+
+    for(QAction* action : tray_cooling_menu->actions())
+    {
+        action->setChecked(runs && (action->data().toString() == status.value("preset").toString()));
+    }
 }
 
 void TrapShackWindow::UpdateTrayVisibility()
@@ -2123,6 +2165,7 @@ QString TrapShackWindow::ApplyProfile(const std::string& name)
         return(QString());
     }
 
+    lighting_page->DropPending();
     boot_save_timer.stop();
     lighting_dirty = false;
 
@@ -2171,7 +2214,7 @@ static QString LookNameProblem(const QString& name)
 {
     if(name.isEmpty())
     {
-        return("Give your look a name first.");
+        return("Give your profile a name first.");
     }
 
     if(name.length() > 48)
@@ -2361,7 +2404,7 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
     {
         if(LookFile(existing) == LookFile(name.toStdString()) && existing != old_name)
         {
-            if(error) *error = QString("You already have a look called %1.").arg(QString::fromStdString(existing));
+            if(error) *error = QString("You already have a profile called %1.").arg(QString::fromStdString(existing));
             return(false);
         }
     }

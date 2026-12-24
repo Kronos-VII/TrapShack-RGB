@@ -7,7 +7,7 @@ ColumnLayout {
     id: form
     property var desk
     property var ed                         /* the LayoutDraft */
-    property string open: ""                /* "place" or "words": the part folded out */
+    property string open: "place"                /* "place" or "words": the part folded out */
     readonly property var one: ed.one || ({ kind: "text", style: "number", size: 5, x: 0, y: 0 })
     readonly property var group: ed.group
     readonly property bool logo: one.kind === "logo" || one.kind === "wordmark"
@@ -122,15 +122,20 @@ ColumnLayout {
                 }
             }
         }
-        AccentSlider {
-            id: size
+        RowLayout {
             Layout.fillWidth: true
-            from: 5
-            Accessible.name: "Size"
-            property bool begun: false          /* one step back for one drag */
-            onPressedChanged: begun = false
-            onMoved2: (v) => { if(!begun) form.ed.begin(); begun = pressed; form.ed.set({ size: v }) }
-            Binding on value { when: !size.pressed; value: form.one.size }
+            spacing: px(8)
+            Words { text: "Size" }
+            AccentSlider {
+                id: size
+                Layout.fillWidth: true
+                from: 5
+                Accessible.name: "Size"
+                property bool begun: false          /* one step back for one drag */
+                onPressedChanged: begun = false
+                onMoved2: (v) => { if(!begun) form.ed.begin(); begun = pressed; form.ed.set({ size: v }) }
+                Binding on value { when: !size.pressed; value: form.one.size }
+            }
         }
     }
     Fold { visible: !form.logo; title: "Text Style"; icon: icons.letters; key: "words" }

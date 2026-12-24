@@ -11,8 +11,8 @@ ScrollPage {
     readonly property var deskRef: desk
     readonly property var editRef: draft
     readonly property bool narrow: width < px(1180)
-    /* What a window taller than the design leaves over goes to the cooler */
-    readonly property real spare: narrow ? 0 : Math.max(0, Math.min(px(260), room - px(288) - px(152) - px(139) - px(42) - spacing * 3 - 1 - (notice.visible ? notice.height + spacing : 0)))
+    /* What a window taller than the design leaves over: half to the cooler, half to the tools under it */
+    readonly property real spare: narrow ? 0 : Math.max(0, Math.min(px(300), room - px(288) - px(152) - px(148) - px(42) - spacing * 3 - 1 - (notice.visible ? notice.height + spacing : 0)))
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.aios; active: root.page === "aio" }
     LayoutDraft { id: draft; parent: page.parent || page; desk: page.deskRef }
     ScreenSheets { id: sheets; desk: page.deskRef; ed: page.editRef }
@@ -43,7 +43,7 @@ ScrollPage {
         Item {
             Layout.columnSpan: page.narrow ? 2 : 1
             Layout.fillWidth: true; Layout.preferredWidth: 700
-            implicitHeight: px(288) + page.spare
+            implicitHeight: px(288) + page.spare * 0.5
             Item {
                 anchors.fill: parent
                 clip: true                      /* the hoses run off the side */
@@ -88,10 +88,10 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(18); rowSpacing: page.spacing
-        TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 797; implicitHeight: px(152); dots: true; desk: page.deskRef; ed: page.editRef }
+        TemplateStrip { Layout.fillWidth: true; Layout.preferredWidth: 797; implicitHeight: px(152) + page.spare * 0.25; dots: true; desk: page.deskRef; ed: page.editRef }
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 533
-            implicitHeight: px(152)
+            implicitHeight: px(152) + page.spare * 0.25
             PanelHead { id: add; text: "Add Element"; icon: icons.plusRound }
             RowLayout {
                 x: px(32); y: add.height + px(5); width: parent.width - px(54); height: parent.height - y - px(16)
@@ -108,8 +108,8 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(18); rowSpacing: page.spacing
-        MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 687; implicitHeight: px(139); desk: page.deskRef; ed: page.editRef }
-        ElementBar { Layout.fillWidth: true; Layout.preferredWidth: 646; implicitHeight: px(139); desk: page.deskRef; ed: page.editRef; onMore: sheets.part() }
+        MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 687; implicitHeight: px(148) + page.spare * 0.25; desk: page.deskRef; ed: page.editRef }
+        ElementBar { Layout.fillWidth: true; Layout.preferredWidth: 646; implicitHeight: px(148) + page.spare * 0.25; desk: page.deskRef; ed: page.editRef; onMore: sheets.part() }
     }
 
     ScreenFoot {

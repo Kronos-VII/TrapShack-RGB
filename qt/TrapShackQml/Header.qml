@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* Over every page: what it is, then the profile, save, what needs
+/* Over every page: what it is and how that is doing, then the profile, save, what needs
    a look, and the window buttons. Empty parts drag the window
    (Windows does the moving and snapping) */
 Item {
@@ -11,17 +11,25 @@ Item {
     height: px(81)
 
     readonly property var titles: ({
-        "home":     ["Overview", "System status & performance"],
-        "lighting": ["RGB Lighting", "Lighting control & customization"],
-        "fans":     ["Fan & Pump", "Cooling control & performance"],
-        "aio":      ["AIO Display", "Customize your AIO LCD display"],
-        "screens":  ["Temperature Display", "Custom display layout & visualization"],
-        "temps":    ["Monitoring", "Real-time system telemetry"],
-        "devices":  ["Devices", "Connected hardware & control"],
-        "devices-detail": ["Devices", "Effect, colors & zones"],
-        "profiles": ["Profiles", "Saved lighting, screens & cooling"],
-        "settings": ["Settings", "Application, appearance & hardware"]
+        "home":     ["Overview", overall],
+        "lighting": ["RGB Lighting", !app.isOn ? "Lights off" : app.lookTitle + " on " + app.targets.filter(function(t) { return t.included }).length + " of " + counted(app.targets.length, "device")],
+        "fans":     ["Fan & Pump", app.fansProblem !== "" ? "Needs a look" : !app.fansEnabled ? "Your motherboard runs the fans" : root.presetNames[app.fanPreset] + " preset" + (root.fanRpm >= 0 ? " · " + root.speed(root.fanRpm) + " RPM average" : "")],
+        "aio":      ["AIO Display", ofScreens(root.aios, "cooler", function(c) { return root.plainName(c.name) })],
+        "screens":  ["Temperature Display", ofScreens(root.bars, "display", root.screenSize)],
+        "temps":    ["Monitoring", "Last " + (root.historyMinutes === 60 ? "hour" : root.historyMinutes + " minutes") + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
+        "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : root.connected + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
+        "devices-detail": ["Devices", app.device.leds > 0 ? app.device.title + " · " + counted(app.device.leds, "LED") : "Effect, colors & zones"],
+        "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" + (app.profileEdited ? ", changed since" : "") : "")],
+        "settings": ["Settings", "Changes are saved straight away"]
     })
+    readonly property string overall: root.scanShown ? "Looking for devices" : root.silent > 0 ? counted(root.silent, "device") + " not answering"
+        : app.healthText !== "" ? "Something needs a look" : app.updateVersion !== "" ? "Version " + app.updateVersion + " is ready" : "Everything is running as it should"
+    function counted(n, what) { return n + " " + what + (n === 1 ? "" : "s") }
+    /* One says what it is, more only how many */
+    function ofScreens(list, what, name) {
+        if(!screens.reachable) return "The background service isn't running"
+        return list.length === 0 ? "No " + what + " found" : list.length > 1 ? counted(list.length, what) : name(list[0]) + " · " + root.coolerState(list[0]).text
+    }
     readonly property var now: titles[root.page] || ["Advanced", ""]
     readonly property int news: (app.healthText !== "" ? 1 : 0) + (app.updateVersion !== "" ? 1 : 0)
 
@@ -64,8 +72,13 @@ Item {
                 currentIndex = Qt.binding(function() { return active })
             }
         }
-        Tool { id: save; boxed: true; icon: icons.save;  tip: "Save as a Profile"; onClicked: root.saveLights() }
-        
+        Tool {
+            id: save
+            readonly property bool edited: app.profileEdited && profile.active >= 0
+            boxed: true; icon: icons.save; tip: edited ? "\u201c" + app.profiles[profile.active].name + "\u201d has changes that aren't saved" : "Save as a Profile"
+            onClicked: root.saveLights()
+            Rectangle { visible: save.edited; x: parent.width - px(9); y: -px(4); width: px(13); height: width; radius: width / 2; color: theme.bright }
+        }
         Tool {
             id: bell
             icon: icons.bell

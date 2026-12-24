@@ -37,6 +37,7 @@
 #include "RGBController.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QLocale>
 #include <QSettings>
 #include <QQuickWindow>
@@ -98,6 +99,44 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
+
+    /* Anything a profile holds: is it still as it was saved? */
+    edited_soon.setSingleShot(true);
+    edited_soon.setInterval(3000);
+    connect(&edited_soon, &QTimer::timeout, this, [this]()
+    {
+        profile_edited = ProfileDiffers();
+        if(profile_edited) emit profileEditedChanged();
+    });
+    connect(window->LightingPage(), &TrapShackLightingPage::LookChanged,    this, &TrapShackBridge::CompareProfile);
+    connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, &TrapShackBridge::CompareProfile);
+    connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,      this, &TrapShackBridge::CompareProfile);
+    connect(window,                 &TrapShackWindow::ProfilesChanged,      this, &TrapShackBridge::CompareProfile);
+}
+
+bool TrapShackBridge::ProfileDiffers() const
+{
+    const QVariantMap look = TrapShackWindow::SavedLook(window->ActiveProfile());
+
+    return(window->LightingPage()->LookDiffers(look) || (look.contains("fans") && window->FansPage()->FansDiffer(look.value("fans").toByteArray()))
+           || (window->Screens() != nullptr && TrapShackScreens::Differ(look.value("screens").toList(), window->Screens()->Coolers())));
+}
+
+void TrapShackBridge::CompareProfile()
+{
+    if(ProfileDiffers() == profile_edited)
+    {
+        edited_soon.stop();
+    }
+    else if(profile_edited)
+    {
+        profile_edited = false;
+        emit profileEditedChanged();
+    }
+    else if(!edited_soon.isActive())
+    {
+        edited_soon.start();
+    }
 }
 
 /*---------------------------------------------------------*\
@@ -713,6 +752,7 @@ QVariantList TrapShackBridge::Profiles() const
         const QVariantMap look = TrapShackWindow::SavedLook(name);
         item["screens"] = !look.value("screens").toList().isEmpty();
         item["fans"]    = look.contains("fans");
+        item["fanPreset"] = QJsonDocument::fromJson(look.value("fans").toByteArray()).object().value("preset").toString();
 
         /* How it lights things. Nothing where only the engine's own file was kept */
         if(look.contains("effect"))
@@ -1300,6 +1340,7 @@ QVariantList TrapShackBridge::Firmware() const
 /* The page shows a cooler's version as soon as the service has read it, and how a check with ASUS goes */
 void TrapShackBridge::CoolersChanged()
 {
+    CompareProfile();
     const QString check = window->Screens()->AsusCheck();
     QStringList   versions(check);
     for(const QVariant& cooler : window->Screens()->Coolers())
@@ -1522,7 +1563,7 @@ void TrapShackBridge::healthRun()                       { window->HealthRun(fals
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
-void TrapShackBridge::pollFans()                        { window->FansPage()->PollOnce(); }
+void TrapShackBridge::pollFans()                        { if(!window->isMinimized()) window->FansPage()->PollOnce(); }
 
 /* Toasts call a preset what its button is called */
 void TrapShackBridge::setFanPreset(const QString& key)

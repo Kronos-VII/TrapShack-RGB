@@ -33,7 +33,7 @@ Item {
     | has been since the app started. Kept here so they    |
     | survive page changes; nothing read shows as a gap    |
     \*---------------------------------------------------*/
-    property var history: []            /* { t, cpu, gpu, liquid, cpuLoad, gpuLoad, memory, fans, pump } */
+    property var history: []            /* { t, cpu, gpu, liquid, vrm, cpuLoad, gpuLoad, memory, fans, pump } */
     property var highest: ({})          /* reading name -> highest */
     property real lastSample: 0
     property int refreshSeconds: app.uiSetting("refresh_seconds", 1)      /* between readings while you watch them */
@@ -74,7 +74,9 @@ Item {
     function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
     function speed(v) { return v >= 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ",") : "--" }       /* 0 is a fan standing still */
     /* A reading of 0 is real for loads and speeds, and none at all for temperatures */
-    function real(key, v) { return v > 0 || (v === 0 && ["cpu", "gpu", "liquid"].indexOf(key) < 0) }
+    function real(key, v) { return v > 0 || (v === 0 && ["cpu", "gpu", "liquid", "vrm"].indexOf(key) < 0) }
+    /* What each cooling preset is called, by its name in the fan engine */
+    readonly property var presetNames: ({ quiet: "Silent", balanced: "Balanced", performance: "Performance", full: "Full Speed", custom: "Custom" })
 
     Connections {
         target: app
@@ -82,7 +84,7 @@ Item {
             var now = Date.now()
             if(now - root.lastSample < root.refreshSeconds * 1000 - 100) return
             root.lastSample = now
-            var sample = { t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp, cpuLoad: app.cpuLoad, gpuLoad: app.gpuLoad,
+            var sample = { t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp, vrm: app.vrmTemp, cpuLoad: app.cpuLoad, gpuLoad: app.gpuLoad,
                            memory: root.memoryLoad, fans: root.fanRpm, pump: root.pumpRpm }
             var h = root.history.slice()
             h.push(sample)
@@ -115,14 +117,14 @@ Item {
         }
         return out
     }
-    /* The lowest and highest reading over the last minutes; the lowest is the greater when there is none */
+    /* The lowest, highest and average reading over the last minutes; the lowest is the greater when there is none */
     function extremes(key, minutes) {
-        var lo = Infinity, hi = -Infinity, from = Date.now() - minutes * 60000
+        var lo = Infinity, hi = -Infinity, sum = 0, n = 0, from = Date.now() - minutes * 60000
         for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
             var v = history[i][key]
-            if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v) }
+            if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; n++ }
         }
-        return [lo, hi]
+        return [lo, hi, sum / n]
     }
     /* From a little under its lowest to a little over its highest, at least this far apart */
     function rangeOf(key, minutes, least) {
@@ -136,6 +138,7 @@ Item {
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
     readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length     /* how many need a look */
+    readonly property int connected: aios.length + bars.length + app.devices.length      /* every one the Devices page shows */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
     /* Without its maker's name */
@@ -184,6 +187,9 @@ Item {
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)
         updateClassicArea()
     }
+    /* A screen's own page, on that screen: its desk takes it from here */
+    property string wantedScreen: ""
+    function openScreen(p, key) { wantedScreen = key; go(p) }
     function saveLights() { saveSheet.open() }
     signal settingsAsked(string section)
     function openSettings(section) { app.setUiSetting("settings_section", section); settingsAsked(section); go("settings") }
@@ -271,7 +277,6 @@ Item {
         readonly property string effects:  "M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"
         readonly property string colour:   "M12 3C6.6 3 2 7 2 12.2C2 17.2 5.6 21 9.4 21C11.6 21 12.4 19.4 12.2 17.6C12 15.6 13 14.2 15.2 14.2H18.6C20.8 14.2 22 13 22 11.2C22 6.4 17.4 3 12 3ZM5.6 12.6L5.61 12.6M7.4 8.9L7.41 8.9M11 6.8L11.01 6.8M15 7L15.01 7M18.4 9.4L18.41 9.4"
         readonly property string layers:   "M12 2.8L21.6 7.6L12 12.4L2.4 7.6ZM2.4 12L12 16.8L21.6 12M2.4 16.4L12 21.2L21.6 16.4"
-        readonly property string looks:    "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"
         readonly property string devices:  "M8 4v3M16 4v3M8 17v3M16 17v3M4 8h3M4 16h3M17 8h3M17 16h3M7 7h10v10H7z"
         readonly property string fan:      "M12 10.2C9.2 9.6 7.2 7.8 7.4 5.2C7.6 2.8 10 1.4 12.6 1.6C15.4 1.8 16.6 4 15.6 6C14.8 7.6 13.4 8.4 13.3 10.4M13.8 12C14.4 9.2 16.2 7.2 18.8 7.4C21.2 7.6 22.6 10 22.4 12.6C22.2 15.4 20 16.6 18 15.6C16.4 14.8 15.6 13.4 13.6 13.3M12 13.8C14.8 14.4 16.8 16.2 16.6 18.8C16.4 21.2 14 22.6 11.4 22.4C8.6 22.2 7.4 20 8.4 18C9.2 16.4 10.6 15.6 10.7 13.6M10.2 12C9.6 14.8 7.8 16.8 5.2 16.6C2.8 16.4 1.4 14 1.6 11.4C1.8 8.6 4 7.4 6 8.4C7.6 9.2 8.4 10.6 10.4 10.7M12 10.2A1.8 1.8 0 1 1 12 13.8A1.8 1.8 0 1 1 12 10.2"
         readonly property string settings: "M12 8.6C13.88 8.6 15.4 10.12 15.4 12C15.4 13.88 13.88 15.4 12 15.4C10.12 15.4 8.6 13.88 8.6 12C8.6 10.12 10.12 8.6 12 8.6ZM10.3 2.9H13.7L14.3 5.5L16.3 6.4L18.6 5L21 7.4L19.6 9.7L20.4 11.6L21.1 13.7L18.9 14.6L18.1 16.4L19.3 18.8L16.9 21.1L14.6 19.7L12.9 20.4L12.2 21.1H10.3L9.7 18.6L7.7 17.7L5.4 19.1L3 16.7L4.4 14.4L3.5 12.4L2.9 10.3L5.5 9.6L6.3 7.6L4.9 5.3L7.3 2.9L9.6 4.3Z"
@@ -381,21 +386,6 @@ Item {
         anchors.left: sidebar.right; anchors.right: parent.right; anchors.top: parent.top
     }
 
-    /* The name of the app over every page */
-    ShellArt {
-        id: banner
-        readonly property bool tall: root.page === "home"
-        /* In a low window the page needs the room more; Overview keeps it */
-        visible: tall || root.height >= px(900)
-        anchors.horizontalCenter: contentArea.horizontalCenter
-        width: Math.min(contentArea.width - root.pageMargin * 2, root.pageMax)
-        anchors.top: header.bottom; anchors.topMargin: visible ? px(tall ? 17 : 15) : 0
-        height: visible ? px(tall ? 150 : 114) : 0
-        part: tall ? ShellArt.HomeBanner : ShellArt.Banner
-        accent: theme.bright; unit: root.unit; radius: theme.rHero
-        Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"
-    }
-
     /* Space beside and under every page */
     readonly property real pageMargin: px(14)
     readonly property real pageFoot: px(20)
@@ -417,7 +407,7 @@ Item {
         id: contentArea
         anchors.left: sidebar.right; anchors.right: parent.right
         anchors.leftMargin: px(6)
-        anchors.top: banner.bottom; anchors.bottom: parent.bottom
+        anchors.top: header.bottom; anchors.bottom: parent.bottom
         clip: true
         onWidthChanged: root.updateClassicArea()
         onHeightChanged: root.updateClassicArea()

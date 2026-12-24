@@ -1240,6 +1240,46 @@ bool TrapShackLightingPage::LookIsSynced(const QVariantMap& look) const
     return(TrapShackSync::IsAnimated(effect));
 }
 
+/*---------------------------------------------------------*\
+| Whether the lights were changed since this look. What the |
+| effect doesn't use makes no difference, nor does turning  |
+| the lights off: the look comes back with them             |
+\*---------------------------------------------------------*/
+bool TrapShackLightingPage::LookDiffers(const QVariantMap& look) const
+{
+    if(state.effect == EFFECT_OFF)
+    {
+        return(false);
+    }
+
+    const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
+    const QVariantMap      now    = ExportLook();
+
+    for(auto entry = look.constBegin(); entry != look.constEnd(); ++entry)
+    {
+        if(!now.contains(entry.key()) || (entry.key() == "color" && !effect.uses_color) || (entry.key() == "speed" && !effect.uses_speed)
+           || (entry.key() == "reverse" && !TrapShackLighting::HasDirection(state.effect)) || (entry.key() == "sync" && !TrapShackSync::IsAnimated(state.effect)))
+        {
+            continue;
+        }
+
+        if(entry.key() == "excluded")
+        {
+            const QStringList excluded = entry.value().toStringList();
+            if(QSet<QString>(excluded.begin(), excluded.end()) != excluded_devices)
+            {
+                return(true);
+            }
+        }
+        else if(entry.value().toString() != now.value(entry.key()).toString())
+        {
+            return(true);
+        }
+    }
+
+    return(false);
+}
+
 void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
 {
     QColor color(look.value("color").toString());
@@ -1292,6 +1332,13 @@ void TrapShackLightingPage::ApplyLook(const QVariantMap& look)
     RestoreLook(look);
     ApplyNow(TrapShackLighting::APPLY_FINAL);
     window->ScheduleBootSave();
+}
+
+/* A slider or color still on its way to the devices must not land on top of a profile */
+void TrapShackLightingPage::DropPending()
+{
+    live_timer.stop();
+    final_timer.stop();
 }
 
 void TrapShackLightingPage::ReleaseSync()

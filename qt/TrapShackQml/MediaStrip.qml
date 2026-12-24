@@ -8,7 +8,7 @@ Card {
     id: strip
     property var desk
     property var ed
-    property bool below: false              /* the groups in a row of their own, and the new one last */
+    property bool below: false              /* the groups in a row of their own, and two rows of pictures */
     property string group: "images"
     readonly property var groups: [ { text: "Images", value: "images" }, { text: "GIFs", value: "gifs" }, { text: "Custom", value: "custom" } ]
     readonly property var entries: group === "images" ? screens.backgrounds.map(function(b) { return { title: b.text, back: b.value } })
@@ -37,39 +37,44 @@ Card {
         Clickable { id: nm; name: "Bring in a picture or GIF"; round: theme.rTile; anchors.fill: parent; onClicked: strip.browse() }
         Tip { visible: nm.containsMouse; text: "Bring in a picture or GIF, of any size" }
     }
-    ListView {
+    GridView {
         id: list
+        readonly property int  lines: strip.below ? 2 : 1
+        readonly property real gap: px(11)
         /* Only whole ones show */
-        readonly property int fit: Math.max(1, Math.floor((width + spacing) / px(103)))
-        readonly property real wide: Math.max(px(60), (width - (fit - 1) * spacing) / fit)
-        function slide(way) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + way * (width * 0.8))) }
+        readonly property int fit: Math.max(1, Math.floor(width / px(103)))
+        function slide(way) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + way * fit * cellWidth)) }
         anchors.left: fresh.right; anchors.right: next.left; anchors.leftMargin: px(12); anchors.rightMargin: px(6)
         y: strip.below ? row.y + row.height + px(11) : head.height + px(11); height: parent.height - y - px(14)
-        orientation: ListView.Horizontal; clip: true; spacing: px(11)
+        flow: GridView.FlowTopToBottom; clip: true
+        cellWidth: width / fit; cellHeight: Math.floor(height / lines)
         boundsBehavior: Flickable.StopAtBounds
         Behavior on contentX { enabled: !list.moving; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
         model: strip.entries.length
         delegate: Item {
-            id: tile
-            readonly property var entry: strip.entries[index] || ({ title: "" })
-            readonly property bool on: entry.back !== undefined && strip.desk.tab === "face" && !strip.ed.behind && strip.ed.back === entry.back
-            width: list.wide; height: list.height
-            Rectangle { anchors.fill: parent; anchors.margins: 1; radius: px(6); color: "#050506" }
-            Image {
-                anchors.fill: parent; anchors.margins: px(2)
-                fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true; asynchronous: tile.entry.url !== undefined
-                sourceSize: tile.entry.url !== undefined ? Qt.size(320, 0) : undefined
-                source: tile.entry.back !== undefined ? "image://screens/back/" + tile.entry.back + "/" + strip.desk.key + "/" + String(app.accent).substring(1) : tile.entry.url || ""
-            }
-            Rectangle { anchors.fill: parent; radius: px(6); color: "transparent"; border.color: tile.on ? theme.bright : mm.containsMouse ? "#8A8A90" : "#4A4A4E"; border.width: tile.on ? Math.max(1, px(2)) : 1 }
-            Clickable { id: mm; name: tile.entry.title; round: px(6); anchors.fill: parent; onClicked: tile.entry.back !== undefined ? strip.ed.setBack(tile.entry.back) : strip.desk.pickFile(tile.entry.path, strip.ed.own) }
-            Tip { visible: mm.containsMouse; text: tile.entry.title }
-            Btn {
-                visible: tile.entry.path !== undefined && (mm.containsMouse || hovered)
-                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(3)
-                implicitWidth: px(26); implicitHeight: px(26)
-                icon: icons.close; tip: "Take it off this list. The file stays"
-                onClicked: screens.forgetRecent(tile.entry.path)
+            width: list.cellWidth; height: list.cellHeight
+            Item {
+                id: tile
+                readonly property var entry: strip.entries[index] || ({ title: "" })
+                readonly property bool on: entry.back !== undefined && strip.desk.tab === "face" && !strip.ed.behind && strip.ed.back === entry.back
+                anchors.centerIn: parent; width: parent.width - list.gap; height: parent.height - (list.lines > 1 ? px(8) : 0)
+                Rectangle { anchors.fill: parent; anchors.margins: 1; radius: px(6); color: "#050506" }
+                Image {
+                    anchors.fill: parent; anchors.margins: px(2)
+                    fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true; asynchronous: tile.entry.url !== undefined
+                    sourceSize: tile.entry.url !== undefined ? Qt.size(320, 0) : undefined
+                    source: tile.entry.back !== undefined ? "image://screens/back/" + tile.entry.back + "/" + strip.desk.key + "/" + String(app.accent).substring(1) : tile.entry.url || ""
+                }
+                Rectangle { anchors.fill: parent; radius: px(6); color: "transparent"; border.color: tile.on ? theme.bright : mm.containsMouse ? "#8A8A90" : "#4A4A4E"; border.width: tile.on ? Math.max(1, px(2)) : 1 }
+                Clickable { id: mm; name: tile.entry.title; round: px(6); anchors.fill: parent; onClicked: tile.entry.back !== undefined ? strip.ed.setBack(tile.entry.back) : strip.desk.pickFile(tile.entry.path, strip.ed.own) }
+                Tip { visible: mm.containsMouse; text: tile.entry.title }
+                Btn {
+                    visible: tile.entry.path !== undefined && (mm.containsMouse || hovered)
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(3)
+                    implicitWidth: px(26); implicitHeight: px(26)
+                    icon: icons.close; tip: "Take it off this list. The file stays"
+                    onClicked: screens.forgetRecent(tile.entry.path)
+                }
             }
         }
     }

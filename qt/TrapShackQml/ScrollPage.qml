@@ -23,7 +23,7 @@ Flickable {
         id: column
         parent: flick.contentItem
         width: Math.min(flick.width - root.pageMargin * 2, root.pageMax)
-        x: (flick.width - width) / 2; y: px(root.page === "home" ? 18 : 13)
+        x: (flick.width - width) / 2; y: px(13)
         spacing: flick.spacing
     }
 }
