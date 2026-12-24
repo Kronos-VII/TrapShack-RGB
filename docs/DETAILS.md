@@ -113,7 +113,8 @@ Double-click the numbered scripts in the project folder:
 | **3 - Check build results.bat** | Shows whether everything passed. Can watch a build live, save the error log of a failed run, and download the app screenshots. |
 | **4 - Download latest installer.bat** | Downloads the newest finished installer and offers to install it. |
 | **5 - Get new device support.bat** | Optional. GitHub already does this monthly. Pulls new devices from upstream right now. |
-| **6 - Build on this PC.bat** | Optional. Builds everything locally (needs the tools below). |
+| **6 - Build on this PC.bat** | Optional. Gets the newest version from GitHub, then builds everything locally (needs the tools below). Files you changed yourself are kept. |
+| **7 - Publish an update.bat** | Sends the build you just made and tried to everyone who has the app. |
 | **8 - Test my cooler.bat** | Looks at your cooler and screen and changes nothing. Saves `cooler-test.txt` and copies it, ready to paste into a message. |
 
 The first build takes about 20 to 30 minutes. Every push after that builds a fresh installer.
