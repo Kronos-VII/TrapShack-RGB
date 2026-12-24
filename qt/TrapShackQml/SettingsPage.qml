@@ -175,7 +175,7 @@ Item {
                         Repeater {
                             model: screens.coolers.length
                             SettingRow {
-                                readonly property var c: screens.coolers[index] || ({ key: "", name: "" })
+                                readonly property var c: root.aios.concat(screens.coolers.filter(function(s) { return s.pump_floor === undefined }))[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
                                 title: bar ? "Temperature Display" : root.aioName(c.key)
                                 text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its screen, and its pump and VRM fan once you switch them on in Fan & Pump." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."

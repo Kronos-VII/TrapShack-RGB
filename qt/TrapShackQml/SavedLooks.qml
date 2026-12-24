@@ -16,7 +16,7 @@ Item {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true; Layout.bottomMargin: px(8); Layout.rightMargin: px(5)
-            Item { Layout.fillWidth: true }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Each keeps your lighting, and your screens and cooling if you like."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             Btn { text: "Save as a Profile"; icon: icons.save; onClicked: root.saveLights() }
         }
         Text {

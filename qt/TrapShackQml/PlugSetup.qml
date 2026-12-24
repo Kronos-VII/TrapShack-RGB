@@ -112,7 +112,7 @@ Sheet {
     Text {
         visible: setup.done
         Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.2
-        text: setup.named.length === 0 ? (app.fansEnabled ? "Your fans follow the preset now." : "Your motherboard still runs everything. Turn on Cooling at the top of the page to let TrapShack run your fans.")
+        text: setup.named.length === 0 ? (!app.fans.some(function(f) { return f.plug && !f.unnamed }) ? "No plug has a name yet, so they stay as they are." : app.fansEnabled ? "Your fans follow the preset now." : "Your motherboard still runs everything. Turn on Cooling at the top of the page to let TrapShack run your fans.")
             : "Your pump and VRM fan each have a switch under Cooler. Off, your motherboard runs them. TrapShack runs one only when its switch is on."
         color: theme.text2; font.family: theme.body; font.pixelSize: px(18)
     }

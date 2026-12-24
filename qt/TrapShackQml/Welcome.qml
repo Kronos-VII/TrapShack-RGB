@@ -166,7 +166,7 @@ Item {
                             { key: "quiet",       name: "Silent",      text: "Slow and silent until things get warm." },
                             { key: "balanced",    name: "Balanced",    text: "A good mix of quiet and cool. Recommended." },
                             { key: "performance", name: "Performance", text: "Cooler under load, a little louder." },
-                            { key: "bios",        name: "Leave to BIOS", text: "TrapShack RGB won't touch your fans." }
+                            { key: "bios",        name: "Motherboard", text: "TrapShack RGB won't touch your fans." }
                         ]
                         Item {
                             id: plan
@@ -177,7 +177,7 @@ Item {
                             RowLayout {
                                 anchors.fill: parent; anchors.margins: px(23)
                                 spacing: px(18)
-                                FanRotor { width: px(38); height: px(38); rpm: plan.sel && modelData.key !== "bios" && root.inFront ? 900 : 0; color: plan.sel ? theme.accent : theme.text }
+                                Icon { path: modelData.key === "bios" ? icons.board : icons.preset(modelData.key); size: px(38); stroke: 1.5; color: theme.text }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     spacing: px(4)
