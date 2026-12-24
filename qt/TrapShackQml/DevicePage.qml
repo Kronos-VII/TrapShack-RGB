@@ -26,6 +26,12 @@ ScrollPage {
 
     /* Paint a few lights at once; the view answers with the live colours */
     function paint(list) { app.paintLeds(list, brush); var copy = leds.slice(); for(var i = 0; i < list.length; i++) copy[list[i]] = brush.toString(); leds = copy }
+    /* How the lights were before each stroke, so it can be taken back */
+    property var strokes: []
+    function stroke() { strokes = strokes.slice(-29).concat([leds.slice()]) }
+    function undo() { var last = strokes[strokes.length - 1]; strokes = strokes.slice(0, -1); app.showLeds(last); leds = last }
+    onPaintingChanged: strokes = []
+    onKeyChanged: strokes = []
     /* What each zone's lights may take up, so that together they fill the panel */
     readonly property real zoneRoom: {
         var zones = Math.max(1, (d.zones || []).length)
@@ -82,7 +88,7 @@ ScrollPage {
             anchors.verticalCenter: parent.verticalCenter
             spacing: px(6)
             Text { width: parent.width; text: page.d.title || ""; color: theme.text; font.family: theme.display; font.pixelSize: px(26); font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look"); color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight }
+            Text { width: parent.width; text: (page.d.leds || 0) + (page.d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + (page.d.followsLook === false ? "Has its own colors" : "Follows your main look until you change it here"); color: theme.text2; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight }
             StatusDot { text: page.gone ? "Looking for it…" : "Connected"; shade: page.gone ? theme.muted : theme.good }
         }
         Btn { id: follow; visible: page.d.followsLook === false; anchors.right: parent.right; anchors.rightMargin: px(26); anchors.verticalCenter: parent.verticalCenter; text: "Follow Main Look"; onClicked: { page.painting = false; app.followMainLook() } }
@@ -110,7 +116,8 @@ ScrollPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: px(38)
                     Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
-                    Btn { visible: page.painting; Layout.rightMargin: px(8); text: "Fill All"; implicitHeight: px(38); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
+                    Btn { visible: page.painting; enabled: page.strokes.length > 0; text: "Undo"; implicitHeight: px(38); tip: "Takes back the last stroke"; onClicked: page.undo() }
+                    Btn { visible: page.painting; Layout.leftMargin: px(8); Layout.rightMargin: px(8); text: "Fill All"; implicitHeight: px(38); onClicked: { page.stroke(); page.paint(page.range(0, page.d.leds || 0)) } }
                     Segmented {
                         visible: page.d.canPaint === true
                         small: true
@@ -172,9 +179,9 @@ ScrollPage {
                             Layout.fillWidth: true
                             Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
                             Text { text: modelData.count + (modelData.count === 1 ? " LED" : " LEDs"); color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
-                            Btn { visible: page.painting; Layout.leftMargin: px(10); implicitHeight: px(36); text: "Fill Zone"; variant: "ghost"; onClicked: page.paint(page.range(modelData.start, modelData.count)) }
+                            Btn { visible: page.painting; Layout.leftMargin: px(10); implicitHeight: px(36); text: "Fill Zone"; variant: "ghost"; onClicked: { page.stroke(); page.paint(page.range(modelData.start, modelData.count)) } }
                         }
-                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; room: page.zoneRoom; painting: page.painting; onPaint: (i) => page.paint([i]) }
+                        ZoneLeds { Layout.fillWidth: true; info: modelData; leds: page.leds; room: page.zoneRoom; painting: page.painting; onStroke: page.stroke(); onPaint: (lights) => page.paint(lights) }
                         Rectangle { visible: index < (page.d.zones || []).length - 1; Layout.fillWidth: true; Layout.topMargin: px(8); height: 1; color: theme.line }
                     }
                 }

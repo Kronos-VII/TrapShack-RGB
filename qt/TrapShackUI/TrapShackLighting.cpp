@@ -553,6 +553,125 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     }
 }
 
+std::string TrapShackKept::Of(RGBController* controller)
+{
+    const int active = controller->GetActiveMode();
+
+    if((active < 0) || ((unsigned int)active >= controller->GetModeCount()))
+    {
+        return(std::string());
+    }
+
+    const unsigned int    mode = (unsigned int)active;
+    std::vector<RGBColor> colors;
+    std::vector<RGBColor> leds;
+    std::vector<int>      zones;
+
+    for(unsigned int idx = 0; idx < controller->GetModeColorsCount(mode); idx++)
+    {
+        colors.push_back(controller->GetModeColor(mode, idx));
+    }
+
+    for(unsigned int idx = 0; idx < controller->GetLEDCount(); idx++)
+    {
+        leds.push_back(controller->GetColor(idx));
+    }
+
+    for(unsigned int idx = 0; controller->SupportsPerZoneModes() && (idx < controller->GetZoneCount()); idx++)
+    {
+        zones.push_back(controller->GetZoneActiveMode(idx));
+    }
+
+    const nlohmann::json kept =
+    {
+        { "mode",       controller->GetModeName(mode)       },
+        { "color_mode", controller->GetModeColorMode(mode)  },
+        { "brightness", controller->GetModeBrightness(mode) },
+        { "speed",      controller->GetModeSpeed(mode)      },
+        { "direction",  controller->GetModeDirection(mode)  },
+        { "colors",     colors                              },
+        { "leds",       leds                                },
+        { "zones",      zones                               },
+    };
+
+    return(kept.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
+}
+
+void TrapShackKept::PutBack(const std::string& kept, RGBController* controller)
+{
+    int                   mode = -1;
+    unsigned int          color_mode = 0, brightness = 0, speed = 0, direction = 0;
+    std::vector<RGBColor> colors;
+    std::vector<RGBColor> leds;
+    std::vector<int>      zones;
+
+    /*-----------------------------------------------------*\
+    | All of it is read before anything is written          |
+    \*-----------------------------------------------------*/
+    try
+    {
+        const nlohmann::json from = nlohmann::json::parse(kept);
+        const std::string    name = from.at("mode").get<std::string>();
+
+        for(unsigned int idx = 0; idx < controller->GetModeCount(); idx++)
+        {
+            if(controller->GetModeName(idx) == name)
+            {
+                mode = (int)idx;
+                break;
+            }
+        }
+
+        color_mode = from.at("color_mode").get<unsigned int>();
+        brightness = from.at("brightness").get<unsigned int>();
+        speed      = from.at("speed").get<unsigned int>();
+        direction  = from.at("direction").get<unsigned int>();
+        colors     = from.at("colors").get<std::vector<RGBColor>>();
+        leds       = from.at("leds").get<std::vector<RGBColor>>();
+        zones      = from.at("zones").get<std::vector<int>>();
+    }
+    catch(const nlohmann::json::exception&)
+    {
+        return;
+    }
+
+    if(mode < 0)
+    {
+        return;
+    }
+
+    controller->SetModeBrightness((unsigned int)mode, brightness);
+    controller->SetModeSpeed((unsigned int)mode, speed);
+    controller->SetModeDirection((unsigned int)mode, direction);
+    controller->SetModeColorsCount((unsigned int)mode, (unsigned int)colors.size());
+
+    for(unsigned int idx = 0; (idx < colors.size()) && (idx < controller->GetModeColorsCount((unsigned int)mode)); idx++)
+    {
+        controller->SetModeColor((unsigned int)mode, idx, colors[idx]);
+    }
+
+    for(unsigned int idx = 0; (idx < leds.size()) && (idx < controller->GetLEDCount()); idx++)
+    {
+        controller->SetColor(idx, leds[idx]);
+    }
+
+    controller->SetModeColorMode((unsigned int)mode, color_mode);
+    controller->SetActiveMode(mode);
+
+    for(unsigned int idx = 0; controller->SupportsPerZoneModes() && (idx < zones.size()) && (idx < controller->GetZoneCount()); idx++)
+    {
+        if(zones[idx] != -1)
+        {
+            controller->SetZoneActiveMode(idx, zones[idx]);
+        }
+    }
+
+    if(color_mode == MODE_COLORS_PER_LED)
+    {
+        controller->UpdateLEDs();
+    }
+}
+
 int TrapShackBlink::Mode(RGBController* controller)
 {
     for(unsigned int idx = 0; idx < controller->GetModeCount(); idx++)

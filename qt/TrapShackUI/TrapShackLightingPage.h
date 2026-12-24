@@ -128,6 +128,12 @@ public:
     RGBController*              Finding() const         { return(found); }
     bool                        DeviceIncluded(const QString& key) const { return(!excluded_devices.contains(key)); }
     void                        SetDeviceIncluded(const QString& key, bool included);
+    /*-----------------------------------------------------*\
+    | For a device that is about to get colors of its own:  |
+    | the main look leaves it alone from here on. True when |
+    | it was dark with the rest, and is lit again as it was |
+    \*-----------------------------------------------------*/
+    bool                        TakeOwn(RGBController* controller);
 
 signals:
     void                        LookChanged();
@@ -177,12 +183,14 @@ private:
     void                        QueueApply(bool immediate);
     void                        ApplyNow(TrapShackLighting::ApplyPhase phase);
     void                        ApplyToController(RGBController* controller, TrapShackLighting::ApplyPhase phase);
+    void                        LightOwn(RGBController* controller, const QString& key);
     void                        PushSyncConfig(bool save);
     TrapShackSync::Config       CurrentSyncConfig() const;
 
     TrapShackWindow*            window;
     TrapShackLightingState      state;
     QSet<QString>               excluded_devices;
+    QVariantMap                 own_looks;      /* of devices with their own colors, while the lights are off */
     bool                        sync_enabled        = false;
     bool                        fill_in_enabled     = true;
     int                         last_on_effect      = EFFECT_STATIC;

@@ -88,6 +88,7 @@ private:
     void                            ShowAdvancedControls();
     void                            UpdateNotice();
     std::vector<Notice>             notices;
+    std::string                     before_editor;      /* how the device was lit when its editor opened */
 
     TrapShackWindow*                window;
     QStackedWidget*                 views               = nullptr;

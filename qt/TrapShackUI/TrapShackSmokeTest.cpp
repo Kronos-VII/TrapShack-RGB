@@ -21,6 +21,7 @@
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
+#include "TrapShackDeviceView.h"
 #include "TrapShackFansPage.h"
 #include "TrapShackPairingDialog.h"
 #include "TrapShackSmartLightsDialog.h"
@@ -1042,6 +1043,60 @@ void TrapShackSmokeTest::Run()
         Settle(400);
         Step("and back on to the same look", app->IsOn() && app->Effect() == effect && app->Color() == colour && app->Brightness() == level,
              QString("effect %1 -> %2, brightness %3 -> %4").arg(effect).arg(app->Effect()).arg(level).arg(app->Brightness()));
+    }
+
+    /*-----------------------------------------------------*\
+    | What is set on a device's own page stays on it        |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app     = window->Bridge();
+        const int        effect  = app->Effect();
+        const QColor     colour  = app->Color();
+        lighting->ApplyEffectId(EFFECT_AURORA);
+        Settle(1000);
+        window->OpenDeviceAt(0);
+
+        TrapShackDeviceView* view       = window->DevicesPage()->OpenView();
+        RGBController*       controller = view->Controller();
+        const auto           all        = [view](const QString& name) { const QStringList leds = view->AppLeds(); return(!leds.isEmpty() && leds.count(name) == leds.size()); };
+
+        app->setDeviceColor(QColor(0, 0, 255));
+        Settle(1500);
+        Step("a color set on one device stays while a scene plays", all("#0000ff") && !app->Device().value("followsLook").toBool(), view->AppLeds().join(' ').left(80));
+
+        app->paintLeds({ 0 }, QColor(255, 0, 0));
+        Settle(200);
+        const QStringList painted = view->AppLeds();
+        app->showLeds(QStringList(painted.size(), "#0000ff"));
+        Settle(200);
+        Step("a stroke of the brush can be taken back", painted.first() == "#ff0000" && all("#0000ff"));
+
+        app->showLeds(painted);
+        Settle(200);
+        const std::string own = TrapShackKept::Of(controller);
+        app->power();
+        Settle(600);
+        const bool dark = TrapShackKept::Of(controller) != own;
+        app->power();
+        Settle(600);
+        Step("the power button turns off a device with its own colors too, and it is then as it was", dark && TrapShackKept::Of(controller) == own && view->AppLeds() == painted);
+
+        app->deviceColorEverywhere();
+        Settle(600);
+        Step("its color on every device has it follow again", app->Device().value("followsLook").toBool());
+
+        window->DevicesPage()->ShowAdvancedFromApp();
+        Settle(1000);
+        const bool apart = !app->Device().value("followsLook").toBool();
+        window->ClosePanel();
+        Settle(300);
+        Step("looking at the advanced editor changes nothing", apart && app->Device().value("followsLook").toBool());
+
+        window->DevicesPage()->ShowList();
+        lighting->ApplyEffectId(effect);
+        lighting->ApplyQuickColor(colour);
+        Settle(600);
+        window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
     }
 
     /*-----------------------------------------------------*\

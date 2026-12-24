@@ -118,7 +118,7 @@ QWidget* TrapShackDevicesPage::BuildListView()
     QHBoxLayout* progress_row = new QHBoxLayout();
     progress_row->setSpacing(12);
 
-    detection_label = TrapShackUi::MakeLabel("Looking for devices...", "Hint", page);
+    detection_label = TrapShackUi::MakeLabel("Looking for devices…", "Hint", page);
     detection_bar   = new QProgressBar(page);
     detection_bar->setRange(0, 100);
     detection_bar->setFixedHeight(6);
@@ -524,9 +524,29 @@ void TrapShackDevicesPage::ShowAdvancedControls()
 
     TrapShackRGBDevicePage* page = new TrapShackRGBDevicePage(controller);
 
-    connect(page, &TrapShackRGBDevicePage::SetAllDevices, this, [this](unsigned char red, unsigned char green, unsigned char blue)
+    /*-----------------------------------------------------*\
+    | The editor works on the device itself, so the main    |
+    | look leaves it alone meanwhile. Nothing changed in    |
+    | there: it follows again. A moving effect may still    |
+    | draw a last frame, so how it was is read a bit later  |
+    \*-----------------------------------------------------*/
+    const QString key      = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+    const bool    followed = window->LightingPage()->DeviceIncluded(key);
+
+    window->LightingPage()->TakeOwn(controller);
+    before_editor.clear();
+    QTimer::singleShot(500, this, [this, controller]()
+    {
+        if(open_controller == controller)
+        {
+            before_editor = TrapShackKept::Of(controller);
+        }
+    });
+
+    connect(page, &TrapShackRGBDevicePage::SetAllDevices, this, [this, key](unsigned char red, unsigned char green, unsigned char blue)
     {
         window->LightingPage()->ApplyStaticToAll(QColor(red, green, blue));
+        window->LightingPage()->SetDeviceIncluded(key, true);
     });
 
     connect(page, &TrapShackRGBDevicePage::RefreshList, this, [this]()
@@ -540,13 +560,17 @@ void TrapShackDevicesPage::ShowAdvancedControls()
     | Afterwards, show what changed in there on the device  |
     | page                                                  |
     \*-----------------------------------------------------*/
-    window->ShowPanel(QString("%1 · Advanced").arg(TrapShackNames::Name(controller)), page, [this, controller]()
+    window->ShowPanel(QString("%1 · Advanced").arg(TrapShackNames::Name(controller)), page, [this, controller, key, followed]()
     {
         window->MarkLightingDirty();
         window->ScheduleBootSave();
 
         if(open_controller == controller)
         {
+            if(followed && (before_editor.empty() || before_editor == TrapShackKept::Of(controller)))
+            {
+                window->LightingPage()->SetDeviceIncluded(key, true);
+            }
             OpenDevice(controller);
         }
     }, "devices-detail");
@@ -903,7 +927,7 @@ void TrapShackDevicesPage::onDetectionStateChanged(bool running, int percent, QS
     if(running)
     {
         detection_bar->setValue(percent);
-        detection_label->setText(text.isEmpty() ? QString("Looking for devices...") : QString("Looking for devices: %1").arg(text));
+        detection_label->setText(text.isEmpty() ? QString("Looking for devices…") : QString("Looking for devices: %1").arg(text));
         empty_state->setVisible(false);
     }
     else

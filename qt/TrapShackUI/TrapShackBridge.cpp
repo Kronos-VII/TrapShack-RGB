@@ -983,33 +983,41 @@ QStringList TrapShackBridge::deviceLeds() const
     return(view ? view->AppLeds() : QStringList());
 }
 
-#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { window->LightingPage()->StopFinding(); view->call; }
-void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelectMode(mode)) }
-void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
-void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
-void TrapShackBridge::setDeviceSpeed(int value)             { WITH_VIEW(AppSetSpeed(value)) }
-void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color)
+/* What is set on a device's own page is the device's own. The main look, whose
+   moving effects are drawn over everything that follows it, leaves the device
+   alone until you hand it back */
+TrapShackDeviceView* TrapShackBridge::OwnView()
 {
     TrapShackDeviceView* view = window->DevicesPage()->OpenView();
-    if(view == nullptr || view->Controller() == nullptr)
+    if(view == nullptr)
     {
-        return;
+        return(nullptr);
     }
-    window->LightingPage()->StopFinding();
 
-    /* A painted device keeps its own colours: the main look (and its
-       moving effects) leave it alone until you hand it back */
-    QString key = QString::fromStdString(TrapShackLighting::ControllerKey(view->Controller()));
-    if(window->LightingPage()->DeviceIncluded(key))
+    const bool followed = window->LightingPage()->DeviceIncluded(QString::fromStdString(TrapShackLighting::ControllerKey(view->Controller())));
+    if(window->LightingPage()->TakeOwn(view->Controller()))
     {
-        window->LightingPage()->SetDeviceIncluded(key, false);
-        Tell(&TrapShackBridge::targetsChanged);
+        view->RefreshForMode();
+    }
+    if(followed)
+    {
         emit deviceChanged();
         emit toast(TrapShackNames::Name(view->Controller()) + " keeps its own colors now");
     }
-
-    view->AppPaint(leds, color);
+    return(view);
 }
+
+void TrapShackBridge::setDeviceMode(int mode)
+{
+    TrapShackDeviceView* view = window->DevicesPage()->OpenView();
+    if(view != nullptr && view->AppMode() != mode) OwnView()->AppSelectMode(mode);
+}
+
+void TrapShackBridge::setDeviceColor(const QColor& color)   { if(TrapShackDeviceView* view = OwnView()) view->AppSetColor(color); }
+void TrapShackBridge::setDeviceBrightness(int value)        { if(TrapShackDeviceView* view = OwnView()) view->AppSetBrightness(value); }
+void TrapShackBridge::setDeviceSpeed(int value)             { if(TrapShackDeviceView* view = OwnView()) view->AppSetSpeed(value); }
+void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color) { if(TrapShackDeviceView* view = OwnView()) view->AppPaint(leds, color); }
+void TrapShackBridge::showLeds(const QStringList& colors)   { if(TrapShackDeviceView* view = OwnView()) view->AppShowLeds(colors); }
 
 void TrapShackBridge::followMainLook()
 {
@@ -1024,9 +1032,26 @@ void TrapShackBridge::followMainLook()
     emit deviceChanged();
     emit toast(TrapShackNames::Name(view->Controller()) + " follows the main look again");
 }
-void TrapShackBridge::deviceColorEverywhere()               { WITH_VIEW(AppColorEverywhere()) TellLook("Color"); }
-void TrapShackBridge::deviceAdvanced()                      { WITH_VIEW(AppAdvanced()) }
-#undef WITH_VIEW
+
+/* Every device, so this one follows again too */
+void TrapShackBridge::deviceColorEverywhere()
+{
+    TrapShackDeviceView* view = window->DevicesPage()->OpenView();
+    if(view == nullptr)
+    {
+        return;
+    }
+    view->AppColorEverywhere();
+    window->LightingPage()->SetDeviceIncluded(QString::fromStdString(TrapShackLighting::ControllerKey(view->Controller())), true);
+    emit deviceChanged();
+    TellLook("Color");
+}
+
+void TrapShackBridge::deviceAdvanced()
+{
+    if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) view->AppAdvanced();
+}
+
 void TrapShackBridge::renameDevice(const QString& name)
 {
     RGBController* controller = window->DevicesPage()->OpenController();
@@ -1082,7 +1107,7 @@ QVariantMap TrapShackBridge::Settings() const
     {
         qint64 minutes = last.secsTo(QDateTime::currentDateTimeUtc()) / 60;
         when = (minutes < 1) ? QString("just now") : (minutes < 60) ? QString("%1 min ago").arg(minutes)
-             : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("d MMM");
+             : (minutes < 1440) ? QString("%1 h ago").arg(minutes / 60) : last.toLocalTime().toString("MMM d");
     }
 
     QString text;
