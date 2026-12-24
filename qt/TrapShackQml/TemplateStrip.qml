@@ -24,6 +24,7 @@ Card {
         if(desk.screenOnly) list = list.concat(ready)
         list.push({ title: "My layout", group: "custom", face: "custom", show: "custom" })
         screens.saved.forEach(function(t, i) { if(kindOf(t.shape || 1) === kindOf(strip.shape)) list.push({ title: t.title, group: "custom", layout: t, show: "saved-" + i, saved: i }) })
+        list.push({ title: "Open a design from a file", group: "custom", file: true, show: "" })
         list.push({ title: desk.screenOnly ? "Off" : "The cooler's own", group: "custom", face: "", show: "" })
         return list
     }
@@ -32,10 +33,16 @@ Card {
     property string from: ""                /* the template the layout was started from, until it is changed */
     Connections { target: strip.ed; function onMineChanged() { strip.from = "" } }
     function take(entry) {
+        if(entry.file) {
+            var added = screens.openTemplate()
+            if(added.title) app.toast(kindOf(added.shape) === kindOf(shape) ? "\u201c" + added.title + "\u201d is in Custom now" : "\u201c" + added.title + "\u201d is for a screen of another shape, and waits there")
+            return
+        }
         if(entry.layout) { ed.startFrom(entry.layout); from = entry.show }
         else { ed.remember(); desk.look(entry.face === "" ? "builtin" : "face", entry.face); ed.chosen = -1 }
     }
     function lit(entry) {
+        if(entry.file) return false
         if(entry.layout) return ed.own && from === entry.show
         return entry.face === "" ? desk.tab === "builtin" : desk.tab === "face" && desk.face === entry.face && !(entry.face === "custom" && from !== "")
     }
@@ -86,18 +93,19 @@ Card {
                         fillMode: Image.PreserveAspectFit; cache: false; smooth: true; mipmap: true
                         source: tile.entry.show !== "" ? strip.desk.faceSource(tile.entry.show) : ""
                     }
-                    Icon { visible: tile.entry.show === ""; anchors.centerIn: parent; path: strip.desk.screenOnly ? icons.power : icons.cooler; size: px(32); stroke: 1.4; color: theme.text }
+                    Icon { visible: tile.entry.show === ""; anchors.centerIn: parent; path: tile.entry.file ? icons.folder : strip.desk.screenOnly ? icons.power : icons.cooler; size: px(32); stroke: 1.4; color: theme.text }
                 }
                 Surface { look: SurfaceArt.Frame; radius: px(7); edge: tile.on ? theme.bright : tm.containsMouse ? theme.lineHi : "transparent" }
                 Rectangle { visible: tile.on; anchors.fill: parent; radius: px(7); color: "transparent"; border.color: theme.bright; border.width: Math.max(1, px(2)) }
                 Clickable { id: tm; name: tile.entry.title; round: px(7); anchors.fill: parent; onClicked: strip.take(tile.entry) }
                 Tip { visible: tm.containsMouse; text: tile.entry.title }
-                Btn {
-                    visible: tile.entry.saved !== undefined && (tm.containsMouse || hovered)
+                HoverHandler { id: at }
+                Row {
+                    visible: tile.entry.saved !== undefined && at.hovered
                     anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(4)
-                    implicitWidth: px(28); implicitHeight: px(28)
-                    icon: icons.close; tip: "Delete this template"
-                    onClicked: { gone.entry = tile.entry; gone.open() }
+                    spacing: px(4)
+                    Btn { implicitWidth: px(28); implicitHeight: px(28); icon: icons.share; tip: "Save as a file to share"; onClicked: screens.shareTemplate(tile.entry.saved) }
+                    Btn { implicitWidth: px(28); implicitHeight: px(28); icon: icons.close; tip: "Delete this template"; onClicked: { gone.entry = tile.entry; gone.open() } }
                 }
             }
         }

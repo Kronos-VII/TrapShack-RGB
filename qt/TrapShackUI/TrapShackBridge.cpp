@@ -15,8 +15,13 @@
 #include <QUrl>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QSaveFile>
 #include "TrapShackConflicts.h"
+#include "TrapShackGames.h"
+#include "TrapShackPrograms.h"
 #include "TrapShackDiagnostics.h"
 #include "TrapShackScreens.h"
 #include "TrapShackWindow.h"
@@ -35,6 +40,7 @@
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
+#include "ResourceManager.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -62,6 +68,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window,                 &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::statusChanged);
     connect(window->LightingPage(), &TrapShackLightingPage::TargetsChanged, this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
     connect(window,                 &TrapShackWindow::DevicesChanged,    this, [this]() { Tell(&TrapShackBridge::targetsChanged); });
+    connect(window->LightingPage(), &TrapShackLightingPage::FindingChanged, this, &TrapShackBridge::findingChanged);
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
     connect(window,                 &TrapShackWindow::ProfilesChanged,   this, [this]() { Tell(&TrapShackBridge::lookChanged); });
     connect(window,                 &TrapShackWindow::FrameStateChanged, this, &TrapShackBridge::frameChanged);
@@ -99,6 +106,10 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
+
+    connect(window->FansPage(),     &TrapShackFansPage::DayArrived,      this, &TrapShackBridge::dayArrived);
+    connect(window->Games(),        &TrapShackGames::Changed,            this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
+    connect(window->Games(),        &TrapShackGames::Told,               this, &TrapShackBridge::toast);
 
     /* Anything a profile holds: is it still as it was saved? */
     edited_soon.setSingleShot(true);
@@ -387,10 +398,33 @@ QVariantList TrapShackBridge::Devices() const
         item["kind"]   = kind;
         item["type"]   = KindLabel(kind);
         item["leds"]   = (int)controller->GetLEDCount();
+        item["findable"] = TrapShackBlink::Mode(controller) >= 0;
         list.append(item);
     }
 
     return(list);
+}
+
+int TrapShackBridge::Finding() const
+{
+    const std::vector<RGBController*> all = window->Controllers();
+    const auto                        at  = std::find(all.begin(), all.end(), window->LightingPage()->Finding());
+
+    return(at == all.end() ? -1 : (int)(at - all.begin()));
+}
+
+void TrapShackBridge::findDevice(int index)
+{
+    const std::vector<RGBController*> all = window->Controllers();
+
+    if(index == Finding())
+    {
+        window->LightingPage()->StopFinding();
+    }
+    else if(index >= 0 && index < (int)all.size() && !window->IsDetecting())
+    {
+        window->LightingPage()->Find(all[index]);
+    }
 }
 
 int TrapShackBridge::DeviceCount() const
@@ -714,6 +748,56 @@ void TrapShackBridge::copyProfile(const QString& name)
     else             emit toast(QString("%1 saved").arg(QString::fromStdString(copy)));
 }
 
+QVariantList TrapShackBridge::openPrograms() const
+{
+    QVariantList list;
+    for(const QVariant& entry : TrapShackPrograms::Open())
+    {
+        QVariantMap program = entry.toMap();
+        program["name"]     = TrapShackGames::Called(program.value("program").toString());
+        list.append(program);
+    }
+    return(list);
+}
+
+void TrapShackBridge::addGame(const QString& profile, const QString& program)
+{
+    window->Games()->Add(profile, program);
+}
+
+void TrapShackBridge::browseGame(const QString& profile)
+{
+    const QString file = QFileDialog::getOpenFileName(window, "Choose the game or app", QString(), "Games and apps (*.exe)");
+    if(!file.isEmpty()) addGame(profile, QFileInfo(file).fileName());
+}
+
+void TrapShackBridge::removeGame(const QString& program)
+{
+    window->Games()->Remove(program);
+}
+
+void TrapShackBridge::askDay()
+{
+    if(!Demo()) window->FansPage()->AskDay();
+}
+
+static QString ReadingsFile()
+{
+    return(QString::fromStdString((ResourceManager::get()->GetConfigurationDirectory() / "Readings.json").generic_u8string()));
+}
+
+QString TrapShackBridge::keptReadings() const
+{
+    QFile file(ReadingsFile());
+    return(!Demo() && file.size() < 4 * 1024 * 1024 && file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString());
+}
+
+void TrapShackBridge::keepReadings(const QString& readings) const
+{
+    QSaveFile file(ReadingsFile());
+    if(!Demo() && file.open(QIODevice::WriteOnly) && file.write(readings.toUtf8()) >= 0) file.commit();
+}
+
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
 {
     QString error;
@@ -748,6 +832,13 @@ QVariantList TrapShackBridge::Profiles() const
         item["name"]    = QString::fromStdString(name);
         item["active"]  = (name == active);
         item["startup"] = (name == startup);
+
+        QVariantList games;
+        for(const QString& program : window->Games()->Of(QString::fromStdString(name)))
+        {
+            games.append(QVariantMap { { "program", program }, { "name", TrapShackGames::Called(program) }, { "on", program == window->Games()->On() } });
+        }
+        item["games"] = games;
 
         const QVariantMap look = TrapShackWindow::SavedLook(name);
         item["screens"] = !look.value("screens").toList().isEmpty();
@@ -806,6 +897,8 @@ QVariantMap TrapShackBridge::Device() const
     size_t                      place = std::find(all.begin(), all.end(), controller) - all.begin();
 
     out["key"]           = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+    out["index"]         = (int)place;
+    out["findable"]      = TrapShackBlink::Mode(controller) >= 0;
     out["name"]          = TrapShackNames::Name(controller);
     out["title"]         = place < all.size() ? Titles(all)[(int)place] : out["name"].toString();
     out["originalName"]  = TrapShackNames::OriginalName(controller);
@@ -848,7 +941,7 @@ QStringList TrapShackBridge::deviceLeds() const
     return(view ? view->AppLeds() : QStringList());
 }
 
-#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { view->call; }
+#define WITH_VIEW(call) if(TrapShackDeviceView* view = window->DevicesPage()->OpenView()) { window->LightingPage()->StopFinding(); view->call; }
 void TrapShackBridge::setDeviceMode(int mode)               { WITH_VIEW(AppSelectMode(mode)) }
 void TrapShackBridge::setDeviceColor(const QColor& color)   { WITH_VIEW(AppSetColor(color)) }
 void TrapShackBridge::setDeviceBrightness(int value)        { WITH_VIEW(AppSetBrightness(value)) }
@@ -860,6 +953,7 @@ void TrapShackBridge::paintLeds(const QVariantList& leds, const QColor& color)
     {
         return;
     }
+    window->LightingPage()->StopFinding();
 
     /* A painted device keeps its own colours: the main look (and its
        moving effects) leave it alone until you hand it back */
@@ -1545,7 +1639,9 @@ void TrapShackBridge::setTitleBar(qreal height, const QVariantList& holes, const
 
 QVariant TrapShackBridge::uiSetting(const QString& key, const QVariant& fallback) const
 {
-    return(TrapShackTheme::Settings()->value("ui/" + key, fallback));
+    /* The file holds everything as text, where "false" would count as true */
+    QVariant value = TrapShackTheme::Settings()->value("ui/" + key, fallback);
+    return(!fallback.isValid() || value.convert(fallback.metaType()) ? value : fallback);
 }
 
 void TrapShackBridge::setUiSetting(const QString& key, const QVariant& value)
@@ -1563,7 +1659,17 @@ void TrapShackBridge::healthRun()                       { window->HealthRun(fals
 void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true); }
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
-void TrapShackBridge::pollFans()                        { if(!window->isMinimized()) window->FansPage()->PollOnce(); }
+
+/* Minimized, only the temperatures of the icon by the clock need it */
+void TrapShackBridge::pollFans()
+{
+    if(window->isMinimized() && (!window->ShowsTrayIcon() || (polled.isValid() && polled.elapsed() < 30000)))
+    {
+        return;
+    }
+    polled.start();
+    window->FansPage()->PollOnce();
+}
 
 /* Toasts call a preset what its button is called */
 void TrapShackBridge::setFanPreset(const QString& key)

@@ -6,7 +6,7 @@
 #   SANITIZER=thread ./tests/...    ThreadSanitizer (data races)              #
 #   QUICK=1 ./tests/...             skip the slow startup-retry test (~70 s)  #
 #                                                                             #
-#   Needs g++ (C++17), python3. Runs on Linux; used by GitHub Actions.        #
+#   Needs g++ (C++17), python3, node. Runs on Linux; used by GitHub Actions.        #
 #-----------------------------------------------------------------------------#
 set -u
 cd "$(dirname "$0")/.."
@@ -96,6 +96,13 @@ build firmware -Wall -Wextra -Wshadow -Werror -I$ROOT/qt/TrapShackUI -I$ROOT/dep
 #--- The fans' part of a profile ---------------------------------------------#
 build fanprofile -Wall -Wextra -Wshadow -Werror -I$ROOT/qt/TrapShackUI -I$ROOT/dependencies/json \
     $ROOT/tests/fanprofile/test_fanprofile.cpp $ROOT/qt/TrapShackUI/TrapShackFanProfile.cpp && run fanprofile 30
+
+#--- Profiles that come on with a game ---------------------------------------#
+build gameprofiles -Wall -Wextra -Wshadow -Werror -I$ROOT/qt/TrapShackUI \
+    $ROOT/tests/gameprofiles/test_gameprofiles.cpp $ROOT/qt/TrapShackUI/TrapShackGameProfiles.cpp && run gameprofiles 30
+
+#--- The day of readings behind the charts -----------------------------------#
+printf '#!/bin/sh\nexec node "%s"\n' "$ROOT/tests/readings/test_readings.js" > "$OUT/readings" && chmod +x "$OUT/readings" && run readings 60
 
 #--- Reliability (startup retry waits ~60 s by design) ----------------------#
 if [ -z "${QUICK:-}" ]; then

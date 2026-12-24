@@ -26,6 +26,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
+#include "TrapShackGames.h"
 #include "TrapShackScreens.h"
 
 #include <cstdio>
@@ -39,6 +40,7 @@
 #include <QSet>
 #include <QImage>
 #include <QJSValue>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 
@@ -433,6 +435,27 @@ void TrapShackSmokeTest::Run()
         QMetaObject::invokeMethod(page, "undo");
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
 
+        /* A click on the line adds a point where the line is, a right click takes it away */
+        if(QObject* chart = InterfaceItem("fanCurve"))
+        {
+            const auto points = [&]()
+            {
+                const QVariant held = chart->property("points");
+                return((held.canConvert<QJSValue>() ? held.value<QJSValue>().toVariant() : held).toList());
+            };
+            const bool shaping = chart->property("shaping").toBool();
+            change(40, false);
+            QMetaObject::invokeMethod(chart, "add", Q_ARG(QVariant, 55));
+            const QVariantList added = points();
+            QMetaObject::invokeMethod(chart, "add", Q_ARG(QVariant, 56));      /* too close to the one just added */
+            const bool full = points().size() == added.size();
+            QMetaObject::invokeMethod(chart, "takeOut", Q_ARG(QVariant, 1));
+            QMetaObject::invokeMethod(chart, "takeOut", Q_ARG(QVariant, 0));   /* two are the fewest */
+            Step("a fan curve gets and loses a point", !shaping || (added.size() == 3 && added[1].toMap().value("p").toInt() == 70 && full && points().size() == 2),
+                 QString("%1 points, then %2").arg(added.size()).arg(points().size()));
+            QMetaObject::invokeMethod(page, "drop");
+        }
+
         /* The lowest and highest speed of a curve that is flat can still be moved apart */
         const QVariantList flat { QVariantMap{ { "t", 30 }, { "p", 50 } }, QVariantMap{ { "t", 80 }, { "p", 50 } } };
         QMetaObject::invokeMethod(page, "change", Q_ARG(QVariant, QVariant(flat)), Q_ARG(QVariant, -1), Q_ARG(QVariant, false));
@@ -543,6 +566,18 @@ void TrapShackSmokeTest::Run()
             QMetaObject::invokeMethod(editor, "undo");
             Step("a run of small moves is one step back", editor->property("widgets").toList().value(1).toMap().value("x").toInt() == 500);
 
+            /* By its right handle: half the size, the left side where it was */
+            const auto left = [&]() { return(editor->property("boxes").toList().value(1).toMap().value("x").toDouble()); };
+            const QVariant was   = editor->property("one");
+            const QVariant box   = editor->property("boxes").toList().value(1);
+            const double   start = left();
+            QMetaObject::invokeMethod(editor, "begin");
+            QMetaObject::invokeMethod(editor, "stretch", Q_ARG(QVariant, was), Q_ARG(QVariant, box), Q_ARG(QVariant, 1), Q_ARG(QVariant, 0), Q_ARG(QVariant, 0.5));
+            const int      half  = editor->property("widgets").toList().value(1).toMap().value("size").toInt();
+            const double   held  = left();
+            QMetaObject::invokeMethod(editor, "undo");
+            Step("a widget gets another size by its handle", half == 33 && qAbs(held - start) < 12, QString("%1, %2 and %3").arg(half).arg(start).arg(held));
+
             /* The picture behind a layout leaves the preview, and the screen only once applied */
             QObject* desk = editor->property("desk").value<QObject*>();
             QMetaObject::invokeMethod(editor, "takeBehind");
@@ -558,6 +593,20 @@ void TrapShackSmokeTest::Run()
             const int         kept    = screens->Saved().size();
             const bool        saved   = screens->saveTemplate("Test", QVariantMap { { "widgets", editor->property("widgets").toList() }, { "back", "silk" }, { "shape", 4.0 } });
             Step("keep a layout as a template", saved && screens->Saved().size() == kept + 1);
+
+            /* As a file, and back from it; nothing else gets in that way */
+            QTemporaryDir     folder;
+            const QString     file  = folder.filePath("Test.trapscreen"), broken = folder.filePath("Broken.trapscreen");
+            const bool        wrote = screens->writeTemplate(kept, file);
+            const QVariantMap added = screens->takeTemplate(file);
+            const QVariantMap first = screens->Saved().value(kept).toMap(), second = screens->Saved().value(kept + 1).toMap();
+            Step("a template goes into a file and comes back beside the first", wrote && added.value("title") == "Test 2" && screens->Saved().size() == kept + 2
+                 && second.value("widgets") == first.value("widgets") && second.value("back") == "silk", added.value("title").toString());
+            QFile other(broken);
+            const bool opened = other.open(QIODevice::WriteOnly) && other.write("{\"trapshack_screen\":1,\"title\":\"x\",\"shape\":1,\"widgets\":[{\"kind\":\"nothing\"}]}") > 0;
+            other.close();
+            Step("a file that isn't one adds nothing", opened && screens->takeTemplate(broken).isEmpty() && screens->takeTemplate(folder.filePath("none")).isEmpty() && screens->Saved().size() == kept + 2);
+            screens->removeTemplate(kept + 1);
             screens->removeTemplate(kept);
             Step("and take it off again", screens->Saved().size() == kept);
 
@@ -1007,6 +1056,65 @@ void TrapShackSmokeTest::Run()
             Step("the tray menu ticks what is on", ticked == QStringList({ "Balanced", "Smoke Test" }), ticked.join(", "));
         }
 
+        /* The menu by the clock turns the lights off and back on, and dims them */
+        {
+            const int level = lighting->CurrentBrightness();
+            auto      pick  = [this](const QString& text) { for(QAction* action : window->findChildren<QAction*>()) if(action->text() == text) { action->trigger(); return(true); } return(false); };
+            const bool off  = pick("Lights On");
+            Settle(400);
+            const bool dark = !lighting->IsOn();
+            const bool on   = pick("Lights On");
+            Settle(400);
+            Step("the tray menu turns the lights off and back on", off && dark && on && lighting->IsOn());
+            const bool dimmed = pick("25 %");
+            Settle(600);
+            Step("and dims them", dimmed && lighting->CurrentBrightness() == 25, QString::number(lighting->CurrentBrightness()));
+            lighting->SetBrightness(level);
+            Settle(600);
+        }
+
+        /* A device that is looked for blinks, and is then as it was */
+        {
+            TrapShackBridge* app        = window->Bridge();
+            RGBController*   controller = window->Controllers().front();
+            auto             shown      = [controller]() { std::vector<RGBColor> out; for(unsigned int i = 0; i < controller->GetLEDCount(); i++) out.push_back(controller->GetColor(i)); return(out); };
+
+            /* A still look: a moving one is another color a moment later anyway */
+            lighting->ApplyEffectId(EFFECT_STATIC);
+            Settle(1000);
+            const int                   mode    = controller->GetActiveMode();
+            const std::vector<RGBColor> colours = shown();
+            app->findDevice(0);
+            const bool started = app->Finding() == 0;
+            bool lit  = false;
+            bool dark = false;
+            for(int i = 0; i < 20; i++)
+            {
+                Settle(100);
+                lit  = lit  || controller->GetColor(0) == ToRGBColor(255, 255, 255);
+                dark = dark || controller->GetColor(0) == ToRGBColor(0, 0, 0);
+            }
+            Step("a device that is looked for blinks, and saving the look waits for it", started && lit && dark && app->Finding() == 0);
+            Settle(3000);
+            Step("and is then as it was", app->Finding() == -1 && controller->GetActiveMode() == mode && shown() == colours,
+                 QString("finding %1, mode %2 -> %3").arg(app->Finding()).arg(mode).arg(controller->GetActiveMode()));
+
+            /* A moving look goes on where it was drawn */
+            lighting->ApplyEffectId(EFFECT_AURORA);
+            Settle(1000);
+            app->findDevice(0);
+            Settle(600);
+            const bool blinks = app->Finding() == 0;
+            app->findDevice(0);
+            Step("a second click ends it", blinks && app->Finding() == -1);
+            Settle(600);
+            const std::vector<RGBColor> before = shown();
+            Settle(1500);
+            Step("and a moving look goes on", shown() != before);
+            window->ApplyProfile("Smoke Test");
+            Settle(800);
+        }
+
         /* A profile that was changed says so, until it is put back */
         {
             TrapShackBridge* app   = window->Bridge();
@@ -1029,6 +1137,66 @@ void TrapShackSmokeTest::Run()
             Settle(2500);
             Step("a change still on its way is dropped, and the profile stays the startup look", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
             Step("and putting it back clears that", !app->property("profileEdited").toBool() && app->Brightness() == level, QString::number(app->Brightness()));
+        }
+
+        /* A profile that comes on with a game, over changes nobody saved */
+        {
+            TrapShackBridge*            app   = window->Bridge();
+            TrapShackGames*             games = window->Games();
+            const std::set<std::string> game  = { "smoke-game.exe" }, none;
+            const int                   level = app->Brightness(), mine = level == 80 ? 60 : 80;
+
+            app->setBrightness(30);
+            Settle(1500);
+            const bool made = window->SaveCurrentAsProfile("Smoke Game", &error);
+            window->ApplyProfile("Smoke Test");
+            Settle(2000);
+            app->setBrightness(mine);
+            Settle(3500);
+            const std::string startup = window->StartupProfile();
+
+            games->Add("Smoke Game", "Smoke-Game.exe");
+            games->Look(game);
+            Settle(1500);
+            Step("a profile comes on with its game", made && app->Brightness() == 30 && games->On() == "smoke-game.exe" && window->ActiveProfile() == "Smoke Game",
+                 QString("%1, %2").arg(app->Brightness()).arg(QString::fromStdString(window->ActiveProfile())));
+            const std::vector<std::string> listed = window->UserProfiles();
+            Step("what the PC starts with stays, and what was there is kept out of sight", window->StartupProfile() == startup && std::find(listed.begin(), listed.end(), TrapShackWindow::BeforeGameName()) == listed.end());
+            games->Look(none);
+            games->Look(none);
+            Settle(2000);
+            Step("everything is back after the game, unsaved changes too", app->Brightness() == mine && games->On().isEmpty() && window->StartupProfile() == startup,
+                 QString("%1 of %2, %3").arg(app->Brightness()).arg(mine).arg(QString::fromStdString(window->StartupProfile())));
+
+            games->Look(game);
+            Settle(1500);
+            window->ApplyProfile("Smoke Test");
+            games->Look(none);
+            games->Look(none);
+            Settle(2000);
+            Step("a profile picked during the game stays", app->Brightness() == level && window->StartupProfile() == "Smoke Test", QString::number(app->Brightness()));
+
+            const bool renamed = window->RenameProfile("Smoke Game", "Smoke Play", &error);
+            const bool follows = games->Of("Smoke Play") == QStringList("smoke-game.exe") && games->Of("Smoke Game").isEmpty();
+            window->DeleteProfile("Smoke Play");
+            Step("its games follow a new name and go with it", renamed && follows && games->Of("Smoke Play").isEmpty(), error);
+        }
+
+        /* The charts' readings, kept for the next start */
+        {
+            QObject* ui = window->findChild<QQuickWidget*>()->rootObject();
+            QMetaObject::invokeMethod(ui, "keepReadings");
+            const QString kept = window->Bridge()->keptReadings();
+            Step("the readings are kept for the next start", kept.startsWith('[') && kept.endsWith(']') && ui->property("samples").toInt() > 0, kept.left(80));
+
+            QVariant celsius, fahrenheit;
+            QMetaObject::invokeMethod(ui, "shown", Q_RETURN_ARG(QVariant, celsius), Q_ARG(QVariant, 40));
+            ui->setProperty("fahrenheit", true);
+            QMetaObject::invokeMethod(ui, "shown", Q_RETURN_ARG(QVariant, fahrenheit), Q_ARG(QVariant, 40));
+            ui->setProperty("fahrenheit", false);
+            Step("temperatures in Fahrenheit", celsius.toString() == "40" && fahrenheit.toString() == "104", fahrenheit.toString());
+            window->Bridge()->setUiSetting("smoke", "false");          /* as the file has it */
+            Step("a switch that is off is still off when read again", window->Bridge()->uiSetting("smoke", true) == QVariant(false));
         }
 
         /* The Look remembers the two screens that are switched on, not the cooler that is off */

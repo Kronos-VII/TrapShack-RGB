@@ -67,7 +67,7 @@ Item {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Btn { text: "Skip Setup"; variant: "ghost"; implicitHeight: px(41); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
+                Btn { text: "Skip Setup"; variant: "ghost"; implicitHeight: px(41); Layout.rightMargin: -px(20); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
             }
 
             Text {
@@ -100,11 +100,11 @@ Item {
                 id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: panel.height < px(560) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
+                Layout.topMargin: panel.height < px(560) ? px(5) : px(15); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
                 clip: true
-                contentWidth: width - px(31)
+                contentWidth: width - px(26)
                 /* Room for the light round a chosen one */
-                leftMargin: 10; topMargin: 10; contentX: -10; contentY: -10
+                leftMargin: px(13); topMargin: px(13); contentX: -px(13); contentY: -px(13)
                 contentHeight: {
                     var h = 0
                     for(var i = 0; i < contentItem.children.length; i++) {
@@ -115,7 +115,7 @@ Item {
                 }
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { policy: stepArea.contentHeight > stepArea.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-                Connections { target: welcome; function onStepChanged() { stepArea.contentY = -10 } }
+                Connections { target: welcome; function onStepChanged() { stepArea.contentY = -stepArea.topMargin } }
 
                 /* 0: devices */
                 Flow {
@@ -283,7 +283,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: px(23)
-                Btn { visible: welcome.step > 0; text: "Back"; variant: "ghost"; onClicked: welcome.step-- }
+                Btn { visible: welcome.step > 0; text: "Back"; variant: "ghost"; Layout.leftMargin: -px(20); onClicked: welcome.step-- }
                 Item { Layout.fillWidth: true }
                 Btn {
                     variant: "primary"

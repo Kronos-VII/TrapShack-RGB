@@ -124,6 +124,45 @@ int main()
     TrapShackLighting::Apply(&b, st, TrapShackLighting::APPLY_FINAL);
     assert(b.GetModeColor(0,0) == 0);
 
+    // Finding a device: it blinks, then is exactly as it was
+    TestController f({{"Direct",PL},{"Static",MS|BR},{"Breathing",MS|SP|BR}});
+    assert(TrapShackBlink::Mode(&f) == 0 && TrapShackBlink::Mode(&a) == 0);
+    assert(TrapShackBlink::Mode(&b) == -1);                         // its static would be written to the device's memory
+    TestController g({{"Static",MS|BR},{"Wave",SP}});
+    assert(TrapShackBlink::Mode(&g) == 0);
+    TestController h({{"Wave",SP}});
+    assert(TrapShackBlink::Mode(&h) == -1);
+
+    for(unsigned int led = 0; led < 4; led++) f.SetColor(led, ToRGBColor(led, 20, 30));
+    f.SetModeColor(2, 0, ToRGBColor(9,8,7));
+    f.SetActiveMode(2);
+    {
+        TrapShackBlink blink(&f);
+        blink.Show(true);
+        assert(f.GetActiveMode() == 0 && f.GetColor(3) == ToRGBColor(255,255,255));
+        blink.Show(false);
+        assert(f.GetColor(3) == ToRGBColor(0,0,0));
+        blink.PutBack();
+    }
+    assert(f.GetActiveMode() == 2 && f.GetModeColor(2,0) == ToRGBColor(9,8,7) && f.GetColor(3) == ToRGBColor(3,20,30));
+
+    g.SetModeColor(0, 0, ToRGBColor(1,2,3));
+    g.SetModeBrightness(0, 40);
+    g.SetActiveMode(0);
+    {
+        TrapShackBlink blink(&g);
+        blink.Show(true);
+        assert(g.GetModeColor(0,0) == ToRGBColor(255,255,255) && g.GetModeBrightness(0) == 255);
+        wait_ms(30);
+        int writes = g.mode_writes;
+        blink.Show(false);
+        assert(g.GetModeColor(0,0) == ToRGBColor(0,0,0));
+        wait_ms(30);
+        assert(g.mode_writes > writes);
+        blink.PutBack();
+    }
+    assert(g.GetActiveMode() == 0 && g.GetModeColor(0,0) == ToRGBColor(1,2,3) && g.GetModeBrightness(0) == 40);
+
     // Event-driven thread: burst of updates coalesces, idle thread does not spin
     int mw = a.mode_writes;
     for(int i=0;i<1000;i++) a.UpdateMode();

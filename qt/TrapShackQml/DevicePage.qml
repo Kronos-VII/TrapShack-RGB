@@ -53,6 +53,13 @@ ScrollPage {
         spacing: px(10)
         Btn { text: "All Devices"; icon: icons.left; onClicked: root.go("devices") }
         Item { Layout.fillWidth: true }
+        Btn {
+            readonly property bool blinks: page.d.index !== undefined && app.finding === page.d.index
+            visible: page.d.findable === true
+            text: blinks ? "Stop" : "Find It"; icon: icons.target; variant: blinks ? "primary" : "secondary"
+            tip: blinks ? "" : "Its lights blink for a few seconds, so you can see which one it is"
+            onClicked: app.findDevice(page.d.index)
+        }
         Btn { text: "Rename"; variant: "ghost"; onClicked: { renameField.text = page.d.name || ""; renameSheet.open(); renameField.forceActiveFocus(); renameField.selectAll() } }
         Btn { text: "Device Info"; variant: "ghost"; onClicked: infoSheet.open() }
         Btn { text: "Advanced"; icon: icons.settings; onClicked: app.deviceAdvanced() }
@@ -103,6 +110,7 @@ ScrollPage {
                     Layout.fillWidth: true
                     Layout.preferredHeight: px(38)
                     Heading { Layout.fillWidth: true; text: page.painting ? "Paint" : "Live Lights" }
+                    Btn { visible: page.painting; Layout.rightMargin: px(8); text: "Fill All"; implicitHeight: px(38); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                     Segmented {
                         visible: page.d.canPaint === true
                         small: true
@@ -117,13 +125,13 @@ ScrollPage {
                     visible: page.painting
                     Layout.fillWidth: true
                     spacing: px(8)
-                    Text { text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { opacity: width < px(90) ? 0 : 1; text: "Drag across lights to color them."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); Layout.fillWidth: true; elide: Text.ElideRight }
                     Repeater {
                         model: ["#FF1A1A", "#FF7A00", "#FFD000", "#22DD55", "#00D5FF", "#2B6BFF", "#9B4DFF", "#FF3DB4", "#FFFFFF"]
                         ColorDot { swatch: modelData; name: "Paint with " + modelData; current: Qt.colorEqual(page.brush, modelData); onPicked: (c) => page.brush = c }
                     }
+                    ColorButton { name: "Paint with any color"; value: page.brush; onPicked: (c) => page.brush = c }
                     Btn { icon: icons.power; implicitHeight: px(41); tip: "Off: paint lights dark"; onClicked: page.brush = "#000000" }
-                    Btn { text: "Fill All"; implicitHeight: px(41); onClicked: page.paint(page.range(0, page.d.leds || 0)) }
                 }
                 /* Big glow for devices with only a few lights */
                 Item {
@@ -206,7 +214,6 @@ ScrollPage {
                 }
                 Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
 
-                Label { text: "Color" }
                 Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
@@ -231,7 +238,7 @@ ScrollPage {
                 Btn {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true; Layout.topMargin: px(5)
-                    implicitHeight: px(54)
+                    implicitHeight: px(46)
                     variant: "primary"
                     text: "Use on Every Device"
                     onClicked: app.deviceColorEverywhere()

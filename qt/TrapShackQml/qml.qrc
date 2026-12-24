@@ -35,6 +35,7 @@
         <file>ProfileSheets.qml</file>
         <file>BarTitle.qml</file>
         <file>CheckMark.qml</file>
+        <file>Readings.js</file>
         <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
         <file>Main.qml</file>
@@ -64,6 +65,7 @@
         <file>Toasts.qml</file>
         <file>Toggle.qml</file>
         <file>Welcome.qml</file>
+        <file>WholeSpan.qml</file>
         <file>WidgetForm.qml</file>
         <file>LayoutDraft.qml</file>
         <file>ScreenStage.qml</file>

@@ -10,6 +10,9 @@ ScrollPage {
     objectName: "tempsPage"
     spacing: px(16)
     readonly property bool narrow: width < px(1180)
+    /* A stretch looked at closely, on every chart here and in the summary */
+    property var part: null
+    Connections { target: root; function onHistoryMinutesChanged() { page.part = null } }
     property var hidden: ({})               /* line key -> switched off in the legend */
     readonly property real spare: narrow ? 0 : Math.max(0, room - px(104) - px(320) - px(205) - spacing * 2 - 1)
 
@@ -22,8 +25,8 @@ ScrollPage {
     readonly property var rows: root.pumps.length > 1 ? app.fans : app.fans.filter(function(f) { return !f.pump })
     /* Every reading and how far it went over the time shown; now: what it says this moment */
     readonly property var sensors: [
-        { key: "cpu", name: "CPU", unit: "°C", now: app.cpuTemp }, { key: "gpu", name: "GPU", unit: "°C", now: app.gpuTemp }, { key: "liquid", name: "Liquid", unit: "°C", now: app.liquidTemp },
-        { key: "vrm", name: "VRM", unit: "°C", now: app.vrmTemp }, { key: "pump", name: "Pump", unit: "RPM", now: root.pumpRpm },
+        { key: "cpu", name: "CPU", unit: root.degree, now: app.cpuTemp }, { key: "gpu", name: "GPU", unit: root.degree, now: app.gpuTemp }, { key: "liquid", name: "Liquid", unit: root.degree, now: app.liquidTemp },
+        { key: "vrm", name: "VRM", unit: root.degree, now: app.vrmTemp }, { key: "pump", name: "Pump", unit: "RPM", now: root.pumpRpm },
         { key: "cpuLoad", name: "CPU Load", unit: "%", now: app.cpuLoad }, { key: "gpuLoad", name: "GPU Load", unit: "%", now: app.gpuLoad }, { key: "memory", name: "Memory", unit: "%", now: root.memoryLoad },
         { key: "fans", name: "Fans", unit: "RPM", now: root.fanRpm }
     ]
@@ -38,15 +41,15 @@ ScrollPage {
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 3 + stats.spacing * 2
             spacing: stats.spacing
-            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
-            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "N/A"; series: "liquid" }
+            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
+            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
+            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
         }
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 2 + stats.spacing
             spacing: stats.spacing
-            Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : "N/A"; series: "fans" }
-            Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : "N/A"; series: "pump" }
+            Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : ""; series: "fans"; open: "fans" }
+            Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : ""; series: "pump"; open: "fans" }
         }
     }
 
@@ -54,7 +57,7 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(20); rowSpacing: page.spacing
-        Over { title: "Temperature Monitoring"; lines: root.temperatureLines; unit: " °C"; chartName: "readings"; zoom: true }
+        Over { title: "Temperature Monitoring"; lines: root.temperatureLines; chartName: "readings"; zoom: true }
         Over { title: "System Utilization"; lines: page.loadLines; unit: " %"; ceiling: 100 }
     }
 
@@ -91,11 +94,11 @@ ScrollPage {
                         FanRotor { anchors.centerIn: parent; width: px(22); height: width; rpm: root.inFront && page.visible ? row.fan.rpm : 0; color: theme.text }
                     }
                     Text { id: called; x: px(46); width: fast.x - x - px(6); anchors.verticalCenter: parent.verticalCenter; text: row.fan.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
-                    Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     Track { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), speedList.width - px(318))); anchors.verticalCenter: parent.verticalCenter; part: row.fan.percent / 100 }
-                    Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     HoverHandler { id: over }
-                    Tip { visible: over.hovered && text !== ""; text: root.peak("fan:" + row.fan.id, " RPM"); delay: 500 }
+                    Tip { visible: over.hovered && text !== ""; text: [called.truncated ? row.fan.name : "", root.peak("fan:" + row.fan.id, " RPM")].filter(Boolean).join("\n"); delay: 500 }
                 }
             }
             Nothing { visible: page.rows.length === 0; text: "No fan reports its speed yet." }
@@ -123,14 +126,14 @@ ScrollPage {
                 x: px(11); width: parent.width - px(20); height: px(52); anchors.bottom: parent.bottom; anchors.bottomMargin: px(7)
                 Surface { look: SurfaceArt.Tile }
                 Text { x: px(14); y: px(6); text: "Pump Duty"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
-                Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                 Track { x: px(13); width: parent.width - px(26); y: px(34); part: root.pumpPercent / 100 }
             }
             Nothing { visible: root.pumpRpm < 0; text: "No pump reports its speed." }
         }
         Low {
             Layout.preferredWidth: 557; Layout.columnSpan: page.narrow ? 2 : 1
-            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(Last " + (root.historyMinutes === 60 ? "Hour" : root.historyMinutes + " Minutes") + ")"; icon: icons.pulse; size: px(21) }
+            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(" + (page.part ? root.hour(page.part.end - page.part.minutes * 60000) + " \u2013 " + root.hour(page.part.end) : root.lately) + ")"; icon: icons.pulse; size: px(21) }
             Rectangle { x: parent.width / 2; y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
             Repeater {
                 model: 2
@@ -149,11 +152,12 @@ ScrollPage {
             { key: "fans", name: "Fans", color: theme.accent, on: root.caseFans.length > 0, value: root.fanRpm },
             { key: "pump", name: "Pump", color: theme.third, on: root.pumps.length > 0, value: root.pumpRpm }
         ]
-        HistoryChart { Layout.fillWidth: true; Layout.preferredHeight: px(330); minutes: root.historyMinutes; unit: " RPM"; lines: speeds.lines }
+        HistoryChart { Layout.fillWidth: true; Layout.preferredHeight: px(330); minutes: root.historyMinutes; part: page.part; onLooked: (part) => page.part = part; unit: " RPM"; lines: speeds.lines }
         Legend { Layout.fillWidth: true; Layout.preferredHeight: px(36); lines: speeds.lines; unit: " RPM" }
         RowLayout {
             Layout.fillWidth: true
             SpanPicker { }
+            WholeSpan { visible: page.part !== null; onClicked: page.part = null }
             Item { Layout.fillWidth: true }
             Btn { text: "Done"; variant: "primary"; onClicked: speeds.close() }
         }
@@ -176,15 +180,15 @@ ScrollPage {
                 id: line
                 readonly property var sensor: summary.list[index]
                 readonly property bool given: root.real(sensor.key, sensor.now)
-                readonly property var ends: page.visible && given ? root.extremes(sensor.key, root.historyMinutes) : []
+                readonly property var ends: page.visible && given ? page.part ? root.extremes(sensor.key, page.part.minutes, page.part.end) : root.extremes(sensor.key, root.historyMinutes) : []
                 y: (index + 1) * summary.step; width: summary.width; height: summary.step
                 Text { id: called; anchors.verticalCenter: parent.verticalCenter; text: line.sensor.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
                 Text { anchors.baseline: called.baseline; anchors.left: called.right; anchors.leftMargin: px(6); text: line.sensor.unit; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
                 Repeater {
                     model: line.given ? [line.ends[0], line.ends[2], line.ends[1]] : []
-                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.speed(modelData) : "--"; color: theme.text }
+                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.figure(line.sensor.key, modelData) : "--"; color: theme.text }
                 }
-                Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.warn; font.family: theme.body; font.pixelSize: px(15) }
+                Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.muted; font.family: theme.body; font.pixelSize: px(15) }
             }
         }
     }
@@ -215,7 +219,7 @@ ScrollPage {
                     width: words.x + words.implicitWidth + px(4); height: parent.height
                     opacity: on ? 1 : 0.4
                     LineKey { width: px(20); height: px(20); anchors.verticalCenter: parent.verticalCenter; line: key.line }
-                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.speed(key.line.value) + legend.unit : "N/A") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
+                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.figure(key.line.key, key.line.value) + (legend.unit || " " + root.degree) : "--") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
                     Clickable { id: km; name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
                     Tip { visible: km.containsMouse && text !== ""; text: key.line.tip || ""; delay: 400 }
                 }
@@ -233,11 +237,11 @@ ScrollPage {
         Layout.fillWidth: true; Layout.preferredWidth: 665
         implicitHeight: px(320) + page.spare * 0.75
         look: SurfaceArt.PanelLit
-        PanelHead { id: head; text: over.title; SpanPicker { implicitWidth: px(174) } }
+        PanelHead { id: head; text: over.title; WholeSpan { visible: page.part !== null; onClicked: page.part = null } SpanPicker { implicitWidth: px(174) } }
         HistoryChart {
             objectName: over.chartName
             x: px(4); width: parent.width - px(26); y: head.height + px(8); height: parent.height - y - px(48)
-            minutes: root.historyMinutes; unit: over.unit; ceiling: over.ceiling; zoom: over.zoom
+            minutes: root.historyMinutes; part: page.part; onLooked: (part) => page.part = part; unit: over.unit; ceiling: over.ceiling; zoom: over.zoom
             lines: over.lines.map(function(l) { return { key: l.key, color: l.color, dashed: l.dashed, on: l.on && page.hidden[l.key] !== true } })
         }
         Legend { width: parent.width; height: px(36); anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); lines: over.lines; unit: over.unit }

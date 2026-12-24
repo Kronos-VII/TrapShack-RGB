@@ -17,6 +17,7 @@
 #include <QVector>
 #include <QWidget>
 #include <QPair>
+#include <memory>
 #include <QVector>
 
 #include "TrapShackLighting.h"
@@ -117,12 +118,21 @@ public:
     \*-----------------------------------------------------*/
     void                        PickColorLive(const QColor& color)  { onWheelColorChanged(color); }
     QStringList                 RecentColors() const;
+    /*-----------------------------------------------------*\
+    | Blinks a device white for a few seconds, then puts it |
+    | back. Anything else that is done to the lights ends   |
+    | it at once                                            |
+    \*-----------------------------------------------------*/
+    void                        Find(RGBController* controller);
+    void                        StopFinding();
+    RGBController*              Finding() const         { return(found); }
     bool                        DeviceIncluded(const QString& key) const { return(!excluded_devices.contains(key)); }
     void                        SetDeviceIncluded(const QString& key, bool included);
 
 signals:
     void                        LookChanged();
     void                        TargetsChanged();
+    void                        FindingChanged();
 
 public:
 
@@ -139,6 +149,7 @@ private slots:
     void                        onSpeedChanged(int value);
     void                        onLiveTimer();
     void                        onFinalTimer();
+    void                        onFindTimer();
     void                        onDevicesChanged();
     void                        onDetectionStateChanged(bool running, int percent, QString text);
     void                        onBootLightingSaved();
@@ -222,4 +233,13 @@ private:
     \*-----------------------------------------------------*/
     QTimer                      live_timer;
     QTimer                      final_timer;
+
+    /*-----------------------------------------------------*\
+    | The device that blinks, and how far it is             |
+    \*-----------------------------------------------------*/
+    QTimer                      find_timer;
+    std::unique_ptr<TrapShackBlink> blink;
+    RGBController*              found               = nullptr;
+    std::string                 found_key;          /* kept here: the device may be unplugged meanwhile */
+    int                         find_step           = 0;
 };

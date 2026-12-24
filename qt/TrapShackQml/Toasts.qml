@@ -34,12 +34,12 @@ Item {
                 id: box
                 height: Math.max(px(51), words.height + px(26)); radius: theme.r
                 width: parent.width
-                color: Qt.rgba(0.09, 0.09, 0.11, 0.96)
+                color: Qt.alpha(theme.bg2, 0.97)
                 border.color: theme.lineHi
                 Rectangle {
                     x: px(20); anchors.verticalCenter: parent.verticalCenter
                     width: px(26); height: px(26); radius: theme.r
-                    color: theme.bg2
+                    color: theme.lift
                     Icon { anchors.centerIn: parent; path: model.bad ? icons.alert : icons.check; size: model.bad ? px(18) : px(15); stroke: 2.2; color: model.bad ? theme.warn : theme.text }
                 }
                 Text {

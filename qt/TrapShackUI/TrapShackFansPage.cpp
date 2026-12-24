@@ -1169,13 +1169,23 @@ void TrapShackFansPage::RebuildRows(const QJsonArray& fans)
     }
 }
 
+void TrapShackFansPage::AskDay()
+{
+    client->Send(QJsonObject { { "cmd", "history" } });
+}
+
 void TrapShackFansPage::onReply(QJsonObject status)
 {
-    last_status = status;
+    if(status.contains("day"))
+    {
+        emit DayArrived(QString::fromUtf8(QJsonDocument(status.value("day").toArray()).toJson(QJsonDocument::Compact)));
+        return;
+    }
     if(!status.value("ok").toBool(false) || !status.contains("fans"))
     {
         return;
     }
+    last_status = status;
 
     misses = 0;
 

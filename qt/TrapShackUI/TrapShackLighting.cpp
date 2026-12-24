@@ -552,3 +552,136 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
         controller->UpdateLEDs();
     }
 }
+
+int TrapShackBlink::Mode(RGBController* controller)
+{
+    for(unsigned int idx = 0; idx < controller->GetModeCount(); idx++)
+    {
+        const unsigned int flags = controller->GetModeFlags(idx);
+
+        if((NormalizeName(controller->GetModeName(idx)) == "direct") && (flags & MODE_FLAG_HAS_PER_LED_COLOR) && !(flags & MODE_FLAG_AUTOMATIC_SAVE))
+        {
+            return((int)idx);
+        }
+    }
+
+    int       resolved  = -1;
+    const int solid     = TrapShackLighting::FindMode(controller, EFFECT_STATIC, &resolved);
+
+    if((solid < 0) || (resolved != EFFECT_STATIC))
+    {
+        return(-1);
+    }
+
+    const unsigned int flags = controller->GetModeFlags((unsigned int)solid);
+
+    return((flags & (MODE_FLAG_HAS_PER_LED_COLOR | MODE_FLAG_HAS_MODE_SPECIFIC_COLOR)) && !(flags & MODE_FLAG_AUTOMATIC_SAVE) ? solid : -1);
+}
+
+TrapShackBlink::TrapShackBlink(RGBController* device) :
+    controller(device),
+    mode(Mode(device)),
+    active(device->GetActiveMode()),
+    color_mode(device->GetModeColorMode((unsigned int)mode)),
+    brightness(device->GetModeBrightness((unsigned int)mode))
+{
+    for(unsigned int idx = 0; idx < controller->GetModeColorsCount((unsigned int)mode); idx++)
+    {
+        mode_colors.push_back(controller->GetModeColor((unsigned int)mode, idx));
+    }
+
+    for(unsigned int idx = 0; idx < controller->GetLEDCount(); idx++)
+    {
+        led_colors.push_back(controller->GetColor(idx));
+    }
+
+    for(unsigned int idx = 0; idx < controller->GetZoneCount(); idx++)
+    {
+        zone_modes.push_back(controller->SupportsPerZoneModes() ? controller->GetZoneActiveMode(idx) : -1);
+
+        if(zone_modes.back() != -1)
+        {
+            controller->SetZoneActiveMode(idx, -1);
+        }
+    }
+}
+
+void TrapShackBlink::Show(bool lit)
+{
+    const RGBColor     color    = lit ? ToRGBColor(255, 255, 255) : ToRGBColor(0, 0, 0);
+    const unsigned int flags    = controller->GetModeFlags((unsigned int)mode);
+    const bool         per_led  = flags & MODE_FLAG_HAS_PER_LED_COLOR;
+
+    if(flags & MODE_FLAG_HAS_BRIGHTNESS)
+    {
+        controller->SetModeBrightness((unsigned int)mode, controller->GetModeBrightnessMax((unsigned int)mode));
+    }
+
+    if(per_led)
+    {
+        controller->SetAllColors(color);
+    }
+    else
+    {
+        if(controller->GetModeColorsCount((unsigned int)mode) == 0)
+        {
+            controller->SetModeColorsCount((unsigned int)mode, (std::max)(1u, controller->GetModeColorsMin((unsigned int)mode)));
+        }
+
+        for(unsigned int idx = 0; idx < controller->GetModeColorsCount((unsigned int)mode); idx++)
+        {
+            controller->SetModeColor((unsigned int)mode, idx, color);
+        }
+    }
+
+    controller->SetModeColorMode((unsigned int)mode, per_led ? MODE_COLORS_PER_LED : MODE_COLORS_MODE_SPECIFIC);
+
+    if(!per_led || (controller->GetActiveMode() != mode))
+    {
+        controller->SetActiveMode(mode);
+    }
+
+    if(per_led)
+    {
+        controller->UpdateLEDs();
+    }
+}
+
+void TrapShackBlink::PutBack()
+{
+    if(controller->GetModeFlags((unsigned int)mode) & MODE_FLAG_HAS_BRIGHTNESS)
+    {
+        controller->SetModeBrightness((unsigned int)mode, brightness);
+    }
+
+    if(controller->GetModeColorsCount((unsigned int)mode) != mode_colors.size())
+    {
+        controller->SetModeColorsCount((unsigned int)mode, (unsigned int)mode_colors.size());
+    }
+
+    for(unsigned int idx = 0; idx < mode_colors.size(); idx++)
+    {
+        controller->SetModeColor((unsigned int)mode, idx, mode_colors[idx]);
+    }
+
+    for(unsigned int idx = 0; idx < led_colors.size(); idx++)
+    {
+        controller->SetColor(idx, led_colors[idx]);
+    }
+
+    controller->SetModeColorMode((unsigned int)mode, color_mode);
+    controller->SetActiveMode(active);
+
+    for(unsigned int idx = 0; idx < zone_modes.size(); idx++)
+    {
+        if(zone_modes[idx] != -1)
+        {
+            controller->SetZoneActiveMode(idx, zone_modes[idx]);
+        }
+    }
+
+    if((active >= 0) && (controller->GetModeColorMode((unsigned int)active) == MODE_COLORS_PER_LED))
+    {
+        controller->UpdateLEDs();
+    }
+}

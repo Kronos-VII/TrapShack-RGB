@@ -34,6 +34,7 @@
 #include "TrapShackLightingPage.h"
 #include "TrapShackEffectsPage.h"
 #include "TrapShackFansPage.h"
+#include "TrapShackGames.h"
 #include "TrapShackScreens.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
@@ -241,13 +242,17 @@ const char* TrapShackWindow::BootProfileName()
 
 bool TrapShackWindow::IsBootProfile(const std::string& name)
 {
-    std::string a = name;
-    std::string b = BootProfileName();
+    return(QString::fromStdString(name).compare(BootProfileName(), Qt::CaseInsensitive) == 0);
+}
 
-    std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c){ return (char)std::tolower(c); });
-    std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c){ return (char)std::tolower(c); });
+const char* TrapShackWindow::BeforeGameName()
+{
+    return("TrapShack Before a Game");
+}
 
-    return(a == b);
+bool TrapShackWindow::IsHiddenProfile(const std::string& name)
+{
+    return(IsBootProfile(name) || QString::fromStdString(name).compare(BeforeGameName(), Qt::CaseInsensitive) == 0);
 }
 
 /*---------------------------------------------------------*\
@@ -540,6 +545,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
 
     TrapShackQuick::Register();
 
+    games  = new TrapShackGames(this);
     bridge = new TrapShackBridge(this);
 
     QQuickWidget* view = new QQuickWidget(host);
@@ -1254,6 +1260,7 @@ void TrapShackWindow::BuildTray()
     /* What is on now is ticked: asked for as the menu opens, and again once the fans have answered */
     connect(tray_menu, &QMenu::aboutToShow, this, [this]() { UpdateTrayState(); fans_page->PollOnce(); });
     connect(fans_page, &TrapShackFansPage::StatusChanged, this, &TrapShackWindow::UpdateTrayState);
+    connect(lighting_page, &TrapShackLightingPage::LookChanged, this, &TrapShackWindow::UpdateTrayState);
 
     connect(tray_icon, &QSystemTrayIcon::activated, this, &TrapShackWindow::onTrayActivated);
 
@@ -1287,6 +1294,8 @@ void TrapShackWindow::UpdateTrayMenu()
     tray_menu->clear();
     tray_profiles_menu->clear();
 
+    tray_readings = tray_menu->addAction(QString());
+    tray_readings->setEnabled(false);
     AddMenuAction(tray_menu, QIcon(), "Open TrapShack RGB", this, [this]() { ShowFromTray(); });
     tray_menu->addSeparator();
 
@@ -1338,15 +1347,29 @@ void TrapShackWindow::UpdateTrayMenu()
     }
 
     AddMenuAction(tray_menu, QIcon(), "Rainbow", this, [this]() { lighting_page->ApplyEffectId(EFFECT_RAINBOW); });
-    AddMenuAction(tray_menu, QIcon(), "Lights Off", this, [this]() { lighting_page->ApplyEffectId(EFFECT_OFF); });
+
+    tray_brightness_menu = tray_menu->addMenu("Brightness");
+
+    for(int level : { 100, 75, 50, 25 })
+    {
+        QAction* action = AddMenuAction(tray_brightness_menu, QIcon(), QString("%1 %").arg(level), this, [this, level]() { lighting_page->SetBrightness(level); });
+        action->setData(level);
+        action->setCheckable(true);
+    }
+
+    tray_lights = AddMenuAction(tray_menu, QIcon(), "Lights On", this, [this]() { lighting_page->Power(); });
+    tray_lights->setCheckable(true);
 
     tray_menu->addSeparator();
     AddMenuAction(tray_menu, QIcon(), "Exit", this, [this]() { ExitApplication(); });
+
+    UpdateTrayState();
 }
 
 /*---------------------------------------------------------*\
-| Ticks the profile and the preset that are on. A preset    |
-| can be picked only while TrapShack runs the fans          |
+| The temperatures, and a tick at the profile, the preset   |
+| and the brightness that are on. A preset can be picked    |
+| only while TrapShack runs the fans                        |
 \*---------------------------------------------------------*/
 void TrapShackWindow::UpdateTrayState()
 {
@@ -1366,6 +1389,32 @@ void TrapShackWindow::UpdateTrayState()
     {
         action->setChecked(runs && (action->data().toString() == status.value("preset").toString()));
     }
+
+    tray_lights->setChecked(lighting_page->IsOn());
+    tray_brightness_menu->setEnabled(lighting_page->IsOn());
+
+    for(QAction* action : tray_brightness_menu->actions())
+    {
+        action->setChecked(action->data().toInt() == lighting_page->CurrentBrightness());
+    }
+
+    /* Nothing is said of what nobody reads */
+    const bool  fahrenheit = TrapShackTheme::Settings()->value("ui/fahrenheit", false).toBool();
+    QStringList readings;
+
+    for(const auto& part : { std::pair<const char*, const char*> { "cpu", "CPU" }, { "gpu", "GPU" }, { "liquid", "Liquid" } })
+    {
+        const double celsius = fans_page->UnavailableTitle().isEmpty() ? status.value(part.first).toDouble(-1.0) : -1.0;
+
+        if(celsius > 0.0)
+        {
+            readings << QString("%1 %2 %3").arg(part.second).arg(qRound(fahrenheit ? celsius * 1.8 + 32.0 : celsius)).arg(fahrenheit ? "°F" : "°C");
+        }
+    }
+
+    tray_readings->setText(readings.join("   "));
+    tray_readings->setVisible(!readings.isEmpty());
+    tray_icon->setToolTip(readings.isEmpty() ? QString("TrapShack RGB") : "TrapShack RGB\n" + readings.join("   "));
 }
 
 void TrapShackWindow::UpdateTrayVisibility()
@@ -1761,6 +1810,7 @@ void TrapShackWindow::closeEvent(QCloseEvent* event)
     }
 
     exiting = true;
+    lighting_page->StopFinding();
 
     if(lighting_dirty || boot_save_timer.isActive())
     {
@@ -2033,16 +2083,33 @@ void TrapShackWindow::MarkLightingDirty()
 
 void TrapShackWindow::onBootSaveTimer()
 {
+    /* Saving would end the blinking of a device that is looked for: it waits */
+    if(lighting_page->Finding() != nullptr)
+    {
+        boot_save_timer.start();
+        return;
+    }
+
     SaveBootLightingNow();
 }
 
 void TrapShackWindow::SaveBootLightingNow()
 {
-    if(ResourceManager::get()->GetRGBControllers().empty())
+    if(ResourceManager::get()->GetRGBControllers().empty() || ResourceManager::get()->GetProfileManager() == nullptr)
     {
         return;
     }
 
+    SaveHidden(BootProfileName());
+    SetStartupProfile(BootProfileName());
+
+    lighting_dirty = false;
+
+    emit BootLightingSaved();
+}
+
+void TrapShackWindow::SaveHidden(const std::string& name)
+{
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
 
     if(profile_manager == nullptr)
@@ -2050,24 +2117,20 @@ void TrapShackWindow::SaveBootLightingNow()
         return;
     }
 
+    lighting_page->StopFinding();
+
     /*-----------------------------------------------------*\
     | A saved profile without devices would never pick up   |
     | devices again, so start that one fresh                |
     \*-----------------------------------------------------*/
-    json existing = profile_manager->ReadProfileJSON(BootProfileName());
+    json existing = profile_manager->ReadProfileJSON(name);
 
     if(!existing.empty() && (!existing.contains("controllers") || existing["controllers"].empty()))
     {
-        profile_manager->DeleteProfile(BootProfileName());
+        profile_manager->DeleteProfile(name);
     }
 
-    profile_manager->SaveProfile(BootProfileName());
-
-    SetStartupProfile(BootProfileName());
-
-    lighting_dirty = false;
-
-    emit BootLightingSaved();
+    profile_manager->SaveProfile(name);
 }
 
 void TrapShackWindow::SetStartupProfile(const std::string& name)
@@ -2135,7 +2198,7 @@ std::vector<std::string> TrapShackWindow::UserProfiles()
 
     for(const std::string& profile : all)
     {
-        if(!IsBootProfile(profile))
+        if(!IsHiddenProfile(profile))
         {
             profiles.push_back(profile);
         }
@@ -2165,6 +2228,20 @@ QString TrapShackWindow::ApplyProfile(const std::string& name)
         return(QString());
     }
 
+    games->UserChose();
+
+    const bool fans_follow = ApplyLook(name, SavedLook(name));
+
+    SetStartupProfile(name);
+
+    emit ProfilesChanged();
+    emit BootLightingSaved();
+
+    return(fans_follow ? QString() : QString("Your fans stay as they are: TrapShack isn't running them."));
+}
+
+bool TrapShackWindow::ApplyLook(const std::string& name, const QVariantMap& look)
+{
     lighting_page->DropPending();
     boot_save_timer.stop();
     lighting_dirty = false;
@@ -2174,16 +2251,14 @@ QString TrapShackWindow::ApplyProfile(const std::string& name)
     | engine back; anything else must not be drawn over, so |
     | the engine lets go before the profile loads           |
     \*-----------------------------------------------------*/
-    QVariant    stored = TrapShackTheme::Settings()->value(LookKey(name));
-    QVariantMap look   = stored.toMap();
-    bool        synced = !look.isEmpty() && lighting_page->LookIsSynced(look);
+    const bool synced = !look.isEmpty() && lighting_page->LookIsSynced(look);
 
     if(!synced)
     {
         lighting_page->ReleaseSync();
     }
 
-    profile_manager->LoadProfile(name);
+    ResourceManager::get()->GetProfileManager()->LoadProfile(name);
 
     if(!look.isEmpty())
     {
@@ -2195,14 +2270,7 @@ QString TrapShackWindow::ApplyProfile(const std::string& name)
         screens->RestoreLook(look.value("screens").toList());
     }
 
-    const bool fans_left = look.contains("fans") && !fans_page->RestoreFans(look.value("fans").toByteArray());
-
-    SetStartupProfile(name);
-
-    emit ProfilesChanged();
-    emit BootLightingSaved();
-
-    return(fans_left ? QString("Your fans stay as they are: TrapShack isn't running them.") : QString());
+    return(!look.contains("fans") || fans_page->RestoreFans(look.value("fans").toByteArray()));
 }
 
 /*---------------------------------------------------------*\
@@ -2228,7 +2296,7 @@ static QString LookNameProblem(const QString& name)
         return("Use letters and numbers in the name.");
     }
 
-    if(TrapShackWindow::IsBootProfile(name.toStdString()))
+    if(TrapShackWindow::IsHiddenProfile(name.toStdString()))
     {
         return("That name is reserved, pick another one.");
     }
@@ -2273,6 +2341,8 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
         if(error) *error = "No devices found yet, so there is nothing to save.";
         return(false);
     }
+
+    lighting_page->StopFinding();
 
     const QByteArray fans = with_fans ? fans_page->FansForProfile() : QByteArray();
 
@@ -2452,6 +2522,7 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
     {
         SetStartupProfile(name.toStdString());
     }
+    games->Renamed(QString::fromStdString(old_name), name);
 
     if(!same_file)
     {
@@ -2461,6 +2532,80 @@ bool TrapShackWindow::RenameProfile(const std::string& old_name, const std::stri
     TrapShackTheme::Settings()->sync();
 
     emit ProfilesChanged();
+    return(true);
+}
+
+/*---------------------------------------------------------*\
+| A game's profile                                          |
+|                                                           |
+|   Everything as it is goes into a hidden profile first,   |
+|   changes nobody saved included. What the PC starts with  |
+|   stays what it was                                       |
+\*---------------------------------------------------------*/
+QVariantMap TrapShackWindow::KeepBeforeGame()
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(profile_manager == nullptr || ResourceManager::get()->GetRGBControllers().empty())
+    {
+        return(QVariantMap());
+    }
+
+    if(lighting_dirty || boot_save_timer.isActive())
+    {
+        boot_save_timer.stop();
+        SaveBootLightingNow();
+    }
+
+    const QString     active = QString::fromStdString(ActiveProfile());
+    const bool        saved  = !active.isEmpty() && !IsHiddenProfile(active.toStdString()) && !bridge->ProfileDiffers();
+    const std::string name   = BeforeGameName();
+
+    SaveHidden(name);
+    if(!profile_manager->ReadProfileJSON(name).contains("controllers"))
+    {
+        return(QVariantMap());
+    }
+
+    const QByteArray fans = fans_page->FansForProfile();
+    QVariantMap      look = lighting_page->ExportLook();
+    if(screens != nullptr) look["screens"] = screens->ForLook(SavedLook(name).value("screens").toList());
+    if(!fans.isEmpty())    look["fans"]    = fans;
+    TrapShackTheme::Settings()->setValue(LookKey(name), look);
+
+    return(QVariantMap { { "active", saved ? active : QString() }, { "startup", QString::fromStdString(StartupProfile()) } });
+}
+
+void TrapShackWindow::ApplyForGame(const std::string& name)
+{
+    ApplyLook(name, SavedLook(name));
+    emit ProfilesChanged();
+}
+
+bool TrapShackWindow::RestoreBeforeGame(const QVariantMap& before)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+
+    if(profile_manager == nullptr || ResourceManager::get()->GetRGBControllers().empty())
+    {
+        return(false);
+    }
+
+    const std::vector<std::string> all    = UserProfiles();
+    const auto                     exists = [&all](const std::string& name) { return(std::find(all.begin(), all.end(), name) != all.end()); };
+    const std::string              active = before.value("active").toString().toStdString(), startup = before.value("startup").toString().toStdString();
+
+    /* A saved profile nothing had changed comes back under its own name */
+    ApplyLook(exists(active) ? active : BeforeGameName(), SavedLook(BeforeGameName()));
+
+    if(!exists(startup))
+    {
+        StoreProfile(profile_manager->ReadProfileJSON(BeforeGameName()), BootProfileName());
+    }
+    SetStartupProfile(exists(startup) ? startup : BootProfileName());
+
+    emit ProfilesChanged();
+    emit BootLightingSaved();
     return(true);
 }
 
@@ -2482,6 +2627,7 @@ void TrapShackWindow::DeleteProfile(const std::string& name)
 
     profile_manager->DeleteProfile(name);
     TrapShackTheme::Settings()->remove(LookKey(name));
+    games->Deleted(QString::fromStdString(name));
 
     /*-----------------------------------------------------*\
     | Keep startup pointing at something that exists        |

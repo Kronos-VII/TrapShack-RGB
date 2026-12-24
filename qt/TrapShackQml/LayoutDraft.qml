@@ -155,17 +155,26 @@ Item {
         setWidgets(list)
         chosen = list.length - 1
     }
-    /* Of nine places the one where it covers the least of what is there, the middle first */
+    /* Where it covers nothing: one of nine places, the middle first, then anywhere, then a little smaller.
+       On a full screen the one of the nine where it covers the least, at its own size */
     function roomFor(widget) {
         var best = null, least = Infinity, there = boxes.filter(function(b, i) { return !mine[i].hidden })
-        var spots = [4, 1, 7, 3, 5, 0, 2, 6, 8]
-        for(var s = 0; s < spots.length && least > 0; s++) {
-            var at = screens.place(key, widget, spots[s] % 3, Math.floor(spots[s] / 3)), box = screens.widgetBoxes(key, [Object.assign({}, widget, at)])[0], covered = 0
-            for(var i = 0; i < there.length; i++) {
-                var b = there[i]
-                covered += Math.max(0, Math.min(box.x + box.w, b.x + b.w) - Math.max(box.x, b.x)) * Math.max(0, Math.min(box.y + box.h, b.y + b.h) - Math.max(box.y, b.y))
+        var shares = [1, 0.8, 0.6]
+        for(var s = 0; s < shares.length; s++) {
+            var size = Math.max(5, Math.round(widget.size * shares[s])), sized = Object.assign({}, widget, { size: size })
+            var spots = [4, 1, 7, 3, 5, 0, 2, 6, 8].map(function(n) { return screens.place(key, sized, n % 3, Math.floor(n / 3)) })
+            var box = screens.widgetBoxes(key, [sized])[0], from = spots[5], to = spots[8], steps = 12
+            for(var n = 0; n <= steps * steps + 2 * steps; n++)
+                spots.push({ x: Math.round(from.x + (to.x - from.x) * (n % (steps + 1)) / steps), y: Math.round(from.y + (to.y - from.y) * Math.floor(n / (steps + 1)) / steps) })
+            for(n = 0; n < spots.length; n++) {
+                var west = box.x + spots[n].x - sized.x, north = box.y + spots[n].y - sized.y, covered = 0
+                for(var i = 0; i < there.length; i++) {
+                    var b = there[i]
+                    covered += Math.max(0, Math.min(west + box.w, b.x + b.w) - Math.max(west, b.x)) * Math.max(0, Math.min(north + box.h, b.y + b.h) - Math.max(north, b.y))
+                }
+                if(covered === 0) return { x: spots[n].x, y: spots[n].y, size: size }
+                if(s === 0 && n < 9 && covered < least) { least = covered; best = spots[n] }
             }
-            if(covered < least) { least = covered; best = at }
         }
         return best
     }
@@ -192,6 +201,13 @@ Item {
         list.splice(to, 0, list.splice(from, 1)[0])
         setWidgets(list)
         chosen = to
+    }
+    /* Larger or smaller by one of its handles, times what it was when the drag began. The side
+       across from the handle stays where it is. across and down: -1, 0 or 1 */
+    function stretch(was, box, across, down, times) {
+        if(!one) return
+        var size = Math.max(5, Math.min(100, Math.round(was.size * times))), grown = size / was.size - 1
+        set({ size: size, x: Math.max(0, Math.min(1000, Math.round(was.x + across * grown * box.w / 2))), y: Math.max(0, Math.min(1000, Math.round(was.y + down * grown * box.h / 2))) })
     }
     function toggleHidden(index) {
         begin()

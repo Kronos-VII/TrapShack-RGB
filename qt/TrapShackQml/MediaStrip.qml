@@ -63,7 +63,7 @@ Card {
                     anchors.fill: parent; anchors.margins: px(2)
                     fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true; asynchronous: tile.entry.url !== undefined
                     sourceSize: tile.entry.url !== undefined ? Qt.size(320, 0) : undefined
-                    source: tile.entry.back !== undefined ? "image://screens/back/" + tile.entry.back + "/" + strip.desk.key + "/" + String(app.accent).substring(1) : tile.entry.url || ""
+                    source: tile.entry.back !== undefined ? strip.desk.key === "" ? "" : "image://screens/back/" + tile.entry.back + "/" + strip.desk.key + "/" + String(app.accent).substring(1) : tile.entry.url || ""
                 }
                 Rectangle { anchors.fill: parent; radius: px(6); color: "transparent"; border.color: tile.on ? theme.bright : mm.containsMouse ? "#8A8A90" : "#4A4A4E"; border.width: tile.on ? Math.max(1, px(2)) : 1 }
                 Clickable { id: mm; name: tile.entry.title; round: px(6); anchors.fill: parent; onClicked: tile.entry.back !== undefined ? strip.ed.setBack(tile.entry.back) : strip.desk.pickFile(tile.entry.path, strip.ed.own) }

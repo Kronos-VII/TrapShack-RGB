@@ -22,6 +22,8 @@
 #include <QJsonDocument>
 #include <QMetaObject>
 #include <QPainter>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QSettings>
 #include <QUrl>
 #include <QUuid>
@@ -475,6 +477,88 @@ void TrapShackScreens::removeTemplate(int index)
         saved.removeAt(index);
         Keep("templates", saved);
     }
+}
+
+/*---------------------------------------------------------*\
+| A template as a file, to give to someone else             |
+\*---------------------------------------------------------*/
+static const char* const DESIGN_FILES = "Screen designs (*.trapscreen)";
+static const char* const DESIGN_MARK  = "trapshack_screen";
+
+bool TrapShackScreens::writeTemplate(int index, const QString& file) const
+{
+    if(index < 0 || index >= saved.size())
+    {
+        return(false);
+    }
+    QJsonObject entry = saved[index].toObject();
+    entry[DESIGN_MARK] = 1;
+
+    QSaveFile out(file);
+    return(out.open(QIODevice::WriteOnly) && out.write(QJsonDocument(entry).toJson()) > 0 && out.commit());
+}
+
+QVariantMap TrapShackScreens::takeTemplate(const QString& file)
+{
+    QFile in(file);
+    if(!in.open(QIODevice::ReadOnly) || in.size() > 64 * 1024)
+    {
+        return(QVariantMap());
+    }
+
+    /* It may come from anyone: only what a layout can hold is taken from it */
+    const QJsonObject                given = QJsonDocument::fromJson(in.readAll()).object();
+    const std::optional<std::string> clean = given.contains(DESIGN_MARK) ? aio::CleanLayout(QJsonDocument(given).toJson(QJsonDocument::Compact).toStdString()) : std::nullopt;
+    const QString                    named = given.value("title").toString().simplified().left(40);
+    const double                     shape = given.value("shape").toDouble();
+    if(!clean || named.isEmpty() || !(shape >= 0.05 && shape <= 20))
+    {
+        return(QVariantMap());
+    }
+
+    const auto taken = [this](const QString& title)
+    {
+        return(std::any_of(saved.begin(), saved.end(), [&title](const QJsonValue& other) { return(other.toObject().value("title").toString() == title); }));
+    };
+    QString title = named;
+    for(int i = 2; taken(title); i++) title = QString("%1 %2").arg(named).arg(i);
+
+    QJsonObject entry = QJsonDocument::fromJson(QByteArray::fromStdString(*clean)).object();
+    entry["title"]    = title;
+    entry["shape"]    = shape;
+    saved.append(entry);
+    Keep("templates", saved);
+    return(QVariantMap { { "title", title }, { "shape", shape } });
+}
+
+void TrapShackScreens::shareTemplate(int index)
+{
+    if(index < 0 || index >= saved.size())
+    {
+        return;
+    }
+    static const QRegularExpression NOT_IN_NAMES("[<>:\"/\\\\|?*\\x00-\\x1f]");
+    const QString title = saved[index].toObject().value("title").toString().remove(NOT_IN_NAMES);
+    const QString file  = QFileDialog::getSaveFileName(nullptr, "Save this design as a file", title + ".trapscreen", DESIGN_FILES);
+    if(!file.isEmpty() && !writeTemplate(index, file))
+    {
+        emit failed("The design couldn't be saved there.");
+    }
+}
+
+QVariantMap TrapShackScreens::openTemplate()
+{
+    const QString file = QFileDialog::getOpenFileName(nullptr, "Open a screen design", QString(), DESIGN_FILES);
+    if(file.isEmpty())
+    {
+        return(QVariantMap());
+    }
+    const QVariantMap added = takeTemplate(file);
+    if(added.isEmpty())
+    {
+        emit failed("That file isn't a screen design from TrapShack.");
+    }
+    return(added);
 }
 
 void TrapShackScreens::drawLayout(const QString& key, const QVariantMap& layout)

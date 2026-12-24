@@ -53,6 +53,7 @@ public:
     | aren't available (empty when they are), and commands  |
     \*-----------------------------------------------------*/
     QJsonObject                 LastStatus() const  { return(last_status); }
+    void                        AskDay();                           /* the last 24 hours, kept by the fan engine */
     QString                     UnavailableTitle() const { return(app_unavailable_title); }
     QString                     UnavailableText() const  { return(app_unavailable_text); }
     QString                     UnavailableAction() const;
@@ -73,6 +74,7 @@ public:
 
 signals:
     void                        StatusChanged();
+    void                        DayArrived(QString readings);       /* the answer to AskDay(), as qt/TrapShackQml/Readings.js has them */
 
 public:
 

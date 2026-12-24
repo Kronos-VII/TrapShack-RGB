@@ -254,6 +254,7 @@ namespace TrapShackFans
         Dictionary<string, FanSettings> settings = new Dictionary<string, FanSettings>();
 
         double  cpuLoad = double.NaN, gpuLoad = double.NaN;          // only shown, never steered by
+        readonly DayOfReadings day = new DayOfReadings();
         double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
         double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
         double  liquidTemp = double.NaN, liquidControl = double.NaN; // an AIO's liquid, from the service
@@ -604,6 +605,7 @@ namespace TrapShackFans
                 }
 
                 Step();
+                Remember();
 
                 sets     = new List<KeyValuePair<string, int>>(pendingSets);
                 releases = new List<string>(pendingReleases);
@@ -622,6 +624,32 @@ namespace TrapShackFans
             foreach(string id in releases)
             {
                 answering = answering && bridge.Release(id);
+            }
+        }
+
+        //--------------------------------------------------------------------//
+        // For the app's charts, so they also show what happened while it was //
+        // closed. Caller holds sync.                                         //
+        //--------------------------------------------------------------------//
+        void Remember()
+        {
+            double Average(Func<Fan, bool> which)
+            {
+                return fans.Where(which).Select(CurrentRpm).Where(rpm => !double.IsNaN(rpm)).DefaultIfEmpty(double.NaN).Average();
+            }
+
+            day.Add(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), new[]
+            {
+                cpuTemp, gpuTemp, liquidTemp, vrmTemp, cpuLoad, gpuLoad, Memory.Load(),
+                Average(f => !f.IsGpu && !IsPart(f)), Average(f => RoleOf(f) == "pump" || RoleOf(f) == "aio"),
+            });
+        }
+
+        public string History()
+        {
+            lock(sync)
+            {
+                return new JsonObject { ["ok"] = true, ["day"] = day.List() }.ToJsonString();
             }
         }
 
@@ -1099,6 +1127,8 @@ namespace TrapShackFans
 
             SelfTestCooler(log, check);
             SelfTestPlugs(log, check);
+            DayOfReadings.SelfTest(check);
+            check(((JsonNode.Parse(engine.History()) as JsonObject)?["day"] as JsonArray)?.Count > 0, "the readings of the day are there to ask for");
 
             check(Program.SelfTestPipe(engine, log), "a program that connects and says nothing can't block the others");
 
@@ -2802,6 +2832,93 @@ namespace TrapShackFans
     }
 
     //------------------------------------------------------------------------//
+    // The last 24 hours, a minute at a time, with the lowest and highest of   //
+    // each. Written as qt/TrapShackQml/Readings.js has them                   //
+    //------------------------------------------------------------------------//
+    sealed class DayOfReadings
+    {
+        const long Minute = 60000, Day = 1440 * Minute;
+
+        static readonly string[] Names = { "cpu", "gpu", "liquid", "vrm", "cpuLoad", "gpuLoad", "memory", "fans", "pump" };
+
+        sealed class Span
+        {
+            public long     Last;
+            public int      Count;
+            public int[]    Of   = new int[Names.Length];
+            public float[]  Sum  = new float[Names.Length], Low = new float[Names.Length], High = new float[Names.Length];
+        }
+
+        readonly LinkedList<Span> spans = new LinkedList<Span>();
+
+        public void Add(long now, double[] values)
+        {
+            // The PC's clock was set back: what comes after now never was
+            while(spans.Last != null && spans.Last.Value.Last > now) spans.RemoveLast();
+            while(spans.First != null && spans.First.Value.Last < now - Day) spans.RemoveFirst();
+
+            if(spans.Last == null || spans.Last.Value.Last / Minute != now / Minute) spans.AddLast(new Span());
+
+            Span span = spans.Last.Value;
+            span.Last = now;
+            span.Count++;
+
+            for(int i = 0; i < Names.Length; i++)
+            {
+                if(double.IsNaN(values[i]) || values[i] < 0) continue;
+
+                float value  = (float)values[i];
+                span.Low[i]  = span.Of[i] == 0 ? value : Math.Min(span.Low[i], value);
+                span.High[i] = span.Of[i] == 0 ? value : Math.Max(span.High[i], value);
+                span.Sum[i] += value;
+                span.Of[i]++;
+            }
+        }
+
+        public JsonArray List()
+        {
+            var list = new JsonArray();
+
+            foreach(Span span in spans)
+            {
+                var low  = new JsonObject();
+                var high = new JsonObject();
+                var one  = new JsonObject { ["t"] = span.Last, ["n"] = span.Count, ["wide"] = Minute, ["lo"] = low, ["hi"] = high };
+
+                for(int i = 0; i < Names.Length; i++)
+                {
+                    if(span.Of[i] == 0) continue;
+                    one[Names[i]]  = Math.Round((double)span.Sum[i] / span.Of[i], 1);
+                    low[Names[i]]  = Math.Round((double)span.Low[i], 1);
+                    high[Names[i]] = Math.Round((double)span.High[i], 1);
+                }
+                list.Add(one);
+            }
+            return list;
+        }
+
+        public static void SelfTest(Action<bool, string> check)
+        {
+            var        day   = new DayOfReadings();
+            const long start = 1766600000000 / Minute * Minute;
+            double[]   Values(double cpu) { return new[] { cpu, 60, double.NaN, double.NaN, 20, 30, 40, 1200, -1 }; }
+
+            // Two days, a reading every ten seconds, one of them hot
+            for(long s = 0; s < 2 * 86400; s += 10) day.Add(start + s * 1000, Values(s == 100000 ? 97 : 50));
+
+            JsonArray  list = day.List();
+            JsonObject hot  = list.Select(x => (JsonObject)x).FirstOrDefault(x => (double)x["hi"]["cpu"] == 97);
+            check(list.Count >= 1440 && list.Count <= 1441, "a day of readings and no more is kept");
+            check(hot != null && (double)hot["lo"]["cpu"] == 50 && Math.Abs((double)hot["cpu"] - 57.8) < 0.1 && (int)hot["n"] == 6, "each minute has its average, lowest and highest");
+            check(list.All(x => ((JsonObject)x)["liquid"] == null && ((JsonObject)x)["pump"] == null), "what the PC doesn't report is left out");
+            check(list.ToJsonString().Length < 700000, "a day of readings fits one answer");
+
+            day.Add(start + 86400 * 1000L, Values(50));
+            check((long)day.List().Last()["t"] == start + 86400 * 1000L, "a clock set back leaves nothing from later");
+        }
+    }
+
+    //------------------------------------------------------------------------//
     // Client for the service's fan bridge (\\.\pipe\TrapShackFanBridge)    //
     //------------------------------------------------------------------------//
     sealed class ServiceBridge
@@ -2889,6 +3006,23 @@ namespace TrapShackFans
     //------------------------------------------------------------------------//
     static class Memory
     {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        struct Status
+        {
+            public uint  Length, Load;
+            public ulong TotalPhysical, FreePhysical, TotalPage, FreePage, TotalVirtual, FreeVirtual, FreeExtended;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        static extern bool GlobalMemoryStatusEx(ref Status status);
+
+        // How much of the PC's memory is in use, in percent
+        public static double Load()
+        {
+            var status = new Status { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Status>() };
+            return GlobalMemoryStatusEx(ref status) && status.TotalPhysical > 0 ? 100.0 * (status.TotalPhysical - status.FreePhysical) / status.TotalPhysical : double.NaN;
+        }
+
         [System.Runtime.InteropServices.DllImport("psapi.dll")]
         static extern bool EmptyWorkingSet(IntPtr process);
 

@@ -62,17 +62,18 @@ ScrollPage {
                         hovered: pick.containsMouse || open.containsMouse
                         CheckMark { x: px(20); anchors.verticalCenter: parent.verticalCenter; on: row.target.included }
                         HardwarePicture {
-                            x: px(66); y: px(5); width: px(page.narrow ? 130 : 172); height: parent.height - px(10)
+                            x: px(66); y: px(5); width: px(page.narrow ? 130 : 142); height: parent.height - px(10)
                             model: root.pictureOf(row.device)
                             screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
                             effect: page.hovered >= 0 && row.target.included ? page.hovered : app.effect
                         }
                         Column {
-                            x: px(page.narrow ? 212 : 269); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
-                            Text { width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium; elide: Text.ElideRight }
+                            x: px(page.narrow ? 212 : 226); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
+                            Text { id: called; width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium; elide: Text.ElideRight }
                             Text { width: parent.width; text: row.device.leds + (row.device.leds === 1 ? " LED" : " LEDs"); color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
                         }
                         Clickable { id: pick; name: (row.target.included ? "Leave out " : "Light ") + row.target.name; round: theme.rTile; anchors.fill: parent; onClicked: app.setTarget(row.target.key, !row.target.included) }
+                        Tip { visible: pick.containsMouse && called.truncated; text: row.target.name; delay: 600 }
                         Clickable {
                             id: open
                             name: "Zones and colors of " + row.target.name

@@ -9,10 +9,10 @@ ScrollPage {
     readonly property var parts: {
         var out = [], fans = 0, i
         for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: root.aioName(root.aios[i].key), detail: "LCD screen + pump", made: root.aios[i].name, cooler: root.aios[i].key, open: "aio" })
-        for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: "Temperature Display" + (root.bars.length > 1 ? " " + (i + 1) : ""), detail: root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
+        for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: root.barName(root.bars[i].key), detail: root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
         for(i = 0; i < app.devices.length; i++) {
             var d = app.devices[i]
-            var card = { picture: root.pictureOf(d), name: root.pictureOf(d) === "fans" ? d.title.replace(d.type, "RGB Fans") : d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs"), made: d.name, device: d.index }
+            var card = { picture: root.pictureOf(d), name: root.pictureOf(d) === "fans" ? d.title.replace(d.type, "RGB Fans") : d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs"), made: d.name, device: d.index, findable: d.findable }
             if(card.picture === "fans") out.splice(fans++, 0, card); else out.push(card)
         }
         return out

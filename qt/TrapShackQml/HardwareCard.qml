@@ -22,14 +22,14 @@ Card {
         height: (card.tall ? parent.height - px(104) : parent.height - px(hung ? 6 : 14)) - y
         model: card.part ? card.part.picture : ""
         screen: card.cooler
-        tick: root.history.length
+        tick: root.samples
     }
     Column {
         x: card.tall ? px(22) : Math.min(parent.width - px(150), px(312))
         width: parent.width - x - (card.tall ? px(56) : px(8))
         y: card.tall ? parent.height - height - px(16) : (parent.height - height) / 2 - px(1)
         spacing: px(3)
-        Text { width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { id: called; width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
         Text { width: parent.width - (card.tall ? 0 : px(30)); text: card.part ? card.part.detail : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(13); elide: Text.ElideRight }
         StatusDot { text: card.state.text; shade: card.state.shade }
     }
@@ -39,5 +39,16 @@ Card {
         name: card.part ? card.part.name : ""; round: theme.rTile; anchors.fill: parent
         onClicked: card.part.cooler ? root.openScreen(card.part.open, card.part.cooler) : card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
     }
-    Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : ""; delay: 600 }
+    /* Which of two alike it is: its lights blink */
+    HoverHandler { id: over }
+    readonly property bool blinks: part !== null && part.device !== undefined && app.finding === part.device
+    Btn {
+        visible: card.tall && card.part !== null && card.part.findable === true && (over.hovered || card.blinks)
+        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(12)
+        implicitWidth: px(42); implicitHeight: px(40); iconSize: px(23)
+        variant: card.blinks ? "primary" : "secondary"
+        icon: icons.target; tip: card.blinks ? "Stop" : "Find it: its lights blink"
+        onClicked: app.findDevice(card.part.device)
+    }
+    Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : called.truncated ? called.text : ""; delay: 600 }
 }

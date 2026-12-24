@@ -140,7 +140,7 @@ TrapShackDeviceUpdateDialog::TrapShackDeviceUpdateDialog(const TrapShackDeviceUp
         QHBoxLayout* row = new QHBoxLayout();
         row->setSpacing(12);
 
-        QLabel* count = TrapShackUi::MakeLabel(QString::number(number++), "Hint", steps);
+        QLabel* count = TrapShackUi::MakeLabel(QString::number(number++), "CardText", steps);
         QLabel* words = TrapShackUi::MakeLabel(line, "CardText", steps);
         count->setFixedWidth(12);
         words->setWordWrap(true);

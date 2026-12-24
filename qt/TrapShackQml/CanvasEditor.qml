@@ -19,9 +19,9 @@ Card {
             Tool { icon: icons.redo; tip: "Redo  (Ctrl+Y)"; enabled: canvas.ed.future.length > 0; onClicked: canvas.ed.redo() }
         }
         Group {
-            Tool { icon: icons.minus; tip: "Smaller"; enabled: canvas.zoom > 1; onClicked: canvas.zoom = Math.max(1, canvas.zoom - 0.25) }
+            Tool { icon: icons.minus; tip: "Smaller  (Ctrl + scroll)"; enabled: canvas.zoom > 1; onClicked: canvas.zoom = Math.max(1, canvas.zoom - 0.25) }
             Text { anchors.verticalCenter: parent.verticalCenter; width: px(56); horizontalAlignment: Text.AlignHCenter; text: Math.round(table.wide / canvas.desk.panelWidth * Screen.devicePixelRatio * 100) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.features: { "tnum": 1 } }
-            Tool { icon: icons.plus; tip: "Larger"; enabled: canvas.zoom < 4; onClicked: canvas.zoom = Math.min(4, canvas.zoom + 0.25) }
+            Tool { icon: icons.plus; tip: "Larger  (Ctrl + scroll)"; enabled: canvas.zoom < 4; onClicked: canvas.zoom = Math.min(4, canvas.zoom + 0.25) }
         }
         Group { Tool { icon: icons.fit; tip: "All of it"; onClicked: canvas.zoom = 1 } }
     }
@@ -42,6 +42,7 @@ Card {
         contentWidth: Math.max(width, wide + px(38)); contentHeight: Math.max(height, high + px(36))
         boundsBehavior: Flickable.StopAtBounds
         interactive: canvas.pan
+        WheelHandler { acceptedModifiers: Qt.ControlModifier; onWheel: (w) => { canvas.zoom = Math.max(1, Math.min(4, canvas.zoom + (w.angleDelta.y > 0 ? 0.25 : -0.25))) } }
         Repeater { model: Math.max(0, Math.ceil(table.contentWidth / px(18))); Rectangle { x: index * px(18); width: 1; height: table.contentHeight; color: "#FFFFFF"; opacity: 0.035 } }
         Repeater { model: Math.max(0, Math.ceil(table.contentHeight / px(18))); Rectangle { y: index * px(18); width: table.contentWidth; height: 1; color: "#FFFFFF"; opacity: 0.035 } }
         MouseArea { width: table.contentWidth; height: table.contentHeight; enabled: !canvas.pan; onClicked: canvas.ed.chosen = -1 }

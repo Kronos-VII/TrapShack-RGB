@@ -91,10 +91,18 @@ Item {
 
                     Section {
                         visible: page.section === "general"
-                        SettingRow { title: "Close to System Tray"; text: "The close button hides the window. Profiles, cooling and quick colors stay one click away."
+                        SettingRow { title: "Close to System Tray"; text: "The close button hides the window. Temperatures, profiles, cooling and lights stay one click away."
                             Toggle { name: "Close to System Tray"; checked: page.s.keepInTray === true; onToggled: (on) => app.setSetting("keepInTray", on) } }
-                        SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the window minimizes to the tray." : "Profiles, cooling and quick colors next to the clock while the app is open."
+                        SettingRow { title: "Show System Tray Icon"; text: page.s.keepInTray === true ? "Always there while the close button hides the window." : "Temperatures, profiles, cooling and lights next to the clock while the app is open."
                             Toggle { name: "Show System Tray Icon"; enabled: page.s.keepInTray !== true; opacity: enabled ? 1 : 0.4; checked: page.s.trayIcon === true; onToggled: (on) => app.setSetting("trayIcon", on) } }
+                        SettingRow { title: "Temperature Unit"; text: "For the whole app. What a cooler or display shows is chosen with its layout."
+                            Dropdown {
+                                implicitWidth: px(200)
+                                Accessible.name: "Temperature Unit"
+                                model: [ { text: "Celsius (°C)", value: false }, { text: "Fahrenheit (°F)", value: true } ]
+                                currentIndex: root.fahrenheit ? 1 : 0
+                                onActivated: (i) => { root.fahrenheit = model[i].value; app.setUiSetting("fahrenheit", root.fahrenheit) }
+                            } }
                         SettingRow { title: "Sensor Refresh Rate"; text: "How often temperatures and speeds are read while you look at them."
                             Dropdown {
                                 implicitWidth: px(200)
@@ -172,9 +180,9 @@ Item {
                             SettingRow {
                                 readonly property var c: root.aios.concat(screens.coolers.filter(function(s) { return s.pump_floor === undefined }))[index] || ({ key: "", name: "" })
                                 readonly property bool bar: c.pump_floor === undefined
-                                title: bar ? "Temperature Display" : root.aioName(c.key)
+                                title: bar ? root.barName(c.key) : root.aioName(c.key)
                                 text: c.control ? (bar ? "TrapShack runs this screen." : "TrapShack runs its screen, and its pump and VRM fan once you switch them on in Fan & Pump." + (c.pause_armoury ? " Armoury Crate is paused while it does." : "")) : "Its own software runs it. Switch on TrapShack Control on its page."
-                                Btn { text: "Open"; onClicked: root.go(bar ? "screens" : "aio") }
+                                Btn { text: "Open"; onClicked: root.openScreen(bar ? "screens" : "aio", c.key) }
                             }
                         }
                         SettingRow { title: "Rescan Devices"; text: "Devices are found when TrapShack RGB starts and when you plug them in. Use this only if something you just connected did not show up."
@@ -281,7 +289,7 @@ Item {
                         SettingRow { title: "Log"; text: "What the engine is doing right now. Handy when a device is not behaving."
                             Btn { text: "View Log"; onClicked: app.openAdvanced("log") } }
                         SettingRow { divider: false; title: "Diagnostics"; text: "Copy a short report (version, background service, fans, coolers and devices) to paste into a message, or save logs and settings to a folder on your Desktop. Your Windows user folder is left out of the report."
-                            Btn { text: "Copy"; variant: "primary"; onClicked: app.copyDiagnostics() }
+                            Btn { text: "Copy"; onClicked: app.copyDiagnostics() }
                             Btn { text: "Save Folder"; onClicked: app.collectDiagnostics() } }
                     }
 
