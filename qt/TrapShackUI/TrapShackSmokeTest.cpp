@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <QCheckBox>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -24,6 +25,9 @@
 #include "TrapShackPairingDialog.h"
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackWindow.h"
+#include "ManualDevicesSettingsPage/ManualDevicesSettingsPage.h"
+#include "ResourceManager.h"
+#include "SettingsManager.h"
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
@@ -1319,6 +1323,49 @@ void TrapShackSmokeTest::Run()
         }
         window->ClosePanel();
         Settle(200);
+    }
+
+    /* A light added by hand is kept on the way out, one never filled in is not */
+    {
+        SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
+        auto             add      = [this]()
+        {
+            window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES);
+            Settle(200);
+            ManualDevicesSettingsPage* page = window->findChild<ManualDevicesSettingsPage*>();
+            for(QAction* kind : page ? page->findChild<QPushButton*>("addDeviceButton")->menu()->actions() : QList<QAction*>())
+            {
+                if(kind->text() == "Govee") kind->trigger();
+            }
+            Settle(100);
+            return(page);
+        };
+        const nlohmann::json before = settings->GetSettings("GoveeDevices");
+        const nlohmann::json leaves = settings->GetSettings("NanoleafDevices");
+
+        ManualDevicesSettingsPage* page   = add();
+        QList<QLineEdit*>          fields = page ? page->findChild<QListWidget*>()->findChildren<QLineEdit*>() : QList<QLineEdit*>();
+        Step("a light can be added by hand", !fields.isEmpty());
+        if(!fields.isEmpty())
+        {
+            fields.last()->setText("127.0.0.78");
+            page->reloadList();     /* as when a scan ends */
+        }
+        nlohmann::json leaf = leaves.is_object() ? leaves : nlohmann::json::object();     /* as its own window saves it */
+        leaf["devices"]["127.0.0.79:16021"] = {{"ip", "127.0.0.79"}, {"port", 16021}};
+        settings->SetSettings("NanoleafDevices", leaf);
+        Shot(window, "page-manual-devices");
+        window->ClosePanel();
+        Step("it is kept when the page is left", settings->GetSettings("GoveeDevices").dump().find("127.0.0.78") != std::string::npos);
+        Step("and what was saved elsewhere meanwhile stays", settings->GetSettings("NanoleafDevices").dump().find("127.0.0.79") != std::string::npos);
+
+        settings->SetSettings("NanoleafDevices", leaves);
+        settings->SetSettings("GoveeDevices", before);
+        settings->SaveSettings();
+        const nlohmann::json restored = settings->GetSettings("GoveeDevices");
+        add();
+        window->ClosePanel();
+        Step("one left empty is not", settings->GetSettings("GoveeDevices") == restored);
     }
 
     /* A download is run only when it is what was published */

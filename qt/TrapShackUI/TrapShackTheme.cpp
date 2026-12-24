@@ -791,12 +791,27 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-top: 6px solid {TEXT2};
+    image: url(:/images/ui/arrow.png);
+    width: 12px;
+    height: 12px;
     margin-right: 10px;
+}
+
+QToolButton[popupMode="1"] {
+    padding-right: 44px;
+}
+
+QToolButton::menu-button {
+    background: transparent;
+    border: none;
+    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    width: 30px;
+}
+
+QToolButton::menu-arrow {
+    image: url(:/images/ui/arrow.png);
+    width: 12px;
+    height: 12px;
 }
 
 QComboBox QAbstractItemView {
@@ -818,23 +833,27 @@ QCheckBox, QRadioButton {
     font-size: 13px;
 }
 
-QCheckBox::indicator, QRadioButton::indicator {
+QCheckBox::indicator, QRadioButton::indicator, QTableView::indicator {
     width: 18px;
     height: 18px;
     border: 1px solid #3C3C3E;
     background: {RAISED};
 }
 
-QCheckBox::indicator { border-radius: 5px; }
+QCheckBox::indicator, QTableView::indicator { border-radius: 5px; }
 QRadioButton::indicator { border-radius: 9px; }
 
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QTableView::indicator:hover {
     border-color: {ACCENT};
 }
 
-QCheckBox::indicator:checked, QRadioButton::indicator:checked {
+QCheckBox::indicator:checked, QRadioButton::indicator:checked, QTableView::indicator:checked {
     background: {ACCENT};
     border-color: {ACCENT};
+}
+
+QCheckBox::indicator:checked, QTableView::indicator:checked {
+    image: url(:/images/ui/{TICK}.png);
 }
 
 QCheckBox::indicator:disabled {
@@ -880,7 +899,7 @@ QSlider::sub-page:horizontal:disabled, QSlider::handle:horizontal:disabled {
 
 /* ---------- Scrolling ---------- */
 
-QScrollArea {
+QScrollArea, QFrame#Card QScrollArea > QWidget, QFrame#Card QScrollArea > QWidget > QWidget#ScrollAreaSettingsWidget {
     background: transparent;
     border: none;
 }
@@ -963,6 +982,11 @@ QListWidget, QTreeWidget, QTreeView, QTableWidget, QTableView, QListView {
 
 QListWidget::item, QTreeView::item, QTableView::item, QListView::item {
     padding: 4px;
+}
+
+/* Each row is a form of its own: all of the row is for it */
+QListWidget#deviceList::item {
+    padding: 0px;
 }
 
 QListWidget::item:selected, QTreeView::item:selected, QTableView::item:selected, QListView::item:selected {
@@ -1054,6 +1078,7 @@ QMessageBox QLabel {
     qss.replace("{ACCENT_HOVER}",   AccentHover().name());
     qss.replace("{ACCENT_PRESSED}", AccentPressed().name());
     qss.replace("{ACCENT_TEXT}",    AccentText().name());
+    qss.replace("{TICK}",           AccentText().lightness() > 127 ? "tick" : "tick_dark");
     qss.replace("{ACCENT_SOFT}",    QString("rgba(%1, %2, %3, 0.15)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT_BORDER}",  QString("rgba(%1, %2, %3, 0.45)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));
     qss.replace("{ACCENT_GLOW}",    QString("rgba(%1, %2, %3, 0.07)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));

@@ -67,7 +67,7 @@ Temperatures and fans are read through [LibreHardwareMonitor](https://github.com
 
 ## Smart lights
 
-**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Add Device → WLED Lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.
+**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Add Device → WLED Lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place. What you add or change there is kept when you leave the page.
 
 ## Dependable by design
 

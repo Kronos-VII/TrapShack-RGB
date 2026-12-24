@@ -638,7 +638,8 @@ void TrapShackWindow::ShowClassicPage(const QString& page)
     page_stack->raise();
 }
 
-void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close, const QString& return_page, bool own_buttons)
+void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close, const QString& return_page, bool own_buttons,
+                                std::function<void()> on_leave)
 {
     /*-----------------------------------------------------*\
     | Old look: a window, as before                         |
@@ -669,6 +670,7 @@ void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::fun
         dialog.setWindowTitle("TrapShack RGB - " + title);
         dialog.resize(960, 680);
         dialog.exec();
+        if(on_leave) on_leave();
         delete content;
         if(on_close) on_close();
         return;
@@ -726,7 +728,8 @@ void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::fun
     content->show();
     layout->addWidget(card, 1);
 
-    panel_closed = on_close;
+    panel_leaving = on_leave;
+    panel_closed  = on_close;
     panel_return = return_page;
 
     TrapShackTheme::Get()->DressClassicPages(bridge->Accent());
@@ -749,8 +752,14 @@ void TrapShackWindow::ClosePanel()
     std::function<void()> on_close  = panel_closed;
     QString               back_to   = panel_return;
 
-    panel        = nullptr;
-    panel_closed = nullptr;
+    if(panel_leaving)
+    {
+        panel_leaving();
+    }
+
+    panel         = nullptr;
+    panel_leaving = nullptr;
+    panel_closed  = nullptr;
     panel_return.clear();
 
     page_stack->removeWidget(closing);
@@ -3472,8 +3481,9 @@ void TrapShackWindow::RescanDevices()
 
 void TrapShackWindow::OpenAdvancedPage(int page)
 {
-    QWidget* content = nullptr;
-    QString  title;
+    QWidget*                content = nullptr;
+    QString                 title;
+    std::function<bool()>   keep;       /* saves what was changed, if anything */
 
     switch(page)
     {
@@ -3483,14 +3493,22 @@ void TrapShackWindow::OpenAdvancedPage(int page)
             break;
 
         case ADVANCED_MANUAL_DEVICES:
-            content = new ManualDevicesSettingsPage();
+        {
+            ManualDevicesSettingsPage* manual = new ManualDevicesSettingsPage();
+            content = manual;
             title   = "Network & manual devices";
+            keep    = [manual]() { return(manual->saveIfChanged()); };
             break;
+        }
 
         case ADVANCED_SUPPORTED_DEVICES:
-            content = new TrapShackRGBSupportedDevicesPage();
+        {
+            TrapShackRGBSupportedDevicesPage* supported = new TrapShackRGBSupportedDevicesPage();
+            content = supported;
             title   = "Supported device list";
+            keep    = [supported]() { return(supported->saveIfChanged()); };
             break;
+        }
 
         case ADVANCED_LOG:
         default:
@@ -3499,5 +3517,13 @@ void TrapShackWindow::OpenAdvancedPage(int page)
             break;
     }
 
-    ShowPanel(title, content, nullptr, "settings");
+    /* Done and Back keep the changes, as everywhere else in the app */
+    ShowPanel(title, content, nullptr, "settings", false, [this, keep]()
+    {
+        if(keep && keep())
+        {
+            if(bridge != nullptr) emit bridge->toast("Saved. Looking for your devices");
+            RescanDevices();
+        }
+    });
 }

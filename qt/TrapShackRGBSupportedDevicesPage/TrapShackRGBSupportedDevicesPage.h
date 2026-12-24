@@ -25,6 +25,9 @@ class TrapShackRGBSupportedDevicesPage : public QWidget
 public:
     explicit TrapShackRGBSupportedDevicesPage(QWidget *parent = nullptr);
     ~TrapShackRGBSupportedDevicesPage();
+
+    bool saveIfChanged();   /* for leaving the page; true if anything was saved */
+
     DetectorTableModel* detectorTableModel;
     QSortFilterProxyModel* detectorSortModel;
 

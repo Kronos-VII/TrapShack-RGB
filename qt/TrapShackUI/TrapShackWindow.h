@@ -107,7 +107,8 @@ public:
     | separate window) with Back and Done; on_close runs    |
     | when it goes. Falls back to a window in the old look  |
     \*-----------------------------------------------------*/
-    void                            ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close = nullptr, const QString& return_page = QString(), bool own_buttons = false);
+    void                            ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close = nullptr, const QString& return_page = QString(), bool own_buttons = false,
+                                              std::function<void()> on_leave = nullptr);     /* on_leave: while the content is still there */
     void                            ClosePanel();
 
     /*-----------------------------------------------------*\
@@ -318,6 +319,7 @@ private:
     QString                         modern_errors;
     QStringList                     interface_warnings;
     QWidget*                        panel               = nullptr;
+    std::function<void()>           panel_leaving;      /* while its content is still there */
     std::function<void()>           panel_closed;
     QString                         panel_return;
     bool                            custom_frame        = false;

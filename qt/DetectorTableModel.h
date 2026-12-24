@@ -25,6 +25,7 @@ class DetectorTableModel : public QAbstractTableModel
 
 private:
     std::vector<DetectorTableValue> detectors;
+    bool                            changed = false;
 
 public:
     DetectorTableModel(QObject *parent = nullptr);
@@ -34,6 +35,7 @@ public:
     bool setData(const QModelIndex& index, const QVariant&, int role) override;
     QVariant headerData(int index, Qt::Orientation orientation, int role) const override;
     Qt::ItemFlags flags(const QModelIndex& index) const override;
+    bool hasChanges() const { return(changed); }
 
 public slots:
     void applySettings();

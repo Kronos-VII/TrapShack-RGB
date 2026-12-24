@@ -102,6 +102,7 @@ void NanoleafSettingsEntry::on_UnpairButton_clicked()
     ResourceManager::get()->GetSettingsManager()->SaveSettings();
 
     paired = false;
+    auth_token.clear();
     ui->AuthKeyValue->setText("");
     ui->PairButton->show();
     ui->UnpairButton->hide();
