@@ -982,7 +982,7 @@ void TrapShackWindow::UpdateSidebarStatus()
 
     if(IsServiceMode() && service_outdated)
     {
-        title        = service_busy ? QString("Updating background service...") : QString("Background service needs an update");
+        title        = service_busy ? QString("Updating background service…") : QString("Background service needs an update");
         action       = "Update Now";
         needs_action = !service_busy;
     }

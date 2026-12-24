@@ -166,7 +166,7 @@ void TrapShackUpdateDialog::Start()
     progress->setVisible(true);
 
     double total_mb = release.size / (1024.0 * 1024.0);
-    status->setText("Downloading...");
+    status->setText("Downloading…");
 
     QString             path = QDir(QDir::tempPath()).filePath(QString("TrapShack-RGB-Setup-%1.exe").arg(release.version));
     QPointer<TrapShackUpdateDialog> self(this);
@@ -182,8 +182,8 @@ void TrapShackUpdateDialog::Start()
                 if(!self) return;
                 self->progress->setValue(percent);
                 self->status->setText(total_mb > 0.1
-                    ? QString("Downloading...  %1%  ·  %2 of %3 MB").arg(percent).arg(total_mb * percent / 100.0, 0, 'f', 1).arg(total_mb, 0, 'f', 1)
-                    : QString("Downloading...  %1%").arg(percent));
+                    ? QString("Downloading…  %1%  ·  %2 of %3 MB").arg(percent).arg(total_mb * percent / 100.0, 0, 'f', 1).arg(total_mb, 0, 'f', 1)
+                    : QString("Downloading…  %1%").arg(percent));
             }, Qt::QueuedConnection);
         }, error);
 
@@ -193,7 +193,7 @@ void TrapShackUpdateDialog::Start()
 
             if(!ok)
             {
-                self->Failed(QString("The download didn't finish (%1). Check your internet connection and try again.").arg(error));
+                self->Failed(QString("The update couldn't be downloaded. %1.").arg(error));
                 return;
             }
 

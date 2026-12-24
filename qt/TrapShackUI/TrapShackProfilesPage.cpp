@@ -175,16 +175,7 @@ TrapShackProfilesPage::TrapShackProfilesPage(TrapShackWindow* parent_window) : Q
     {
         LookTile* tile = new LookTile(quick, looks_card);
 
-        connect(tile, &QAbstractButton::clicked, this, [this, quick]()
-        {
-            QVariantMap look;
-            look["effect"]      = QString::fromStdString(TrapShackLighting::Effect(quick.effect).key);
-            look["color"]       = quick.color.name();
-            look["brightness"]  = quick.brightness;
-            look["speed"]       = quick.speed;
-
-            window->LightingPage()->ApplyLook(look);
-        });
+        connect(tile, &QAbstractButton::clicked, this, [this, look_index]() { ApplyQuickLook(look_index); });
 
         looks_grid->addWidget(tile, look_index / 4, look_index % 4);
         look_index++;
@@ -363,7 +354,8 @@ void TrapShackProfilesPage::RebuildList()
     {
         if(item->widget() != nullptr)
         {
-            /*---------------------------------------------*            | deleteLater: this can run from a row's own    |
+            /*---------------------------------------------*\
+            | deleteLater: this can run from a row's own    |
             | button click                                  |
             \*---------------------------------------------*/
             item->widget()->hide();
