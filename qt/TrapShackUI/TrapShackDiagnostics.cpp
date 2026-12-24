@@ -79,7 +79,7 @@ QString TrapShackDiagnostics::Summary(const Facts& facts)
     \*-----------------------------------------------------*/
     if(facts.fans.isEmpty())
     {
-        out << "\nFans: no answer from Fan Control\n";
+        out << "\nFans: no answer from fan control\n";
     }
     else
     {
@@ -132,9 +132,13 @@ QString TrapShackDiagnostics::Summary(const Facts& facts)
     out << "\nDevices (" << facts.devices.size() << "):\n";
     for(RGBController* controller : facts.devices)
     {
+        const int mode = controller->GetActiveMode();
+
         out << "  - " << QString::fromStdString(controller->GetName())
             << " | " << QString::fromStdString(controller->GetVendor())
-            << " | " << controller->GetLEDCount() << " LEDs, " << controller->GetZoneCount() << " zones\n";
+            << " | " << controller->GetLEDCount() << " LEDs, " << controller->GetZoneCount() << " zones"
+            << " | " << ((mode >= 0) ? QString::fromStdString(controller->GetModeName((unsigned int)mode)) : QString("-"))
+            << " | " << QString::fromStdString(controller->GetLocation()) << "\n";
     }
 
     /*-----------------------------------------------------*\
@@ -150,7 +154,7 @@ QString TrapShackDiagnostics::Summary(const Facts& facts)
     return(text);
 }
 
-QString TrapShackDiagnostics::Collect(const std::vector<RGBController*>& controllers)
+QString TrapShackDiagnostics::Collect(const Facts& facts)
 {
     QString desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
     QString folder  = desktop + "/TrapShack RGB diagnostics " + QDateTime::currentDateTime().toString("yyyy-MM-dd hh-mm-ss");
@@ -170,23 +174,7 @@ QString TrapShackDiagnostics::Collect(const std::vector<RGBController*>& control
     QFile summary(folder + "/summary.txt");
     if(summary.open(QIODevice::WriteOnly | QIODevice::Text))
     {
-        QTextStream out(&summary);
-
-        out << "TrapShack RGB diagnostics\n";
-        out << "Created: " << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n";
-        out << "System:  " << QSysInfo::prettyProductName() << " (" << QSysInfo::currentCpuArchitecture() << ")\n\n";
-        out << "Devices (" << controllers.size() << "):\n";
-
-        for(RGBController* controller : controllers)
-        {
-            int mode = controller->GetActiveMode();
-
-            out << "  - " << QString::fromStdString(controller->GetName())
-                << "  |  " << QString::fromStdString(controller->GetVendor())
-                << "  |  " << controller->GetLEDCount() << " LEDs, " << controller->GetZoneCount() << " zones"
-                << "  |  mode: " << ((mode >= 0) ? QString::fromStdString(controller->GetModeName((unsigned int)mode)) : QString("-"))
-                << "  |  " << QString::fromStdString(controller->GetLocation()) << "\n";
-        }
+        QTextStream(&summary) << "Created: " << QDateTime::currentDateTime().toString(Qt::ISODate) << "\n" << Summary(facts);
     }
 
     return(folder);

@@ -534,6 +534,28 @@ Item {
 
     /* Once, for everyone: why a keyboard or mouse stopped following along.
        The setup guide, when it shows, sits on top of it */
+    function addDevice() { deviceSheet.open() }
+    Sheet {
+        id: deviceSheet
+        objectName: "deviceSheet"
+        title: "Add Device"
+        subtitle: "Most devices show up on their own. These need a hand."
+        panelWidth: Math.min(root.width - px(80), px(720))
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            SettingRow { title: "Lian Li Wireless"; text: "Pair wireless fans and Strimers to this PC, or unpair them."
+                Btn { text: "Pair"; onClicked: { deviceSheet.close(); app.openPairing() } } }
+            SettingRow { title: "WLED Lights"; text: "Light strips and panels on your network. Add one by its address if it isn't found."
+                Btn { text: "Open"; onClicked: { deviceSheet.close(); app.openSmartLights() } } }
+            SettingRow { title: "Other Smart Lights & Controllers"; text: "Philips Hue, Nanoleaf, LIFX, Govee and more, on your network or on a serial port."
+                Btn { text: "Set Up"; onClicked: { deviceSheet.close(); app.openAdvanced("network") } } }
+            SettingRow { divider: false; title: "Something You Just Plugged In"; text: "Looks for everything again. Your lights may blink while it does."
+                Btn { text: app.userScan ? "Looking…" : "Scan Again"; enabled: !app.userScan; onClicked: { deviceSheet.close(); app.rescan() } } }
+        }
+    }
+
     Sheet {
         id: peripheralsNote
         objectName: "peripheralsNote"

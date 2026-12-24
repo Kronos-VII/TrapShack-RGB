@@ -11,6 +11,8 @@
 
 #include <QVector>
 #include <QWidget>
+#include <functional>
+#include <vector>
 
 #include "RGBController.h"
 
@@ -43,9 +45,18 @@ public:
     /*-----------------------------------------------------*\
     | Things currently affecting the lights (for the banner) |
     \*-----------------------------------------------------*/
-    int                             NoticeCount() const { return(notice_count); }
+    struct Notice
+    {
+        QString                     text;
+        QString                     action;             /* the button; "" for none */
+        std::function<void()>       run;
+    };
+
+    const std::vector<Notice>&      Notices() const     { return(notices); }
     void                            RefreshNotices()    { UpdateNotice(); }
     void                            ShowList()              { CloseDevice(); }
+    void                            ShowPairing();
+    void                            ShowSmartLights();
     TrapShackDeviceView*            OpenView() const        { return(device_view); }
     RGBController*                  OpenController() const  { return(open_controller); }
     void                            ShowAdvancedFromApp()   { ShowAdvancedControls(); }
@@ -76,7 +87,7 @@ private:
     void                            ShowDeviceInfo();
     void                            ShowAdvancedControls();
     void                            UpdateNotice();
-    int                             notice_count        = 0;
+    std::vector<Notice>             notices;
 
     TrapShackWindow*                window;
     QStackedWidget*                 views               = nullptr;

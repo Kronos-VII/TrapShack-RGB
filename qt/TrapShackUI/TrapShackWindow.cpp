@@ -931,7 +931,7 @@ QWidget* TrapShackWindow::BuildSidebar()
     status_detail->setObjectName("StatusDetail");
     status_detail->setWordWrap(true);
 
-    status_action = new QPushButton("Turn on", status);
+    status_action = new QPushButton("Turn On", status);
     status_action->setObjectName("StatusAction");
     status_action->setCursor(Qt::PointingHandCursor);
     status_action->setFlat(true);
@@ -969,12 +969,12 @@ void TrapShackWindow::UpdateSidebarStatus()
     bool        needs_action = false;
     QString     title;
 
-    QString     action       = "Turn on";
+    QString     action       = "Turn On";
 
     if(IsServiceMode() && service_outdated)
     {
         title        = service_busy ? QString("Updating background service...") : QString("Background service needs an update");
-        action       = "Update now";
+        action       = "Update Now";
         needs_action = !service_busy;
     }
     else if(IsServiceMode())
@@ -1120,7 +1120,7 @@ void TrapShackWindow::RefreshNowPlaying()
     now_brightness_text->setText(QString("%1%").arg(lighting_page->CurrentBrightness()));
     now_brightness->setEnabled(lighting_page->IsOn());
 
-    now_power->setText(lighting_page->IsOn() ? QString("Turn off") : QString("Turn on"));
+    now_power->setText(lighting_page->IsOn() ? QString("Turn Off") : QString("Turn On"));
 }
 
 void TrapShackWindow::NavigateTo(int page)
@@ -2943,7 +2943,7 @@ void TrapShackWindow::UpdateHealth(bool tick)
                    ? QString("%1 isn't responding. Check it's plugged in, or let TrapShack forget it if you've removed it.").arg(names[0])
                    : QString("%1 and %2 aren't responding. Check they're plugged in, or forget them if you've removed them.")
                          .arg(QStringList(names.mid(0, names.size() - 1)).join(", "), names.last());
-            action = "Scan again";
+            action = "Scan Again";
             second = "Forget";
             run        = [this]() { RescanDevices(); };
             run_second = [this, names]()
@@ -2967,13 +2967,13 @@ void TrapShackWindow::UpdateHealth(bool tick)
 
 #ifdef _WIN32
     /*-----------------------------------------------------*\
-    | 2. Fan Control was on but isn't answering             |
+    | 2. Fan control was on but isn't answering             |
     \*-----------------------------------------------------*/
     if(id.isEmpty() && IsServiceMode() && fan_misses >= 2 && TrapShackTheme::Settings()->value("health/fans_enabled", false).toBool())
     {
         id     = "fans";
-        text   = "Fan Control isn't running right now, so your BIOS is running the fans.";
-        action = "Open Fan Control";
+        text   = "Fan control isn't running right now, so your motherboard runs the fans.";
+        action = "Open Fan & Pump";
         run    = [this]() { NavigateTo(PAGE_FANS); };
     }
 #endif
@@ -2982,14 +2982,14 @@ void TrapShackWindow::UpdateHealth(bool tick)
     | 3. Things that stop lights from working (details on   |
     |    the Devices page, so not repeated there)           |
     \*-----------------------------------------------------*/
-    if(id.isEmpty() && devices_page->NoticeCount() > 0 && page_stack->currentIndex() != PAGE_DEVICES)
-    {
-        int count = devices_page->NoticeCount();
+    const std::vector<TrapShackDevicesPage::Notice>& notices = devices_page->Notices();
 
+    if(id.isEmpty() && !notices.empty() && (quick != nullptr || page_stack->currentIndex() != PAGE_DEVICES))
+    {
         id     = "notices";
-        text   = (count == 1) ? QString("Something is stopping some of your lights from working properly.")
-                              : QString("%1 things are stopping some of your lights from working properly.").arg(count);
-        action = "Show me";
+        text   = (notices.size() == 1) ? notices[0].text
+                                       : QString("%1 things are stopping some of your lights from working properly.").arg(notices.size());
+        action = "Show Me";
         run    = [this]() { NavigateTo(PAGE_DEVICES); };
     }
 
@@ -3000,7 +3000,7 @@ void TrapShackWindow::UpdateHealth(bool tick)
     {
         id     = "update";
         text   = QString("TrapShack RGB %1 is ready. It takes about a minute and keeps all your settings.").arg(update_version);
-        action = "See what's new";
+        action = "See What's New";
         run    = [this]() { ShowUpdate(); };
     }
 
@@ -3013,9 +3013,11 @@ void TrapShackWindow::UpdateHealth(bool tick)
         return;
     }
 
+    /* The bell has its own line for an update */
     if(bridge)
     {
-        bridge->SetHealth(text, action, second);
+        if(id == "update") bridge->SetHealth(QString(), QString(), QString());
+        else               bridge->SetHealth(text, action, second);
     }
 
     health_text->setText(text);
@@ -3053,7 +3055,7 @@ void TrapShackWindow::CheckForUpdates(bool manual)
         }
 
         QDateTime last = settings->value("updates/last_check").toDateTime();
-        if(last.isValid() && last.secsTo(QDateTime::currentDateTimeUtc()) < 3 * 3600)
+        if((last.isValid() && last.secsTo(QDateTime::currentDateTimeUtc()) < 3 * 3600) || !update_retry.hasExpired())
         {
             return;
         }
@@ -3074,7 +3076,10 @@ void TrapShackWindow::CheckForUpdates(bool manual)
             QSettings* settings = TrapShackTheme::Settings();
 
             update_checking = false;
-            settings->setValue("updates/last_check", QDateTime::currentDateTimeUtc());
+
+            /* No internet yet, as just after the PC started: another look in ten minutes */
+            if(ok) settings->setValue("updates/last_check", QDateTime::currentDateTimeUtc());
+            else   update_retry.setRemainingTime(600000);
 
             bool newer = ok && TrapShackUpdater::IsNewer(release.version, TrapShackUpdater::CurrentVersion());
 
@@ -3082,6 +3087,7 @@ void TrapShackWindow::CheckForUpdates(bool manual)
             {
                 update_version = release.version;
                 update_url     = release.url;
+                update_digest  = release.digest;
                 update_size    = release.size;
                 update_notes   = release.notes;
                 update_state   = UPDATE_AVAILABLE;
@@ -3133,6 +3139,7 @@ void TrapShackWindow::ShowUpdate(bool start_now)
     TrapShackUpdater::Release release;
     release.version = update_version;
     release.url     = update_url;
+    release.digest  = update_digest;
     release.size    = update_size;
     release.notes   = update_notes;
 
@@ -3269,7 +3276,7 @@ void TrapShackWindow::CheckServiceBuild()
         box.setText("Your background service is from an older version.");
         box.setInformativeText("Update it so the new effects work and your lighting keeps running with the app closed. "
                                "Windows will ask for permission once.");
-        QPushButton* update = box.addButton("Update now", QMessageBox::AcceptRole);
+        QPushButton* update = box.addButton("Update Now", QMessageBox::AcceptRole);
         box.addButton("Later", QMessageBox::RejectRole);
         box.setDefaultButton(update);
         box.exec();

@@ -7,7 +7,10 @@
 
 #include "TrapShackUpdater.h"
 
+#include <QCryptographicHash>
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QStringList>
 #include <algorithm>
 #include <string>
@@ -77,6 +80,17 @@ bool IsNewer(const QString& a, const QString& b)
     }
 
     return(false);
+}
+
+bool Matches(const QString& path, const QString& digest)
+{
+    static const QString KIND = "sha256:";
+
+    QFile              file(path);
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+
+    return(digest.startsWith(KIND) && file.open(QIODevice::ReadOnly) && hash.addData(&file)
+        && hash.result().toHex() == digest.mid(KIND.size()).toLower().toLatin1());
 }
 
 #ifdef _WIN32
@@ -221,6 +235,7 @@ bool FetchLatest(Release& release, QString& error)
                 {
                     release.url  = QString::fromStdString(asset.value("browser_download_url", std::string()));
                     release.size = asset.value("size", (qint64)0);
+                    if(asset.contains("digest") && asset["digest"].is_string()) release.digest = QString::fromStdString(asset["digest"].get<std::string>());
                     break;
                 }
             }
@@ -252,6 +267,13 @@ bool FetchLatest(Release& release, QString& error)
 
 bool Download(const Release& release, const QString& path, std::function<void(int)> progress, QString& error)
 {
+    /* Installers of earlier updates are of no more use */
+    const QFileInfo place(path);
+    for(const QString& old : place.dir().entryList({ "TrapShack-RGB-Setup-*.exe" }, QDir::Files))
+    {
+        QFile::remove(place.dir().filePath(old));
+    }
+
     QFile file(path);
     if(!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
     {
@@ -282,6 +304,13 @@ bool Download(const Release& release, const QString& path, std::function<void(in
     {
         ok    = false;
         error = "The download was incomplete";
+    }
+
+    /* Damaged or changed on its way here: it never runs */
+    if(ok && !release.digest.isEmpty() && !Matches(path, release.digest))
+    {
+        ok    = false;
+        error = "The download isn't the file that was published";
     }
 
     if(!ok)

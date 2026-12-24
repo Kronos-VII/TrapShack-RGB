@@ -19,6 +19,7 @@
 
 class QLabel;
 class QPushButton;
+class QScrollArea;
 class QVBoxLayout;
 
 class TrapShackPairingDialog : public QDialog
@@ -45,8 +46,9 @@ private:
     QVBoxLayout*            list_layout     = nullptr;
     QLabel*                 status_label    = nullptr;
     QLabel*                 empty_label     = nullptr;
+    QScrollArea*            scroll          = nullptr;
     QPushButton*            pair_all        = nullptr;
-    QStringList             pair_queue;     /* "Pair all": one at a time            */
+    QStringList             pair_queue;     /* "Pair All": one at a time            */
     qsizetype               pair_total      = 0;
     QStringList             available_macs;
     QTimer                  refresh_timer;

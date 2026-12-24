@@ -2,14 +2,16 @@ import QtQuick
 import QtQuick.Layouts
 
 /* A calm empty state: icon, one line of title, one of help, and
-   optionally one clear action */
+   optionally one clear action, with another beside it */
 Card {
     id: empty
     property string icon
     property string title
     property string text
     property string action: ""
+    property string second: ""
     signal acted()
+    signal secondActed()
     Layout.fillWidth: true
     implicitHeight: col.implicitHeight + px(82)
 
@@ -26,6 +28,12 @@ Card {
         }
         Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(8); text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
         Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: empty.text; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
-        Btn { visible: empty.action !== ""; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(10); text: empty.action; variant: "primary"; onClicked: empty.acted() }
+        RowLayout {
+            visible: empty.action !== ""
+            Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(10)
+            spacing: px(12)
+            Btn { text: empty.action; variant: "primary"; onClicked: empty.acted() }
+            Btn { visible: empty.second !== ""; text: empty.second; onClicked: empty.secondActed() }
+        }
     }
 }

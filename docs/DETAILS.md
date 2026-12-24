@@ -25,7 +25,7 @@ Everything TrapShack RGB does, how it stays light, and how to build it. For the 
 
 UNI FAN SL Wireless, TL Wireless, SL-INF, SL V4, CL Wireless and Strimer Wireless cables work through Lian Li's two USB dongles (TX and RX).
 
-- **Pairing is built in.** Devices → Wireless pairing lists every Lian Li wireless device in range. Press Pair and it joins this PC and takes your current lighting. Devices already paired in L-Connect 3 just work. You don't need L-Connect 3 at all.
+- **Pairing is built in.** Devices → Add Device → Lian Li Wireless lists every Lian Li wireless device in range. Press Pair and it joins this PC and takes your current lighting. Devices already paired in L-Connect 3 just work. You don't need L-Connect 3 at all.
 - **Devices that turn on later show up by themselves**, within about ten seconds, with your current lighting. So do the dongles if you plug them in later.
 - **L-Connect 3 must be closed** (tray icon too) because it locks the dongles. The Devices page tells you if it is running, and your devices appear on their own a few seconds after you quit it.
 
@@ -67,7 +67,7 @@ Temperatures and fans are read through [LibreHardwareMonitor](https://github.com
 
 ## Smart lights
 
-**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Smart lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.
+**WLED** strips and panels on your network are found automatically. Effects use WLED's own built-in effects, so they run on the light itself and keep going with the PC off. If your router blocks discovery, add a light by its address under Devices → Add Device → WLED Lights. Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight and E1.31/DDP devices are set up from the same place.
 
 ## Dependable by design
 

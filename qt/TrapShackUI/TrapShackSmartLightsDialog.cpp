@@ -9,7 +9,6 @@
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackTheme.h"
 #include "TrapShackWidgets.h"
-#include "TrapShackWindow.h"
 #include "ResourceManager.h"
 #include "SettingsManager.h"
 #include "WLEDController.h"
@@ -18,22 +17,57 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QTimer>
 #include <QVBoxLayout>
 
 using json = nlohmann::json;
 
-TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_window) : QDialog(parent_window)
+/*---------------------------------------------------------*\
+| WLED's settings, with a list to put addresses in          |
+\*---------------------------------------------------------*/
+static json Settings()
 {
-    window = parent_window;
+    SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
+    json             wled     = (settings != nullptr) ? settings->GetSettings(WLED::SETTINGS_KEY) : json::object();
 
+    if(!wled.is_object())
+    {
+        wled = json::object();
+    }
+    if(!wled.contains("devices") || !wled["devices"].is_array())
+    {
+        wled["devices"] = json::array();
+    }
+
+    return(wled);
+}
+
+static void Save(const json& wled)
+{
+    SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
+
+    if(settings != nullptr)
+    {
+        settings->SetSettings(WLED::SETTINGS_KEY, wled);
+        settings->SaveSettings();
+    }
+}
+
+static QString Address(const json& device)
+{
+    return(device.is_object() && device.contains("ip") && device["ip"].is_string() ? QString::fromStdString(device["ip"].get<std::string>()) : QString());
+}
+
+TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(const Actions& given, QWidget* parent) :
+    QDialog(parent),
+    actions(given)
+{
     setWindowTitle("Smart lights");
     setMinimumWidth(540);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(28, 26, 28, 24);
     layout->setSpacing(6);
-
-    layout->addWidget(TrapShackUi::MakeLabel("Smart lights", "PageTitle", this));
 
     QLabel* intro = TrapShackUi::MakeLabel("Light strips and room lights on your network take the same colors and effects as your PC.", "PageSubtitle", this);
     intro->setWordWrap(true);
@@ -106,12 +140,13 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
     setup->setCursor(Qt::PointingHandCursor);
     connect(setup, &QPushButton::clicked, this, [this]()
     {
-        accept();
-        window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES);
+        /* That page takes the place of this one: not before the click is over */
+        QTimer::singleShot(0, parentWidget(), actions.others);
     });
     other_layout->addWidget(setup, 0, Qt::AlignVCenter);
 
     layout->addWidget(other_card);
+    layout->addStretch(1);
     layout->addSpacing(12);
 
     QHBoxLayout* footer = new QHBoxLayout();
@@ -122,15 +157,16 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(TrapShackWindow* parent_w
     footer->addWidget(done);
     layout->addLayout(footer);
 
-    RefreshFound();
+    Refresh();
 }
 
-void TrapShackSmartLightsDialog::RefreshFound()
+void TrapShackSmartLightsDialog::Refresh()
 {
     while(QLayoutItem* item = found_layout->takeAt(0))
     {
         if(item->widget() != nullptr)
         {
+            item->widget()->hide();
             item->widget()->deleteLater();
         }
         delete item;
@@ -138,7 +174,7 @@ void TrapShackSmartLightsDialog::RefreshFound()
 
     int found = 0;
 
-    for(RGBController* controller : window->Controllers())
+    for(RGBController* controller : actions.devices())
     {
         if(controller->GetLocation().rfind("WLED:", 0) != 0)
         {
@@ -154,6 +190,50 @@ void TrapShackSmartLightsDialog::RefreshFound()
     {
         found_layout->addWidget(TrapShackUi::MakeLabel("No WLED lights found yet.", "Hint", this));
     }
+
+    const json wled = Settings();
+
+    for(const json& device : wled["devices"])
+    {
+        const QString address = Address(device);
+        if(address.isEmpty())
+        {
+            continue;
+        }
+
+        QWidget*     row        = new QWidget(this);
+        QHBoxLayout* row_layout = new QHBoxLayout(row);
+        row_layout->setContentsMargins(0, 0, 0, 0);
+        row_layout->addWidget(TrapShackUi::MakeLabel(QString("Added by address  ·  %1").arg(address), "CardText", row), 1);
+
+        QPushButton* remove = new QPushButton("Remove", row);
+        TrapShackUi::SetVariant(remove, "ghost");
+        remove->setCursor(Qt::PointingHandCursor);
+        connect(remove, &QPushButton::clicked, this, [this, address]() { Remove(address); });
+        row_layout->addWidget(remove);
+        found_layout->addWidget(row);
+    }
+}
+
+void TrapShackSmartLightsDialog::Remove(const QString& address)
+{
+    json wled = Settings();
+    json kept = json::array();
+
+    for(const json& device : wled["devices"])
+    {
+        if(Address(device) != address)
+        {
+            kept.push_back(device);
+        }
+    }
+
+    wled["devices"] = kept;
+    Save(wled);
+
+    status_label->setText(QString("Removed %1.").arg(address));
+    Refresh();
+    actions.rescan();
 }
 
 void TrapShackSmartLightsDialog::AddByAddress()
@@ -178,25 +258,11 @@ void TrapShackSmartLightsDialog::AddByAddress()
         return;
     }
 
-    SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
-    if(settings == nullptr)
-    {
-        return;
-    }
+    json wled = Settings();
 
-    json wled = settings->GetSettings(WLED::SETTINGS_KEY);
-    if(!wled.is_object())
+    for(const json& device : wled["devices"])
     {
-        wled = json::object();
-    }
-    if(!wled.contains("devices") || !wled["devices"].is_array())
-    {
-        wled["devices"] = json::array();
-    }
-
-    for(const json& dev : wled["devices"])
-    {
-        if(dev.value("ip", std::string()) == address.toStdString())
+        if(Address(device) == address)
         {
             status_label->setText("That address is already added.");
             return;
@@ -207,10 +273,10 @@ void TrapShackSmartLightsDialog::AddByAddress()
     entry["ip"] = address.toStdString();
     wled["devices"].push_back(entry);
 
-    settings->SetSettings(WLED::SETTINGS_KEY, wled);
-    settings->SaveSettings();
+    Save(wled);
 
     address_edit->clear();
-    status_label->setText(QString("Added %1. Looking for it now; it will appear in Devices in a few seconds.").arg(address));
-    window->RescanDevices();
+    status_label->setText(QString("Added %1. Looking for it now. If it answers, its name shows above in a few seconds.").arg(address));
+    Refresh();
+    actions.rescan();
 }

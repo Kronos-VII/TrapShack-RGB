@@ -512,6 +512,10 @@ QLabel#StatusDot[state="on"]   { background: {SUCCESS}; border-radius: 4px; }
 QLabel#StatusDot[state="off"]  { background: {MUTED};   border-radius: 4px; }
 QLabel#StatusDot[state="warn"] { background: {WARNING}; border-radius: 4px; }
 
+QFrame#Card QDialog {
+    background: transparent;
+}
+
 QFrame#Card {
     background: rgba(255, 255, 255, 0.032);
     border: 1px solid rgba(255, 255, 255, 0.065);

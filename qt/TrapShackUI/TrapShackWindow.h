@@ -17,6 +17,7 @@
 #include <QMainWindow>
 #include <QStringList>
 #include <functional>
+#include <QDeadlineTimer>
 #include <QElapsedTimer>
 #include <QSystemTrayIcon>
 #include <QTimer>
@@ -281,7 +282,9 @@ private:
     /* Updates */
     QString                         update_version;     /* newer release found, empty if none */
     QString                         update_url;
+    QString                         update_digest;
     qint64                          update_size         = 0;
+    QDeadlineTimer                  update_retry { 0 };     /* after a check that failed */
     bool                            update_checking     = false;
     QString                         update_notes;
     QString                         update_error;

@@ -39,14 +39,12 @@ json TrapShackPairingDialog::ReadState()
 
 TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle("Wireless devices");
+    setWindowTitle("Lian Li wireless");
     setMinimumSize(560, 500);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
     layout->setContentsMargins(28, 26, 28, 24);
     layout->setSpacing(6);
-
-    layout->addWidget(TrapShackUi::MakeLabel("Wireless devices", "PageTitle", this));
 
     QLabel* intro = TrapShackUi::MakeLabel("Pair Lian Li wireless fans and Strimers to this PC. Paired devices pick up "
                                            "your lighting straight away and remember this PC from then on.", "PageSubtitle", this);
@@ -57,7 +55,7 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     /*-----------------------------------------------------*\
     | Device list                                           |
     \*-----------------------------------------------------*/
-    QScrollArea* scroll = new QScrollArea(this);
+    scroll = new QScrollArea(this);
     scroll->setObjectName("DetailScroll");
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -71,9 +69,10 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     scroll->setWidget(host);
     layout->addWidget(scroll, 1);
 
-    empty_label = TrapShackUi::MakeLabel("Looking for wireless devices...", "Hint", this);
-    empty_label->setAlignment(Qt::AlignCenter);
-    layout->addWidget(empty_label);
+    empty_label = TrapShackUi::MakeLabel("Looking for wireless devices...", "CardText", this);
+    empty_label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    empty_label->setWordWrap(true);
+    layout->addWidget(empty_label, 1);
 
     /*-----------------------------------------------------*\
     | Footer                                                |
@@ -84,7 +83,7 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     status_label->setWordWrap(true);
     footer->addWidget(status_label, 1);
 
-    pair_all = new QPushButton("Pair all", this);
+    pair_all = new QPushButton("Pair All", this);
     TrapShackUi::SetVariant(pair_all, "ghost");
     pair_all->setCursor(Qt::PointingHandCursor);
     pair_all->setVisible(false);
@@ -242,9 +241,8 @@ void TrapShackPairingDialog::Rebuild(const json& state)
                       "2.  Close L-Connect if it is open: only one app can use the receiver.\n"
                       "3.  This window updates by itself as soon as the receiver appears.")
             : QString::fromStdString(status));
-        empty_label->setWordWrap(true);
-        empty_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         empty_label->setVisible(true);
+        scroll->setVisible(false);
         pair_all->setVisible(false);
         return;
     }
@@ -375,9 +373,9 @@ void TrapShackPairingDialog::Rebuild(const json& state)
     pair_all->setEnabled(!busy);
 
     empty_label->setVisible(shown == 0);
+    scroll->setVisible(shown > 0);
     if(shown == 0)
     {
-        empty_label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
         empty_label->setText("Looking for wireless devices...\n\n"
                              "1.  Make sure the fans or Strimers are powered on.\n"
                              "2.  Devices show up here within a few seconds of the receiver hearing them.\n"

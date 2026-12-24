@@ -23,6 +23,7 @@
 #include <QVariantList>
 #include <functional>
 #include <vector>
+#include "TrapShackDiagnostics.h"
 #include "TrapShackFirmware.h"
 
 class TrapShackEyedropper;
@@ -108,6 +109,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QJSValue conflicts READ ConflictsScript NOTIFY conflictsChanged)
     Q_PROPERTY(QJSValue firmware READ FirmwareScript NOTIFY firmwareChanged)      /* fan controllers and coolers: their versions */
     Q_PROPERTY(bool firmwareReading READ FirmwareReading NOTIFY firmwareChanged)
+    Q_PROPERTY(QVariantList notices READ Notices NOTIFY noticesChanged)          /* what keeps lights from working: text, action */
     Q_PROPERTY(bool dynamicLighting READ DynamicLighting NOTIFY conflictsChanged)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
@@ -125,6 +127,7 @@ public:
     bool            Reverse() const;
     bool            UsesDirection() const;
     int             Finding() const;
+    QVariantList    Notices() const;
     bool            IsOn() const;
     bool            UsesColor() const;
     bool            UsesSpeed() const;
@@ -157,6 +160,7 @@ public:
 
     QVariantList    Fans() const;
     QString         DiagnosticsText() const;    /* what "Copy diagnostics" copies */
+    TrapShackDiagnostics::Facts DiagnosticsFacts() const;
     QString         FanPreset() const;
     bool            FansEnabled() const;
     bool            FanSync() const;
@@ -271,6 +275,10 @@ public:
     Q_INVOKABLE void    openDevice(int index);
     Q_INVOKABLE void    findDevice(int index);                          /* its lights blink for a few seconds; again: they stop */
     Q_INVOKABLE void    rescan();
+    Q_INVOKABLE void    refreshNotices();
+    Q_INVOKABLE void    runNotice(const QString& text);                 /* does what the button beside it says */
+    Q_INVOKABLE void    openPairing();
+    Q_INVOKABLE void    openSmartLights();
     Q_INVOKABLE void    setPeripheral(const QString& name, bool on);
     Q_INVOKABLE void    setFanPreset(const QString& key);
     Q_INVOKABLE void    setFansEnabled(bool on);
@@ -310,6 +318,7 @@ signals:
     void            settingsChanged();
     void            settingsSectionRequested(QString section);
     void            conflictsChanged();
+    void            noticesChanged();
     void            firmwareChanged();
     void            welcomeRequested();
     void            welcomeDismissRequested();

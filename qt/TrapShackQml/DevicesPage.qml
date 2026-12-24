@@ -18,6 +18,37 @@ ScrollPage {
         return out
     }
 
+    /* What keeps some lights from working, and what to do about it. It goes
+       away by itself once that is solved */
+    Timer { interval: 5000; repeat: true; running: page.visible && app.notices.length > 0; onTriggered: app.refreshNotices() }
+    Card {
+        id: problems
+        objectName: "problems"
+        visible: app.notices.length > 0
+        Layout.fillWidth: true
+        implicitHeight: lines.implicitHeight + px(26)
+        ColumnLayout {
+            id: lines
+            anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: px(22); anchors.rightMargin: px(18)
+            spacing: 0
+            Repeater {
+                model: app.notices
+                RowLayout {
+                    id: line
+                    property bool pressed: false
+                    Layout.fillWidth: true
+                    Layout.topMargin: px(8); Layout.bottomMargin: px(8)
+                    spacing: px(18)
+                    Icon { path: icons.alert; size: px(26); color: theme.warn }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.15 }
+                    Btn { visible: modelData.action !== ""; enabled: !line.pressed; implicitHeight: px(42); text: modelData.action; onClicked: { line.pressed = true; again.restart(); app.runNotice(modelData.text) } }
+                    Timer { id: again; interval: 4000; onTriggered: line.pressed = false }
+                }
+            }
+        }
+    }
+
     /* Nothing yet and still looking: placeholder cards */
     GridLayout {
         visible: root.scanShown && page.parts.length === 0
@@ -37,6 +68,7 @@ ScrollPage {
         PanelHead {
             id: head
             text: "Connected Devices"
+            Btn { text: "Add Device"; icon: icons.plus; implicitHeight: px(38); onClicked: root.addDevice() }
             Btn { text: app.firmware.some(function(one) { return one.standing === "older" }) ? "Update Available" : "Device Updates"; icon: icons.arrowDown; implicitHeight: px(38); onClicked: root.openSettings("firmware") }
             Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; implicitHeight: px(38); enabled: !app.userScan; onClicked: app.rescan() }
         }
@@ -66,6 +98,8 @@ ScrollPage {
         text: "Close other RGB apps like Armoury Crate or iCUE so TrapShack can reach your hardware, then refresh."
         action: "Refresh"
         onActed: app.rescan()
+        second: "Add Device"
+        onSecondActed: root.addDevice()
     }
 
     PeripheralsCard { id: extra; objectName: "peripherals"; Layout.fillWidth: true }
