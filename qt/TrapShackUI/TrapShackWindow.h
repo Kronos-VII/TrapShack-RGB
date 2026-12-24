@@ -59,6 +59,10 @@ public:
     static const char*              BootProfileName();
     static bool                     IsBootProfile(const std::string& name);
 
+    /* Another hidden one: how everything was before a game's profile came on */
+    static const char*              BeforeGameName();
+    static bool                     IsHiddenProfile(const std::string& name);
+
     /*-----------------------------------------------------*\
     | Single instance: returns true if another window was   |
     | found and brought to the front (caller should exit)   |
@@ -133,6 +137,13 @@ public:
     void                            MarkLightingDirty();
 
     QString                         ApplyProfile(const std::string& name);      /* what it couldn't bring back, in words; "" when all of it */
+
+    /* For TrapShackGames. What KeepBeforeGame says is what RestoreBeforeGame needs; empty: nothing could be kept */
+    QVariantMap                     KeepBeforeGame();
+    void                            ApplyForGame(const std::string& name);
+    bool                            RestoreBeforeGame(const QVariantMap& before);
+    class TrapShackGames*           Games() { return(games); }
+
     bool                            SaveCurrentAsProfile(const std::string& name, QString* error, bool with_screens = true, bool with_fans = false);
     QVariantList                    OnlyIn(const std::string& name, const QVariantList& screens);
     std::string                     CopyProfile(const std::string& name, QString* error);
@@ -281,6 +292,8 @@ private:
     QElapsedTimer                   started;
     qint64                          build_ms            = 0;
     void                            SetStartupProfile(const std::string& name);
+    bool                            ApplyLook(const std::string& name, const QVariantMap& look);      /* false: its fans couldn't follow */
+    void                            SaveHidden(const std::string& name);
     void                            TrimMemory();
     void                            ExitApplication();
     static void                     Chrome(QWidget* window);
@@ -297,6 +310,7 @@ private:
     class QQuickWidget*             quick               = nullptr;
     class TrapShackBridge*          bridge              = nullptr;
     class TrapShackScreens*         screens             = nullptr;
+    class TrapShackGames*           games               = nullptr;
     QWidget*                        classic_shell       = nullptr;
     QString                         modern_errors;
     QStringList                     interface_warnings;

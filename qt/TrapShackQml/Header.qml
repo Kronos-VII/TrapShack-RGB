@@ -16,7 +16,7 @@ Item {
         "fans":     ["Fan & Pump", app.fansProblem !== "" ? "Needs a look" : !app.fansEnabled ? "Your motherboard runs the fans" : root.presetNames[app.fanPreset] + " preset" + (root.fanRpm >= 0 ? " · " + root.speed(root.fanRpm) + " RPM average" : "")],
         "aio":      ["AIO Display", ofScreens(root.aios, "cooler", function(c) { return root.plainName(c.name) })],
         "screens":  ["Temperature Display", ofScreens(root.bars, "display", root.screenSize)],
-        "temps":    ["Monitoring", "Last " + (root.historyMinutes === 60 ? "hour" : root.historyMinutes + " minutes") + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
+        "temps":    ["Monitoring", root.lately + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
         "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : root.connected + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
         "devices-detail": ["Devices", app.device.leds > 0 ? app.device.title + " · " + counted(app.device.leds, "LED") : "Effect, colors & zones"],
         "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" + (app.profileEdited ? ", changed since" : "") : "")],

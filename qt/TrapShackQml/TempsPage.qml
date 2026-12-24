@@ -22,8 +22,8 @@ ScrollPage {
     readonly property var rows: root.pumps.length > 1 ? app.fans : app.fans.filter(function(f) { return !f.pump })
     /* Every reading and how far it went over the time shown; now: what it says this moment */
     readonly property var sensors: [
-        { key: "cpu", name: "CPU", unit: "°C", now: app.cpuTemp }, { key: "gpu", name: "GPU", unit: "°C", now: app.gpuTemp }, { key: "liquid", name: "Liquid", unit: "°C", now: app.liquidTemp },
-        { key: "vrm", name: "VRM", unit: "°C", now: app.vrmTemp }, { key: "pump", name: "Pump", unit: "RPM", now: root.pumpRpm },
+        { key: "cpu", name: "CPU", unit: root.degree, now: app.cpuTemp }, { key: "gpu", name: "GPU", unit: root.degree, now: app.gpuTemp }, { key: "liquid", name: "Liquid", unit: root.degree, now: app.liquidTemp },
+        { key: "vrm", name: "VRM", unit: root.degree, now: app.vrmTemp }, { key: "pump", name: "Pump", unit: "RPM", now: root.pumpRpm },
         { key: "cpuLoad", name: "CPU Load", unit: "%", now: app.cpuLoad }, { key: "gpuLoad", name: "GPU Load", unit: "%", now: app.gpuLoad }, { key: "memory", name: "Memory", unit: "%", now: root.memoryLoad },
         { key: "fans", name: "Fans", unit: "RPM", now: root.fanRpm }
     ]
@@ -38,9 +38,9 @@ ScrollPage {
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 3 + stats.spacing * 2
             spacing: stats.spacing
-            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
-            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
+            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
+            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
+            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
         }
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 2 + stats.spacing
@@ -54,7 +54,7 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(20); rowSpacing: page.spacing
-        Over { title: "Temperature Monitoring"; lines: root.temperatureLines; unit: " °C"; chartName: "readings"; zoom: true }
+        Over { title: "Temperature Monitoring"; lines: root.temperatureLines; chartName: "readings"; zoom: true }
         Over { title: "System Utilization"; lines: page.loadLines; unit: " %"; ceiling: 100 }
     }
 
@@ -130,7 +130,7 @@ ScrollPage {
         }
         Low {
             Layout.preferredWidth: 557; Layout.columnSpan: page.narrow ? 2 : 1
-            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(Last " + (root.historyMinutes === 60 ? "Hour" : root.historyMinutes + " Minutes") + ")"; icon: icons.pulse; size: px(21) }
+            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(" + root.lately + ")"; icon: icons.pulse; size: px(21) }
             Rectangle { x: parent.width / 2; y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
             Repeater {
                 model: 2
@@ -182,7 +182,7 @@ ScrollPage {
                 Text { anchors.baseline: called.baseline; anchors.left: called.right; anchors.leftMargin: px(6); text: line.sensor.unit; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
                 Repeater {
                     model: line.given ? [line.ends[0], line.ends[2], line.ends[1]] : []
-                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.speed(modelData) : "--"; color: theme.text }
+                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.figure(line.sensor.key, modelData) : "--"; color: theme.text }
                 }
                 Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.muted; font.family: theme.body; font.pixelSize: px(15) }
             }
@@ -215,7 +215,7 @@ ScrollPage {
                     width: words.x + words.implicitWidth + px(4); height: parent.height
                     opacity: on ? 1 : 0.4
                     LineKey { width: px(20); height: px(20); anchors.verticalCenter: parent.verticalCenter; line: key.line }
-                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.speed(key.line.value) + legend.unit : "--") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
+                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.figure(key.line.key, key.line.value) + (legend.unit || " " + root.degree) : "--") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
                     Clickable { id: km; name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
                     Tip { visible: km.containsMouse && text !== ""; text: key.line.tip || ""; delay: 400 }
                 }

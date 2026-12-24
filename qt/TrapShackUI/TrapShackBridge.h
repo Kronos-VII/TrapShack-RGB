@@ -143,6 +143,7 @@ public:
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;
     QVariantList    Profiles() const;
+    bool            ProfileDiffers() const;
 
     QVariantList    Devices() const;
     int             DeviceCount() const;
@@ -249,6 +250,17 @@ public:
     Q_INVOKABLE void    copyProfile(const QString& name);
     Q_INVOKABLE QString renameProfile(const QString& old_name, const QString& name);   /* "" when renamed, else why not */
     Q_INVOKABLE void    deleteProfile(const QString& name);
+
+    /* The games and apps a profile comes on with */
+    Q_INVOKABLE QVariantList openPrograms() const;                      /* those that run now: program, name, title */
+    Q_INVOKABLE void    addGame(const QString& profile, const QString& program);
+    Q_INVOKABLE void    browseGame(const QString& profile);
+    Q_INVOKABLE void    removeGame(const QString& program);
+
+    /* The charts' readings, for the next time the app opens */
+    Q_INVOKABLE QString keptReadings() const;
+    Q_INVOKABLE void    keepReadings(const QString& readings) const;
+    Q_INVOKABLE void    askDay();                                       /* what the background service read while the app was closed: dayArrived */
     Q_INVOKABLE void    setTarget(const QString& key, bool included);
     Q_INVOKABLE QColor  hsv(qreal h, qreal s, qreal v) const { return(QColor::fromHsvF(qBound(0.0, h, 1.0) >= 1.0 ? 0.0 : qBound(0.0, h, 1.0), qBound(0.0, s, 1.0), qBound(0.0, v, 1.0))); }
     Q_INVOKABLE void    power();
@@ -281,6 +293,7 @@ signals:
     void            devicesChanged();
     void            peripheralsChanged();
     void            fansChanged();
+    void            dayArrived(QString readings);
     void            statusChanged();
     void            healthChanged();
     void            pageRequested(QString page);
@@ -333,7 +346,6 @@ private:
     bool                scanning = false;
     bool                profile_edited = false;
     QTimer              edited_soon;        /* a profile takes a moment to arrive: only what stays different is a change */
-    bool                ProfileDiffers() const;
     QString             health_text;
     QString             health_action;
     QString             health_second;

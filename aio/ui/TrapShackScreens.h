@@ -100,6 +100,10 @@ public:
     Q_INVOKABLE QVariantMap  layout(const QString& key) const;                                 /* the draft, or what the screen has */
     Q_INVOKABLE bool         saveTemplate(const QString& title, const QVariantMap& layout);    /* one with the same title is replaced */
     Q_INVOKABLE void         removeTemplate(int index);
+    Q_INVOKABLE void         shareTemplate(int index);                                         /* asks where to, then writes it */
+    Q_INVOKABLE QVariantMap  openTemplate();                                                   /* asks which, then as takeTemplate */
+    bool                     writeTemplate(int index, const QString& file) const;
+    QVariantMap              takeTemplate(const QString& file);                                /* { title, shape } of the one added, or empty; one that is there stays */
     Q_INVOKABLE void         drawLayout(const QString& key, const QVariantMap& layout);        /* in the preview only */
     Q_INVOKABLE void         keepLayout(const QString& key) const;                             /* the draft, for the next time */
     Q_INVOKABLE void         showLayout(const QString& key, const QColor& accent);

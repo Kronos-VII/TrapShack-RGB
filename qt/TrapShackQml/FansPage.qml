@@ -104,7 +104,7 @@ ScrollPage {
         return app.presetCurve(key, follows).map(function(p) { return { t: p.t, p: Math.max(page.part ? page.floor : 0, p.p) } })
     }
     function said(f) { return f.floor >= 100 ? "Full speed" : f.level > 0 ? "Your quiet speed" : root.presetNames[f.preset] || "Balanced" }
-    function degrees(t) { return t > 0 ? "  (" + Math.round(t) + " °C)" : "" }
+    function degrees(t) { return t > 0 ? "  (" + root.shown(t) + " " + root.degree + ")" : "" }
     readonly property var sources: {
         var list = [{ text: "CPU" + degrees(app.cpuTemp), value: "cpu" }]
         if(!part) list.push({ text: "GPU" + degrees(app.gpuTemp), value: "gpu" }, { text: "Hottest of Both" + degrees(Math.max(app.cpuTemp, app.gpuTemp)), value: "max" })
@@ -164,9 +164,9 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 2 : 4
         columnSpacing: px(15); rowSpacing: page.spacing
-        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps" }
-        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps" }
-        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid"; open: "temps" }
+        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps" }
+        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps" }
+        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid"; open: "temps" }
         Stat {
             readonly property bool pump: root.pumps.length > 0
             icon: pump ? icons.cooler : icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: (pump ? root.pumpRpm : root.fanRpm) < 0 ? "" : pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
@@ -187,7 +187,7 @@ ScrollPage {
             Btn { visible: page.pending; implicitHeight: px(40); text: "Undo"; tip: "Takes back the last change"; onClicked: page.undo() }
             Btn { visible: page.pending || holding.running; implicitWidth: px(130); implicitHeight: px(40); Layout.rightMargin: px(14); text: holding.running ? "Applied" : "Apply"; icon: icons.check; variant: "primary"; enabled: page.pending && page.adjustable; onClicked: page.apply() }
             Rectangle { width: px(16); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : page.active ? theme.good : theme.muted }
-            Text { text: "Cooling: " + (app.fansProblem !== "" ? "Needs a look" : page.active ? "Active" : "Motherboard"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+            Text { text: "Cooling: " + (app.fansProblem !== "" ? "Needs a Look" : page.active ? "Active" : "Motherboard"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
             Toggle {
                 name: "Fan control"; checked: app.fansEnabled; enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; onToggled: (on) => app.setFansEnabled(on)
                 HoverHandler { id: overControl }
@@ -378,7 +378,7 @@ ScrollPage {
                 height: px(65); spacing: px(12)
                 Now { icon: page.fan && page.fan.role === "vrm" ? icons.fan : page.coolerTab ? icons.cooler : icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
                 Now { icon: icons.gauge; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
-                Now { icon: icons.temp; title: "Current Temp"; value: page.mixed ? "--" : root.shown(page.temp); unit: "°C" }
+                Now { icon: icons.temp; title: "Current Temp"; value: page.mixed ? "--" : root.shown(page.temp); unit: root.degree }
             }
         }
 

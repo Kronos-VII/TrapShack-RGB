@@ -41,26 +41,26 @@ ScrollPage {
         columnSpacing: px(18); rowSpacing: px(18)
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
+            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85
             detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
         }
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
+            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83
             detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
         }
         StatCard {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
-            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
+            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? root.degree : "RPM"
             detail: liquid ? (app.liquidTemp > 0 ? "AIO Coolant" : "") : root.fanRpm >= 0 ? "Case fans, average" : ""; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
         }
         StatCard {
             readonly property bool pump: root.pumps.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
-            value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
+            value: pump ? root.speed(root.pumpRpm) : root.speed(root.memoryLoad); unit: pump ? "RPM" : "%"
             detail: pump ? (root.pumpRpm >= 0 ? "AIO Pump" : "") : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"; open: "temps"
         }
     }
@@ -226,7 +226,7 @@ ScrollPage {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
                                 Text { id: degrees; text: root.shown(Math.max(parent.parent.parent.line.value, root.extremes(parent.parent.parent.line.key, span.minutes)[1])); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
+                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
                             }
                         }
                     }

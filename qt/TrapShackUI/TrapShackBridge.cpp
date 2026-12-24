@@ -15,8 +15,13 @@
 #include <QUrl>
 #include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QSaveFile>
 #include "TrapShackConflicts.h"
+#include "TrapShackGames.h"
+#include "TrapShackPrograms.h"
 #include "TrapShackDiagnostics.h"
 #include "TrapShackScreens.h"
 #include "TrapShackWindow.h"
@@ -35,6 +40,7 @@
 #include "TrapShackSmokeTest.h"
 #include "TrapShackUpdater.h"
 #include "RGBController.h"
+#include "ResourceManager.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -99,6 +105,10 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
+
+    connect(window->FansPage(),     &TrapShackFansPage::DayArrived,      this, &TrapShackBridge::dayArrived);
+    connect(window->Games(),        &TrapShackGames::Changed,            this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
+    connect(window->Games(),        &TrapShackGames::Told,               this, &TrapShackBridge::toast);
 
     /* Anything a profile holds: is it still as it was saved? */
     edited_soon.setSingleShot(true);
@@ -714,6 +724,56 @@ void TrapShackBridge::copyProfile(const QString& name)
     else             emit toast(QString("%1 saved").arg(QString::fromStdString(copy)));
 }
 
+QVariantList TrapShackBridge::openPrograms() const
+{
+    QVariantList list;
+    for(const QVariant& entry : TrapShackPrograms::Open())
+    {
+        QVariantMap program = entry.toMap();
+        program["name"]     = TrapShackGames::Called(program.value("program").toString());
+        list.append(program);
+    }
+    return(list);
+}
+
+void TrapShackBridge::addGame(const QString& profile, const QString& program)
+{
+    window->Games()->Add(profile, program);
+}
+
+void TrapShackBridge::browseGame(const QString& profile)
+{
+    const QString file = QFileDialog::getOpenFileName(window, "Choose the game or app", QString(), "Games and apps (*.exe)");
+    if(!file.isEmpty()) addGame(profile, QFileInfo(file).fileName());
+}
+
+void TrapShackBridge::removeGame(const QString& program)
+{
+    window->Games()->Remove(program);
+}
+
+void TrapShackBridge::askDay()
+{
+    if(!Demo()) window->FansPage()->AskDay();
+}
+
+static QString ReadingsFile()
+{
+    return(QString::fromStdString((ResourceManager::get()->GetConfigurationDirectory() / "Readings.json").generic_u8string()));
+}
+
+QString TrapShackBridge::keptReadings() const
+{
+    QFile file(ReadingsFile());
+    return(!Demo() && file.size() < 4 * 1024 * 1024 && file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString());
+}
+
+void TrapShackBridge::keepReadings(const QString& readings) const
+{
+    QSaveFile file(ReadingsFile());
+    if(!Demo() && file.open(QIODevice::WriteOnly) && file.write(readings.toUtf8()) >= 0) file.commit();
+}
+
 QString TrapShackBridge::renameProfile(const QString& old_name, const QString& name)
 {
     QString error;
@@ -748,6 +808,13 @@ QVariantList TrapShackBridge::Profiles() const
         item["name"]    = QString::fromStdString(name);
         item["active"]  = (name == active);
         item["startup"] = (name == startup);
+
+        QVariantList games;
+        for(const QString& program : window->Games()->Of(QString::fromStdString(name)))
+        {
+            games.append(QVariantMap { { "program", program }, { "name", TrapShackGames::Called(program) }, { "on", program == window->Games()->On() } });
+        }
+        item["games"] = games;
 
         const QVariantMap look = TrapShackWindow::SavedLook(name);
         item["screens"] = !look.value("screens").toList().isEmpty();
@@ -1545,7 +1612,9 @@ void TrapShackBridge::setTitleBar(qreal height, const QVariantList& holes, const
 
 QVariant TrapShackBridge::uiSetting(const QString& key, const QVariant& fallback) const
 {
-    return(TrapShackTheme::Settings()->value("ui/" + key, fallback));
+    /* The file holds everything as text, where "false" would count as true */
+    QVariant value = TrapShackTheme::Settings()->value("ui/" + key, fallback);
+    return(!fallback.isValid() || value.convert(fallback.metaType()) ? value : fallback);
 }
 
 void TrapShackBridge::setUiSetting(const QString& key, const QVariant& value)

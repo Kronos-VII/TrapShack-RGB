@@ -46,7 +46,8 @@ ChartFrame {
     }
     function ax(t) { return Math.max(0, Math.min(1, (t - tMin) / (tMax - tMin))) }
     ys: [0, 20, 40, 60, 80, 100].map(function(p) { return { at: p / 100, text: p + " %" } })
-    xs: (liquid ? [20, 30, 40, 50, 60] : [20, 30, 40, 50, 60, 70, 80, 90, 100]).map(function(t) { return { at: chart.ax(t), text: t + " °C" } })
+    xs: (root.fahrenheit ? (liquid ? [70, 80, 90, 100, 110, 120, 130, 140] : [80, 100, 120, 140, 160, 180, 200]) : liquid ? [20, 30, 40, 50, 60] : [20, 30, 40, 50, 60, 70, 80, 90, 100])
+        .map(function(t) { return { at: chart.ax(root.celsius(t)), text: t + " " + root.degree } })
 
     PlotLine {
         anchors.fill: parent
@@ -97,7 +98,7 @@ ChartFrame {
             /* Under the dot, clear of the curve, or over it near the foot */
             y: here.y < here.parent.height - px(56) ? px(20) : -height - px(18)
             x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
-            text: Math.round(chart.temp) + " °C  ·  " + Math.round(chart.percent) + " %"
+            text: root.shown(chart.temp) + " " + root.degree + "  ·  " + Math.round(chart.percent) + " %"
         }
     }
 
@@ -167,7 +168,7 @@ ChartFrame {
                 z: 2
                 y: handle.y > px(56) ? -height - px(18) : px(20)
                 x: Math.max(-handle.x, Math.min(handle.parent.width - handle.x - width, -width / 2))
-                text: Math.round(handle.pt.t) + " °C  ·  " + Math.round(handle.pt.p) + " %" + (chart.shaping && !grab.pressed && chart.points.length > 2 ? "  ·  Right-click to remove" : "")
+                text: root.shown(handle.pt.t) + " " + root.degree + "  ·  " + Math.round(handle.pt.p) + " %" + (chart.shaping && !grab.pressed && chart.points.length > 2 ? "  ·  Right-click to remove" : "")
             }
         }
     }

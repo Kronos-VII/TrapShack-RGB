@@ -26,6 +26,7 @@
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
+#include "TrapShackGames.h"
 #include "TrapShackScreens.h"
 
 #include <cstdio>
@@ -39,6 +40,7 @@
 #include <QSet>
 #include <QImage>
 #include <QJSValue>
+#include <QTemporaryDir>
 #include <QTextStream>
 #include <QTimer>
 
@@ -591,6 +593,20 @@ void TrapShackSmokeTest::Run()
             const int         kept    = screens->Saved().size();
             const bool        saved   = screens->saveTemplate("Test", QVariantMap { { "widgets", editor->property("widgets").toList() }, { "back", "silk" }, { "shape", 4.0 } });
             Step("keep a layout as a template", saved && screens->Saved().size() == kept + 1);
+
+            /* As a file, and back from it; nothing else gets in that way */
+            QTemporaryDir     folder;
+            const QString     file  = folder.filePath("Test.trapscreen"), broken = folder.filePath("Broken.trapscreen");
+            const bool        wrote = screens->writeTemplate(kept, file);
+            const QVariantMap added = screens->takeTemplate(file);
+            const QVariantMap first = screens->Saved().value(kept).toMap(), second = screens->Saved().value(kept + 1).toMap();
+            Step("a template goes into a file and comes back beside the first", wrote && added.value("title") == "Test 2" && screens->Saved().size() == kept + 2
+                 && second.value("widgets") == first.value("widgets") && second.value("back") == "silk", added.value("title").toString());
+            QFile other(broken);
+            const bool opened = other.open(QIODevice::WriteOnly) && other.write("{\"trapshack_screen\":1,\"title\":\"x\",\"shape\":1,\"widgets\":[{\"kind\":\"nothing\"}]}") > 0;
+            other.close();
+            Step("a file that isn't one adds nothing", opened && screens->takeTemplate(broken).isEmpty() && screens->takeTemplate(folder.filePath("none")).isEmpty() && screens->Saved().size() == kept + 2);
+            screens->removeTemplate(kept + 1);
             screens->removeTemplate(kept);
             Step("and take it off again", screens->Saved().size() == kept);
 
@@ -1062,6 +1078,66 @@ void TrapShackSmokeTest::Run()
             Settle(2500);
             Step("a change still on its way is dropped, and the profile stays the startup look", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
             Step("and putting it back clears that", !app->property("profileEdited").toBool() && app->Brightness() == level, QString::number(app->Brightness()));
+        }
+
+        /* A profile that comes on with a game, over changes nobody saved */
+        {
+            TrapShackBridge*            app   = window->Bridge();
+            TrapShackGames*             games = window->Games();
+            const std::set<std::string> game  = { "smoke-game.exe" }, none;
+            const int                   level = app->Brightness(), mine = level == 80 ? 60 : 80;
+
+            app->setBrightness(30);
+            Settle(1500);
+            const bool made = window->SaveCurrentAsProfile("Smoke Game", &error);
+            window->ApplyProfile("Smoke Test");
+            Settle(2000);
+            app->setBrightness(mine);
+            Settle(3500);
+            const std::string startup = window->StartupProfile();
+
+            games->Add("Smoke Game", "Smoke-Game.exe");
+            games->Look(game);
+            Settle(1500);
+            Step("a profile comes on with its game", made && app->Brightness() == 30 && games->On() == "smoke-game.exe" && window->ActiveProfile() == "Smoke Game",
+                 QString("%1, %2").arg(app->Brightness()).arg(QString::fromStdString(window->ActiveProfile())));
+            const std::vector<std::string> listed = window->UserProfiles();
+            Step("what the PC starts with stays, and what was there is kept out of sight", window->StartupProfile() == startup && std::find(listed.begin(), listed.end(), TrapShackWindow::BeforeGameName()) == listed.end());
+            games->Look(none);
+            games->Look(none);
+            Settle(2000);
+            Step("everything is back after the game, unsaved changes too", app->Brightness() == mine && games->On().isEmpty() && window->StartupProfile() == startup,
+                 QString("%1 of %2, %3").arg(app->Brightness()).arg(mine).arg(QString::fromStdString(window->StartupProfile())));
+
+            games->Look(game);
+            Settle(1500);
+            window->ApplyProfile("Smoke Test");
+            games->Look(none);
+            games->Look(none);
+            Settle(2000);
+            Step("a profile picked during the game stays", app->Brightness() == level && window->StartupProfile() == "Smoke Test", QString::number(app->Brightness()));
+
+            const bool renamed = window->RenameProfile("Smoke Game", "Smoke Play", &error);
+            const bool follows = games->Of("Smoke Play") == QStringList("smoke-game.exe") && games->Of("Smoke Game").isEmpty();
+            window->DeleteProfile("Smoke Play");
+            Step("its games follow a new name and go with it", renamed && follows && games->Of("Smoke Play").isEmpty(), error);
+        }
+
+        /* The charts' readings, kept for the next start */
+        {
+            QObject* ui = window->findChild<QQuickWidget*>()->rootObject();
+            QMetaObject::invokeMethod(ui, "keepReadings");
+            const QString kept = window->Bridge()->keptReadings();
+            Step("the readings are kept for the next start", kept.startsWith('[') && kept.endsWith(']') && ui->property("samples").toInt() > 0, kept.left(80));
+
+            QVariant celsius, fahrenheit;
+            QMetaObject::invokeMethod(ui, "shown", Q_RETURN_ARG(QVariant, celsius), Q_ARG(QVariant, 40));
+            ui->setProperty("fahrenheit", true);
+            QMetaObject::invokeMethod(ui, "shown", Q_RETURN_ARG(QVariant, fahrenheit), Q_ARG(QVariant, 40));
+            ui->setProperty("fahrenheit", false);
+            Step("temperatures in Fahrenheit", celsius.toString() == "40" && fahrenheit.toString() == "104", fahrenheit.toString());
+            window->Bridge()->setUiSetting("smoke", "false");          /* as the file has it */
+            Step("a switch that is off is still off when read again", window->Bridge()->uiSetting("smoke", true) == QVariant(false));
         }
 
         /* The Look remembers the two screens that are switched on, not the cooler that is off */

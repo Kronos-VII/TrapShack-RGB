@@ -223,6 +223,9 @@ namespace TrapShackFans
                     case "status":
                         return engine.Status().ToJsonString();
 
+                    case "history":
+                        return engine.History();
+
                     case "set":
                         engine.Apply(command);
                         return engine.Status().ToJsonString();

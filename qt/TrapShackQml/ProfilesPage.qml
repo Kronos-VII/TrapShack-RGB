@@ -7,6 +7,8 @@ import TrapShack 1.0
 ScrollPage {
     id: page
     objectName: "profilesPage"
+    readonly property bool gaming: app.settings.windows === true       /* only Windows says what runs */
+    readonly property real tall: px(gaming ? 266 : 214)
     ProfileSheets { id: sheets }
 
     Card {
@@ -28,7 +30,9 @@ ScrollPage {
                     readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false, fanPreset: "" })
                     readonly property bool lit: p.effect !== undefined
                     readonly property bool edited: p.active && app.profileEdited
-                    Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
+                    readonly property var games: p.games || []
+                    readonly property bool playing: games.some(function(g) { return g.on })
+                    Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: page.tall
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
                     /* Its own light, as a fan's ring shows it */
                     EffectSwatch {
@@ -75,8 +79,25 @@ ScrollPage {
                             }
                         }
                     }
+                    /* The games it comes on with */
+                    Item {
+                        id: play
+                        visible: page.gaming
+                        x: px(18); y: px(146); width: parent.width - px(36); height: px(44)
+                        Rectangle { anchors.fill: parent; radius: theme.rSmall; color: pm.containsMouse ? theme.hover : "transparent" }
+                        Icon { x: px(6); anchors.verticalCenter: parent.verticalCenter; path: icons.game; size: px(25); stroke: 1.5; color: entry.playing ? theme.bright : entry.games.length > 0 ? theme.text : theme.soft }
+                        Text {
+                            id: withGames
+                            x: px(42); width: parent.width - x - px(30); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
+                            text: entry.games.length === 0 ? "Turn on with a game" : (entry.playing ? "On for " : "Turns on with ") + (entry.playing ? entry.games.filter(function(g) { return g.on }) : entry.games).map(function(g) { return g.name }).join(", ")
+                            color: entry.games.length > 0 || pm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16)
+                        }
+                        Icon { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(18); stroke: 1.8; color: theme.soft }
+                        Clickable { id: pm; name: "Games for " + entry.p.name; round: theme.rSmall; anchors.fill: parent; onClicked: sheets.games(entry.p.name) }
+                        Tip { visible: pm.containsMouse && withGames.truncated; text: withGames.text; delay: 500 }
+                    }
                     RowLayout {
-                        x: px(18); y: px(153); width: parent.width - px(36); height: px(43)
+                        x: px(18); y: page.tall - px(61); width: parent.width - px(36); height: px(43)
                         spacing: px(8)
                         Item {
                             visible: entry.p.active && !entry.edited
@@ -99,7 +120,7 @@ ScrollPage {
                 }
             }
             Item {
-                Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
+                Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: page.tall
                 Surface { look: SurfaceArt.Tile; hovered: nm.containsMouse }
                 Column {
                     anchors.centerIn: parent; width: parent.width - px(50)

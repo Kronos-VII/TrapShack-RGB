@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import TrapShack 1.0
+import "Readings.js" as Readings
 
 Item {
     id: root
@@ -29,11 +30,21 @@ Item {
     readonly property bool scanShown: app.scanning && scanLong && (app.deviceCount === 0 || app.userScan)
 
     /*---------------------------------------------------*\
-    | The last hour of every reading, and the highest each |
+    | The last day of every reading, and the highest each  |
     | has been since the app started. Kept here so they    |
-    | survive page changes; nothing read shows as a gap    |
+    | survive page changes, and in a file for the next     |
+    | start. The service has what was read meanwhile; what |
+    | nobody read shows as a gap                           |
     \*---------------------------------------------------*/
-    property var history: []            /* { t, cpu, gpu, liquid, vrm, cpuLoad, gpuLoad, memory, fans, pump } */
+    property var history: []            /* as Readings.js has them */
+    property int samples: 0             /* how many were read, for what goes along with them */
+    property real thinned: 0
+    function keepReadings() { app.keepReadings(Readings.write(history)) }
+    /* The background service reads along while the app is closed or minimized */
+    function fill(text) { history = Readings.filled(history, Readings.read(text, Date.now())) }
+    Timer { interval: 1500; running: true; onTriggered: root.fill(app.keptReadings()) }
+    Timer { interval: 600000; running: true; repeat: true; onTriggered: root.keepReadings() }
+    Connections { target: Qt.application; function onAboutToQuit() { root.keepReadings() } }
     property var highest: ({})          /* reading name -> highest */
     property real lastSample: 0
     property int refreshSeconds: app.uiSetting("refresh_seconds", 1)      /* between readings while you watch them */
@@ -71,25 +82,38 @@ Item {
         { key: "gpu",    name: "GPU",    color: theme.second, on: true,                value: app.gpuTemp },
         { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
     ]
-    function shown(v) { return v > 0 ? String(Math.round(v)) : "--" }
+    /* Temperatures are °C everywhere inside; these are for the eye */
+    property bool fahrenheit: app.uiSetting("fahrenheit", false) === true
+    readonly property string degree: fahrenheit ? "°F" : "°C"
+    function degrees(c) { return fahrenheit ? c * 1.8 + 32 : c }
+    function celsius(v) { return fahrenheit ? (v - 32) / 1.8 : v }
+    function shown(v) { return v > 0 ? String(Math.round(degrees(v))) : "--" }
+    /* Any reading, by its name */
+    function figure(key, v) { return Readings.HEAT.indexOf(key) >= 0 ? shown(v) : speed(v) }
     function speed(v) { return v >= 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ",") : "--" }       /* 0 is a fan standing still */
-    /* A reading of 0 is real for loads and speeds, and none at all for temperatures */
-    function real(key, v) { return v > 0 || (v === 0 && ["cpu", "gpu", "liquid", "vrm"].indexOf(key) < 0) }
+    function real(key, v) { return Readings.real(key, v) }
+    /* The time a chart shows, in words */
+    function stretch(minutes) { return minutes === 60 ? "1 Hour" : minutes > 60 ? minutes / 60 + " Hours" : minutes + " Minutes" }
+    readonly property string lately: "Last " + (historyMinutes === 60 ? "Hour" : stretch(historyMinutes))
     /* What each cooling preset is called, by its name in the fan engine */
     readonly property var presetNames: ({ quiet: "Silent", balanced: "Balanced", performance: "Performance", full: "Full Speed", custom: "Custom" })
 
     Connections {
         target: app
+        function onDayArrived(readings) { root.fill(readings) }
         function onFansChanged() {
             var now = Date.now()
             if(now - root.lastSample < root.refreshSeconds * 1000 - 100) return
+            if(now - root.lastSample > 45000) app.askDay()
             root.lastSample = now
             var sample = { t: now, cpu: app.cpuTemp, gpu: app.gpuTemp, liquid: app.liquidTemp, vrm: app.vrmTemp, cpuLoad: app.cpuLoad, gpuLoad: app.gpuLoad,
                            memory: root.memoryLoad, fans: root.fanRpm, pump: root.pumpRpm }
             var h = root.history.slice()
             h.push(sample)
-            while(now - h[0].t > 3600000) h.shift()
+            /* Once a minute, and when the PC's clock was set back */
+            if(now - root.thinned > 60000 || now < root.thinned) { h = Readings.thin(h, now); root.thinned = now }
             root.history = h
+            root.samples++
             var top = Object.assign({}, root.highest)
             function keep(name, v) { if(v > 0 && !(top[name] >= v)) top[name] = v }
             for(var key in sample) if(key !== "t") keep(key, sample[key])
@@ -98,34 +122,9 @@ Item {
         }
     }
 
-    /* A reading over the last minutes as chart points (x, y, x, y ... from 0
-       to 1), thinned to what a chart can show. Temperatures of 0 and breaks in
-       the readings are gaps */
-    function series(key, minutes, lo, hi) {
-        var out = []
-        if(history.length < 2) return out
-        var now = history[history.length - 1].t, span = minutes * 60000, first = 0
-        while(now - history[first].t > span) first++
-        var step = Math.max(1, Math.ceil((history.length - first) / 240)), before = 0
-        for(var i = first; i < history.length; i += step) {
-            var sum = 0, n = 0, end = Math.min(history.length, i + step)
-            for(var k = i; k < end; k++) { var v = history[k][key]; if(real(key, v)) { sum += v; n++ } }
-            var t = history[end - 1].t, x = 1 - (now - t) / span
-            if(before > 0 && t - before > 45000 * step) out.push(x, -1)
-            before = t
-            out.push(x, n > 0 ? Math.max(0, Math.min(1, (sum / n - lo) / (hi - lo))) : -1)
-        }
-        return out
-    }
-    /* The lowest, highest and average reading over the last minutes; the lowest is the greater when there is none */
-    function extremes(key, minutes) {
-        var lo = Infinity, hi = -Infinity, sum = 0, n = 0, from = Date.now() - minutes * 60000
-        for(var i = history.length - 1; i >= 0 && history[i].t >= from; i--) {
-            var v = history[i][key]
-            if(real(key, v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); sum += v; n++ }
-        }
-        return [lo, hi, sum / n]
-    }
+    /* Over the last minutes: chart points, and the lowest, highest and average */
+    function series(key, minutes, lo, hi) { return Readings.series(history, key, minutes, lo, hi) }
+    function extremes(key, minutes) { return Readings.extremes(history, key, minutes, Date.now()) }
     /* From a little under its lowest to a little over its highest, at least this far apart */
     function rangeOf(key, minutes, least) {
         var ends = extremes(key, minutes), lo = ends[0], hi = ends[1]
@@ -358,6 +357,9 @@ Item {
         readonly property string edit:     "M4 20h4L19 9l-4-4L4 16zM14 6l4 4"
         readonly property string dropper:  "M14.6 9.4L5.4 18.6L3 21L3.6 17.4L12.6 8.4M11 6.8L17.2 13M13.4 8.2L17 4.6A2.4 2.4 0 0 1 20.4 8L16.8 11.6"
         readonly property string sun:      "M12 7.4A4.6 4.6 0 1 1 12 16.6A4.6 4.6 0 1 1 12 7.4ZM12 1.8V4.2M12 19.8V22.2M1.8 12H4.2M19.8 12H22.2M4.8 4.8L6.5 6.5M17.5 17.5L19.2 19.2M4.8 19.2L6.5 17.5M17.5 6.5L19.2 4.8"
+        readonly property string folder:   "M2.4 19.6V5A1.4 1.4 0 0 1 3.8 3.6H9L11.4 6.4H20.2A1.4 1.4 0 0 1 21.6 7.8V19.6ZM2.4 10.4H21.6"
+        readonly property string game:     "M7.4 6.6H16.6A5 5 0 0 1 21.5 10.8L22.3 15.6A2.6 2.6 0 0 1 17.7 17.6L15.6 14.8H8.4L6.3 17.6A2.6 2.6 0 0 1 1.7 15.6L2.5 10.8A5 5 0 0 1 7.4 6.6ZM8.2 8.9V12.3M6.5 10.6H9.9M14.6 11.6V11.61M17 9.7V9.71"
+        readonly property string share:    "M12 15V3M7.6 7.2L12 2.8L16.4 7.2M4 12.6V20.2H20V12.6"
         readonly property string swap:     "M3 8.4H20M15.6 4L20 8.4L15.6 12.8M21 15.6H4M8.4 11.2L4 15.6L8.4 20"
         readonly property string trash:    "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
         readonly property string check:    "M5 12l5 5 9-10"

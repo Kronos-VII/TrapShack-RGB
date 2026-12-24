@@ -22,7 +22,7 @@ Card {
         height: (card.tall ? parent.height - px(104) : parent.height - px(hung ? 6 : 14)) - y
         model: card.part ? card.part.picture : ""
         screen: card.cooler
-        tick: root.history.length
+        tick: root.samples
     }
     Column {
         x: card.tall ? px(22) : Math.min(parent.width - px(150), px(312))
