@@ -6,7 +6,8 @@ import TrapShack 1.0
 Item {
     id: tile
     property int effect
-    property color swatch: "transparent"    /* a colour that comes with it */
+    property color swatch: "transparent"    /* a colour that comes with it; an effect with its own shows those */
+    property bool plainSwatch: false        /* only that colour, not the effect in it */
     property string title
     property string detail
     property bool active: false
@@ -34,7 +35,7 @@ Item {
         font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12)
     }
-    Rectangle { visible: tile.swatch.a > 0; x: px(8); y: px(8); width: px(12); height: width; radius: width / 2; color: tile.swatch }
+    EffectSwatch { visible: tile.swatch.a > 0; x: px(8); y: px(8); width: px(16); height: width; effect: tile.plainSwatch ? 0 : tile.effect; color: tile.swatch; brightness: 100; inner: 0; animate: false }
     Clickable { id: m; name: tile.title; round: theme.r; anchors.fill: parent; onClicked: tile.clicked() }
     Tip { visible: m.containsMouse && tile.detail !== ""; text: tile.detail; delay: 500 }
     /* A favorite: its star stays, the others show theirs under the mouse */

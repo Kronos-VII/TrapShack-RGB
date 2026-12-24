@@ -270,6 +270,7 @@ QVariantList TrapShackProfilesPage::QuickLooks()
         item["name"]       = QString(quick.name);
         item["effect"]     = quick.effect;
         item["color"]      = quick.color;
+        item["uses_color"] = TrapShackLighting::Effect(quick.effect).uses_color;
         item["brightness"] = quick.brightness;
         item["speed"]      = quick.speed;
         list.append(item);

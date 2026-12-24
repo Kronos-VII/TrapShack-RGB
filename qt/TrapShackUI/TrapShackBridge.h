@@ -205,6 +205,7 @@ public:
     Q_INVOKABLE void    collectDiagnostics();
     Q_INVOKABLE void    copyDiagnostics();
     Q_INVOKABLE void    openAdvanced(const QString& which);
+    Q_INVOKABLE void    openDocument(const QString& file);          /* the licence or the credits, installed next to the app */
     Q_INVOKABLE void    refreshConflicts();
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);
     Q_INVOKABLE void    turnOffConflict(const QString& id);

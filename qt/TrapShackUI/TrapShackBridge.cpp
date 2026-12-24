@@ -13,7 +13,9 @@
 #include <QGuiApplication>
 #include <QDateTime>
 #include <QUrl>
+#include <QCoreApplication>
 #include <QDesktopServices>
+#include <QFileInfo>
 #include "TrapShackConflicts.h"
 #include "TrapShackDiagnostics.h"
 #include "TrapShackScreens.h"
@@ -1021,6 +1023,16 @@ void TrapShackBridge::collectDiagnostics()
     }
     emit toast("Diagnostics saved to your Desktop");
     QDesktopServices::openUrl(QUrl::fromLocalFile(folder));
+}
+
+void TrapShackBridge::openDocument(const QString& file)
+{
+    const QString path = QCoreApplication::applicationDirPath() + "/" + file;
+
+    if(!QFileInfo::exists(path) || !QDesktopServices::openUrl(QUrl::fromLocalFile(path)))
+    {
+        emit problem(QString("%1 couldn't be opened. It is in the folder TrapShack RGB is installed in").arg(file));
+    }
 }
 
 void TrapShackBridge::copyDiagnostics()

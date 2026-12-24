@@ -45,6 +45,8 @@ ScrollPage {
                 topMargin: px(6); bottomMargin: px(6)
                 clip: true
                 spacing: px(7)
+                /* Four show without scrolling */
+                readonly property real rowHeight: Math.max(px(52), Math.min(px(72), (height - topMargin - bottomMargin + spacing) / Math.max(1, count) - spacing))
                 boundsBehavior: Flickable.StopAtBounds
                 model: app.targets.length
                 ScrollBar.vertical: ThinBar { }
@@ -52,7 +54,7 @@ ScrollPage {
                     id: row
                     readonly property var target: app.targets[index] || ({ key: "", name: "", included: false })
                     readonly property var device: app.devices[index] || ({ kind: "", name: "", type: "", leds: 0 })
-                    width: devices.width; height: px(72)
+                    width: devices.width; height: devices.rowHeight
                     Card {
                         anchors.fill: parent; anchors.leftMargin: px(21); anchors.rightMargin: px(18)
                         look: row.target.included ? SurfaceArt.RowOn : SurfaceArt.Tile
@@ -136,7 +138,7 @@ ScrollPage {
                         effect: cell.look ? cell.entry.effect : cell.entry.id
                         title: cell.entry.name
                         detail: cell.look ? "A ready-made look: " + cell.entry.name : cell.entry.description
-                        swatch: cell.look ? cell.entry.color : "transparent"
+                        swatch: cell.look ? cell.entry.color : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
                         active: !cell.look && app.isOn && app.effect === effect
                         canStar: !cell.look; starred: cell.entry.starred === true
                         onClicked: if(cell.look) app.applyQuickLook(index - app.effects.length); else app.applyEffect(effect)

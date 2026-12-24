@@ -135,6 +135,7 @@ Item {
     /* Coolers have a pump; a screen on its own does not */
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
+    readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length     /* how many need a look */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
     /* Without its maker's name */
@@ -456,11 +457,10 @@ Item {
     /* The edge of the window catches the light */
     Surface { visible: app.customFrame && !app.maximized; look: SurfaceArt.Frame; radius: 8 }
 
-    /* Confirmations, near the foot of the window */
+    /* Confirmations, at the top right */
     Toasts {
-        anchors.horizontalCenter: contentArea.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: px(28)
+        anchors.right: contentArea.right; anchors.rightMargin: px(26)
+        anchors.top: header.bottom; anchors.topMargin: px(20)
         z: 50
     }
 

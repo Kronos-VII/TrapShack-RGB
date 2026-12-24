@@ -37,12 +37,12 @@ Item {
         look: SurfaceArt.Panel
         anchors.centerIn: parent
         width: Math.min(parent.width - (parent.width < px(1152) ? px(41) : px(102)), px(973))
-        height: Math.min(parent.height - (parent.height < px(896) ? px(31) : px(77)), px(717))
+        height: Math.min(parent.height - (parent.height < px(896) ? px(31) : px(77)), px(660))
         scale: 0.97 + 0.03 * welcome.opacity
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: panel.height < px(666) || panel.width < px(768) ? px(28) : px(46)
+            anchors.margins: panel.height < px(560) || panel.width < px(768) ? px(28) : px(46)
             spacing: 0
 
             /* Progress */
@@ -70,7 +70,7 @@ Item {
                        "How should your fans run?",
                        "Keep your lighting after restarts",
                        "A couple of things to check"][welcome.step]
-                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < px(676) ? px(31) : px(36); font.weight: Font.DemiBold
+                color: theme.text; font.family: theme.display; font.pixelSize: panel.height < px(570) ? px(31) : px(36); font.weight: Font.DemiBold
             }
             Text {
                 Layout.topMargin: px(10)
@@ -91,7 +91,7 @@ Item {
                 id: stepArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.topMargin: panel.height < px(666) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
+                Layout.topMargin: panel.height < px(560) ? px(8) : px(18); Layout.leftMargin: -px(13); Layout.rightMargin: -px(13)
                 clip: true
                 contentWidth: width - px(31)
                 /* Room for the light round a chosen one */
@@ -148,7 +148,7 @@ Item {
                         EffectTile {
                             readonly property var look: app.quickLooks[index]
                             Layout.fillWidth: true; Layout.preferredWidth: px(128); Layout.preferredHeight: px(118)
-                            effect: look.effect; swatch: look.color; title: look.name
+                            effect: look.effect; swatch: look.color; plainSwatch: look.uses_color; title: look.name
                             active: welcome.look === index
                             onClicked: { welcome.look = index; app.applyQuickLook(index) }
                         }

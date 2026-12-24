@@ -306,9 +306,14 @@ Item {
                                     Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
                                 }
                                 Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
-                                Text { text: "Free software, licensed under the GNU General Public License v2 or later."; color: theme.muted; font.family: theme.body; font.pixelSize: px(16) }
                             }
                         }
+                        SettingRow { title: "What's New"; text: "Every version and what changed in it. Opens in your browser."
+                            Btn { text: "Open"; onClicked: Qt.openUrlExternally("https://github.com/Kronos-VII/TrapShack-RGB/releases") } }
+                        SettingRow { title: "License"; text: "Free software, under the GNU General Public License v2 or later."
+                            Btn { text: "Read"; onClicked: app.openDocument("LICENSE.txt") } }
+                        SettingRow { divider: false; title: "Credits"; text: "The projects and people whose work is part of this app."
+                            Btn { text: "Read"; onClicked: app.openDocument("NOTICE.txt") } }
                     }
                 }
             }
