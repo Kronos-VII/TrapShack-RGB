@@ -1184,6 +1184,10 @@ namespace TrapShackFans
             run(60, 50, none, none);
             check(sent("two") == 50, $"an Arctic pump at 50%, whatever curve is drawn (got {sent("two"):0}%)");
             check(engine.preset == "quiet", "a pump's own curve leaves the fans on their preset");
+            set("{\"id\":\"two\",\"role\":\"pump\",\"cooler\":\"unknown\"}");
+            run(1, 50, none, none);
+            check(sent("two") == 100, $"told it is a pump that may not be slowed, it is at full speed at once (got {sent("two"):0}%)");
+            set("{\"id\":\"two\",\"role\":\"pump\",\"cooler\":\"arctic\"}");
             set("{\"id\":\"two\",\"preset\":\"balanced\"}");
             run(60, none, none, none);
             check(sent("two") < 0, "with no temperature at all a pump goes back to the motherboard");
@@ -1219,6 +1223,20 @@ namespace TrapShackFans
             check(idle == 50 && sent("four") > 70, $"a cooler on one cable never slows its pump, and cools harder when hot ({idle:0}% -> {sent("four"):0}%)");
 
             // Finding a quiet speed by ear
+            Func<string, double, double, double> keep = (id, cpu, liquid) =>
+            {
+                engine.FindQuiet(id, "start");
+                for(int i = 0; i < 120 && sent(id) != 55; i++) { engine.Status(); run(1, cpu, liquid, none); }
+                engine.FindQuiet(id, "keep");
+                run(60, cpu, liquid, none);
+                return sent(id);
+            };
+            set("{\"id\":\"four\",\"preset\":\"performance\"}");
+            run(120, 60, none, none);
+            double loud = sent("four"), kept = keep("four", 60, none);
+            check(loud > 58 && kept == 55, $"a cooler on one cable stays at the speed the user picked ({loud:0}% -> {kept:0}%)");
+            run(90, 88, none, none);
+            check(sent("four") > 85, $"and still cools harder when hot (got {sent("four"):0}%)");
             set("{\"id\":\"two\",\"preset\":\"performance\"}");
             run(120, 50, none, none);
             double lowest = 100;
@@ -1292,6 +1310,10 @@ namespace TrapShackFans
             engine.fans.Add(new Fan { Id = "block", ExternalVrm = true, OwnSwitch = true, Control = new SimControl(), HardwareName = "Simulated", AutoName = "VRM Fan" });
             run(60, 50, 38, none);
             check(sent("block") > 60, $"a cooler's VRM fan that ran before keeps the liquid's curve (got {sent("block"):0}%)");
+            kept = keep("block", 50, 31);
+            check(kept == 55, $"and stays at the quiet speed the user picks (got {kept:0}%)");
+            run(60, 50, 45, none);
+            check(sent("block") == 100, $"until the liquid is hot (got {sent("block"):0}%)");
             run(330, 50, none, none);
             check(!engine.keeping, "the new rules are complete a few minutes after an update");
 
@@ -1690,14 +1712,22 @@ namespace TrapShackFans
         {
             string role = RoleOf(fan), source = SourceFor(fan, SettingsFor(fan));
 
-            return role == "vrm" ? source == "vrm" || source == "cpu" ? VrmShape(fan, source == "vrm") : CurveFor(source, CurveKey(fan))
-                 : role == "aio" ? CurveFor(source, CurveKey(fan)).Select(p => new[] { p[0], Math.Max(p[1], PumpLevel(fan)) }).ToArray()
+            return role == "vrm" ? source == "vrm" || source == "cpu" ? VrmShape(fan, source == "vrm") : CurveFor(fan, source)
+                 : role == "aio" ? CurveFor(fan, source).Select(p => new[] { p[0], Math.Max(p[1], PumpLevel(fan)) }).ToArray()
                  : PumpShape(fan, source == "liquid");
         }
 
-        static double[][] CurveFor(string source, string key)
+        // Its preset's curve. A quiet speed the user picked by ear for a VRM fan
+        // or a cooler on one cable holds for as long as one can be picked, and
+        // rises to full from there
+        double[][] CurveFor(Fan fan, string source)
         {
-            return (source == "liquid" ? LiquidPresets : source == "gpu" ? GpuPresets : CpuPresets)[key];
+            double[][] shape = (source == "liquid" ? LiquidPresets : source == "gpu" ? GpuPresets : CpuPresets)[CurveKey(fan)];
+            double     level = IsPart(fan) ? SettingsFor(fan).Level : 0;
+
+            return level <= 0         ? shape
+                 : source == "liquid" ? new[] { new[] { Tuning.LiquidLimit, level }, new[] { 45.0, 100.0 } }
+                 : new[] { new[] { Tuning.CpuToStart, level }, new[] { shape[shape.Length - 1][0], 100.0 } };
         }
 
         // Unlike MaxOf: without either reading there is no safe answer
@@ -1751,14 +1781,13 @@ namespace TrapShackFans
                 return double.IsNaN(temp) ? double.NaN : Evaluate(s.Curve.ToArray(), temp);
             }
 
-            string key = CurveKey(fan);
-            double cpu = double.IsNaN(cpuControl) ? double.NaN : Evaluate(CpuPresets[key], cpuControl);
-            double gpu = double.IsNaN(gpuControl) ? double.NaN : Evaluate(GpuPresets[key], gpuControl);
+            double cpu = double.IsNaN(cpuControl) ? double.NaN : Evaluate(CurveFor(fan, "cpu"), cpuControl);
+            double gpu = double.IsNaN(gpuControl) ? double.NaN : Evaluate(CurveFor(fan, "gpu"), gpuControl);
 
             switch(source)
             {
                 // Cool liquid and a CPU near its limit: cool hard all the same
-                case "liquid": return MaxOf(Evaluate(LiquidPresets[key], liquidControl),
+                case "liquid": return MaxOf(Evaluate(CurveFor(fan, "liquid"), liquidControl),
                                             double.IsNaN(cpuControl) ? double.NaN : Evaluate(new[] { new[] { 85.0, 0.0 }, new[] { 95.0, 100.0 } }, cpuControl));
                 case "gpu": return gpu;
                 case "cpu": return cpu;
@@ -1990,6 +2019,12 @@ namespace TrapShackFans
             else
             {
                 next = Math.Max(target, fan.Applied - StepDown(fan) * dt);
+            }
+
+            // A pump or VRM fan found below its safe minimum doesn't ease up to it
+            if(IsPart(fan))
+            {
+                next = Math.Max(next, Math.Min(target, Floor(fan, SettingsFor(fan))));
             }
 
             if(fan.External)
