@@ -55,6 +55,15 @@ Item {
         for(var i = 0; i < list.length; i++) if(list[i][name] >= 0) { n++; sum += list[i][name] }
         return n > 0 ? Math.round(sum / n) : -1
     }
+    /* The temperatures these fans follow, each once. Fans at a fixed speed follow none */
+    function follows(fans) {
+        var out = []
+        for(var i = 0; i < fans.length; i++) { var s = fans[i].source || "cpu"; if(fans[i].mode !== "fixed" && fans[i].mode !== "auto" && out.indexOf(s) < 0) out.push(s) }
+        return out
+    }
+    /* The one a shared curve is shown for. The liquid has a scale of its own, so a chip goes first */
+    function leading(sources) { return sources.find(function(s) { return s !== "liquid" }) || sources[0] || "cpu" }
+    function heat(source) { return source === "liquid" ? app.liquidTemp : source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp }
     function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
     readonly property var temperatureLines: [
         { key: "cpu",    name: "CPU",    color: theme.bright, on: true,                value: app.cpuTemp },
@@ -374,10 +383,12 @@ Item {
     ShellArt {
         id: banner
         readonly property bool tall: root.page === "home"
+        /* In a low window the page needs the room more; Overview keeps it */
+        visible: tall || root.height >= px(900)
         anchors.horizontalCenter: contentArea.horizontalCenter
         width: Math.min(contentArea.width - root.pageMargin * 2, root.pageMax)
-        anchors.top: header.bottom; anchors.topMargin: px(tall ? 17 : 15)
-        height: px(tall ? 150 : 114)
+        anchors.top: header.bottom; anchors.topMargin: visible ? px(tall ? 17 : 15) : 0
+        height: visible ? px(tall ? 150 : 114) : 0
         part: tall ? ShellArt.HomeBanner : ShellArt.Banner
         accent: theme.bright; unit: root.unit; radius: theme.rHero
         Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"
@@ -427,9 +438,8 @@ Item {
                 active: visited || (index <= contentArea.ready && modelData !== "devices-detail")
                 asynchronous: !current
                 source: contentArea.files[modelData] + ".qml"
-                visible: opacity > 0
-                opacity: current && status === Loader.Ready ? 1 : 0
-                Behavior on opacity { enabled: holder.current; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
+                /* One at a time: the panels have gaps, and a page fading away would show through them */
+                visible: current && status === Loader.Ready
             }
         }
         Timer {
