@@ -1086,10 +1086,16 @@ void TrapShackSmokeTest::Run()
             const std::vector<RGBColor> colours = shown();
             app->findDevice(0);
             const bool started = app->Finding() == 0;
-            Settle(600);
-            const bool lit = controller->GetColor(0) == ToRGBColor(255, 255, 255);
-            Settle(4000);
-            Step("a device that is looked for blinks", started && lit);
+            bool lit  = false;
+            bool dark = false;
+            for(int i = 0; i < 20; i++)
+            {
+                Settle(100);
+                lit  = lit  || controller->GetColor(0) == ToRGBColor(255, 255, 255);
+                dark = dark || controller->GetColor(0) == ToRGBColor(0, 0, 0);
+            }
+            Step("a device that is looked for blinks, and saving the look waits for it", started && lit && dark && app->Finding() == 0);
+            Settle(3000);
             Step("and is then as it was", app->Finding() == -1 && controller->GetActiveMode() == mode && shown() == colours,
                  QString("finding %1, mode %2 -> %3").arg(app->Finding()).arg(mode).arg(controller->GetActiveMode()));
 
@@ -1098,8 +1104,9 @@ void TrapShackSmokeTest::Run()
             Settle(1000);
             app->findDevice(0);
             Settle(600);
+            const bool blinks = app->Finding() == 0;
             app->findDevice(0);
-            Step("a second click ends it", app->Finding() == -1);
+            Step("a second click ends it", blinks && app->Finding() == -1);
             Settle(600);
             const std::vector<RGBColor> before = shown();
             Settle(1500);

@@ -2083,6 +2083,13 @@ void TrapShackWindow::MarkLightingDirty()
 
 void TrapShackWindow::onBootSaveTimer()
 {
+    /* Saving would end the blinking of a device that is looked for: it waits */
+    if(lighting_page->Finding() != nullptr)
+    {
+        boot_save_timer.start();
+        return;
+    }
+
     SaveBootLightingNow();
 }
 

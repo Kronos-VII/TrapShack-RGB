@@ -303,6 +303,13 @@ void TrapShackLightingPage::Find(RGBController* controller)
         return;
     }
 
+    /* A change that is still on its way goes first, or it would end the blinking */
+    if(final_timer.isActive())
+    {
+        final_timer.stop();
+        onFinalTimer();
+    }
+
     found     = controller;
     found_key = TrapShackLighting::ControllerKey(controller);
     find_step = 0;
