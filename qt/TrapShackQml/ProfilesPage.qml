@@ -40,6 +40,7 @@ ScrollPage {
                         animate: hover.hovered && root.inFront && !app.reducedMotion
                     }
                     HoverHandler { id: hover }
+                    Tip { visible: hover.hovered && called.truncated && hover.point.position.y < px(80); text: entry.p.name; delay: 600 }
                     Item {
                         visible: !entry.lit
                         x: px(18); y: px(17); width: px(54); height: px(52)
@@ -49,7 +50,7 @@ ScrollPage {
                     Column {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
-                        Text { width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { id: called; width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
                         Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */

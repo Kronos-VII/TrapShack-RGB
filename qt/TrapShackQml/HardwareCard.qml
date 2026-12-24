@@ -29,7 +29,7 @@ Card {
         width: parent.width - x - (card.tall ? px(56) : px(8))
         y: card.tall ? parent.height - height - px(16) : (parent.height - height) / 2 - px(1)
         spacing: px(3)
-        Text { width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
+        Text { id: called; width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
         Text { width: parent.width - (card.tall ? 0 : px(30)); text: card.part ? card.part.detail : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(13); elide: Text.ElideRight }
         StatusDot { text: card.state.text; shade: card.state.shade }
     }
@@ -39,5 +39,5 @@ Card {
         name: card.part ? card.part.name : ""; round: theme.rTile; anchors.fill: parent
         onClicked: card.part.cooler ? root.openScreen(card.part.open, card.part.cooler) : card.part.open ? root.go(card.part.open) : app.openDevice(card.part.device)
     }
-    Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : ""; delay: 600 }
+    Tip { visible: cm.containsMouse && text !== ""; text: card.part && card.part.made ? card.part.made : called.truncated ? called.text : ""; delay: 600 }
 }

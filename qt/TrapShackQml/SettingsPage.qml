@@ -281,7 +281,7 @@ Item {
                         SettingRow { title: "Log"; text: "What the engine is doing right now. Handy when a device is not behaving."
                             Btn { text: "View Log"; onClicked: app.openAdvanced("log") } }
                         SettingRow { divider: false; title: "Diagnostics"; text: "Copy a short report (version, background service, fans, coolers and devices) to paste into a message, or save logs and settings to a folder on your Desktop. Your Windows user folder is left out of the report."
-                            Btn { text: "Copy"; variant: "primary"; onClicked: app.copyDiagnostics() }
+                            Btn { text: "Copy"; onClicked: app.copyDiagnostics() }
                             Btn { text: "Save Folder"; onClicked: app.collectDiagnostics() } }
                     }
 

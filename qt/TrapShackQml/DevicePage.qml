@@ -206,7 +206,6 @@ ScrollPage {
                 }
                 Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
 
-                Label { text: "Color" }
                 Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                 ColorPickerBox {
                     visible: page.d.takesColor === true
@@ -231,7 +230,7 @@ ScrollPage {
                 Btn {
                     visible: page.d.takesColor === true
                     Layout.fillWidth: true; Layout.topMargin: px(5)
-                    implicitHeight: px(54)
+                    implicitHeight: px(46)
                     variant: "primary"
                     text: "Use on Every Device"
                     onClicked: app.deviceColorEverywhere()
