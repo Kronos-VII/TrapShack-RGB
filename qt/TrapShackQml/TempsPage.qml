@@ -40,13 +40,13 @@ ScrollPage {
             spacing: stats.spacing
             Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
             Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "N/A"; series: "liquid" }
+            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
         }
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 2 + stats.spacing
             spacing: stats.spacing
-            Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : "N/A"; series: "fans" }
-            Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : "N/A"; series: "pump" }
+            Stat { icon: icons.fan; label: "Fans"; value: root.speed(root.fanRpm); unit: "RPM"; detail: root.fanRpm >= 0 ? "Avg Speed" : ""; series: "fans"; open: "fans" }
+            Stat { icon: icons.cooler; label: "Pump"; value: root.speed(root.pumpRpm); unit: "RPM"; detail: root.pumpRpm >= 0 ? "AIO Pump" : ""; series: "pump"; open: "fans" }
         }
     }
 
@@ -91,11 +91,11 @@ ScrollPage {
                         FanRotor { anchors.centerIn: parent; width: px(22); height: width; rpm: root.inFront && page.visible ? row.fan.rpm : 0; color: theme.text }
                     }
                     Text { id: called; x: px(46); width: fast.x - x - px(6); anchors.verticalCenter: parent.verticalCenter; text: row.fan.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
-                    Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    Text { id: fast; x: bar.x - width - px(12); anchors.verticalCenter: parent.verticalCenter; text: row.fan.hasRpm && row.fan.rpm >= 0 ? root.speed(row.fan.rpm) + " RPM" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     Track { id: bar; x: parent.width - width - px(54); width: Math.max(px(50), Math.min(px(114), speedList.width - px(318))); anchors.verticalCenter: parent.verticalCenter; part: row.fan.percent / 100 }
-                    Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                    Text { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; text: row.fan.percent >= 0 ? Math.round(row.fan.percent) + " %" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                     HoverHandler { id: over }
-                    Tip { visible: over.hovered && text !== ""; text: root.peak("fan:" + row.fan.id, " RPM"); delay: 500 }
+                    Tip { visible: over.hovered && text !== ""; text: [called.truncated ? row.fan.name : "", root.peak("fan:" + row.fan.id, " RPM")].filter(Boolean).join("\n"); delay: 500 }
                 }
             }
             Nothing { visible: page.rows.length === 0; text: "No fan reports its speed yet." }
@@ -123,7 +123,7 @@ ScrollPage {
                 x: px(11); width: parent.width - px(20); height: px(52); anchors.bottom: parent.bottom; anchors.bottomMargin: px(7)
                 Surface { look: SurfaceArt.Tile }
                 Text { x: px(14); y: px(6); text: "Pump Duty"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
-                Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+                Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(6); text: root.pumpPercent >= 0 ? root.pumpPercent + " %" : "--"; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
                 Track { x: px(13); width: parent.width - px(26); y: px(34); part: root.pumpPercent / 100 }
             }
             Nothing { visible: root.pumpRpm < 0; text: "No pump reports its speed." }
@@ -184,7 +184,7 @@ ScrollPage {
                     model: line.given ? [line.ends[0], line.ends[2], line.ends[1]] : []
                     Figure { place: index; height: line.height; text: isFinite(modelData) ? root.speed(modelData) : "--"; color: theme.text }
                 }
-                Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.warn; font.family: theme.body; font.pixelSize: px(15) }
+                Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.muted; font.family: theme.body; font.pixelSize: px(15) }
             }
         }
     }
@@ -215,7 +215,7 @@ ScrollPage {
                     width: words.x + words.implicitWidth + px(4); height: parent.height
                     opacity: on ? 1 : 0.4
                     LineKey { width: px(20); height: px(20); anchors.verticalCenter: parent.verticalCenter; line: key.line }
-                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.speed(key.line.value) + legend.unit : "N/A") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
+                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.speed(key.line.value) + legend.unit : "--") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
                     Clickable { id: km; name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
                     Tip { visible: km.containsMouse && text !== ""; text: key.line.tip || ""; delay: 400 }
                 }

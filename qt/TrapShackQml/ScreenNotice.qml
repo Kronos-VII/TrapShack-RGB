@@ -8,7 +8,7 @@ Card {
     property var desk
     readonly property var c: desk.cooler
     readonly property bool silent: c !== null && c.state !== "ready" && c.state !== "standby"
-    readonly property bool taken: notice.desk.screenUsable && c.screen_taken === true
+    readonly property bool taken: c !== null && notice.desk.screenUsable && c.screen_taken === true
     readonly property bool armoury: c !== null && c.state === "no_answer" && !notice.desk.screenOnly && notice.desk.armouryRunning
     visible: silent || taken
     Layout.fillWidth: true

@@ -12,7 +12,7 @@ Item {
 
     readonly property var titles: ({
         "home":     ["Overview", overall],
-        "lighting": ["RGB Lighting", !app.isOn ? "Lights off" : app.lookTitle + " on " + app.targets.filter(function(t) { return t.included }).length + " of " + counted(app.targets.length, "device")],
+        "lighting": ["RGB Lighting", !app.isOn ? "Lights off" : app.targets.length === 0 ? "No lit devices found yet" : app.lookTitle + " on " + app.targets.filter(function(t) { return t.included }).length + " of " + counted(app.targets.length, "device")],
         "fans":     ["Fan & Pump", app.fansProblem !== "" ? "Needs a look" : !app.fansEnabled ? "Your motherboard runs the fans" : root.presetNames[app.fanPreset] + " preset" + (root.fanRpm >= 0 ? " · " + root.speed(root.fanRpm) + " RPM average" : "")],
         "aio":      ["AIO Display", ofScreens(root.aios, "cooler", function(c) { return root.plainName(c.name) })],
         "screens":  ["Temperature Display", ofScreens(root.bars, "display", root.screenSize)],
@@ -23,7 +23,7 @@ Item {
         "settings": ["Settings", "Changes are saved straight away"]
     })
     readonly property string overall: root.scanShown ? "Looking for devices" : root.silent > 0 ? counted(root.silent, "device") + " not answering"
-        : app.healthText !== "" ? "Something needs a look" : app.updateVersion !== "" ? "Version " + app.updateVersion + " is ready" : "Everything is running as it should"
+        : app.healthText !== "" ? "Something needs a look" : app.updateVersion !== "" ? "Version " + app.updateVersion + " is ready" : root.connected === 0 ? "No devices found yet" : "Everything is running as it should"
     function counted(n, what) { return n + " " + what + (n === 1 ? "" : "s") }
     /* One says what it is, more only how many */
     function ofScreens(list, what, name) {
@@ -65,7 +65,7 @@ Item {
             readonly property int active: app.profiles.findIndex(function(p) { return p.active })
             model: app.profiles.map(function(p) { return { text: p.name, value: p.name } }).concat([{ text: "Manage profiles…", value: "" }])
             currentIndex: active
-            displayText: active >= 0 ? app.profiles[active].name : "No profile on"
+            displayText: active >= 0 ? app.profiles[active].name : "No Profile"
             onActivated: (i) => {
                 var name = model[i].value
                 if(name === "") root.go("profiles"); else app.applyProfile(name)

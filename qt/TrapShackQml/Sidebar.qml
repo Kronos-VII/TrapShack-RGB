@@ -48,7 +48,7 @@ Item {
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         anchors.leftMargin: side.compact ? px(12) : px(25); anchors.rightMargin: side.compact ? px(12) : px(17); anchors.bottomMargin: px(23)
         height: side.compact ? px(48) : px(67)
-        readonly property string words: !app.serviceOn ? "Service off" : app.healthText !== "" ? "Needs a look" : "Service Active"
+        readonly property string words: !app.serviceOn ? "Service Off" : app.healthText !== "" ? "Needs a Look" : "Service Active"
         readonly property color shade: !app.serviceOn ? theme.muted : app.healthText !== "" ? theme.warn : theme.good
         Surface { look: SurfaceArt.Tile; radius: px(12); hovered: sm.containsMouse }
         Rectangle { x: side.compact ? (parent.width - width) / 2 : px(18); anchors.verticalCenter: side.compact ? parent.verticalCenter : words.verticalCenter; width: px(16); height: width; radius: width / 2; color: service.shade }

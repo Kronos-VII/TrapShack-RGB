@@ -95,7 +95,7 @@ ChartFrame {
     Text {
         anchors.centerIn: parent
         visible: root.history.length < 2
-        text: "Collecting readings…"
+        text: app.fansProblem !== "" ? "No readings right now" : "Collecting readings…"
         color: theme.muted; font.family: theme.body; font.pixelSize: px(17)
     }
 }

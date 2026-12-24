@@ -82,7 +82,7 @@ ScrollPage {
     /* Only what has run on real hardware is called tested */
     readonly property bool untried: part && !(cooler && cooler.support === "verified")
     /* Fan control may be on while every plug still waits for its name */
-    readonly property bool active: app.fansEnabled && (root.unnamed.length === 0 || app.fans.some(function(f) { return f.on && !f.part }))
+    readonly property bool active: app.fansEnabled && app.fans.length > 0 && (root.unnamed.length === 0 || app.fans.some(function(f) { return f.on && !f.part }))
     readonly property bool part: fan !== null && fan.part
     readonly property string partName: fan === null ? "" : fan.role === "vrm" ? "VRM fan" : fan.role === "aio" ? "cooler" : "pump"
     readonly property int floor: fan ? fan.floor : 20
@@ -164,12 +164,12 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 2 : 4
         columnSpacing: px(15); rowSpacing: page.spacing
-        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
-        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : "Not reported"; series: "liquid" }
+        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps" }
+        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps" }
+        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: "°C"; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid"; open: "temps" }
         Stat {
             readonly property bool pump: root.pumps.length > 0
-            icon: pump ? icons.cooler : icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
+            icon: pump ? icons.cooler : icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: (pump ? root.pumpRpm : root.fanRpm) < 0 ? "" : pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
         }
     }
 

@@ -3,8 +3,8 @@ import QtQuick.Layouts
 import TrapShack 1.0
 
 /* Overview: the whole PC at a glance, and what is changed most within reach. The
-   lights, the four readings that matter, what is connected as it looks right
-   now, the cooling preset, and the temperatures over time */
+   four readings that matter, what is connected as it looks right now, its
+   lights, the cooling preset, and the temperatures over time */
 ScrollPage {
     id: page
     objectName: "homePage"
@@ -34,6 +34,70 @@ ScrollPage {
     /* Every one the Devices page shows, also where a card here stands for several */
     readonly property int connected: Math.max(hardware.length, root.connected)
     readonly property int columns: width < px(1000) ? 2 : width < px(1700) ? 3 : 4
+
+    GridLayout {
+        Layout.fillWidth: true
+        columns: page.width < px(1152) ? 2 : 4
+        columnSpacing: px(18); rowSpacing: px(18)
+        StatCard {
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
+            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
+        }
+        StatCard {
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
+            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
+        }
+        StatCard {
+            readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
+            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
+            detail: liquid ? (app.liquidTemp > 0 ? "AIO Coolant" : "") : root.fanRpm >= 0 ? "Case fans, average" : ""; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
+        }
+        StatCard {
+            readonly property bool pump: root.pumps.length > 0
+            Layout.fillWidth: true; Layout.preferredWidth: px(13)
+            icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
+            value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
+            detail: pump ? (root.pumpRpm >= 0 ? "AIO Pump" : "") : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"; open: "temps"
+        }
+    }
+
+    Card {
+        id: connected
+        Layout.fillWidth: true
+        implicitHeight: px(199)
+        PanelHead {
+            text: "Connected Hardware"; line: false
+            Item {
+                implicitWidth: count.implicitWidth + px(20); implicitHeight: px(38)
+                Row {
+                    id: count
+                    anchors.centerIn: parent
+                    spacing: px(13)
+                    Text { text: root.scanShown ? "Looking for devices…" : page.connected + (page.connected === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Rectangle { visible: page.hardware.length > 0; width: px(16); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: root.silent > 0 ? theme.warn : theme.good }
+                }
+                Clickable { name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
+            }
+        }
+        RowLayout {
+            anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(9)
+            spacing: px(18)
+            Repeater {
+                model: Math.min(page.columns, page.hardware.length)
+                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
+            }
+        }
+        Text {
+            visible: page.hardware.length === 0
+            anchors.centerIn: parent
+            text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
+            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+        }
+    }
 
     /* What the lights do now; a ready-made look is one click */
     Card {
@@ -77,70 +141,6 @@ ScrollPage {
                 Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); text: "All Effects"; color: theme.text; font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
                 Clickable { id: every; name: "All effects"; round: theme.r; anchors.fill: parent; onClicked: root.go("lighting") }
             }
-        }
-    }
-
-    GridLayout {
-        Layout.fillWidth: true
-        columns: page.width < px(1152) ? 2 : 4
-        columnSpacing: px(18); rowSpacing: px(18)
-        StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: "°C"; hot: app.cpuTemp >= 85
-            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
-        }
-        StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: "°C"; hot: app.gpuTemp >= 83
-            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
-        }
-        StatCard {
-            readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
-            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? "°C" : "RPM"
-            detail: liquid ? "AIO Coolant" : "Case fans, average"; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
-        }
-        StatCard {
-            readonly property bool pump: root.pumps.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
-            value: pump ? root.speed(root.pumpRpm) : root.shown(root.memoryLoad); unit: pump ? "RPM" : "%"
-            detail: pump ? "AIO Pump" : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"; open: "temps"
-        }
-    }
-
-    Card {
-        id: connected
-        Layout.fillWidth: true
-        implicitHeight: px(199)
-        PanelHead {
-            text: "Connected Hardware"; line: false
-            Item {
-                implicitWidth: count.implicitWidth + px(20); implicitHeight: px(38)
-                Row {
-                    id: count
-                    anchors.centerIn: parent
-                    spacing: px(13)
-                    Text { text: root.scanShown ? "Looking for devices…" : page.connected + (page.connected === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-                    Rectangle { visible: page.hardware.length > 0; width: px(16); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: root.silent > 0 ? theme.warn : theme.good }
-                }
-                Clickable { name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
-            }
-        }
-        RowLayout {
-            anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(9)
-            spacing: px(18)
-            Repeater {
-                model: Math.min(page.columns, page.hardware.length)
-                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
-            }
-        }
-        Text {
-            visible: page.hardware.length === 0
-            anchors.centerIn: parent
-            text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
-            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
         }
     }
 

@@ -105,7 +105,7 @@ Item {
     readonly property bool switchable: ready || controlled || (cooler !== null && cooler.state === "standby")
     readonly property bool verified: cooler !== null && cooler.support === "verified"
     readonly property bool hasScreen: cooler !== null && !!cooler.screen
-    readonly property bool screenUsable: hasScreen && cooler.screen.available && ready && controlled
+    readonly property bool screenUsable: hasScreen && cooler !== null && cooler.screen.available && ready && controlled
     readonly property bool armouryRunning: app.conflicts.some(function(c) { return c.id === "armourycrate" })
     readonly property string status: !cooler ? ""
                                    : cooler.state === "ready" ? "Firmware " + cooler.firmware
