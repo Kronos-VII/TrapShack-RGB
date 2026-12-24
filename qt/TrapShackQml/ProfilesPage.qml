@@ -15,8 +15,6 @@ ScrollPage {
         PanelHead {
             id: head
             text: "Your Profiles"
-            Text { text: app.profiles.length + (app.profiles.length === 1 ? " profile" : " profiles"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-            Btn { text: "Save as a Profile"; icon: icons.save; implicitHeight: px(38); onClicked: root.saveLights() }
         }
         GridLayout {
             id: cards
@@ -27,7 +25,7 @@ ScrollPage {
                 model: app.profiles.length
                 Card {
                     id: entry
-                    readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false })
+                    readonly property var p: app.profiles[index] || ({ name: "", active: false, startup: false, screens: false, fans: false, fanPreset: "" })
                     readonly property bool lit: p.effect !== undefined
                     Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(214)
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
@@ -58,19 +56,20 @@ ScrollPage {
                         x: px(18); y: px(88); width: parent.width - px(36)
                         spacing: px(8)
                         Repeater {
-                            model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: "Cooling", icon: icons.fan, has: entry.p.fans } ]
+                            model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: root.presetNames[entry.p.fanPreset] || "Cooling", icon: icons.preset(entry.p.fanPreset || "balanced"), has: entry.p.fans } ]
                             Item {
+                                id: held
                                 width: (parent.width - px(16)) / 3; height: px(48)
                                 opacity: modelData.has ? 1 : 0.35
                                 Surface { look: SurfaceArt.Field }
                                 Row {
                                     anchors.centerIn: parent
-                                    spacing: px(8)
-                                    Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(24); stroke: 1.5; color: theme.text }
-                                    Text { anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                                    spacing: px(6)
+                                    Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(23); stroke: 1.5; color: theme.text }
+                                    Text { width: Math.min(implicitWidth, held.width - px(38)); anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12) }
                                 }
                                 HoverHandler { id: over }
-                                Tip { visible: over.hovered; text: modelData.has ? "Comes back with this profile" : "Stays as it is when you apply this profile" }
+                                Tip { visible: over.hovered; text: modelData.has ? (index === 2 ? "Cooling comes back with this profile" : "Comes back with this profile") : "Stays as it is when you apply this profile" }
                             }
                         }
                     }

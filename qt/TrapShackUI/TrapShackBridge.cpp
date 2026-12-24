@@ -37,6 +37,7 @@
 #include "RGBController.h"
 
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QLocale>
 #include <QSettings>
 #include <QQuickWindow>
@@ -713,6 +714,7 @@ QVariantList TrapShackBridge::Profiles() const
         const QVariantMap look = TrapShackWindow::SavedLook(name);
         item["screens"] = !look.value("screens").toList().isEmpty();
         item["fans"]    = look.contains("fans");
+        item["fanPreset"] = QJsonDocument::fromJson(look.value("fans").toByteArray()).object().value("preset").toString();
 
         /* How it lights things. Nothing where only the engine's own file was kept */
         if(look.contains("effect"))

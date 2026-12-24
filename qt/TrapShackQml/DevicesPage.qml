@@ -26,7 +26,7 @@ ScrollPage {
         columnSpacing: theme.gap; rowSpacing: theme.gap
         Repeater {
             model: 6
-            Shimmer { Layout.fillWidth: true; implicitHeight: px(294); radius: theme.rHero; opacity: 1 - index * 0.12 }
+            Shimmer { Layout.fillWidth: true; implicitHeight: px(234); radius: theme.rHero; opacity: 1 - index * 0.12 }
         }
     }
 
@@ -37,7 +37,6 @@ ScrollPage {
         PanelHead {
             id: head
             text: "Connected Devices"
-            Text { visible: page.width > px(900); text: page.parts.length + (page.parts.length === 1 ? " device" : " devices") + (root.silent > 0 ? ", " + root.silent + " not answering" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
             Btn { text: app.firmware.some(function(one) { return one.standing === "older" }) ? "Update Available" : "Device Updates"; icon: icons.arrowDown; implicitHeight: px(38); onClicked: root.openSettings("firmware") }
             Btn { text: app.userScan ? "Looking…" : "Refresh"; icon: icons.refresh; implicitHeight: px(38); enabled: !app.userScan; onClicked: app.rescan() }
         }
@@ -50,7 +49,7 @@ ScrollPage {
             columnSpacing: theme.gap; rowSpacing: theme.gap
             Repeater {
                 model: page.parts.length
-                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: px(358); implicitHeight: px(294); tall: true; part: page.parts[index] || null }
+                HardwareCard { Layout.fillWidth: true; Layout.preferredWidth: px(358); implicitHeight: px(234); tall: true; part: page.parts[index] || null }
             }
             /* The last row keeps its shape */
             Repeater {

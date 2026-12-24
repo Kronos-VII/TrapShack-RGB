@@ -11,7 +11,6 @@ Item {
     readonly property var sections: [
         { id: "general",    name: "General",         icon: icons.settings },
         { id: "appearance", name: "Appearance",      icon: icons.colour },
-        { id: "profiles",   name: "Profiles",        icon: icons.looks },
         { id: "service",    name: "Startup & Service", icon: icons.power },
         { id: "hardware",   name: "Hardware",        icon: icons.cpu },
         { id: "apps",       name: "Other Apps",      icon: icons.alert },
@@ -23,7 +22,7 @@ Item {
 
     /* The app asks for some by older names */
     function known(id) {
-        var now = { startup: "service", lighting: "advanced", fans: "general", coolers: "hardware", devices: "hardware" }[id] || id
+        var now = { startup: "service", coolers: "hardware", devices: "hardware" }[id] || id
         return sections.some(function(x) { return x.id === now }) ? now : "general"
     }
     property string section: known(app.uiSetting("settings_section", "general"))
@@ -104,10 +103,6 @@ Item {
                                 currentIndex: Math.max(0, model.findIndex(function(m) { return m.value === root.refreshSeconds }))
                                 onActivated: (i) => { root.refreshSeconds = model[i].value; app.setUiSetting("refresh_seconds", root.refreshSeconds) }
                             } }
-                        SettingRow { title: "Fan Control"; text: app.fansProblem !== "" ? app.fansProblem + ". Fan & Pump shows what to do." : "Runs your fans from the background service. Off gives them back to your motherboard."
-                            Toggle { enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
-                        SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps and VRM fans are left alone."
-                            Toggle { enabled: app.fansEnabled && app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
                         SettingRow { divider: false; title: "Welcome Guide"; text: "The quick setup from your first start: devices, a look, fans and startup."
                             Btn { text: "Open"; onClicked: app.showWelcome() } }
                     }
@@ -152,14 +147,12 @@ Item {
                             Toggle { checked: page.s.ownTitleBar === true; onToggled: (on) => app.setSetting("ownTitleBar", on) } }
                     }
 
-                    SavedLooks { visible: page.section === "profiles"; Layout.fillWidth: true }
-
                     Section {
                         visible: page.section === "service"
                         SettingRow { title: "Start with Windows"; text: "Opens quietly in the tray when you sign in. Not needed with the background service on."
                             Toggle { name: "Start with Windows"; checked: page.s.launchAtLogin === true; onToggled: (on) => app.setSetting("launchAtLogin", on) } }
                         SettingRow { title: "Startup Profile"; text: app.profiles.some(function(p) { return p.startup }) ? "\u201c" + app.profiles.find(function(p) { return p.startup }).name + "\u201d comes on with the PC." : "Your last look comes on with the PC."
-                            Btn { text: "Profiles"; onClicked: page.show("profiles") } }
+                            Btn { text: "Profiles"; onClicked: root.go("profiles") } }
                         SettingRow {
                             visible: page.s.serviceSupported === true
                             title: "Background Service"
@@ -283,7 +276,6 @@ Item {
 
                     Section {
                         visible: page.section === "advanced"
-                        LightingSettings { }
                         SettingRow { title: "Engine Settings"; text: "Detection, driver and logging options for troubleshooting. Most people never need these."
                             Btn { text: "Open"; onClicked: app.openAdvanced("engine") } }
                         SettingRow { title: "Log"; text: "What the engine is doing right now. Handy when a device is not behaving."

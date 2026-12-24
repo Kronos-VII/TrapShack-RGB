@@ -4,7 +4,7 @@ import QtQuick.Controls.Basic
 import TrapShack 1.0
 
 /* RGB Lighting: which devices follow, a PC lit the same way, the effects,
-   the color, how it plays, and what it all goes to. Pointing at an effect
+   the color, and how it plays. Pointing at an effect
    plays it on the picture only; clicking it lights the PC */
 ScrollPage {
     id: page
@@ -17,14 +17,12 @@ ScrollPage {
     Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color } }
 
     readonly property bool narrow: width < px(1180)
-    /* What a window taller than the design leaves over, shared by the two rows of panels */
-    readonly property real spare: narrow ? 0 : Math.max(0, room - px(307) - px(260) - px(86) - spacing * 2 - 1) / 2
+    /* What a window taller than the design leaves over; the effects get the most of it */
+    readonly property real spare: narrow ? 0 : Math.max(0, room - px(307) - px(264) - spacing - 1)
 
     readonly property bool all: app.targets.every(function(t) { return t.included })
     readonly property bool none: app.targets.length > 0 && !app.targets.some(function(t) { return t.included })
-    property bool choosing: false       /* picking devices, before the first one is left out */
     function followAll() {
-        choosing = false
         for(var i = 0; i < app.targets.length; i++) if(!app.targets[i].included) app.setTarget(app.targets[i].key, true)
     }
 
@@ -34,11 +32,11 @@ ScrollPage {
 
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 570
-            implicitHeight: px(307) + page.spare
+            implicitHeight: px(307) + page.spare * 0.35
             PanelHead {
                 text: "Device Selection"; icon: icons.layers
-                Text { text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : app.targets.length + (app.targets.length === 1 ? " Device Detected" : " Devices Detected"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-                Rectangle { visible: app.targets.length > 0; implicitWidth: px(16); implicitHeight: px(16); radius: width / 2; color: page.none ? theme.warn : theme.good }
+                Text { visible: text !== ""; text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : ""; color: page.none ? theme.warn : theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Choice { visible: app.targets.length > 1; implicitWidth: px(126); implicitHeight: px(36); text: "All Devices"; tip: page.all ? "Every device follows. Click one below to leave it out" : "Let every device follow"; on: page.all; onClicked: page.followAll() }
             }
             ListView {
                 id: devices
@@ -46,8 +44,10 @@ ScrollPage {
                 topMargin: px(6); bottomMargin: px(6)
                 clip: true
                 spacing: px(7)
-                /* Four show without scrolling */
-                readonly property real rowHeight: Math.max(px(52), Math.min(px(72), (height - topMargin - bottomMargin + spacing) / Math.max(1, count) - spacing))
+                /* Only whole rows show */
+                readonly property real inside: height - topMargin - bottomMargin + spacing
+                readonly property int  fit: Math.max(1, Math.min(count, Math.floor(inside / (px(52) + spacing))))
+                readonly property real rowHeight: Math.min(px(72), inside / fit - spacing)
                 boundsBehavior: Flickable.StopAtBounds
                 model: app.targets.length
                 ScrollBar.vertical: ThinBar { }
@@ -113,22 +113,27 @@ ScrollPage {
 
         /* Every effect, then the ready-made looks */
         Card {
-            Layout.fillWidth: true; Layout.preferredWidth: 437
-            implicitHeight: px(260) + page.spare
+            Layout.fillWidth: true; Layout.preferredWidth: 510
+            implicitHeight: px(264) + page.spare * 0.65
             PanelHead { text: "Lighting Mode"; icon: icons.beat }
             GridView {
                 id: modes
                 readonly property var looks: app.quickLooks
-                readonly property int wide: Math.max(3, Math.floor(width / px(100)))
+                readonly property int wide: Math.max(3, Math.floor(width / px(90)))
                 anchors.fill: parent; anchors.leftMargin: px(16); anchors.rightMargin: px(12); anchors.topMargin: px(54); anchors.bottomMargin: px(8)
                 topMargin: px(2)
                 cellWidth: width / wide
-                cellHeight: (height - topMargin) / Math.max(2, Math.floor((height - topMargin) / px(94)))
+                cellHeight: (height - topMargin) / Math.max(2, Math.floor((height - topMargin) / px(84)))
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 /* Beside the tiles, not on them */
                 ScrollBar.vertical: ThinBar { parent: modes.parent; anchors.right: parent.right; anchors.rightMargin: px(4); anchors.top: modes.top; anchors.bottom: modes.bottom }
                 model: app.effects.length + looks.length
+                /* The one playing is in sight when the page opens and when it changes elsewhere; never while you pick */
+                function showPlaying() { var at = app.effects.findIndex(function(e) { return e.id === app.effect }); if(at >= 0 && page.hovered < 0) positionViewAtIndex(at, GridView.Contain) }
+                onVisibleChanged: if(visible) Qt.callLater(showPlaying)
+                Component.onCompleted: Qt.callLater(showPlaying)
+                Connections { target: app; function onLookChanged() { modes.showPlaying() } }
                 delegate: Item {
                     id: cell
                     readonly property bool look: index >= app.effects.length
@@ -153,8 +158,8 @@ ScrollPage {
         }
 
         Card {
-            Layout.fillWidth: true; Layout.preferredWidth: 428
-            implicitHeight: px(260) + page.spare
+            Layout.fillWidth: true; Layout.preferredWidth: 440
+            implicitHeight: px(264) + page.spare * 0.65
             PanelHead { text: "Color"; icon: icons.colour }
             ColorPickerBox {
                 id: wheel
@@ -208,20 +213,32 @@ ScrollPage {
         }
 
         Card {
-            Layout.fillWidth: true; Layout.preferredWidth: 461
+            Layout.fillWidth: true; Layout.preferredWidth: 390
             Layout.columnSpan: page.narrow ? 2 : 1
-            implicitHeight: px(260) + page.spare
+            implicitHeight: px(264) + page.spare * 0.65
             PanelHead {
                 text: "Lighting Control"; icon: icons.sliders
-                Btn { text: "Advanced"; variant: "ghost"; implicitHeight: px(38); onClicked: more.open() }
+                Btn { icon: icons.settings; iconSize: px(24); variant: "ghost"; implicitWidth: px(36); implicitHeight: px(36); tip: "Advanced lighting"; onClicked: more.open() }
+                Toggle { name: "Lights"; checked: app.isOn; onToggled: app.power()
+                    HoverHandler { id: overLights }
+                    Tip { visible: overLights.hovered; text: app.isOn ? "Turn every light off. Your look is kept." : "Turn the lights back on"; delay: 400 } }
             }
             ColumnLayout {
                 anchors.fill: parent; anchors.leftMargin: px(28); anchors.rightMargin: px(22); anchors.topMargin: px(60); anchors.bottomMargin: px(18)
-                spacing: 0
+                spacing: 0; uniformCellSizes: true
                 Level { icon: icons.sun; title: "Brightness"; value: app.brightness; enabled: app.isOn; onMoved: (v) => app.setBrightness(v) }
                 Level { icon: icons.clock; title: "Speed"; value: app.speed; enabled: app.usesSpeed; onMoved: (v) => app.setSpeed(v) }
                 RowLayout {
-                    Layout.fillWidth: true
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    spacing: px(22)
+                    Icon { path: icons.refresh; size: px(32); stroke: 1.5; color: theme.text }
+                    Text { Layout.fillWidth: true; text: "Keep in Step"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Toggle { name: "Keep in Step"; checked: app.settings.syncEffects === true; onToggled: (on) => app.setSetting("syncEffects", on) }
+                    HoverHandler { id: overStep }
+                    Tip { visible: overStep.hovered; width: px(400); delay: 400; text: "Moving effects play in time with each other on every device, whatever the brand. Uses a little CPU while one plays. Lian Li wireless devices keep their own timing." }
+                }
+                RowLayout {
+                    Layout.fillWidth: true; Layout.fillHeight: true
                     spacing: px(22)
                     enabled: app.usesDirection; opacity: enabled ? 1 : 0.4
                     Icon { path: icons.swap; size: px(32); stroke: 1.5; color: theme.text }
@@ -229,7 +246,7 @@ ScrollPage {
                     Repeater {
                         model: [ { icon: icons.arrowBack, reverse: true, name: "Backwards" }, { icon: icons.arrow, reverse: false, name: "Forwards" } ]
                         Choice {
-                            Layout.preferredWidth: px(108); implicitHeight: px(38)
+                            Layout.preferredWidth: px(76); implicitHeight: px(38)
                             name: modelData.name; icon: modelData.icon; tip: modelData.name
                             on: app.usesDirection && app.reverse === modelData.reverse
                             onClicked: app.setReverse(modelData.reverse)
@@ -238,21 +255,6 @@ ScrollPage {
                 }
             }
         }
-    }
-
-    /* What it all goes to, and the profile it is kept in */
-    Card {
-        Layout.fillWidth: true
-        implicitHeight: px(86)
-        BarTitle { id: to; x: px(22); anchors.verticalCenter: parent.verticalCenter; icon: icons.layers; text: "Apply To" }
-        Row {
-            anchors.left: to.right; anchors.leftMargin: px(21); anchors.verticalCenter: parent.verticalCenter
-            spacing: px(12)
-            Choice { width: px(page.narrow ? 140 : 149); text: "Selected Only"; tip: "Tick the devices that should follow, at the top"; on: !page.all || page.choosing; onClicked: page.choosing = true }
-            Choice { width: px(page.narrow ? 110 : 131); text: "All Devices"; on: page.all && !page.choosing; onClicked: page.followAll() }
-            Choice { width: px(page.narrow ? 116 : 146); text: "Sync All"; icon: icons.refresh; tip: "Keeps moving effects in step on every device"; on: app.settings.syncEffects === true; onClicked: app.setSetting("syncEffects", !on) }
-        }
-        ProfileTools { anchors.right: parent.right; anchors.rightMargin: px(22); anchors.verticalCenter: parent.verticalCenter; wide: !page.narrow }
     }
 
     Sheet {
@@ -264,11 +266,8 @@ ScrollPage {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
-            SettingRow { title: "Lights"; text: "Everything on or off at once. Your look is kept."
-                Toggle { name: "Lights"; checked: app.isOn; onToggled: app.power() } }
-            LightingSettings { }
-            SettingRow { title: "Match App to Lighting"; text: "The app takes on the color of your lights, and drifts through a scene's colors while one plays."
-                Toggle { checked: app.settings.followLighting === true; onToggled: (on) => app.setSetting("followLighting", on) } }
+            SettingRow { title: "Show Every Effect on Every Device"; text: "When a device doesn't have an effect built in, TrapShack draws it so everything matches. Off uses the closest built-in one, which costs nothing."
+                Toggle { checked: app.settings.fillIn === true; onToggled: (on) => app.setSetting("fillIn", on) } }
             SettingRow { divider: false; title: "Smart Lights & Network Devices"; text: "Philips Hue, Nanoleaf, WLED, E1.31 and more."
                 Btn { text: "Set Up"; onClicked: { more.close(); app.openAdvanced("network") } } }
         }
@@ -281,7 +280,7 @@ ScrollPage {
         property string title
         property int value
         signal moved(int value)
-        Layout.fillWidth: true
+        Layout.fillWidth: true; Layout.fillHeight: true
         spacing: px(22)
         opacity: enabled ? 1 : 0.4
         Icon { path: level.icon; size: px(32); stroke: 1.5; color: theme.text }

@@ -755,7 +755,7 @@ void TrapShackSmokeTest::Run()
     Shot(window, "page-settings-apps");
     if(window->Bridge() != nullptr)
     {
-        for(const char* section : { "general", "profiles", "service", "hardware", "updates", "advanced", "about" })
+        for(const char* section : { "general", "service", "hardware", "updates", "advanced", "about" })
         {
             emit window->Bridge()->settingsSectionRequested(section);
             Settle(300);
@@ -1006,7 +1006,7 @@ void TrapShackSmokeTest::Run()
                 const QVariantMap profile = entry.toMap();
                 if(profile.value("name").toString() == "Smoke Test")
                 {
-                    return(profile.value("fans").toBool() && profile.value("screens").toBool() && profile.value("effect").toInt() == window->LightingPage()->CurrentEffect()
+                    return(profile.value("fans").toBool() && profile.value("fanPreset").toString() == "balanced" && profile.value("screens").toBool() && profile.value("effect").toInt() == window->LightingPage()->CurrentEffect()
                            && QColor(profile.value("color").toString()) == window->LightingPage()->CurrentColor());
                 }
             }
@@ -1018,6 +1018,14 @@ void TrapShackSmokeTest::Run()
         window->SaveCurrentAsProfile("Smoke Test", &error, false, false);
         Step("a profile of only the lights holds nothing else", !TrapShackWindow::SavedLook("Smoke Test").contains("fans")
              && !TrapShackWindow::SavedLook("Smoke Test").contains("screens"));
+        Step("nor does the page name a cooling preset for it", [this]()
+        {
+            for(const QVariant& entry : window->Bridge()->Profiles())
+            {
+                if(entry.toMap().value("name").toString() == "Smoke Test") return(entry.toMap().value("fanPreset").toString().isEmpty());
+            }
+            return(false);
+        }());
         window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
         const QVariantList newer = TrapShackWindow::SavedLook("Smoke Test").value("screens").toList();
         Step("with the screens back in, a new copy", newer.size() == 2 && newer[1].toMap().value("kept") != looked.value(1).toMap().value("kept"));

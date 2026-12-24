@@ -150,9 +150,9 @@ void TrapShackWordmarkItem::paint(QPainter* painter)
     Draw(painter, QRectF(0, 0, width(), height()), setting, accent);
 }
 
-qreal TrapShackWordmarkItem::Shape(Setting setting)
+qreal TrapShackWordmarkItem::Shape()
 {
-    const QRectF whole = setting == OneLine ? NAME.united(INITIALS) : NAME.adjusted(0, 0, 0, UNDER);
+    const QRectF whole = NAME.adjusted(0, 0, 0, UNDER);
     return(whole.width() / whole.height());
 }
 
@@ -164,7 +164,7 @@ void TrapShackWordmarkItem::Draw(QPainter* p, const QRectF& area, Setting settin
     const QRectF        first    = upright ? QRectF(name.boundingRect().x(), -CAP, name.boundingRect().width(), CAP) : NAME;
     const QRectF        second   = upright ? QRectF(initials.boundingRect().x(), -CAP, initials.boundingRect().width(), CAP) : INITIALS;
     const qreal         under    = upright ? STRAIGHT_UNDER : UNDER;
-    const QRectF        whole    = setting == OneLine ? first.united(second) : first.adjusted(0, 0, 0, under);
+    const QRectF        whole    = first.adjusted(0, 0, 0, under);
     const qreal         k        = std::min(area.width() / whole.width(), area.height() / whole.height());
     if(k <= 0.0) return;
 
@@ -175,7 +175,7 @@ void TrapShackWordmarkItem::Draw(QPainter* p, const QRectF& area, Setting settin
     p->translate(-whole.center());
     const qreal line = std::clamp(0.7 / k, 1.5, 6.0);       /* a hair of light, whatever the size */
     Letters(p, name, QColor(0xF4, 0xF4, 0xF5), QColor(0xC2, 0xC2, 0xC4), QColor(0x8E, 0x8E, 0x91), QColor(255, 255, 255, 150), line);
-    if(setting != OneLine) p->translate(first.center().x() - second.center().x(), under);
+    p->translate(first.center().x() - second.center().x(), under);
     Letters(p, initials, Mixed(accent, 0.08), accent, accent.darker(112), Mixed(accent, 0.35), line);
     p->restore();
 }

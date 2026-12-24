@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import TrapShack 1.0
 
 /* Monitoring: the readings that matter, temperatures and load over time,
-   every fan, the pump, and which readings the PC gives at all */
+   every fan, the pump, and how low and high every reading went */
 ScrollPage {
     id: page
     objectName: "tempsPage"
@@ -20,12 +20,13 @@ ScrollPage {
     ]
     /* A cooler has one pump; where there are more, each has its row too */
     readonly property var rows: root.pumps.length > 1 ? app.fans : app.fans.filter(function(f) { return !f.pump })
+    /* Every reading and how far it went over the time shown; now: what it says this moment */
     readonly property var sensors: [
-        { name: "CPU Temperature", ok: app.cpuTemp > 0 }, { name: "GPU Temperature", ok: app.gpuTemp > 0 }, { name: "Liquid Temperature", ok: app.liquidTemp > 0 },
-        { name: "Fan Sensors (" + told(app.fans.filter(function(f) { return !f.pump })) + ")", ok: told(app.fans.filter(function(f) { return !f.pump })) > 0 }, { name: "Pump Sensor", ok: told(root.pumps) > 0 },
-        { name: "VRM Temperature", ok: app.vrmTemp > 0 }, { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
+        { key: "cpu", name: "CPU", unit: "°C", now: app.cpuTemp }, { key: "gpu", name: "GPU", unit: "°C", now: app.gpuTemp }, { key: "liquid", name: "Liquid", unit: "°C", now: app.liquidTemp },
+        { key: "vrm", name: "VRM", unit: "°C", now: app.vrmTemp }, { key: "pump", name: "Pump", unit: "RPM", now: root.pumpRpm },
+        { key: "cpuLoad", name: "CPU Load", unit: "%", now: app.cpuLoad }, { key: "gpuLoad", name: "GPU Load", unit: "%", now: app.gpuLoad }, { key: "memory", name: "Memory", unit: "%", now: root.memoryLoad },
+        { key: "fans", name: "Fans", unit: "RPM", now: root.fanRpm }
     ]
-    function told(list) { return list.filter(function(f) { return f.hasRpm && f.rpm >= 0 }).length }
 
     /* Five in a row, or three over two that fill the width as well */
     Grid {
@@ -129,25 +130,11 @@ ScrollPage {
         }
         Low {
             Layout.preferredWidth: 557; Layout.columnSpan: page.narrow ? 2 : 1
-            PanelHead { id: sensorsHead; text: "Sensor Status"; icon: icons.pulse; size: px(21) }
-            Rectangle { x: parent.width / 2 + px(6); y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
+            PanelHead { id: sensorsHead; text: "Sensor Summary"; aside: "(Last " + (root.historyMinutes === 60 ? "Hour" : root.historyMinutes + " Minutes") + ")"; icon: icons.pulse; size: px(21) }
+            Rectangle { x: parent.width / 2; y: sensorsHead.height + px(10); width: 1; height: parent.height - y - px(14); color: theme.lineHi }
             Repeater {
-                model: page.sensors.length
-                Item {
-                    readonly property var sensor: page.sensors[index]
-                    readonly property bool second: index >= 5
-                    readonly property real step: (parent.height - sensorsHead.height - px(12)) / 5
-                    x: second ? parent.width / 2 + px(20) : px(28); y: sensorsHead.height + px(6) + (second ? index - 5 : index) * step
-                    width: parent.width / 2 - px(second ? 34 : 40); height: step
-                    Rectangle { width: px(14); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: parent.sensor.ok ? theme.good : "#4A4A4E"; border.color: parent.sensor.ok ? "transparent" : "#77777C" }
-                    Text { x: px(28); anchors.verticalCenter: parent.verticalCenter; text: parent.sensor.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
-                    Rectangle {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: px(47); height: px(23); radius: px(5)
-                        color: parent.sensor.ok ? Qt.alpha(theme.good, 0.2) : "#1C1C1F"; border.color: parent.sensor.ok ? Qt.alpha(theme.good, 0.3) : "#3A3A3E"
-                        Text { anchors.centerIn: parent; text: parent.parent.sensor.ok ? "OK" : "N/A"; color: theme.text; font.family: theme.body; font.pixelSize: px(14.5); font.weight: Font.DemiBold }
-                    }
-                }
+                model: 2
+                Summary { x: index * parent.width / 2 + px(index === 0 ? 22 : 18); y: sensorsHead.height + px(4); width: parent.width / 2 - px(40); height: parent.height - y - px(8); list: index === 0 ? page.sensors.slice(0, 5) : page.sensors.slice(5) }
             }
         }
     }
@@ -174,6 +161,39 @@ ScrollPage {
 
     component Stat: StatCard { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(104) }
     component Low: Card { Layout.fillWidth: true; implicitHeight: px(205) + page.spare * 0.25; look: SurfaceArt.PanelLit }
+    /* Lowest, average and highest of a few readings. One the PC doesn't give says so */
+    component Summary: Item {
+        id: summary
+        property var list
+        readonly property real step: height / 6
+        Repeater {
+            model: ["Low", "Avg", "High"]
+            Figure { place: index; height: summary.step; text: modelData; color: theme.text2 }
+        }
+        Repeater {
+            model: summary.list.length
+            Item {
+                id: line
+                readonly property var sensor: summary.list[index]
+                readonly property bool given: root.real(sensor.key, sensor.now)
+                readonly property var ends: page.visible && given ? root.extremes(sensor.key, root.historyMinutes) : []
+                y: (index + 1) * summary.step; width: summary.width; height: summary.step
+                Text { id: called; anchors.verticalCenter: parent.verticalCenter; text: line.sensor.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                Text { anchors.baseline: called.baseline; anchors.left: called.right; anchors.leftMargin: px(6); text: line.sensor.unit; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
+                Repeater {
+                    model: line.given ? [line.ends[0], line.ends[2], line.ends[1]] : []
+                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.speed(modelData) : "--"; color: theme.text }
+                }
+                Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.warn; font.family: theme.body; font.pixelSize: px(15) }
+            }
+        }
+    }
+    component Figure: Text {
+        property int place
+        x: parent.width - (3 - place) * px(50); width: px(50)
+        horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
+        font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 }
+    }
     component Nothing: Text { anchors.centerIn: parent; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
 
     /* The names of the lines; a click hides one */

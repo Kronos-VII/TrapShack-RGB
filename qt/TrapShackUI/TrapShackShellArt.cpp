@@ -6,7 +6,6 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackShellArt.h"
-#include "TrapShackWordmark.h"
 
 #include <QLinearGradient>
 #include <QPainter>
@@ -39,13 +38,12 @@ namespace
 
         float Width() const     { return(w); }
         float Height() const    { return(h); }
-        void  Mirror(bool on)   { mirrored = on; }
 
         /* A flat piece of metal between corners in order (convex), its shade going from one point to another */
         void Plate(std::initializer_list<QPointF> corners, QPointF from, float shade_from, QPointF to, float shade_to)
         {
-            const std::vector<QPointF> c = Placed(corners);
-            const QPointF a = At(from), way = At(to) - a;
+            const std::vector<QPointF> c = corners;
+            const QPointF a = from, way = to - a;
             const double  far = way.x() * way.x() + way.y() * way.y();
             double        turn = 0.0;
             for(size_t i = 0; i < c.size(); i++) turn += c[i].x() * c[(i + 1) % c.size()].y() - c[(i + 1) % c.size()].x() * c[i].y();
@@ -69,7 +67,7 @@ namespace
         /* A thin edge of metal catching the light: its strength at both ends, and how much of that is the accent */
         void Edge(QPointF from, QPointF to, float strength_from, float strength_to, float accent = 0.0f)
         {
-            const QPointF a = At(from), b = At(to), way = b - a;
+            const QPointF a = from, b = to, way = b - a;
             const double  length = std::hypot(way.x(), way.y());
             Each({ a, b }, 2.0f, [&](Light::Point& point, float x, float y)
             {
@@ -91,9 +89,8 @@ namespace
         struct Shine { float peak, before, after, reach, strength, core; int side; };
         void Beam(QPointF from, QPointF to, const Shine& s)
         {
-            const QPointF a = At(from), b = At(to), way = b - a;
+            const QPointF a = from, b = to, way = b - a;
             const double  length = std::hypot(way.x(), way.y());
-            const int     side   = mirrored ? -s.side : s.side;
             Each({ a, b }, s.reach * 1.6f, [&](Light::Point& point, float x, float y)
             {
                 const double along = ((x - a.x()) * way.x() + (y - a.y()) * way.y()) / length;
@@ -104,7 +101,7 @@ namespace
                 const float  away  = t < 0.0f ? -t / s.before : t / s.after;
                 const float  here  = s.strength * std::exp(-away * away);
                 if(here < 0.002f) return;
-                const bool   dark  = side != 0 && left * side < 0.0;
+                const bool   dark  = s.side != 0 && left * s.side < 0.0;
                 const float  reach = dark ? s.reach * 0.16f : s.reach;
                 const float  far   = d / reach;
                 point.tint += here * (0.74f * std::exp(-far * 6.0f) + 0.34f * std::exp(-far * far * 5.0f) * (dark ? 0.4f : 1.0f));
@@ -118,24 +115,14 @@ namespace
         /* A soft pool of light, wide and high */
         void Pool(QPointF centre, float wide, float high, float strength)
         {
-            const QPointF c = At(centre);
-            Each({ c - QPointF(wide, high), c + QPointF(wide, high) }, 0.0f, [&](Light::Point& point, float x, float y)
+            Each({ centre - QPointF(wide, high), centre + QPointF(wide, high) }, 0.0f, [&](Light::Point& point, float x, float y)
             {
-                const float dx = (x - (float)c.x()) / wide, dy = (y - (float)c.y()) / high, far = dx * dx + dy * dy;
+                const float dx = (x - (float)centre.x()) / wide, dy = (y - (float)centre.y()) / high, far = dx * dx + dy * dy;
                 if(far < 1.0f) point.tint += strength * (1.0f - far) * (1.0f - far) * std::exp(-far * 1.6f);
             });
         }
 
     private:
-        QPointF At(QPointF p) const { return(mirrored ? QPointF(w - p.x(), p.y()) : p); }
-
-        std::vector<QPointF> Placed(std::initializer_list<QPointF> corners) const
-        {
-            std::vector<QPointF> out;
-            for(const QPointF& c : corners) out.push_back(At(c));
-            return(out);
-        }
-
         template<class Paint> void Each(const std::vector<QPointF>& round, float room, Paint paint)
         {
             double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -152,7 +139,6 @@ namespace
 
         Light&  light;
         float   k, w, h;
-        bool    mirrored = false;
     };
 
     void DrawHeader(Bench& b)
@@ -182,60 +168,6 @@ namespace
         b.Beam(at(0, 241), at(97, 148), { 0.86f, 0.62f, 0.8f, 74.0f, 0.95f, 0.95f, -1 });
         b.Beam(at(97, 148), at(168, 148), { 0.0f, 1.0f, 0.95f, 44.0f, 0.82f, 0.75f, -1 });
         b.Beam(at(168, 148), at(214, 105), { 0.0f, 1.0f, 0.55f, 26.0f, 0.36f, 0.0f, -1 });
-    }
-
-    void DrawHomeBanner(Bench& b)
-    {
-        const float w = b.Width(), h = b.Height();
-        b.Plate({ { 0, 0 }, { w, 0 }, { w, h }, { 0, h } }, { w / 2, 0 }, 0.062f, { w / 2, h }, 0.022f);
-        for(bool right : { false, true })
-        {
-            b.Mirror(right);
-            b.Plate({ { 0, 0 }, { 42, 0 }, { 191, h }, { 0, h } }, { 0, h }, 0.016f, { 110, 40 }, 0.046f);
-            b.Plate({ { 42, 0 }, { 130, 0 }, { 223, 91 }, { 133, 91 } }, { 124, 6 }, 0.026f, { 100, 96 }, 0.300f);
-            b.Plate({ { 133, 91 }, { 223, 91 }, { 283, h }, { 191, h } }, { 170, 91 }, 0.012f, { 240, h }, 0.040f);
-            b.Edge({ 187, 101 }, { 233, h }, 0.0f, 0.09f);
-            b.Edge({ 42, 0 }, { 133, 91 }, 0.10f, 0.95f);
-            b.Edge({ 133, 91 }, { 210, 91 }, 1.0f, 0.10f, 0.55f);
-            b.Edge({ 2, 82 }, { 75, h }, 0.12f, 0.80f, 0.45f);
-            b.Plate({ { 130, 0 }, { 152, 0 }, { 298, h }, { 283, h } }, { 140, 0 }, 0.030f, { 290, h }, 0.018f);
-            b.Beam({ 130, 0 }, { 283, h }, { 0.30f, 0.9f, 0.85f, 13.0f, 0.34f, 0.0f, 1 });
-            b.Edge({ 349, 108 }, { 389, h }, 0.24f, 0.13f);
-            b.Beam({ 152, 0 }, { 255, 108 }, { 0.93f, 0.44f, 0.6f, 74.0f, 0.98f, 1.0f, 1 });
-            b.Beam({ 152, 0 }, { 255, 108 }, { 0.0f, 1.0f, 1.6f, 9.0f, 0.38f, 0.0f, 1 });
-            b.Beam({ 255, 108 }, { 349, 108 }, { 0.0f, 1.0f, 0.72f, 40.0f, 0.86f, 0.9f, 1 });
-        }
-        b.Mirror(false);
-        const float line = h - 24.0f;
-        b.Beam({ w / 2 - 288, line }, { w / 2 + 288, line }, { 0.5f, 0.30f, 0.30f, 19.0f, 1.0f, 1.0f, 0 });
-        b.Pool({ w / 2, line + 6 }, 270, 36, 0.60f);
-        b.Pool({ w / 2 - 66, 0 }, 170, 9, 0.42f);
-    }
-
-    void DrawBanner(Bench& b)
-    {
-        const float w = b.Width(), h = b.Height(), up = h - 105.0f;
-        b.Plate({ { 0, 0 }, { w, 0 }, { w, h }, { 0, h } }, { w / 2, 0 }, 0.026f, { w / 2, h }, 0.012f);
-        for(bool right : { false, true })
-        {
-            b.Mirror(right);
-            b.Plate({ { 0, 0 }, { 117, 0 }, { 218, h }, { 0, h } }, { 0, 20 }, 0.022f, { 150, h }, 0.052f);
-            b.Plate({ { 36, 0 }, { 110, 0 }, { 184, 72 + up }, { 116, 72 + up } }, { 104, 4 }, 0.018f, { 84, 76 + up }, 0.230f);
-            b.Edge({ 36, 0 }, { 116, 72 + up }, 0.08f, 0.85f);
-            b.Edge({ 116, 72 + up }, { 184, 72 + up }, 0.80f, 0.08f, 0.3f);
-            b.Edge({ 2, 28 + up }, { 78, h }, 0.05f, 0.50f, 0.2f);
-            b.Plate({ { 131, 0 }, { 236, 0 }, { 338, h }, { 240, h }, { 222, 87 + up } }, { 180, 60 }, 0.012f, { 310, h }, 0.040f);
-            b.Edge({ 236, 0 }, { 338, h }, 0.17f, 0.12f);
-            b.Beam({ 117, 0 }, { 218, h }, { 0.25f, 0.6f, 0.9f, 12.0f, 0.36f, 0.0f, 1 });
-            b.Beam({ 131, 0 }, { 222, 87 + up }, { 0.90f, 0.52f, 0.6f, 62.0f, 0.98f, 1.0f, 1 });
-            b.Beam({ 131, 0 }, { 222, 87 + up }, { 0.0f, 1.0f, 1.4f, 9.0f, 0.42f, 0.0f, 1 });
-            b.Beam({ 222, 87 + up }, { 318, 87 + up }, { 0.0f, 1.0f, 0.66f, 34.0f, 0.86f, 0.9f, 1 });
-        }
-        b.Mirror(false);
-        const float line = h - 7.0f;
-        b.Beam({ w / 2 - 270, line }, { w / 2 + 270, line }, { 0.5f, 0.24f, 0.24f, 13.0f, 1.0f, 1.0f, 0 });
-        b.Pool({ w / 2, line + 2 }, 230, 24, 0.42f);
-        b.Pool({ w / 2 - 66, 0 }, 150, 7, 0.34f);
     }
 
     void DrawStage(Bench& b)
@@ -268,11 +200,9 @@ namespace
         Bench bench(*light, scale);
         switch(part)
         {
-            case TrapShackShellArtItem::Header:     DrawHeader(bench);      break;
-            case TrapShackShellArtItem::Side:       DrawSide(bench);        break;
-            case TrapShackShellArtItem::Banner:     DrawBanner(bench);      break;
-            case TrapShackShellArtItem::HomeBanner: DrawHomeBanner(bench);  break;
-            case TrapShackShellArtItem::Stage:      DrawStage(bench);       break;
+            case TrapShackShellArtItem::Header: DrawHeader(bench);  break;
+            case TrapShackShellArtItem::Side:   DrawSide(bench);    break;
+            case TrapShackShellArtItem::Stage:  DrawStage(bench);   break;
         }
         return(light);
     }
@@ -341,13 +271,6 @@ void TrapShackShellArtItem::paint(QPainter* p)
     brush.setTransform(QTransform::fromScale(1.0 / dpr, 1.0 / dpr));
     p->fillPath(shape, brush);
 
-    if(part != Stage)
-    {
-        /* Its capitals, a little over the line of light */
-        const bool   home = part == HomeBanner;
-        const qreal  cap  = (home ? 50.0 : 45.0) * unit, y = (home ? 35.0 : 26.0) * unit;
-        TrapShackWordmarkItem::Draw(p, QRectF(0, y, width(), cap), TrapShackWordmarkItem::OneLine, accent);
-    }
     QLinearGradient line(r.topLeft(), r.bottomLeft());
     line.setColorAt(0.0, QColor(255, 255, 255, 66));
     line.setColorAt(0.5, QColor(255, 255, 255, 36));

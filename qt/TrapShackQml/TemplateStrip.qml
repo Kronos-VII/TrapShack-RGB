@@ -8,7 +8,7 @@ Card {
     id: strip
     property var desk
     property var ed
-    property bool below: false              /* the groups in a row of their own, under the title */
+    property bool below: false              /* the groups in a row of their own, under the title, and two rows of layouts */
     property bool dots: false
     property string group: "all"
     readonly property var groups: [ { text: "All", value: "all" }, { text: "System", value: "system" }, { text: "Performance", value: "performance" }, { text: "Minimal", value: "minimal" }, { text: "Custom", value: "custom" } ].slice(below ? 1 : 0)
@@ -55,44 +55,50 @@ Card {
     }
 
     Arrow { id: back; x: px(12); anchors.verticalCenter: list.verticalCenter; implicitWidth: px(34); icon: icons.left; tip: "Back"; enabled: list.contentX > 1; onClicked: list.slide(-1) }
-    ListView {
+    GridView {
         id: list
-        readonly property real glass: height - px(4)
+        readonly property int  lines: strip.below ? 2 : 1
+        readonly property real gap: px(14)
+        readonly property real glass: cellHeight - (lines > 1 ? px(10) : 0) - px(4)
         readonly property real wide: Math.max(px(64), Math.min(px(240), glass * strip.shape))
-        readonly property int fit: Math.max(1, Math.floor((width + px(14)) / (wide + px(14))))      /* only whole ones show */
+        readonly property int fit: Math.max(1, Math.floor(width / (wide + gap)))      /* only whole ones show */
         readonly property int pages: Math.max(1, Math.ceil((contentWidth - 1) / Math.max(1, width)))
         readonly property int page: atXEnd ? pages - 1 : Math.round(contentX / Math.max(1, width))
         function slide(way) { toPage(Math.max(0, Math.min(pages - 1, page + way))) }
-        function toPage(n) { contentX = Math.max(0, Math.min(contentWidth - width, n * (width + spacing))) }
+        function toPage(n) { contentX = Math.max(0, Math.min(contentWidth - width, n * fit * cellWidth)) }
         anchors.left: back.right; anchors.right: next.left; anchors.leftMargin: px(6); anchors.rightMargin: px(6)
         y: (strip.below ? row.y + row.height + px(11) : head.height + px(8)); height: parent.height - y - (strip.dots ? px(25) : px(12))
-        orientation: ListView.Horizontal; clip: true; spacing: fit > 1 && count > fit ? (width - fit * wide) / (fit - 1) : px(14)
+        flow: GridView.FlowTopToBottom; clip: true
+        cellHeight: Math.floor(height / lines); cellWidth: count > fit * lines ? width / fit : wide + gap
         boundsBehavior: Flickable.StopAtBounds
         Behavior on contentX { enabled: !list.moving; NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
         model: strip.shown.length
         delegate: Item {
-            id: tile
-            readonly property var entry: strip.shown[index] || ({ title: "", show: "" })
-            readonly property bool on: strip.lit(entry)
-            width: list.wide; height: list.height
-            Rectangle { x: px(2); y: px(2); width: parent.width - px(4); height: parent.height - px(4); radius: px(6); color: "#050506"
-                Image {
-                    anchors.fill: parent; anchors.margins: px(2)
-                    fillMode: Image.PreserveAspectFit; cache: false; smooth: true; mipmap: true
-                    source: tile.entry.show !== "" ? strip.desk.faceSource(tile.entry.show) : ""
+            width: list.cellWidth; height: list.cellHeight
+            Item {
+                id: tile
+                readonly property var entry: strip.shown[index] || ({ title: "", show: "" })
+                readonly property bool on: strip.lit(entry)
+                anchors.centerIn: parent; width: list.wide; height: list.glass + px(4)
+                Rectangle { x: px(2); y: px(2); width: parent.width - px(4); height: parent.height - px(4); radius: px(6); color: "#050506"
+                    Image {
+                        anchors.fill: parent; anchors.margins: px(2)
+                        fillMode: Image.PreserveAspectFit; cache: false; smooth: true; mipmap: true
+                        source: tile.entry.show !== "" ? strip.desk.faceSource(tile.entry.show) : ""
+                    }
+                    Icon { visible: tile.entry.show === ""; anchors.centerIn: parent; path: strip.desk.screenOnly ? icons.power : icons.cooler; size: px(32); stroke: 1.4; color: theme.text }
                 }
-                Icon { visible: tile.entry.show === ""; anchors.centerIn: parent; path: strip.desk.screenOnly ? icons.power : icons.cooler; size: px(32); stroke: 1.4; color: theme.text }
-            }
-            Surface { look: SurfaceArt.Frame; radius: px(7); edge: tile.on ? theme.bright : tm.containsMouse ? theme.lineHi : "transparent" }
-            Rectangle { visible: tile.on; anchors.fill: parent; radius: px(7); color: "transparent"; border.color: theme.bright; border.width: Math.max(1, px(2)) }
-            Clickable { id: tm; name: tile.entry.title; round: px(7); anchors.fill: parent; onClicked: strip.take(tile.entry) }
-            Tip { visible: tm.containsMouse; text: tile.entry.title }
-            Btn {
-                visible: tile.entry.saved !== undefined && (tm.containsMouse || hovered)
-                anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(4)
-                implicitWidth: px(28); implicitHeight: px(28)
-                icon: icons.close; tip: "Delete this template"
-                onClicked: { gone.entry = tile.entry; gone.open() }
+                Surface { look: SurfaceArt.Frame; radius: px(7); edge: tile.on ? theme.bright : tm.containsMouse ? theme.lineHi : "transparent" }
+                Rectangle { visible: tile.on; anchors.fill: parent; radius: px(7); color: "transparent"; border.color: theme.bright; border.width: Math.max(1, px(2)) }
+                Clickable { id: tm; name: tile.entry.title; round: px(7); anchors.fill: parent; onClicked: strip.take(tile.entry) }
+                Tip { visible: tm.containsMouse; text: tile.entry.title }
+                Btn {
+                    visible: tile.entry.saved !== undefined && (tm.containsMouse || hovered)
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(4)
+                    implicitWidth: px(28); implicitHeight: px(28)
+                    icon: icons.close; tip: "Delete this template"
+                    onClicked: { gone.entry = tile.entry; gone.open() }
+                }
             }
         }
     }

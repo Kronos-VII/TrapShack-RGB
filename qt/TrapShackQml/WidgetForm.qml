@@ -7,7 +7,7 @@ ColumnLayout {
     id: form
     property var desk
     property var ed                         /* the LayoutDraft */
-    property string open: ""                /* "place" or "words": the part folded out */
+    property string open: "place"                /* "place" or "words": the part folded out */
     readonly property var one: ed.one || ({ kind: "text", style: "number", size: 5, x: 0, y: 0 })
     readonly property var group: ed.group
     readonly property bool logo: one.kind === "logo" || one.kind === "wordmark"
