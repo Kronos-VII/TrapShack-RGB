@@ -135,12 +135,13 @@ ScrollPage {
     }
     /* The tiles. One plain fan gets the preset's shape as a curve of its own, once applied. Full speed for one is a fixed 100 % */
     readonly property string tile: {
+        if(draftFixed >= 0) return draftFixed >= 100 ? "full" : ""          /* what waits for Apply comes before what runs now */
         if(plain && !handsOff && (draft !== null || mode === "curve")) return ["quiet", "balanced", "performance"].find(function(k) { return JSON.stringify(shapeOf(points)) === JSON.stringify(shapeOf(app.presetCurve(k, source))) }) || "custom"
-        if(fan && (draftFixed >= 0 ? draftFixed : mode === "fixed" ? fan.fixed : 0) >= 100) return "full"
-        return mode === "curve" && !plain ? "custom" : mode === "preset" && draftFixed < 0 ? preset : ""
+        if(fan && mode === "fixed" && fan.fixed >= 100) return "full"
+        return mode === "curve" && !plain ? "custom" : mode === "preset" ? preset : ""
     }
     function pickTile(v) {
-        if(v === "custom" && fan) { if(mode !== "curve") choose("curve") }
+        if(v === "custom" && fan) { if(mode === "curve") drop(); else choose("curve") }
         else if(plain) { if(v === "full") change(null, 100, false); else change(app.presetCurve(v, source), -1, false) }
         else {
             drop()
