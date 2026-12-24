@@ -127,8 +127,9 @@ ColumnLayout {
             Layout.fillWidth: true
             from: 5
             Accessible.name: "Size"
-            onPressedChanged: if(pressed) form.ed.begin()
-            onMoved2: (v) => { if(pressed) form.ed.set({ size: v }); else form.ed.change({ size: v }) }
+            property bool begun: false          /* one step back for one drag */
+            onPressedChanged: begun = false
+            onMoved2: (v) => { if(!begun) form.ed.begin(); begun = pressed; form.ed.set({ size: v }) }
             Binding on value { when: !size.pressed; value: form.one.size }
         }
     }

@@ -48,7 +48,7 @@ Card {
             }
             Pick {
                 Layout.preferredWidth: px(162); name: "Font"; enabled: bar.ed.one !== null && !bar.logo
-                options: [ { text: "Segoe UI", value: "segoe" }, { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
+                options: root.widgetFonts
                 value: bar.one.font || "modern"
                 onChose: (v) => bar.ed.change({ font: v })
             }

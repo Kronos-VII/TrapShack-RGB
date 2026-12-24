@@ -44,6 +44,7 @@ Item {
         function done() {
             if(name.text.trim() === "") return
             if(screens.saveTemplate(name.text, { widgets: sheets.ed.widgets, back: sheets.ed.back, shape: sheets.desk.panelWidth / sheets.desk.panelHeight })) app.toast("Template saved")
+            else app.problem("That template couldn't be saved.")
             close()
         }
         Field { id: name; Layout.fillWidth: true; maximumLength: 40; placeholderText: "Name of the template"; Accessible.name: "Name of the template"; onAccepted: keep.done() }

@@ -84,6 +84,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QString gpuName     READ GpuName     NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblem READ FansProblem NOTIFY fansChanged)
     Q_PROPERTY(QString fansProblemText READ FansProblemText NOTIFY fansChanged)
+    Q_PROPERTY(QString fansAction READ FansAction NOTIFY fansChanged)     /* what the button that fixes it says; empty: nothing to press */
     Q_PROPERTY(QString fansNote READ FansNote NOTIFY fansChanged)
 
     /* App */
@@ -103,7 +104,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(QJSValue conflicts READ ConflictsScript NOTIFY conflictsChanged)
     Q_PROPERTY(QJSValue firmware READ FirmwareScript NOTIFY firmwareChanged)      /* fan controllers and coolers: their versions */
     Q_PROPERTY(bool firmwareReading READ FirmwareReading NOTIFY firmwareChanged)
-    Q_PROPERTY(bool dynamicLighting READ DynamicLighting CONSTANT)
+    Q_PROPERTY(bool dynamicLighting READ DynamicLighting NOTIFY conflictsChanged)
     Q_PROPERTY(bool    maximized   READ Maximized   NOTIFY frameChanged)
     Q_PROPERTY(bool    maxHover    READ MaxHover    NOTIFY frameChanged)
 
@@ -167,6 +168,7 @@ public:
     QString         FansProblem() const;
     QString         FansProblemText() const;
     QString         FansNote() const;
+    QString         FansAction() const;
 
     bool            ServiceOn() const;
     QString         HealthText() const      { return(health_text); }
@@ -174,6 +176,8 @@ public:
     QString         HealthSecond() const    { return(health_second); }
     QString         Version() const;
     QString         LitDevices() const;
+    void            TellLook(const QString& what);
+    double          Reading(const char* name) const;
     QString         UpdateVersion() const;
 
     /*-----------------------------------------------------*\
@@ -205,6 +209,7 @@ public:
     Q_INVOKABLE void    collectDiagnostics();
     Q_INVOKABLE void    copyDiagnostics();
     Q_INVOKABLE void    openAdvanced(const QString& which);
+    Q_INVOKABLE void    fixFans();
     Q_INVOKABLE void    openDocument(const QString& file);          /* the licence or the credits, installed next to the app */
     Q_INVOKABLE void    refreshConflicts();
     Q_INVOKABLE void    ignoreConflict(const QString& id, bool ignored);

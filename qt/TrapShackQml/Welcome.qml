@@ -17,10 +17,19 @@ Item {
     property string fans: ""
     property bool service: true
     property int look: -1
-    readonly property bool hasNotes: app.dynamicLighting || app.conflicts.length > 0
-    readonly property int steps: hasNotes ? 5 : 4
+    readonly property var notes: app.conflicts.filter(function(c) { return !c.ignored && c.relevant })
+    readonly property bool hasNotes: app.dynamicLighting || notes.length > 0
+    readonly property int steps: hasNotes || step === 4 ? 5 : 4
 
-    function open()  { step = 0; look = -1; fans = app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : "balanced"; service = app.settings.serviceSupported === true; opacity = 1 }
+    /* The first time it recommends; opened again it starts from how things are, and leaves the
+       fans alone while they aren't known */
+    function open()  {
+        var again = app.settings.setupDone === true
+        step = 0; look = -1
+        fans = again && app.fansProblem !== "" ? "" : app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : again ? "bios" : "balanced"
+        service = app.settings.serviceSupported === true && (!again || app.settings.serviceOn === true)
+        opacity = 1
+    }
     function finish(){ app.finishWelcome(service, fans); opacity = 0; app.toast("You're all set") }
     function next()  { if(step >= steps - 1) finish(); else step++ }
 
@@ -132,7 +141,7 @@ Item {
                         visible: app.scanning
                         width: px(205); height: px(67); radius: theme.r
                         color: Qt.rgba(1, 1, 1, 0.03); border.color: theme.line
-                        SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
+                        SequentialAnimation on opacity { loops: Animation.Infinite; running: app.scanning && !app.reducedMotion; NumberAnimation { to: 0.4; duration: 700 } NumberAnimation { to: 1; duration: 700 } }
                         Text { anchors.centerIn: parent; text: "Scanning…"; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
                     }
                 }
@@ -238,10 +247,14 @@ Item {
                             Btn { text: "Open"; onClicked: Qt.openUrlExternally("ms-settings:personalization-lighting") }
                         }
                     }
+                    Text {
+                        visible: !welcome.hasNotes
+                        text: "All sorted. Nothing left to check."
+                        color: theme.text; font.family: theme.body; font.pixelSize: px(18)
+                    }
                     Repeater {
-                        model: app.conflicts
+                        model: welcome.notes
                         Item {
-                            visible: !modelData.ignored
                             Layout.fillWidth: true
                             implicitHeight: cr.implicitHeight + px(41)
                             Surface { look: SurfaceArt.Tile }

@@ -16,6 +16,12 @@ ScrollPage {
     property string selId: ""               /* "": all the fans */
     onTabChanged: { selId = ""; drop() }
     onSelIdChanged: drop()
+    /* To another tab or fan; a change that waits is asked about first */
+    function turnTo(where, id) {
+        if(where === tab && id === selId) return
+        leaving.where = where; leaving.id = id
+        if(pending) leaving.open(); else leaving.go()
+    }
 
     readonly property bool coolerTab: tab === "cooler"
     readonly property var channels: app.fans.filter(function(f) { return f.part === page.coolerTab })
@@ -70,7 +76,7 @@ ScrollPage {
     readonly property bool twoScales: mixed && followed.indexOf("liquid") >= 0
     readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : root.leading(followed)
     /* A pump or VRM fan by its own switch, a plug once it is named */
-    readonly property bool adjustable: part ? fan.on : app.fansEnabled && !(fan !== null && fan.unnamed && !fan.on)
+    readonly property bool adjustable: app.fansProblem !== "" ? false : part ? fan.on : app.fansEnabled && !(fan !== null && fan.unnamed && !fan.on)
     readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
     readonly property bool handsOff: mode === "auto" || driverOwned || !adjustable
     /* Only what has run on real hardware is called tested */
@@ -170,18 +176,18 @@ ScrollPage {
         implicitHeight: px(56)
         Segmented {
             x: px(4); anchors.verticalCenter: parent.verticalCenter; height: px(48); wide: px(page.narrow ? 180 : 246)
-            options: [ { text: "Fans", value: "fans", icon: icons.fan }, { text: "Cooler", value: "cooler", icon: icons.cooler } ]; current: page.tab; onPicked: (v) => page.tab = v
+            options: [ { text: "Fans", value: "fans", icon: icons.fan }, { text: "Cooler", value: "cooler", icon: icons.cooler } ]; current: page.tab; onPicked: (v) => page.turnTo(v, "")
         }
         RowLayout {
             anchors.right: parent.right; anchors.rightMargin: px(18); anchors.verticalCenter: parent.verticalCenter
             spacing: px(12)
             Text { visible: page.pending && !page.narrow; text: "Not applied yet"; color: theme.warn; font.family: theme.body; font.pixelSize: px(17) }
             Btn { visible: page.pending; implicitHeight: px(40); text: "Undo"; tip: "Takes back the last change"; onClicked: page.undo() }
-            Btn { visible: page.pending || holding.running; implicitWidth: px(130); implicitHeight: px(40); Layout.rightMargin: px(14); text: holding.running ? "Applied" : "Apply"; icon: icons.check; variant: "primary"; enabled: page.pending; onClicked: page.apply() }
+            Btn { visible: page.pending || holding.running; implicitWidth: px(130); implicitHeight: px(40); Layout.rightMargin: px(14); text: holding.running ? "Applied" : "Apply"; icon: icons.check; variant: "primary"; enabled: page.pending && page.adjustable; onClicked: page.apply() }
             Rectangle { width: px(16); height: width; radius: width / 2; color: app.fansProblem !== "" ? theme.warn : page.active ? theme.good : theme.muted }
             Text { text: "Cooling: " + (app.fansProblem !== "" ? "Needs a look" : page.active ? "Active" : "Motherboard"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
             Toggle {
-                name: "Fan control"; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on)
+                name: "Fan control"; checked: app.fansEnabled; enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; onToggled: (on) => app.setFansEnabled(on)
                 HoverHandler { id: overControl }
                 Tip { visible: overControl.hovered; text: (app.fansEnabled ? "TrapShack runs your fans. Off gives them back to the motherboard." : "Your motherboard runs the fans.") + " A pump and a VRM fan have their own switches under Cooler."; width: px(400) }
             }
@@ -202,9 +208,10 @@ ScrollPage {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: px(4)
-                Text { visible: app.fansProblem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.fansProblem !== "" ? app.fansProblemText : app.fansNote; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
             }
+            Btn { visible: text !== ""; text: app.fansAction; variant: "primary"; onClicked: app.fixFans() }
         }
     }
 
@@ -236,7 +243,7 @@ ScrollPage {
 
     EmptyState {
         readonly property bool asleep: page.coolerTab && root.aios.some(function(c) { return !c.control })
-        visible: page.channels.length === 0
+        visible: page.channels.length === 0 && (page.coolerTab || app.fansProblem === "")
         icon: page.coolerTab ? icons.cooler : icons.fan
         title: page.coolerTab ? "No pump or VRM fan yet" : "No fans found yet"
         text: !page.coolerTab ? "Fans show up here once the background service has read them, usually within a few seconds."
@@ -278,7 +285,7 @@ ScrollPage {
                     rpm: f.rpm; pump: f.role === "pump" || f.role === "aio"
                     selected: page.fan !== null && page.fan.id === f.id
                     ticked: selected || (page.fan === null && !f.gpu)
-                    onClicked: page.selId = selected && !page.coolerTab ? "" : f.id
+                    onClicked: page.turnTo(page.tab, selected && !page.coolerTab ? "" : f.id)
                 }
             }
 
@@ -352,7 +359,7 @@ ScrollPage {
                 visible: page.handsOff || page.twoScales
                 anchors.horizontalCenter: parent.horizontalCenter; y: px(150); width: Math.min(implicitWidth, parent.width * 0.6)
                 horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-                text: page.driverOwned ? "The graphics card runs this fan on presets" : page.handsOff ? page.heldAlong ? "This " + page.partName + " is held at a safe speed" : page.part ? (page.cooler ? "Your cooler" : "Your motherboard") + " runs this " + page.partName
+                text: app.fansProblem !== "" ? app.fansProblem : page.driverOwned ? "The graphics card runs this fan on presets" : page.handsOff ? page.heldAlong ? "This " + page.partName + " is held at a safe speed" : page.part ? (page.cooler ? "Your cooler" : "Your motherboard") + " runs this " + page.partName
                     : "Your motherboard runs " + (page.fan ? "this fan" : "the fans")
                     : "These fans follow different temperatures. Pick one on the right, or a single fan, to shape a curve."
                 color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
@@ -457,10 +464,10 @@ ScrollPage {
         Row {
             anchors.left: to.right; anchors.leftMargin: px(19); anchors.verticalCenter: parent.verticalCenter
             spacing: px(12)
-            Choice { anchors.verticalCenter: parent.verticalCenter; width: px(130); text: page.coolerTab ? (page.fan && page.fan.role === "vrm" ? "This Fan" : "This Pump") : "Selected Fan"; on: page.fan !== null; onClicked: if(!page.fan) page.selId = page.channels[0].id }
-            Choice { anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab; width: px(108); text: "All Fans"; tip: "Every fan in the case. A graphics card's own fans are set one by one"; on: page.fan === null; onClicked: page.selId = "" }
+            Choice { anchors.verticalCenter: parent.verticalCenter; width: px(130); text: page.coolerTab ? (page.fan && page.fan.role === "vrm" ? "This Fan" : "This Pump") : "Selected Fan"; on: page.fan !== null; onClicked: if(!page.fan) page.turnTo(page.tab, page.channels[0].id) }
+            Choice { anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab; width: px(108); text: "All Fans"; tip: "Every fan in the case. A graphics card's own fans are set one by one"; on: page.fan === null; onClicked: page.turnTo(page.tab, "") }
             Rectangle { visible: sync.visible; width: 1; height: px(52); color: Qt.rgba(1, 1, 1, 0.14); anchors.verticalCenter: parent.verticalCenter }
-            Choice { id: sync; anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab && root.caseFans.length > 1; width: px(146); text: "Sync All"; icon: icons.refresh; tip: "Slows faster fans to the slowest, so they sound like one"; enabled: app.fansEnabled; on: app.fanSync; onClicked: app.setFanSync(!on) }
+            Choice { id: sync; anchors.verticalCenter: parent.verticalCenter; visible: !page.coolerTab && root.caseFans.length > 1; width: px(146); text: "Sync All"; icon: icons.refresh; tip: "Slows faster fans to the slowest, so they sound like one"; enabled: app.fansEnabled && app.fansProblem === ""; on: app.fanSync; onClicked: app.setFanSync(!on) }
         }
         ProfileTools { anchors.right: parent.right; anchors.rightMargin: px(20); anchors.verticalCenter: parent.verticalCenter; title: "Cooling Profile"; wide: !page.narrow }
     }
@@ -507,7 +514,7 @@ ScrollPage {
                 }
             }
             SettingRow {
-                title: "Back to the preset's shape"; text: "Starts your curve again from " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it."
+                title: "Back to the Preset's Shape"; text: "Starts your curve again from " + (page.preset === "quiet" ? "Silent" : page.preset === "performance" ? "Performance" : "Balanced") + ". Nothing changes until you apply it."
                 enabled: page.strayed; opacity: enabled ? 1 : 0.4
                 Btn { text: "Start Again"; onClicked: { page.change(page.presetShape, -1, false); more.close() } }
             }
@@ -519,7 +526,25 @@ ScrollPage {
         }
     }
 
-    PlugSetup { id: plugSetup; parent: root; onFinished: page.tab = "cooler" }
+    Sheet {
+        id: leaving
+        parent: root
+        property string where: "fans"
+        property string id: ""
+        title: "Apply your change first?"
+        subtitle: "You changed " + (page.fan ? page.fan.name : "all fans") + ", and it isn't applied yet."
+        function go() { page.tab = where; page.selId = id }
+        function discard() { close(); go() }
+        RowLayout {
+            Layout.fillWidth: true
+            Btn { text: "Cancel"; variant: "ghost"; onClicked: leaving.close() }
+            Item { Layout.fillWidth: true }
+            Btn { text: "Discard"; onClicked: leaving.discard() }
+            Btn { text: "Apply"; icon: icons.check; variant: "primary"; enabled: page.adjustable; onClicked: { page.apply(); leaving.discard() } }
+        }
+    }
+
+    PlugSetup { id: plugSetup; parent: root; onFinished: page.turnTo("cooler", "") }
     QuietSpeed { id: quietSpeed; parent: root }
 
     component Stat: StatCard { Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(100) }

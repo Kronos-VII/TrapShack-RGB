@@ -23,7 +23,7 @@ ScrollPage {
     readonly property var sensors: [
         { name: "CPU Temperature", ok: app.cpuTemp > 0 }, { name: "GPU Temperature", ok: app.gpuTemp > 0 }, { name: "Liquid Temperature", ok: app.liquidTemp > 0 },
         { name: "Fan Sensors (" + told(app.fans.filter(function(f) { return !f.pump })) + ")", ok: told(app.fans.filter(function(f) { return !f.pump })) > 0 }, { name: "Pump Sensor", ok: told(root.pumps) > 0 },
-        { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
+        { name: "VRM Temperature", ok: app.vrmTemp > 0 }, { name: "CPU Usage", ok: app.cpuLoad >= 0 }, { name: "GPU Usage", ok: app.gpuLoad >= 0 }, { name: "Memory Usage", ok: app.memoryTotal > 0 }
     ]
     function told(list) { return list.filter(function(f) { return f.hasRpm && f.rpm >= 0 }).length }
 
@@ -155,7 +155,7 @@ ScrollPage {
     Sheet {
         id: speeds
         parent: root
-        title: "Speeds over time"
+        title: "Speeds Over Time"
         subtitle: "The average of your fans, and the pump."
         panelWidth: Math.min(root.width - px(80), px(1000))
         readonly property var lines: [

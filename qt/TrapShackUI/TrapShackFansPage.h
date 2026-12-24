@@ -55,6 +55,8 @@ public:
     QJsonObject                 LastStatus() const  { return(last_status); }
     QString                     UnavailableTitle() const { return(app_unavailable_title); }
     QString                     UnavailableText() const  { return(app_unavailable_text); }
+    QString                     UnavailableAction() const;
+    void                        FixUnavailable();
     void                        SetPresetFromApp(const QString& key) { SendPreset(key); PollOnce(); }
     void                        SendFanFromApp(const QString& id, const QJsonObject& changes) { SendFan(id, changes); PollOnce(); }
     void                        SendCommand(const QJsonObject& command);
@@ -121,6 +123,7 @@ private:
     QLabel*                     unavailable_text    = nullptr;
     QPushButton*                unavailable_action  = nullptr;
     int                         unavailable_kind    = 0;
+    QString                     app_unavailable_action;
 
     QWidget*                    content             = nullptr;
     TrapShackToggle*            enable_toggle       = nullptr;

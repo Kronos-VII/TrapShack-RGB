@@ -31,6 +31,8 @@ Item {
     onSectionChanged: { flick.contentY = 0; if(section === "apps") app.refreshConflicts(); if(section === "firmware") app.readFirmware() }
     Component.onCompleted: if(section === "firmware") app.readFirmware()
     Connections { target: app; function onSettingsSectionRequested(id) { page.show(id) } }
+    /* Back from Windows' own settings, or from closing another app */
+    Connections { target: Qt.application; function onStateChanged() { if(Qt.application.state === Qt.ApplicationActive && page.visible && page.section === "apps") app.refreshConflicts() } }
     Connections { target: root; function onSettingsAsked(id) { page.show(id) } }
 
     RowLayout {
@@ -102,10 +104,10 @@ Item {
                                 currentIndex: Math.max(0, model.findIndex(function(m) { return m.value === root.refreshSeconds }))
                                 onActivated: (i) => { root.refreshSeconds = model[i].value; app.setUiSetting("refresh_seconds", root.refreshSeconds) }
                             } }
-                        SettingRow { title: "Fan Control"; text: "Runs your fans from the background service. Off gives them back to your motherboard."
-                            Toggle { checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
+                        SettingRow { title: "Fan Control"; text: app.fansProblem !== "" ? app.fansProblem + ". Fan & Pump shows what to do." : "Runs your fans from the background service. Off gives them back to your motherboard."
+                            Toggle { enabled: app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fansEnabled; onToggled: (on) => app.setFansEnabled(on) } }
                         SettingRow { title: "Match Fan Speeds"; text: "Fans of different sizes spin at the same speed, so they sound like one. Pumps and VRM fans are left alone."
-                            Toggle { enabled: app.fansEnabled; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
+                            Toggle { enabled: app.fansEnabled && app.fansProblem === ""; opacity: enabled ? 1 : 0.4; checked: app.fanSync; onToggled: (on) => app.setFanSync(on) } }
                         SettingRow { divider: false; title: "Welcome Guide"; text: "The quick setup from your first start: devices, a look, fans and startup."
                             Btn { text: "Open"; onClicked: app.showWelcome() } }
                     }

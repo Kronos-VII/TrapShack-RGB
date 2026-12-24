@@ -187,8 +187,8 @@ ScrollPage {
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
-                                Text { id: degrees; text: Math.round(app[parent.parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                                Text { anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
+                                Text { id: degrees; text: root.shown(app[parent.parent.parent.line.key + "Temp"]); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: "°C"; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
                             }
                         }
                     }

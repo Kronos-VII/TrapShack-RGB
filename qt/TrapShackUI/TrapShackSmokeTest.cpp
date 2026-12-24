@@ -18,6 +18,7 @@
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
+#include "TrapShackFansPage.h"
 #include "TrapShackPairingDialog.h"
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackWindow.h"
@@ -595,6 +596,20 @@ void TrapShackSmokeTest::Run()
         Shot(window, "page-devices-keyboards-brands");
     }
 
+    /* The fan engine stops answering: what it last said is no reading, and there is a way back */
+    {
+        TrapShackBridge* app = window->Bridge();
+        for(int i = 0; i < 8; i++) QMetaObject::invokeMethod(window->FansPage(), "onUnreachable");
+        const QVariantList fans = app->Fans();
+        Step("a fan engine that stopped gives no readings", app->CpuTemp() < 0 && !fans.isEmpty() && fans[0].toMap().value("rpm").toDouble() < 0, QString::number(app->CpuTemp()));
+        Step("and a button to start it again", app->FansAction() == "Try Again", app->FansAction());
+        window->NavigateTo(TrapShackWindow::PAGE_FANS);
+        Settle(200);
+        app->fixFans();
+        Settle(200);
+        Step("which brings the readings back", app->CpuTemp() > 0 && app->FansProblem().isEmpty(), app->FansProblem());
+    }
+
     /* Another accent colour: everything that was red follows it */
     {
         const QColor original = TrapShackTheme::Get()->Accent();
@@ -696,6 +711,16 @@ void TrapShackSmokeTest::Run()
             }
             emit window->Bridge()->welcomeDismissRequested();
             Settle(400);
+        }
+
+        /* An app you chose to ignore isn't brought up by the setup guide */
+        if(QObject* welcome = InterfaceItem("welcome"))
+        {
+            const int listed = welcome->property("notes").toList().size();
+            window->Bridge()->ignoreConflict("icue", true);
+            Settle(200);
+            Step("the setup guide leaves out what is ignored", welcome->property("notes").toList().size() == listed - 1, QString::number(listed));
+            window->Bridge()->ignoreConflict("icue", false);
         }
 
         qunsetenv("TRAPSHACK_FAKE_CONFLICTS");
@@ -866,6 +891,12 @@ void TrapShackSmokeTest::Run()
             window->Bridge()->renameDevice("");
             Step("an empty name brings its own name back", TrapShackNames::Name(controller) == TrapShackNames::OriginalName(controller) && !TrapShackNames::HasCustomName(controller), TrapShackNames::Name(controller));
         }
+
+        /* A rescan lets go of the open device: its page finds it again */
+        window->DevicesPage()->ShowList();
+        emit window->DevicesChanged();
+        Settle(500);
+        Step("a device page opens its device again after a rescan", window->DevicesPage()->OpenController() == controller && !window->Bridge()->Device().isEmpty());
 
         window->DevicesPage()->ShowAdvancedFromApp();
         Settle(400);

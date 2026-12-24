@@ -21,6 +21,7 @@ ScrollPage {
     readonly property real spare: narrow ? 0 : Math.max(0, room - px(307) - px(260) - px(86) - spacing * 2 - 1) / 2
 
     readonly property bool all: app.targets.every(function(t) { return t.included })
+    readonly property bool none: app.targets.length > 0 && !app.targets.some(function(t) { return t.included })
     property bool choosing: false       /* picking devices, before the first one is left out */
     function followAll() {
         choosing = false
@@ -36,8 +37,8 @@ ScrollPage {
             implicitHeight: px(307) + page.spare
             PanelHead {
                 text: "Device Selection"; icon: icons.layers
-                Text { text: root.scanShown ? "Looking for devices…" : app.targets.length + (app.targets.length === 1 ? " Device Detected" : " Devices Detected"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-                Rectangle { visible: app.targets.length > 0; implicitWidth: px(16); implicitHeight: px(16); radius: width / 2; color: theme.good }
+                Text { text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : app.targets.length + (app.targets.length === 1 ? " Device Detected" : " Devices Detected"); color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Rectangle { visible: app.targets.length > 0; implicitWidth: px(16); implicitHeight: px(16); radius: width / 2; color: page.none ? theme.warn : theme.good }
             }
             ListView {
                 id: devices

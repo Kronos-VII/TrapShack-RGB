@@ -654,16 +654,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     unavailable_action->setCursor(Qt::PointingHandCursor);
     TrapShackUi::SetVariant(unavailable_action, "primary");
 
-    connect(unavailable_action, &QPushButton::clicked, this, [this]()
-    {
-        switch(unavailable_kind)
-        {
-            case ACTION_TURN_ON_SERVICE:    window->SetServiceEnabled(true);    break;
-            case ACTION_UPDATE_SERVICE:     window->UpdateService();            break;
-            case ACTION_RETRY:              misses = 0; onPoll();               break;
-            default:                                                            break;
-        }
-    });
+    connect(unavailable_action, &QPushButton::clicked, this, &TrapShackFansPage::FixUnavailable);
 
     message->addWidget(unavailable_title);
     message->addWidget(unavailable_text);
@@ -686,7 +677,7 @@ TrapShackFansPage::TrapShackFansPage(TrapShackWindow* parent_window) : QWidget(p
     body->addStretch(1);
 
     content->setVisible(false);
-    ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+    ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors…", QString(), ACTION_NONE);
 
     poll_timer.setInterval(1000);
     connect(&poll_timer, &QTimer::timeout, this, &TrapShackFansPage::onPoll);
@@ -955,7 +946,7 @@ void TrapShackFansPage::onPoll()
     {
         ShowUnavailable("Fan Control runs in the background service",
                         "Turn on the background service so TrapShack can control your fans, and keep them under control with the app closed.",
-                        "Turn on background service", ACTION_TURN_ON_SERVICE);
+                        "Turn On Service", ACTION_TURN_ON_SERVICE);
         return;
     }
 
@@ -963,7 +954,7 @@ void TrapShackFansPage::onPoll()
     {
         ShowUnavailable("Update the background service",
                         "Your background service is from an older version that doesn't include Fan Control yet.",
-                        "Update now", ACTION_UPDATE_SERVICE);
+                        "Update Now", ACTION_UPDATE_SERVICE);
         return;
     }
 
@@ -990,7 +981,7 @@ void TrapShackFansPage::onUnreachable()
         {
             LOG_INFO("[TrapShack Fans] Background service is stopped, starting it");
             std::thread([]() { TrapShackService::StartAndWait(15000); }).detach();
-            ShowUnavailable("Starting Fan Control", "The background service had stopped. Starting it again...", QString(), ACTION_NONE);
+            ShowUnavailable("Starting Fan Control", "The background service had stopped. Starting it again…", QString(), ACTION_NONE);
             return;
         }
     }
@@ -999,8 +990,8 @@ void TrapShackFansPage::onUnreachable()
     if(misses >= 8)
     {
         ShowUnavailable("Fan Control isn't running",
-                        "The background service couldn't start TrapShack Fan Control. Try again, or use Collect diagnostics in Settings and send the result.",
-                        "Try again", ACTION_RETRY);
+                        "The background service couldn't start TrapShack Fan Control. Try again, or save a Diagnostics folder under Settings, Advanced and send that.",
+                        "Try Again", ACTION_RETRY);
     }
 }
 
@@ -1008,13 +999,14 @@ void TrapShackFansPage::ShowUnavailable(const QString& title, const QString& tex
 {
     app_unavailable_title = title;
     app_unavailable_text  = text;
+    app_unavailable_action = action;
+    unavailable_kind = action_kind;
     emit StatusChanged();
 
     unavailable_title->setText(title);
     unavailable_text->setText(text);
     unavailable_action->setText(action);
     unavailable_action->setVisible(!action.isEmpty() && !window->ServiceBusy());
-    unavailable_kind = action_kind;
 
     unavailable_card->setVisible(true);
     content->setVisible(false);
@@ -1027,10 +1019,28 @@ void TrapShackFansPage::SendCommand(const QJsonObject& command)
     PollOnce();
 }
 
+/* Nothing to press while Windows is still asking for permission */
+QString TrapShackFansPage::UnavailableAction() const
+{
+    return(window->ServiceBusy() ? QString() : app_unavailable_action);
+}
+
+void TrapShackFansPage::FixUnavailable()
+{
+    switch(unavailable_kind)
+    {
+        case ACTION_TURN_ON_SERVICE:    window->SetServiceEnabled(true);    break;
+        case ACTION_UPDATE_SERVICE:     window->UpdateService();            break;
+        case ACTION_RETRY:              misses = 0; onPoll();               break;
+        default:                                                            break;
+    }
+}
+
 void TrapShackFansPage::ShowContent()
 {
     app_unavailable_title.clear();
     app_unavailable_text.clear();
+    app_unavailable_action.clear();
 
     unavailable_card->setVisible(false);
     content->setVisible(true);
@@ -1168,7 +1178,7 @@ void TrapShackFansPage::onReply(QJsonObject status)
     \*-----------------------------------------------------*/
     if(!status.value("ready").toBool(true))
     {
-        ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors...", QString(), ACTION_NONE);
+        ShowUnavailable("Starting Fan Control", "Looking for your fans and temperature sensors…", QString(), ACTION_NONE);
         return;
     }
 

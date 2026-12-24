@@ -98,8 +98,8 @@ ScrollPage {
                 spacing: px(13)
                 Tile { title: "Sensor"; icon: icons.gauge; enabled: !draft.full; onClicked: draft.add("cpu_temp", "number") }
                 Tile { title: "Text"; icon: icons.letters; enabled: !draft.full; onClicked: draft.add("text") }
-                Tile { title: "Image"; icon: icons.picture; onClicked: desk.pickFile(screens.browse(), true) }
-                Tile { title: "GIF"; icon: icons.play; onClicked: desk.pickFile(screens.browse(), true) }
+                Tile { title: "Image"; icon: icons.picture; onClicked: desk.pickFile(screens.browse("picture"), true) }
+                Tile { title: "GIF"; icon: icons.play; onClicked: desk.pickFile(screens.browse("gif"), true) }
             }
         }
     }
