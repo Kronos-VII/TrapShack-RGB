@@ -7,6 +7,7 @@ Item {
     id: tile
     property int effect
     property color swatch: "transparent"    /* a colour that comes with it; an effect with its own shows those */
+    property color second: "transparent"    /* the other one of a look with two */
     property bool plainSwatch: false        /* only that colour, not the effect in it */
     property string title
     property string detail
@@ -35,7 +36,17 @@ Item {
         font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12)
     }
-    EffectSwatch { visible: tile.swatch.a > 0; x: px(8); y: px(8); width: px(16); height: width; effect: tile.plainSwatch ? 0 : tile.effect; color: tile.swatch; brightness: 100; inner: 0; animate: false }
+    EffectSwatch { visible: tile.swatch.a > 0 && tile.second.a === 0; x: px(8); y: px(8); width: px(16); height: width; effect: tile.plainSwatch ? 0 : tile.effect; color: tile.swatch; brightness: 100; inner: 0; animate: false }
+    /* A look with two colors: half of each */
+    Rectangle {
+        visible: tile.second.a > 0
+        x: px(8); y: px(8); width: px(16); height: width; radius: width / 2; rotation: 45
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.47; color: tile.swatch }
+            GradientStop { position: 0.53; color: tile.second }
+        }
+    }
     Clickable { id: m; name: tile.title; round: theme.r; anchors.fill: parent; onClicked: tile.clicked() }
     Tip { visible: m.containsMouse && tile.detail !== ""; text: tile.detail; delay: 500 }
     /* A favorite: its star stays, the others show theirs under the mouse */

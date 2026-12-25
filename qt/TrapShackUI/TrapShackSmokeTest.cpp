@@ -1032,6 +1032,11 @@ void TrapShackSmokeTest::Run()
         lighting->ApplyLook(look);
         Settle(400);
         Step("a look brings its second color back", gone && app->Second() == QColor(255, 120, 0) && !lighting->LookDiffers(look));
+        const QColor first = app->Color();
+        app->swapColors();
+        Settle(200);
+        Step("the two colors swap", app->Color() == QColor(255, 120, 0) && app->Second() == first);
+        app->swapColors();
         app->setTwoColors(false);
         Settle(400);
         Step("and back to one color", app->Second().alpha() == 0);

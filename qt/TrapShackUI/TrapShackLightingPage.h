@@ -120,6 +120,10 @@ public:
     QColor                      SecondColor() const;
     void                        SetTwoColors(bool on);
     void                        SetSecondColor(const QColor& color, bool settled);
+    void                        SwapColors();
+
+    /* An effect with its colors in words: Wave, Red & Blue. A transparent second is none */
+    static QString              Named(int effect, const QColor& color, const QColor& second);
 
     /*-----------------------------------------------------*\
     | For the new Colour page                               |

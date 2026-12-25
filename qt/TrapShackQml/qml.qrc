@@ -13,6 +13,7 @@
         <file>ColorPickerBox.qml</file>
         <file>CurveEditor.qml</file>
         <file>DevicePage.qml</file>
+        <file>Dropper.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectTile.qml</file>

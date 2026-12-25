@@ -711,17 +711,14 @@ void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()
 void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
 void TrapShackBridge::setTwoColors(bool on)             { window->LightingPage()->SetTwoColors(on); }
 void TrapShackBridge::setSecond(const QColor& color, bool settled) { window->LightingPage()->SetSecondColor(color, settled); }
-void TrapShackBridge::pickFromScreen(bool second)
+void TrapShackBridge::swapColors()                     { window->LightingPage()->SwapColors(); }
+void TrapShackBridge::pickFromScreen(const QString& who)
 {
-    eyedrops_second = second;
+    eyedrops_for = who;
     if(eyedropper == nullptr)
     {
         eyedropper = new TrapShackEyedropper(this);
-        connect(eyedropper, &TrapShackEyedropper::Picked, this, [this](const QColor& color)
-        {
-            if(eyedrops_second) setSecond(color, true);
-            else                applyColor(color);
-        });
+        connect(eyedropper, &TrapShackEyedropper::Picked, this, [this](const QColor& color) { emit screenPicked(eyedrops_for, color); });
     }
     eyedropper->Start();
 }
@@ -902,12 +899,12 @@ QVariantList TrapShackBridge::Profiles() const
         {
             const TrapShackEffect& effect = TrapShackLighting::Effect(TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString()));
             item["effect"]     = effect.id;
-            item["effectName"] = QString::fromStdString(effect.name);
             item["color"]      = look.value("color");
             item["brightness"] = look.value("brightness", 100);
             item["speed"]      = look.value("speed", 50);
             item["second"]     = look.value("second").toString().isEmpty() ? QString("transparent") : look.value("second").toString();
             item["reverse"]    = look.value("reverse", false);
+            item["look"]       = TrapShackLightingPage::Named(effect.id, QColor(look.value("color").toString()), QColor(item["second"].toString()));
         }
         list.append(item);
     }

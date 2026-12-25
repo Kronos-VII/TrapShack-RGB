@@ -215,7 +215,8 @@ public:
     Q_INVOKABLE void    pickColor(const QColor& color);
     Q_INVOKABLE void    setTwoColors(bool on);
     Q_INVOKABLE void    setSecond(const QColor& color, bool settled);
-    Q_INVOKABLE void    pickFromScreen(bool second);
+    Q_INVOKABLE void    swapColors();
+    Q_INVOKABLE void    pickFromScreen(const QString& who);   /* screenPicked answers, with who asked */
 
     /* The open device's page */
     Q_INVOKABLE QStringList deviceLeds() const;
@@ -324,6 +325,7 @@ signals:
     void            frameChanged();
     void            deviceChanged();
     void            toast(QString text);
+    void            screenPicked(QString who, QColor color);
     void            problem(QString text);      /* something that did not work */
     void            settingsChanged();
     void            settingsSectionRequested(QString section);
@@ -367,7 +369,7 @@ private:
     mutable QHash<QByteArray, QJSValue> scripts;
     TrapShackWindow*    window;
     TrapShackEyedropper* eyedropper = nullptr;
-    bool                eyedrops_second = false;
+    QString             eyedrops_for;
     bool                scanning = false;
     bool                profile_edited = false;
     QElapsedTimer       polled;

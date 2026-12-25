@@ -41,7 +41,8 @@ public:
     | Paint an effect into a rounded rectangle at time t.   |
     \*-----------------------------------------------------*/
     static void     Paint(QPainter& painter, const QRectF& area, qreal radius,
-                          int effect_id, const QColor& color, int brightness, int speed, double t);
+                          int effect_id, const QColor& color, int brightness, int speed, double t,
+                          const QColor& second = QColor());
 
     /*-----------------------------------------------------*\
     | Colour of LED "position" (0-1) at time t (seconds),   |

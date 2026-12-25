@@ -214,6 +214,28 @@ TrapShackLightingPage::TrapShackLightingPage(TrapShackWindow* parent_window) : Q
 /*---------------------------------------------------------*\
 | Live preview banner                                       |
 \*---------------------------------------------------------*/
+QString TrapShackLightingPage::Named(int id, const QColor& color, const QColor& second)
+{
+    const TrapShackEffect& effect = TrapShackLighting::Effect(id);
+
+    if(id == EFFECT_OFF)
+    {
+        return("Lights off");
+    }
+
+    QString words = QString::fromStdString(effect.name);
+
+    if(effect.uses_color)
+    {
+        words += "  ·  " + NameOf(color);
+    }
+    if(TrapShackLighting::TakesSecond(id) && (second.alpha() > 0))
+    {
+        words += " & " + NameOf(second);
+    }
+    return(words);
+}
+
 void TrapShackLightingPage::UpdateHero()
 {
     if(hero == nullptr)
@@ -223,23 +245,8 @@ void TrapShackLightingPage::UpdateHero()
 
     const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
 
-    QColor  color   = ToQColor(state.color);
-    QString name    = QString::fromStdString(effect.name);
-    QString title;
-
-    if(state.effect == EFFECT_OFF)
-    {
-        title = "Lights off";
-    }
-    else if(effect.uses_color)
-    {
-        const bool two = state.two_colors && TrapShackLighting::TakesSecond(state.effect);
-        title = QString("%1  ·  %2").arg(name, NameOf(color) + (two ? " & " + NameOf(SecondColor()) : QString()));
-    }
-    else
-    {
-        title = name;
-    }
+    const QColor  color = ToQColor(state.color);
+    const QString title = Named(state.effect, color, state.two_colors ? SecondColor() : QColor(Qt::transparent));
 
     std::size_t count = window->Controllers().size();
     QStringList details;
@@ -441,6 +448,16 @@ void TrapShackLightingPage::SetTwoColors(bool on)
     }
 
     state.two_colors = on;
+    QueueApply(true);
+    UpdateHero();
+}
+
+void TrapShackLightingPage::SwapColors()
+{
+    const QColor first = ToQColor(state.color);
+    state.color = state.second;
+    state.second = ToRGB(first);
+    SetColor(ToQColor(state.color), false);
     QueueApply(true);
     UpdateHero();
 }

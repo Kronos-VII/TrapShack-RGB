@@ -54,6 +54,7 @@ namespace
         QColor      color;
         int         brightness;
         int         speed;
+        QColor      second = Qt::transparent;       /* transparent: the effect runs in one color */
     };
 
     const QuickLook QUICK_LOOKS[] =
@@ -74,6 +75,10 @@ namespace
         { "Forest",       EFFECT_FOREST,    QColor(0xFF, 0x00, 0x00), 100, 40 },
         { "Candy",        EFFECT_CANDY,     QColor(0xFF, 0x00, 0x00), 100, 35 },
         { "Warm White",   EFFECT_STATIC,    QColor(0xFF, 0xA0, 0x40),  80, 50 },
+        { "Fire & Ice",   EFFECT_WAVE,      QColor(0xFF, 0x18, 0x00), 100, 40, QColor(0x00, 0x60, 0xFF) },
+        { "Vapor",        EFFECT_GRADIENT,  QColor(0xFF, 0x00, 0xC8), 100, 35, QColor(0x00, 0xD0, 0xFF) },
+        { "Royal",        EFFECT_STARLIGHT, QColor(0xFF, 0xB0, 0x00), 100, 40, QColor(0x50, 0x00, 0xC0) },
+        { "Lagoon",       EFFECT_RIPPLE,    QColor(0x00, 0xFF, 0xA0), 100, 40, QColor(0x00, 0x30, 0xFF) },
     };
 
     /*-----------------------------------------------------*\
@@ -133,7 +138,7 @@ namespace
             QRectF swatch(area.left() + 8.0, area.top() + 8.0, area.width() - 16.0, area.height() - 44.0);
             double t = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(look.effect);
 
-            TrapShackGlowPreview::Paint(painter, swatch, 10.0, look.effect, look.color, look.brightness, look.speed, t);
+            TrapShackGlowPreview::Paint(painter, swatch, 10.0, look.effect, look.color, look.brightness, look.speed, t, look.second);
 
             painter.setPen(TrapShackTheme::TextPrimary());
             painter.setFont(TrapShackTheme::UiFont(9.75, 600));
@@ -264,6 +269,7 @@ QVariantList TrapShackProfilesPage::QuickLooks()
         item["uses_color"] = TrapShackLighting::Effect(quick.effect).uses_color;
         item["brightness"] = quick.brightness;
         item["speed"]      = quick.speed;
+        item["second"]     = quick.second;
         list.append(item);
     }
 
@@ -284,6 +290,7 @@ void TrapShackProfilesPage::ApplyQuickLook(int index)
     look["color"]       = quick.color.name();
     look["brightness"]  = quick.brightness;
     look["speed"]       = quick.speed;
+    look["second"]      = quick.second.alpha() > 0 ? quick.second.name() : QString();
 
     window->LightingPage()->ApplyLook(look);
 }

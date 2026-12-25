@@ -12,9 +12,13 @@ ScrollPage {
     spacing: px(16)
 
     property int hovered: -1            /* the effect under the mouse */
+    property var hoveredLook: null      /* and the ready-made look it is part of */
     /* Colour effects show in your colour, even while a scene is playing */
     property color previewColor: app.usesColor ? app.color : theme.accent
     Connections { target: app; function onLookChanged() { if(app.usesColor) page.previewColor = app.color } }
+
+    readonly property var playing: ({ effect: app.effect, color: app.color, second: app.second, speed: app.speed })
+    readonly property var preview: hovered < 0 ? playing : hoveredLook ? hoveredLook : { effect: hovered, color: previewColor, second: app.second, speed: app.speed }
 
     readonly property bool narrow: width < px(1180)
     /* What a window taller than the design leaves over; the effects get the most of it */
@@ -65,7 +69,8 @@ ScrollPage {
                             x: px(66); y: px(5); width: px(page.narrow ? 130 : 142); height: parent.height - px(10)
                             model: root.pictureOf(row.device)
                             screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
-                            effect: page.hovered >= 0 && row.target.included ? page.hovered : app.effect
+                            readonly property var light: row.target.included ? page.preview : page.playing
+                            effect: light.effect; color: light.color; second: light.second; speed: light.speed
                         }
                         Column {
                             x: px(page.narrow ? 212 : 226); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
@@ -94,12 +99,11 @@ ScrollPage {
             HardwarePicture {
                 anchors.fill: parent
                 model: "pc"
-                effect: page.hovered >= 0 ? page.hovered : app.effect
-                color: page.hovered >= 0 ? page.previewColor : app.color
+                effect: page.preview.effect; color: page.preview.color; second: page.preview.second; speed: page.preview.speed
             }
             Card { anchors.fill: parent; look: SurfaceArt.Frame }
             Rectangle {
-                visible: page.hovered >= 0 && page.hovered !== app.effect
+                visible: page.hovered >= 0 && (page.hoveredLook !== null || page.hovered !== app.effect)
                 x: px(16); y: px(14); width: only.implicitWidth + px(23); height: px(31); radius: theme.rSmall
                 color: theme.bg2; border.color: theme.lineHi
                 Text { id: only; anchors.centerIn: parent; text: "Preview"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
@@ -145,14 +149,18 @@ ScrollPage {
                         effect: cell.look ? cell.entry.effect : cell.entry.id
                         title: cell.entry.name
                         detail: cell.look ? "A ready-made look: " + cell.entry.name : cell.entry.description
-                        swatch: cell.look ? cell.entry.color : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
+                        swatch: cell.look ? cell.entry.color : "transparent"; second: cell.look ? cell.entry.second : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
                         active: !cell.look && app.isOn && app.effect === effect
                         canStar: !cell.look; starred: cell.entry.starred === true
                         onClicked: if(cell.look) app.applyQuickLook(index - app.effects.length); else app.applyEffect(effect)
                         onStarClicked: app.starEffect(effect, !starred)
                         /* A new favorite moves up and another effect lands under the mouse */
                         onEffectChanged: if(hovered) page.hovered = effect
-                        onHoveredChanged: page.hovered = hovered ? effect : (page.hovered === effect ? -1 : page.hovered)
+                        onHoveredChanged: {
+                            var mine = cell.look ? cell.entry : null
+                            if(hovered) { page.hoveredLook = mine; page.hovered = effect }
+                            else if(page.hovered === effect && page.hoveredLook === mine) { page.hovered = -1; page.hoveredLook = null }
+                        }
                     }
                 }
             }
@@ -175,6 +183,7 @@ ScrollPage {
                 text: "Color"; icon: icons.colour
                 Btn { visible: app.takesSecond && !colors.two; implicitHeight: px(36); icon: icons.plusRound; text: "Second Color"; tip: "The effect runs between two colors instead of going dark"; onClicked: { app.setTwoColors(true); colors.forSecond = true } }
                 OneOfTwo { visible: colors.two; name: "First color"; shade: app.color; on: !colors.forSecond; onClicked: colors.forSecond = false }
+                Btn { visible: colors.two; variant: "ghost"; implicitWidth: px(34); implicitHeight: px(34); icon: icons.swap; iconSize: px(20); tip: "Swap the two"; onClicked: app.swapColors() }
                 OneOfTwo { visible: colors.two; name: "Second color"; shade: app.second; on: colors.forSecond; onClicked: colors.forSecond = true }
                 Btn { visible: colors.two; variant: "ghost"; implicitWidth: px(34); implicitHeight: px(34); icon: icons.close; iconSize: px(18); tip: "Back to one color"; onClicked: app.setTwoColors(false) }
             }
@@ -203,13 +212,7 @@ ScrollPage {
                 x: colors.tall ? wheel.x : swatches.x
                 y: colors.tall ? wheel.y + wheel.height + px(18) : swatches.y + swatches.height + px(13)
                 height: px(38); spacing: px(9)
-                Item {
-                    width: px(40); height: px(38)
-                    Surface { look: SurfaceArt.Button; hovered: dropper.containsMouse; pressed: dropper.pressed }
-                    Icon { anchors.centerIn: parent; path: icons.dropper; size: px(23); stroke: 1.6; color: theme.text }
-                    Clickable { id: dropper; name: "Pick a color from the screen"; round: theme.r; anchors.fill: parent; onClicked: app.pickFromScreen(colors.forSecond) }
-                    Tip { visible: dropper.containsMouse; text: "Pick a color from the screen"; delay: 400 }
-                }
+                Dropper { onPicked: (c) => colors.use(c) }
                 HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: colors.now; onPicked: (c) => colors.use(c) }
                 Row {
                     visible: colors.tall

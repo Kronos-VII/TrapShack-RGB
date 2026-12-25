@@ -30,8 +30,9 @@ Item {
             Grid { columns: 6; spacing: px(4); Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; current: Qt.colorEqual(swatch, button.value); onPicked: (c) => button.picked(c) } } }
             Row {
                 spacing: px(10)
-                HexField { width: px(140); value: button.value; onPicked: (c) => button.picked(c) }
-                Btn { visible: button.usual; width: px(92); text: "Auto"; tip: button.usualTip; onClicked: button.cleared() }
+                Dropper { height: hex.height; onPicked: (c) => button.picked(c) }
+                HexField { id: hex; width: px(button.usual ? 100 : 192); leftPadding: px(9); rightPadding: px(6); value: button.value; onPicked: (c) => button.picked(c) }
+                Btn { visible: button.usual; width: px(82); text: "Auto"; tip: button.usualTip; onClicked: button.cleared() }
             }
         }
     }

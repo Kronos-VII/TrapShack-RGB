@@ -129,8 +129,8 @@ ScrollPage {
                 EffectTile {
                     readonly property var entry: app.quickLooks[index]
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
-                    effect: entry.effect; title: entry.name; swatch: entry.color; plainSwatch: entry.uses_color
-                    active: app.isOn && app.effect === entry.effect && (!entry.uses_color || Qt.colorEqual(app.color, entry.color))
+                    effect: entry.effect; title: entry.name; swatch: entry.color; second: entry.second; plainSwatch: entry.uses_color
+                    active: app.isOn && app.effect === entry.effect && (!entry.uses_color || Qt.colorEqual(app.color, entry.color)) && (!app.takesSecond || Qt.colorEqual(app.second, entry.second))
                     onClicked: app.applyQuickLook(index)
                 }
             }
