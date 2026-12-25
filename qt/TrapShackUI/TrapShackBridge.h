@@ -57,11 +57,12 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    isOn        READ IsOn        NOTIFY lookChanged)
     Q_PROPERTY(bool    usesColor   READ UsesColor   NOTIFY lookChanged)
     Q_PROPERTY(bool    usesSpeed   READ UsesSpeed   NOTIFY lookChanged)
+    Q_PROPERTY(bool    canUndoLook READ CanUndoLook NOTIFY lookChanged)
     Q_PROPERTY(QJSValue effects READ EffectsScript     NOTIFY effectsChanged)
     Q_PROPERTY(QJSValue quickColors READ QuickColorsScript CONSTANT)
     Q_PROPERTY(QJSValue recentColors READ RecentColorsScript NOTIFY lookChanged)
     Q_PROPERTY(QJSValue targets READ TargetsScript      NOTIFY targetsChanged)
-    Q_PROPERTY(QJSValue quickLooks READ QuickLooksScript   CONSTANT)
+    Q_PROPERTY(QJSValue quickLooks READ QuickLooksScript   NOTIFY quickLooksChanged)     /* favorites first; index says which one it is */
     Q_PROPERTY(QJSValue profiles READ ProfilesScript     NOTIFY profilesChanged)
 
     /* Devices */
@@ -153,6 +154,7 @@ public:
     bool            Maximized() const;
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;
+    bool            CanUndoLook() const;
     QVariantList    Profiles() const;
     bool            ProfileDiffers() const;
 
@@ -209,6 +211,8 @@ public:
     Q_INVOKABLE void    applyColor(const QColor& color);
     Q_INVOKABLE void    applyEffect(int effect);
     Q_INVOKABLE void    starEffect(int effect, bool on);
+    Q_INVOKABLE void    starLook(int index, bool on);
+    Q_INVOKABLE void    undoLook();
     Q_INVOKABLE void    setBrightness(int value);
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    setReverse(bool reverse);
@@ -312,6 +316,7 @@ public:
 
 signals:
     void            lookChanged();
+    void            quickLooksChanged();
     void            effectsChanged();
     void            devicesChanged();
     void            peripheralsChanged();

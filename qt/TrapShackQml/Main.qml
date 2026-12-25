@@ -191,6 +191,10 @@ Item {
     readonly property real unit: Math.max(0.76, Math.min(2.2, Math.round(Math.min(width / 1653, height / 928) * 50) / 50))
     function px(v) { return Math.round(v * unit) }
 
+    /* Whether the lights are this ready-made look */
+    function plays(look) {
+        return app.isOn && app.effect === look.effect && (!look.uses_color || Qt.colorEqual(app.color, look.color)) && (!app.takesSecond || Qt.colorEqual(app.second, look.second))
+    }
     function go(p) {
         page = p
         app.openPage(qmlPages.indexOf(p) >= 0 ? "" : p)

@@ -178,9 +178,9 @@ Item {
                         EffectTile {
                             readonly property var look: app.quickLooks[index]
                             Layout.fillWidth: true; Layout.preferredWidth: px(128); Layout.preferredHeight: px(118)
-                            effect: look.effect; swatch: look.color; plainSwatch: look.uses_color; title: look.name
+                            effect: look.effect; swatch: look.color; second: look.second; plainSwatch: look.uses_color; title: look.name
                             active: welcome.look === index
-                            onClicked: { welcome.look = index; app.applyQuickLook(index) }
+                            onClicked: { welcome.look = index; app.applyQuickLook(look.index) }
                         }
                     }
                 }

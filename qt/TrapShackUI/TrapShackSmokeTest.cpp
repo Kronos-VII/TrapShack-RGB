@@ -353,6 +353,17 @@ void TrapShackSmokeTest::Run()
         Step("a favorite effect comes first", first.value("id").toInt() == last && first.value("starred").toBool() && bridge->Effects() == before);
     }
 
+    /* So does a favorite look, and it is still the same one */
+    {
+        TrapShackBridge*   bridge = window->Bridge();
+        const QVariantList before = bridge->QuickLooks();
+        const QVariantMap  last   = before.last().toMap();
+        bridge->starLook(last.value("index").toInt(), true);
+        const QVariantMap  first  = bridge->QuickLooks().first().toMap();
+        bridge->starLook(last.value("index").toInt(), false);
+        Step("a favorite look comes first", first.value("name") == last.value("name") && first.value("index") == last.value("index") && bridge->QuickLooks() == before);
+    }
+
     /* Once made, a page opens at once */
     {
         QObject* root = window->QuickView()->rootObject();
@@ -1040,6 +1051,36 @@ void TrapShackSmokeTest::Run()
         app->setTwoColors(false);
         Settle(400);
         Step("and back to one color", app->Second().alpha() == 0);
+    }
+
+    /*-----------------------------------------------------*\
+    | Undo takes back one change at a time: one that has    |
+    | settled, and one still on its way to the devices      |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge*  app = window->Bridge();
+        const QVariantMap was = lighting->ExportLook();
+        lighting->ApplyEffectId(EFFECT_STATIC);
+        lighting->SetBrightness(80);
+        Settle(600);
+        const QVariantMap before = lighting->ExportLook();
+        app->applyQuickLook(8);
+        Settle(400);
+        const QVariantMap quick = lighting->ExportLook();
+        lighting->SetBrightness(35);
+        app->undoLook();
+        const bool sliding = lighting->ExportLook() == quick;
+        app->undoLook();
+        Settle(600);
+        Step("undo takes back one lighting change at a time", sliding && quick != before && lighting->ExportLook() == before, lighting->LookTitle());
+
+        app->power();
+        Settle(400);
+        const bool dark = !app->CanUndoLook();
+        app->power();
+        Settle(400);
+        Step("turning the lights off is no step to undo", dark && lighting->ExportLook() == before);
+        lighting->ApplyLook(was);
     }
 
     /*-----------------------------------------------------*\

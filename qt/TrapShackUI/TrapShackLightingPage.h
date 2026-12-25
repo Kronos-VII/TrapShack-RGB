@@ -122,6 +122,14 @@ public:
     void                        SetSecondColor(const QColor& color, bool settled);
     void                        SwapColors();
 
+    /*-----------------------------------------------------*\
+    | Back to the lighting before the last change. Which    |
+    | devices follow, and their own colors, stay as they    |
+    | are, and so does turning the lights off               |
+    \*-----------------------------------------------------*/
+    bool                        CanUndo() const;
+    void                        Undo();
+
     /* An effect with its colors in words: Wave, Red & Blue. A transparent second is none */
     static QString              Named(int effect, const QColor& color, const QColor& second);
 
@@ -183,6 +191,8 @@ private:
 
     void                        LoadState();
     void                        SaveState();
+    QVariantMap                 MainLook() const;
+    void                        NoteLook();
     void                        UpdateHero();
 
     void                        SetColor(const QColor& color, bool from_wheel);
@@ -206,6 +216,8 @@ private:
     bool                        sync_enabled        = false;
     bool                        fill_in_enabled     = true;
     int                         last_on_effect      = EFFECT_STATIC;
+    QVariantMap                 noted;          /* the look as it last settled */
+    QList<QVariantMap>          undo;           /* and those before it, the newest last */
 
     /*-----------------------------------------------------*\
     | Widgets                                               |

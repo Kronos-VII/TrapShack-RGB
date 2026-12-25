@@ -1591,6 +1591,8 @@ void TrapShackLightingPage::LoadState()
     }
 
     own_looks = settings->value("lighting/own_looks").toMap();
+
+    NoteLook();
 }
 
 void TrapShackLightingPage::RefreshRecent()
@@ -1684,4 +1686,62 @@ void TrapShackLightingPage::SaveState()
     settings->setValue("lighting/fill_in",    fill_in_enabled);
     settings->setValue("lighting/last_effect", QString::fromStdString(TrapShackLighting::Effect(last_on_effect).key));
     settings->sync();
+
+    NoteLook();
+}
+
+/*---------------------------------------------------------*\
+| Undo                                                      |
+\*---------------------------------------------------------*/
+QVariantMap TrapShackLightingPage::MainLook() const
+{
+    QVariantMap look = ExportLook();
+    look.remove("excluded");
+    look.remove("own_looks");
+    return(look);
+}
+
+void TrapShackLightingPage::NoteLook()
+{
+    const int MOST = 30;
+
+    if(!IsOn())
+    {
+        return;
+    }
+
+    const QVariantMap now = MainLook();
+
+    if(!noted.isEmpty() && (now != noted))
+    {
+        undo.append(noted);
+        if(undo.size() > MOST)
+        {
+            undo.removeFirst();
+        }
+    }
+    noted = now;
+}
+
+bool TrapShackLightingPage::CanUndo() const
+{
+    return(IsOn() && (!undo.isEmpty() || (!noted.isEmpty() && (MainLook() != noted))));
+}
+
+void TrapShackLightingPage::Undo()
+{
+    if(!CanUndo())
+    {
+        return;
+    }
+
+    /* A change still on its way to the devices is the one to take back */
+    DropPending();
+    if(MainLook() == noted)
+    {
+        noted = undo.takeLast();
+    }
+
+    ApplyLook(QVariantMap(noted));
+    emit LookChanged();
 }

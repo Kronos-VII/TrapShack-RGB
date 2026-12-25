@@ -40,6 +40,7 @@
         <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
         <file>Main.qml</file>
+        <file>NothingFound.qml</file>
         <file>PanelHead.qml</file>
         <file>PeripheralsCard.qml</file>
         <file>ProfilesPage.qml</file>

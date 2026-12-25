@@ -90,7 +90,7 @@ ScrollPage {
                     }
                 }
             }
-            Text { visible: app.targets.length === 0; anchors.centerIn: parent; text: "No lit devices found yet."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+            NothingFound { visible: app.targets.length === 0; text: root.scanShown ? "Looking for devices…" : "No lit devices found yet." }
         }
 
         /* Nobody's own PC: a place to see the light in */
@@ -108,6 +108,7 @@ ScrollPage {
                 color: theme.bg2; border.color: theme.lineHi
                 Text { id: only; anchors.centerIn: parent; text: "Preview"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
             }
+            Btn { visible: app.canUndoLook; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(14); implicitHeight: px(38); icon: icons.undo; text: "Undo"; tip: "Back to the lighting before the last change"; onClicked: app.undoLook() }
         }
     }
 
@@ -116,14 +117,18 @@ ScrollPage {
         columns: page.narrow ? 2 : 3
         columnSpacing: px(16); rowSpacing: px(16)
 
-        /* Every effect, then the ready-made looks */
+        /* The effects, or the ready-made looks */
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 510
             implicitHeight: px(264) + page.spare * 0.65
-            PanelHead { text: "Lighting Mode"; icon: icons.beat }
+            PanelHead {
+                text: "Lighting Mode"; icon: icons.beat
+                Segmented { small: true; options: [{ text: "Effects", value: false }, { text: "Looks", value: true }]; current: modes.ready; onPicked: (v) => { modes.ready = v; modes.positionViewAtBeginning(); if(!v) modes.showPlaying() } }
+            }
             GridView {
                 id: modes
-                readonly property var looks: app.quickLooks
+                property bool ready: false          /* the looks, not the effects */
+                readonly property var entries: ready ? app.quickLooks : app.effects
                 readonly property int wide: Math.max(3, Math.floor(width / px(90)))
                 anchors.fill: parent; anchors.leftMargin: px(16); anchors.rightMargin: px(12); anchors.topMargin: px(54); anchors.bottomMargin: px(8)
                 topMargin: px(2)
@@ -133,27 +138,27 @@ ScrollPage {
                 boundsBehavior: Flickable.StopAtBounds
                 /* Beside the tiles, not on them */
                 ScrollBar.vertical: ThinBar { parent: modes.parent; anchors.right: parent.right; anchors.rightMargin: px(4); anchors.top: modes.top; anchors.bottom: modes.bottom }
-                model: app.effects.length + looks.length
+                model: entries.length
                 /* The one playing is in sight when the page opens and when it changes elsewhere; never while you pick */
-                function showPlaying() { var at = app.effects.findIndex(function(e) { return e.id === app.effect }); if(at >= 0 && page.hovered < 0) positionViewAtIndex(at, GridView.Contain) }
+                function showPlaying() { if(ready) return; var at = app.effects.findIndex(function(e) { return e.id === app.effect }); if(at >= 0 && page.hovered < 0) positionViewAtIndex(at, GridView.Contain) }
                 onVisibleChanged: if(visible) Qt.callLater(showPlaying)
                 Component.onCompleted: Qt.callLater(showPlaying)
                 Connections { target: app; function onLookChanged() { modes.showPlaying() } }
                 delegate: Item {
                     id: cell
-                    readonly property bool look: index >= app.effects.length
-                    readonly property var entry: (look ? modes.looks[index - app.effects.length] : app.effects[index]) || ({ id: 0, effect: 0, name: "", description: "", color: "#FFFFFF" })
+                    readonly property bool look: modes.ready
+                    readonly property var entry: modes.entries[index] || ({ id: 0, index: 0, effect: 0, uses_color: false, second: "transparent", name: "", description: "", color: "#FFFFFF" })
                     width: modes.cellWidth; height: modes.cellHeight
                     EffectTile {
                         anchors.fill: parent; anchors.margins: px(5)
                         effect: cell.look ? cell.entry.effect : cell.entry.id
                         title: cell.entry.name
-                        detail: cell.look ? "A ready-made look: " + cell.entry.name : cell.entry.description
+                        detail: cell.look ? (starred ? "Comes first on Overview" : "Star it to have it first on Overview") : cell.entry.description
                         swatch: cell.look ? cell.entry.color : "transparent"; second: cell.look ? cell.entry.second : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
-                        active: !cell.look && app.isOn && app.effect === effect
-                        canStar: !cell.look; starred: cell.entry.starred === true
-                        onClicked: if(cell.look) app.applyQuickLook(index - app.effects.length); else app.applyEffect(effect)
-                        onStarClicked: app.starEffect(effect, !starred)
+                        active: cell.look ? root.plays(cell.entry) : app.isOn && app.effect === effect
+                        canStar: true; starred: cell.entry.starred === true
+                        onClicked: if(cell.look) app.applyQuickLook(cell.entry.index); else app.applyEffect(effect)
+                        onStarClicked: if(cell.look) app.starLook(cell.entry.index, !starred); else app.starEffect(effect, !starred)
                         /* A new favorite moves up and another effect lands under the mouse */
                         onEffectChanged: if(hovered) page.hovered = effect
                         onHoveredChanged: {
