@@ -14,6 +14,7 @@
 
 #include <QColor>
 #include <QJsonObject>
+#include <QStringList>
 #include <QTimer>
 #include <QVector>
 #include <QWidget>
@@ -38,12 +39,16 @@ public:
     explicit TrapShackGamingView(QWidget* parent = nullptr);
 
     /* What the fan engine says about every sensor, as the lines to show.
-       small: only the temperatures that matter most */
-    static QVector<Row> Rows(const QJsonObject& sensors, bool fahrenheit, bool small);
+       small: only the temperatures that matter most. hidden: parts left out of the large one */
+    static QVector<Row> Rows(const QJsonObject& sensors, bool fahrenheit, bool small, const QStringList& hidden = {});
 
     void            Show(const QJsonObject& sensors);
     void            SetSmall(bool on);
     bool            IsSmall() const     { return(small); }
+    void            SetScale(int percent);
+    void            SetSeen(int percent);           /* 100: nothing shines through */
+    void            SetHidden(const QStringList& kinds);
+    void            Choose(const QPoint& at);
 
 signals:
     void            Back();             /* to the whole app */
@@ -55,15 +60,18 @@ protected:
     void            mouseMoveEvent(QMouseEvent* event) override;
     void            mouseReleaseEvent(QMouseEvent* event) override;
     void            closeEvent(QCloseEvent* event) override;
+    void            contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
     QToolButton*    AddButton(ushort glyph, const QString& tip);
     void            SetOnTop(bool on);
     void            Ask(bool restart = false);
     void            Fit();
+    void            Refill();
+    int             Px(int pixels) const    { return(qRound(pixels * scale / 100.0)); }
     void            KeepOnScreen();
-    void            PaintRows(QPainter& painter) const;
-    void            PaintSmall(QPainter& painter) const;
+    void            PaintRows(QPainter& painter, int wide) const;
+    void            PaintSmall(QPainter& painter, int tall) const;
 
     TrapShackFanClient* client;
     QTimer              timer;
@@ -73,6 +81,9 @@ private:
     QToolButton*        pin_button;
     QToolButton*        restart_button;
     QToolButton*        back_button;
+    QToolButton*        menu_button;
+    QStringList         hidden;
+    int                 scale       = 100;
     QPoint              grip;
     bool                dragging    = false;
     bool                small       = false;

@@ -96,6 +96,7 @@
 
 static const char* const MAIN_QML = "qrc:/qml/Main.qml";
 static const int REST_AFTER_MS = 5 * 60 * 1000;
+static const int SESSION_MS    = 5 * 60 * 1000;      /* shorter was only a look */
 
 /*---------------------------------------------------------*\
 | Engine callbacks: always hop onto the interface thread    |
@@ -1508,7 +1509,8 @@ void TrapShackWindow::OpenGamingView(bool quietly)
         ClosePanel();
     }
 
-    gaming_view = new TrapShackGamingView();
+    gaming_since = QDateTime::currentMSecsSinceEpoch();
+    gaming_view  = new TrapShackGamingView();
     connect(gaming_view, &TrapShackGamingView::Back, this, &TrapShackWindow::ShowFromTray, Qt::QueuedConnection);
     connect(gaming_view, &TrapShackGamingView::Read, bridge, &TrapShackBridge::pollFans);        /* for the icon by the clock */
     gaming_view->setAttribute(Qt::WA_ShowWithoutActivating, quietly);
@@ -1560,6 +1562,16 @@ void TrapShackWindow::LeaveGamingView()
     gaming_view->deleteLater();
     gaming_view     = nullptr;
     opened_for_game = false;
+
+    /* Monitoring can show that stretch again */
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+
+    if(now - gaming_since >= SESSION_MS)
+    {
+        bridge->setUiSetting("session_from", (double)gaming_since);
+        bridge->setUiSetting("session_to",   (double)now);
+        emit bridge->sessionEnded();
+    }
 }
 
 void TrapShackWindow::Rest()

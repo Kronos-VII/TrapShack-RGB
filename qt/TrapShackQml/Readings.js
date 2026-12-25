@@ -66,6 +66,17 @@ function extremes(list, key, minutes, now) {
     return [lo, hi, sum / n]
 }
 
+/* The stretch between two times, as a chart takes it. None: nothing was read then, or it is over a day ago */
+function session(list, from, to, now) {
+    if(!(from > 0) || !(to > from) || from < now - DAY || to > now) return null
+    var part = { minutes: (to - from) / MINUTE, end: to }
+    return ["cpu", "gpu"].some(function(key) { return Number.isFinite(extremes(list, key, part.minutes, to)[1]) && extremes(list, key, part.minutes, to)[1] > 0 }) ? part : null
+}
+function lasted(minutes) {
+    var m = Math.round(minutes), h = Math.floor(m / 60)
+    return h === 0 ? m + " min" : h + " h" + (m % 60 > 0 ? " " + m % 60 + " min" : "")
+}
+
 /* Chart points (x, y, x, y ... from 0 to 1), thinned to what a chart can
    show. Temperatures of 0 and breaks in the readings are gaps. Up to the last
    reading, or to the time given */

@@ -105,6 +105,9 @@ ScrollPage {
         if(part && follows === fan.source && fan.shape.length > 1) return fan.shape
         return app.presetCurve(key, follows).map(function(p) { return { t: p.t, p: Math.max(page.part ? page.floor : 0, p.p) } })
     }
+    /* The preset under the mouse, seen over the curve before it is picked. A cooler's own presets are only known once they are on */
+    property string looked: ""
+    readonly property var ghost: looked === "" || looked === "custom" || looked === tile || part ? [] : looked === "full" ? [{ t: 20, p: 100 }, { t: 60, p: 100 }] : app.presetCurve(looked, source)
     function said(f) { return f.floor >= 100 ? "Full speed" : f.level > 0 ? "Your quiet speed" : root.presetNames[f.preset] || "Balanced" }
     function reading(name, value) { var from = root.origin(value), t = root.heat(from); return { text: name, value: value, aside: t > 0 ? root.shown(t) + " " + root.degree : "", shade: root.tone(from, t) } }
     readonly property var sources: {
@@ -351,7 +354,7 @@ ScrollPage {
                 objectName: "fanCurve"
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom; anchors.bottom: now.top
                 anchors.leftMargin: px(4); anchors.rightMargin: px(20); anchors.topMargin: px(11); anchors.bottomMargin: px(8)
-                points: page.points
+                points: page.points; ghost: page.ghost
                 fixed: page.fullOnly ? 100 : page.draft ? -1 : page.draftFixed >= 0 ? page.draftFixed : page.mode === "fixed" ? Math.max(page.floor, page.fan.fixed) : page.mode === "preset" && page.preset === "full" ? 100 : -1
                 liquid: page.source === "liquid"
                 editable: !page.handsOff && !page.twoScales && !page.fullOnly
@@ -463,7 +466,7 @@ ScrollPage {
                                 Text { width: parent.width; elide: Text.ElideRight; text: way.name; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.weight: Font.DemiBold }
                                 Text { width: parent.width; elide: Text.ElideRight; text: modelData.does; color: way.on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(15) }
                             }
-                            Clickable { id: wm; name: way.name; round: theme.rTile; anchors.fill: parent; onClicked: if(!way.on || (page.part && page.fan.level > 0)) page.pickTile(modelData.value) }
+                            Clickable { id: wm; name: way.name; round: theme.rTile; anchors.fill: parent; onContainsMouseChanged: if(containsMouse) page.looked = modelData.value; else if(page.looked === modelData.value) page.looked = ""; onClicked: if(!way.on || (page.part && page.fan.level > 0)) page.pickTile(modelData.value) }
                         }
                     }
                 }

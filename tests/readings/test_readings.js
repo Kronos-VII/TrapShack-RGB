@@ -66,6 +66,14 @@ check("in order, and only there", both.every((s, i) => i === 0 || s.t > both[i -
 check("nothing missed, nothing added", kept.filled(day, service).length - day.length <= 1, kept.filled(day, service).length - day.length)
 check("the first start has the service's day", kept.filled([], service).length === 1440)
 
+/* The last time you played, as a stretch for the charts */
+const played = kept.session(day, NOW - 3 * HOUR, NOW - 2 * HOUR, NOW)
+check("a session is a stretch of the charts", played && played.minutes === 60 && played.end === NOW - 2 * HOUR, played)
+check("none was played", kept.session(day, 0, 0, NOW) === null)
+check("one over a day ago has no readings left", kept.session(day, NOW - 25 * HOUR, NOW - 23 * HOUR, NOW) === null)
+check("one without readings is none", kept.session([], NOW - 3 * HOUR, NOW - 2 * HOUR, NOW) === null)
+check("how long, in words", kept.lasted(84) === "1 h 24 min" && kept.lasted(60) === "1 h" && kept.lasted(12.4) === "12 min")
+
 /* Written down and read again */
 const text = kept.write(day), again = kept.read(text, NOW)
 check("a day fits its file", text.length < 1500000, text.length)

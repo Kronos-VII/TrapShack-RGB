@@ -334,6 +334,7 @@ signals:
     void            statusChanged();
     void            healthChanged();
     void            pageRequested(QString page);
+    void            sessionEnded();                     /* the Gaming View was open a while; ui settings session_from and session_to */
     void            targetsChanged();
     void            findingChanged();
     void            frameChanged();

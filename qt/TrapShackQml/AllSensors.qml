@@ -61,6 +61,14 @@ Item {
         if(unit === "GB") return v.toFixed(1) + " GB"
         return root.speed(v) + " " + unit
     }
+    /* All of it as plain text */
+    function written() {
+        return parts.map(function(p) {
+            return [(called[p.kind] || p.name) + (p.name !== "" && p.name !== called[p.kind] ? " (" + p.name + ")" : "")].concat(p.readings.map(function(r) {
+                return "  " + r.name + ": " + said(r.value, r.unit) + "  (low " + said(r.low, r.unit) + ", high " + said(r.high, r.unit) + ")"
+            })).join("\n")
+        }).join("\n\n")
+    }
     function tone(heat, v) { var h = heat !== "" ? app.heat(heat, v) : null; return h && h.color ? h.color : theme.text }
 
     Repeater {

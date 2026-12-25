@@ -44,6 +44,20 @@ Item {
     function fill(text) { history = Readings.filled(history, Readings.read(text, Date.now())) }
     Timer { interval: 1500; running: true; onTriggered: root.fill(app.keptReadings()) }
     Timer { interval: 600000; running: true; repeat: true; onTriggered: root.keepReadings() }
+    /* The last time the Gaming View was open; none once its readings are gone */
+    property var sessionTimes: ({ from: app.uiSetting("session_from", 0), to: app.uiSetting("session_to", 0) })
+    function lastSession() { return Readings.session(history, sessionTimes.from, sessionTimes.to, Date.now()) }
+    Connections { target: app; function onSessionEnded() { root.sessionTimes = { from: app.uiSetting("session_from", 0), to: app.uiSetting("session_to", 0) }; played.start() } }
+    Timer {
+        id: played
+        interval: 4000                  /* the readings of those hours come back first */
+        onTriggered: {
+            var part = root.lastSession()
+            if(!part) return
+            function most(key, name) { var v = root.extremes(key, part.minutes, part.end)[1]; return v > 0 ? [name + " up to " + root.shown(v) + "\u00a0" + root.degree] : [] }
+            toasts.show("You played " + Readings.lasted(part.minutes) + ".  " + most("cpu", "CPU").concat(most("gpu", "GPU")).join(", ") + ".  More under Monitoring, Last Session.", false)
+        }
+    }
     Connections { target: Qt.application; function onAboutToQuit() { root.keepReadings() } }
     property var highest: ({})          /* reading name -> highest */
     property real lastSample: 0
@@ -478,6 +492,7 @@ Item {
 
     /* Confirmations, at the top right */
     Toasts {
+        id: toasts
         anchors.right: contentArea.right; anchors.rightMargin: px(26)
         anchors.top: header.bottom; anchors.topMargin: px(20)
         z: 50

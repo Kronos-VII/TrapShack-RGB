@@ -333,6 +333,7 @@ private:
     void                            FollowGame();
     QString                         game_before;                            /* the game whose profile was on */
     bool                            opened_for_game     = false;
+    qint64                          gaming_since        = 0;
     QTimer                          rest_timer;                             /* hidden this long, the pages are put away */
     void                            PutPagesAway();
     class TrapShackBridge*          bridge              = nullptr;

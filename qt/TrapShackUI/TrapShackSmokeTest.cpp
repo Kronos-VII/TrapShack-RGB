@@ -1133,6 +1133,8 @@ void TrapShackSmokeTest::Run()
         const auto        many    = TrapShackGamingView::Rows(sensors, true, false);
         Step("the small Gaming View has the three temperatures that matter", few.size() == 3 && few[0].value == "52 °C" && few[2].name == "Liquid");
         Step("the large one has more, in the unit that is set", many.size() > 20 && many[0].value.isEmpty() && many[1].value == "126 °F" && many[1].high == "172 °F");
+        const auto        less    = TrapShackGamingView::Rows(sensors, false, false, { "cpu", "drive" });
+        Step("parts that are switched off are left out", !less.isEmpty() && less[0].name == "GPU" && std::none_of(less.begin(), less.end(), [](const TrapShackGamingView::Row& row) { return(row.name == "Drives" || row.name == "CPU"); }));
         Step("a window is covered only when all of it is", TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(10, 10, 90, 90))
              && !TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(20, 20, 90, 90)));
 
@@ -1154,7 +1156,15 @@ void TrapShackSmokeTest::Run()
             Step("the Gaming View opens and the pages are put away", away);
             if(round == 0 && window->GamingView() != nullptr)
             {
-                window->GamingView()->grab().save(QDir(folder).filePath("gaming-view.png"));
+                TrapShackGamingView* view = window->GamingView();
+                view->grab().save(QDir(folder).filePath("gaming-view.png"));
+                const QSize normal = view->size();
+                view->SetScale(150);
+                Step("the Gaming View can be larger", view->width() == qRound(normal.width() * 1.5) && view->height() == qRound(normal.height() * 1.5), QString::number(view->width()));
+                view->SetScale(100);
+                view->SetHidden({ "drive" });
+                Step("and shorter with less in it", view->height() < normal.height() && view->width() == normal.width());
+                view->SetHidden({});
             }
             emit window->GamingView()->Back();
             Settle(2500);
