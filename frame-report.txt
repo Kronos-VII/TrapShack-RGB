@@ -1,0 +1,5 @@
+custom frame: yes
+client top gap: 0 px
+PASS caption removed
+geometry before 984x688 after 984x688
+PASS size kept on restore

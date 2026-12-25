@@ -1,0 +1,247 @@
+PASS detection finished
+PASS devices found (7 devices)
+PASS new interface loaded
+PASS window built in under 5 seconds (2466 ms)
+PASS note about keyboards and mice
+PASS screenshot note-keyboards (1680x1000)
+PASS screenshot page-home (1680x1000)
+PASS screenshot page-lighting (1680x1000)
+PASS screenshot page-looks (1680x1000)
+PASS screenshot page-fans (1680x1000)
+PASS screenshot page-aio (1680x1000)
+PASS screenshot page-screens (1680x1000)
+PASS screenshot page-temps (1680x1000)
+PASS screenshot page-devices (1680x1000)
+PASS screenshot page-settings (1680x1000)
+PASS screenshot page-lighting-favorite (1680x1000)
+PASS a favorite effect comes first
+PASS a favorite look comes first
+PASS pages open at once (70 ms at most)
+PASS diagnostics report
+PASS diagnostics report hides the user folder
+PASS a stopped pump counts in the average
+PASS a pump without a reading does not
+PASS a good temperature is green (#16d02e)
+PASS a warm one is amber (#e6ac42)
+PASS a hot one is red and says so (#ff4545)
+PASS liquid is hot long before a chip is
+PASS what isn't a temperature gets no color
+PASS the chart reads the nearest sample
+PASS the chart reads nothing in a break
+PASS the chart shows the temperatures there are (30 to 70)
+PASS the top fan can't move further up
+PASS move a fan up (s2)
+PASS the interface has the new order at once (s2 s1 s3 s5)
+PASS move it back down (s1)
+PASS the canvas shows the screen in its own shape
+PASS the picture has a comfortable size (360)
+PASS screen layout editor
+PASS move a widget and undo it (480, 500)
+PASS and do it again
+PASS a run of small moves is one step back
+PASS a widget gets another size by its handle (33, 366.714 and 365.706)
+PASS the picture behind a layout goes only once applied
+PASS hide a widget
+PASS bring it to the front
+PASS keep a layout as a template
+PASS a template goes into a file and comes back beside the first (Test 2)
+PASS a file that isn't one adds nothing
+PASS and take it off again
+PASS reset brings back what there was
+PASS a picture goes behind the face looked at
+PASS the preview stands still
+PASS screenshot page-screens-editor (1680x1000)
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards (1680x1000)
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards-brands (1680x1000)
+PASS a fan engine that stopped gives no readings (-1)
+PASS and a button to start it again (Try Again)
+PASS which brings the readings back
+PASS screenshot accent-home (1680x1000)
+PASS screenshot accent-fans (1680x1000)
+PASS screenshot accent-devices (1680x1000)
+PASS matching the lighting takes its colour (#00c8ff)
+PASS a colour too dark to read is lifted (#7038e0)
+PASS plain red is TrapShack's own red (#e50914)
+PASS screenshot page-home-small (1200x760)
+PASS screenshot page-home-later (1680x1000)
+PASS other RGB apps are listed (4)
+PASS Ignore is remembered
+PASS Watch again undoes it
+PASS screenshot small-900x620-home (900x620)
+PASS screenshot small-900x620-lighting (900x620)
+PASS screenshot small-900x620-looks (900x620)
+PASS screenshot small-900x620-fans (900x620)
+PASS screenshot small-900x620-aio (900x620)
+PASS screenshot small-900x620-screens (900x620)
+PASS screenshot small-900x620-temps (900x620)
+PASS screenshot small-900x620-devices (900x620)
+PASS screenshot small-900x620-settings (900x620)
+PASS scroll devicesPage
+PASS screenshot small-900x620-devices-keyboards (900x620)
+PASS screenshot small-900x620-welcome-notes (900x620)
+PASS screenshot small-900x620-welcome-look (900x620)
+PASS screenshot small-1280x700-home (1280x700)
+PASS screenshot small-1280x700-lighting (1280x700)
+PASS screenshot small-1280x700-looks (1280x700)
+PASS screenshot small-1280x700-fans (1280x700)
+PASS screenshot small-1280x700-aio (1280x700)
+PASS screenshot small-1280x700-screens (1280x700)
+PASS screenshot small-1280x700-temps (1280x700)
+PASS screenshot small-1280x700-devices (1280x700)
+PASS screenshot small-1280x700-settings (1280x700)
+PASS scroll devicesPage
+PASS screenshot small-1280x700-devices-keyboards (1280x700)
+PASS screenshot small-1280x700-welcome-notes (1280x700)
+PASS screenshot small-1280x700-welcome-look (1280x700)
+PASS screenshot dialog-update (560x441)
+PASS screenshot page-settings-apps (1680x1000)
+PASS screenshot page-settings-general (1680x1000)
+PASS screenshot page-settings-service (1680x1000)
+PASS screenshot page-settings-hardware (1680x1000)
+PASS screenshot page-settings-updates (1680x1000)
+PASS screenshot page-settings-advanced (1680x1000)
+PASS screenshot page-settings-about (1680x1000)
+PASS an update is offered only for the older controller (1 of 5)
+PASS both ASUS coolers can be looked up in Armoury Crate (2)
+PASS a cooler's version is compared with what ASUS offers
+PASS nothing chosen is refused
+PASS an unknown controller is refused
+PASS with other controllers connected it is refused too
+PASS screenshot page-settings-firmware (1680x1000)
+PASS the guide waits for the tool to be done
+PASS screenshot dialog-device-update (600x440)
+PASS screenshot dialog-device-update-warning (600x490)
+PASS screenshot dialog-device-update-done (600x220)
+PASS the app stays closed until asked
+PASS then it opens again
+PASS screenshot dialog-visit-armoury (600x458)
+PASS screenshot dialog-visit-still-open (372x158)
+PASS it asks first while the app is open, and stays
+PASS the app closed: the visit is over
+PASS and TrapShack opens again
+PASS screenshot dialog-visit-lconnect (600x422)
+PASS screenshot dialog-visit-still-open (358x158)
+PASS it asks first while the app is open, and stays
+PASS the app closed: the visit is over
+PASS and TrapShack opens again
+PASS the page tells what the cooler had before
+PASS screenshot welcome (1680x1000)
+PASS the version is in words (Development build)
+PASS screenshot toast (1680x1000)
+PASS open a device page
+PASS screenshot page-device-detail (1680x1000)
+PASS rename a device (Desk strip)
+PASS an empty name brings its own name back (Debug Motherboard)
+PASS a device page opens its device again after a rescan
+PASS screenshot panel-advanced (1680x1000)
+PASS effect Static (7 devices)
+PASS effect Breathing (7 devices)
+PASS effect Strobe (7 devices)
+PASS effect Color Cycle (7 devices)
+PASS effect Rainbow (7 devices)
+PASS effect Comet (7 devices)
+PASS effect Starlight (7 devices)
+PASS effect Off (7 devices)
+PASS effect Pulse (7 devices)
+PASS effect Wave (7 devices)
+PASS effect Visor (7 devices)
+PASS effect Aurora (7 devices)
+PASS effect Fire (7 devices)
+PASS effect Ocean (7 devices)
+PASS effect Neon (7 devices)
+PASS effect Sunset (7 devices)
+PASS effect Galaxy (7 devices)
+PASS effect Dark Matter (7 devices)
+PASS effect Ripple (7 devices)
+PASS effect Candle (7 devices)
+PASS effect Marquee (7 devices)
+PASS effect Rain (7 devices)
+PASS effect Arctic (7 devices)
+PASS effect Forest (7 devices)
+PASS effect Candy (7 devices)
+PASS effect Gradient (7 devices)
+PASS effect Meteor (7 devices)
+PASS quick colours applied
+PASS screenshot lighting-applied (1680x1000)
+PASS a second color (Wave  ·  White & Orange)
+PASS screenshot effects-two-colors (1680x1000)
+PASS a look brings its second color back
+PASS the two colors swap
+PASS and back to one color
+PASS undo takes back one lighting change at a time (Static  ·  White)
+PASS turning the lights off is no step to undo
+PASS a new device is announced once (Debug Motherboard is new here. It follows your main look)
+PASS screenshot lighting-rainbow (1680x1000)
+PASS screenshot effects-rainbow (1680x1000)
+PASS screenshot effects-aurora (1680x1000)
+PASS screenshot lighting-aurora (1680x1000)
+PASS sync on
+PASS sync off
+PASS the power button turns the lights off
+PASS and back on to the same look (effect 11 -> 11, brightness 100 -> 100)
+PASS a color set on one device stays while a scene plays (#0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff )
+PASS a stroke of the brush can be taken back
+PASS the power button turns off a device with its own colors too, and it is then as it was
+PASS its color on every device has it follow again
+PASS looking at the advanced editor changes nothing
+PASS save profile
+PASS a profile brings the fans back
+PASS apply profile (Smoke Test)
+PASS the tray menu ticks what is on (Balanced, Smoke Test)
+PASS the tray menu turns the lights off and back on
+PASS and dims them (25)
+PASS a device that is looked for blinks, and saving the look waits for it
+PASS and is then as it was (finding -1, mode 0 -> 0)
+PASS a second click ends it
+PASS and a moving look goes on
+PASS a profile just applied is as it was saved
+PASS a change to the lights shows on it
+PASS so does a change to a screen
+PASS a change still on its way is dropped, and the profile stays the startup look (Smoke Test)
+PASS and putting it back clears that (100)
+PASS a profile comes on with its game (30, Smoke Game)
+PASS what the PC starts with stays, and what was there is kept out of sight
+PASS everything is back after the game, unsaved changes too (80 of 80, TrapShack Startup Lighting)
+PASS a profile picked during the game stays (100)
+PASS its games follow a new name and go with it
+FAIL the readings are kept for the next start
+PASS temperatures in Fahrenheit (104)
+PASS a switch that is off is still off when read again
+PASS a Look remembers each cooler screen (2)
+PASS with its brightness, and the layout made for it
+PASS and a copy of the picture behind it, only where there is one
+PASS and the page says what it holds, in its own colors
+PASS saving again replaces that copy, not its name
+PASS a profile of only the lights holds nothing else
+PASS nor does the page name a cooling preset for it
+PASS with the screens back in, a new copy
+PASS screenshot page-profiles-saved (1680x1000)
+PASS rename profile
+PASS renamed profile stays the startup look (Smoke Test Renamed)
+PASS rename refuses an empty name
+PASS the fans follow the new name
+PASS rename only the capitals (Give your profile a name first.)
+PASS saving it in other capitals updates it (Give your profile a name first.)
+PASS a name Windows can't keep is refused
+PASS copy profile (Use letters and numbers in the name.)
+PASS a profile that isn't there can't be copied
+PASS delete profile
+PASS wireless pairing opens
+PASS screenshot page-wireless-pairing (1680x1000)
+PASS smart lights open
+PASS screenshot page-smart-lights (1680x1000)
+PASS an address can be added and removed
+PASS the page for other lights takes its place
+PASS a light can be added by hand
+PASS screenshot page-manual-devices (1680x1000)
+PASS it is kept when the page is left
+PASS and what was saved elsewhere meanwhile stays
+PASS one left empty is not
+PASS a download is checked against its published fingerprint
+PASS rescan (7 devices)
+PASS screenshot page-devices-after-rescan (1680x1000)
+PASS demo recorded (367 frames)
+INTERFACE WARNINGS 0
+RESULT FAIL
