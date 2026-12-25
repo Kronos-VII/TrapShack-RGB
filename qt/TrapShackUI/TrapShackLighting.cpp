@@ -200,6 +200,11 @@ int TrapShackLighting::EffectFromKey(const std::string& key)
     return(EFFECT_STATIC);
 }
 
+bool TrapShackLighting::TakesSecond(int effect_id)
+{
+    return(Effect(effect_id).uses_color && Effect(effect_id).uses_speed);
+}
+
 bool TrapShackLighting::HasDirection(int effect_id)
 {
     switch(effect_id)
@@ -438,6 +443,8 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     \*-----------------------------------------------------*/
     RGBColor    color       = state.color;
     bool        uses_color  = Effect(resolved).uses_color;
+    const bool  two_colors  = state.two_colors && TakesSecond(state.effect) && TakesSecond(resolved);
+    RGBColor    second      = state.second;
 
     /*-----------------------------------------------------*\
     | A scene shown as its fallback (Fire as an orange      |
@@ -465,7 +472,8 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     }
     else
     {
-        color = ScaleColor(color, state.brightness);
+        color  = ScaleColor(color, state.brightness);
+        second = ScaleColor(second, state.brightness);
     }
 
     if(flags & MODE_FLAG_HAS_SPEED)
@@ -480,6 +488,16 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     }
 
     /*-----------------------------------------------------*\
+    | A mode keeps its place for a second color, so devices |
+    | go by whether the two differ. Two that are alike do   |
+    | by the least there is, which nobody sees              |
+    \*-----------------------------------------------------*/
+    if(two_colors && (second == color))
+    {
+        second ^= ToRGBColor(0, 0, 1);
+    }
+
+    /*-----------------------------------------------------*\
     | Colours                                               |
     \*-----------------------------------------------------*/
     unsigned int color_mode = controller->GetModeColorMode((unsigned int)mode);
@@ -490,11 +508,12 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
         {
             color_mode = MODE_COLORS_MODE_SPECIFIC;
 
-            unsigned int color_count = controller->GetModeColorsCount((unsigned int)mode);
+            unsigned int       color_count = controller->GetModeColorsCount((unsigned int)mode);
+            const unsigned int least       = two_colors ? 2u : 1u;
 
-            if(color_count == 0)
+            if(color_count < least)
             {
-                unsigned int wanted = (std::max)(1u, controller->GetModeColorsMin((unsigned int)mode));
+                unsigned int wanted = (std::max)(least, controller->GetModeColorsMin((unsigned int)mode));
 
                 if(wanted <= controller->GetModeColorsMax((unsigned int)mode))
                 {
@@ -506,7 +525,7 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
 
             for(unsigned int color_idx = 0; color_idx < color_count; color_idx++)
             {
-                controller->SetModeColor((unsigned int)mode, color_idx, color);
+                controller->SetModeColor((unsigned int)mode, color_idx, (two_colors && (color_idx % 2 == 1)) ? second : color);
             }
         }
         else if(flags & MODE_FLAG_HAS_PER_LED_COLOR)

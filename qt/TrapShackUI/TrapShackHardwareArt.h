@@ -32,6 +32,8 @@ class TrapShackHardwareArtItem : public TrapShackPaintedItem
     Q_PROPERTY(qreal  aspect     READ Aspect               NOTIFY ModelChanged)
     Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)
     Q_PROPERTY(QColor color      MEMBER color      NOTIFY Changed)
+    Q_PROPERTY(QColor second     MEMBER second     NOTIFY Changed)      /* transparent: none */
+    Q_PROPERTY(bool   reverse    MEMBER reverse    NOTIFY Changed)
     Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
@@ -70,6 +72,8 @@ private:
     qreal               rounded     = 0.0;  /* above 0 the picture fills its place, with corners this round */
     int                 effect      = 0;
     QColor              color       = QColor(255, 0, 0);
+    QColor              second      = Qt::transparent;
+    bool                reverse     = false;
     int                 brightness  = 100;
     int                 speed       = 50;
     bool                animate     = true;

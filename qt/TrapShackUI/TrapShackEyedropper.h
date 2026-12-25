@@ -38,7 +38,8 @@ private:
 };
 
 /*---------------------------------------------------------*\
-| One screen as it was, under a cross                       |
+| One screen as it was, under a cross, with what is under   |
+| that enlarged beside it                                   |
 \*---------------------------------------------------------*/
 class TrapShackEyedropper::Still : public QWidget
 {
@@ -50,10 +51,18 @@ public:
 
 protected:
     void                paintEvent(QPaintEvent* event) override;
+    void                showEvent(QShowEvent* event) override;
+    void                mouseMoveEvent(QMouseEvent* event) override;
+    void                leaveEvent(QEvent* event) override;
     void                mousePressEvent(QMouseEvent* event) override;
     void                keyPressEvent(QKeyEvent* event) override;
 
 private:
+    QPoint              PixelAt(const QPointF& place) const;
+    QRect               Glass() const;                      /* where the enlarged part shows */
+    void                MoveTo(const QPoint& place);
+
     TrapShackEyedropper* owner;
     QImage              picture;
+    QPoint              mouse = QPoint(-1, -1);             /* below 0: not on this screen */
 };

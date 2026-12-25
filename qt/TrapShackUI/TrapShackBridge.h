@@ -51,15 +51,18 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(int     brightness  READ Brightness  NOTIFY lookChanged)
     Q_PROPERTY(int     speed       READ Speed       NOTIFY lookChanged)
     Q_PROPERTY(bool    reverse     READ Reverse     NOTIFY lookChanged)
+    Q_PROPERTY(QColor  second      READ Second      NOTIFY lookChanged)     /* transparent: the effect runs in one color */
+    Q_PROPERTY(bool    takesSecond READ TakesSecond NOTIFY lookChanged)
     Q_PROPERTY(bool    usesDirection READ UsesDirection NOTIFY lookChanged)
     Q_PROPERTY(bool    isOn        READ IsOn        NOTIFY lookChanged)
     Q_PROPERTY(bool    usesColor   READ UsesColor   NOTIFY lookChanged)
     Q_PROPERTY(bool    usesSpeed   READ UsesSpeed   NOTIFY lookChanged)
+    Q_PROPERTY(bool    canUndoLook READ CanUndoLook NOTIFY lookChanged)
     Q_PROPERTY(QJSValue effects READ EffectsScript     NOTIFY effectsChanged)
     Q_PROPERTY(QJSValue quickColors READ QuickColorsScript CONSTANT)
     Q_PROPERTY(QJSValue recentColors READ RecentColorsScript NOTIFY lookChanged)
     Q_PROPERTY(QJSValue targets READ TargetsScript      NOTIFY targetsChanged)
-    Q_PROPERTY(QJSValue quickLooks READ QuickLooksScript   CONSTANT)
+    Q_PROPERTY(QJSValue quickLooks READ QuickLooksScript   NOTIFY quickLooksChanged)     /* favorites first; index says which one it is */
     Q_PROPERTY(QJSValue profiles READ ProfilesScript     NOTIFY profilesChanged)
 
     /* Devices */
@@ -127,6 +130,8 @@ public:
     int             Speed() const;
     bool            Reverse() const;
     bool            UsesDirection() const;
+    QColor          Second() const;
+    bool            TakesSecond() const;
     int             Finding() const;
     QVariantList    Notices() const;
     bool            IsOn() const;
@@ -149,6 +154,7 @@ public:
     bool            Maximized() const;
     bool            MaxHover() const;
     QVariantList    QuickLooks() const;
+    bool            CanUndoLook() const;
     QVariantList    Profiles() const;
     bool            ProfileDiffers() const;
 
@@ -205,11 +211,16 @@ public:
     Q_INVOKABLE void    applyColor(const QColor& color);
     Q_INVOKABLE void    applyEffect(int effect);
     Q_INVOKABLE void    starEffect(int effect, bool on);
+    Q_INVOKABLE void    starLook(int index, bool on);
+    Q_INVOKABLE void    undoLook();
     Q_INVOKABLE void    setBrightness(int value);
     Q_INVOKABLE void    setSpeed(int value);
     Q_INVOKABLE void    setReverse(bool reverse);
     Q_INVOKABLE void    pickColor(const QColor& color);
-    Q_INVOKABLE void    pickFromScreen();
+    Q_INVOKABLE void    setTwoColors(bool on);
+    Q_INVOKABLE void    setSecond(const QColor& color, bool settled);
+    Q_INVOKABLE void    swapColors();
+    Q_INVOKABLE void    pickFromScreen(const QString& who);   /* screenPicked answers, with who asked */
 
     /* The open device's page */
     Q_INVOKABLE QStringList deviceLeds() const;
@@ -305,6 +316,7 @@ public:
 
 signals:
     void            lookChanged();
+    void            quickLooksChanged();
     void            effectsChanged();
     void            devicesChanged();
     void            peripheralsChanged();
@@ -318,6 +330,7 @@ signals:
     void            frameChanged();
     void            deviceChanged();
     void            toast(QString text);
+    void            screenPicked(QString who, QColor color);
     void            problem(QString text);      /* something that did not work */
     void            settingsChanged();
     void            settingsSectionRequested(QString section);
@@ -361,6 +374,7 @@ private:
     mutable QHash<QByteArray, QJSValue> scripts;
     TrapShackWindow*    window;
     TrapShackEyedropper* eyedropper = nullptr;
+    QString             eyedrops_for;
     bool                scanning = false;
     bool                profile_edited = false;
     QElapsedTimer       polled;

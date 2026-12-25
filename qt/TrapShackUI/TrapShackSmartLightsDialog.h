@@ -29,12 +29,14 @@ public:
     {
         std::function<std::vector<RGBController*>()>    devices;
         std::function<void()>                           rescan;
+        std::function<bool()>                           looking;    /* a scan is running */
         std::function<void()>                           others;     /* the page for every other kind of light */
     };
 
     TrapShackSmartLightsDialog(const Actions& actions, QWidget* parent);
 
     void            Refresh();      /* what is found, and what was added by address */
+    void            DevicesChanged();
 
 private:
     void            AddByAddress();
@@ -43,5 +45,6 @@ private:
     Actions         actions;
     QVBoxLayout*    found_layout    = nullptr;
     QLineEdit*      address_edit    = nullptr;
+    QString         added;          /* just now: the scan that looks for it isn't over */
     QLabel*         status_label    = nullptr;
 };

@@ -13,6 +13,8 @@ Item {
     property bool animate: root.inFront && visible
     property int effect: app.effect
     property color color: app.color
+    property color second: app.second
+    property int speed: app.speed
 
     readonly property real w: !screen || !screen.screen ? 320 : (screen.turn || 0) % 180 ? screen.screen.height : screen.screen.width
     readonly property real h: !screen || !screen.screen ? 240 : (screen.turn || 0) % 180 ? screen.screen.width : screen.screen.height
@@ -26,7 +28,7 @@ Item {
         model: pic.model
         effect: pic.effect; color: pic.color
         brightness: app.isOn ? Math.max(20, app.brightness) : 0
-        speed: app.speed
+        speed: pic.speed; second: pic.second; reverse: app.reverse
         animate: pic.animate
         rounded: pic.model === "pc" ? theme.rHero : 0
     }

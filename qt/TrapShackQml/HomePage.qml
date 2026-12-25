@@ -91,12 +91,7 @@ ScrollPage {
                 HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
             }
         }
-        Text {
-            visible: page.hardware.length === 0
-            anchors.centerIn: parent
-            text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet. Open Devices to look again."
-            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
-        }
+        NothingFound { visible: page.hardware.length === 0; text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet." }
     }
 
     /* What the lights do now; a ready-made look is one click */
@@ -108,6 +103,7 @@ ScrollPage {
         readonly property bool slim: width < px(1000)
         PanelHead {
             text: "Lighting"; aside: app.isOn ? "(" + app.lookTitle + ")" : "(Off)"; line: false
+            Btn { visible: app.isOn; enabled: app.canUndoLook; variant: "ghost"; implicitWidth: px(36); implicitHeight: px(36); icon: icons.undo; iconSize: px(22); tip: "Undo the last lighting change"; onClicked: app.undoLook() }
             Icon { visible: !lighting.slim; path: icons.sun; size: px(26); stroke: 1.5; color: theme.text; opacity: bright.opacity }
             AccentSlider {
                 id: bright
@@ -129,9 +125,9 @@ ScrollPage {
                 EffectTile {
                     readonly property var entry: app.quickLooks[index]
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
-                    effect: entry.effect; title: entry.name; swatch: entry.color; plainSwatch: entry.uses_color
-                    active: app.isOn && app.effect === entry.effect && (!entry.uses_color || Qt.colorEqual(app.color, entry.color))
-                    onClicked: app.applyQuickLook(index)
+                    effect: entry.effect; title: entry.name; swatch: entry.color; second: entry.second; plainSwatch: entry.uses_color
+                    active: root.plays(entry)
+                    onClicked: app.applyQuickLook(entry.index)
                 }
             }
             Item {

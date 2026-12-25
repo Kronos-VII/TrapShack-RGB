@@ -40,6 +40,7 @@ ScrollPage {
                         x: px(13); y: px(11); width: px(64); height: width
                         effect: entry.lit ? entry.p.effect : 0; color: entry.lit ? entry.p.color : "#000000"
                         brightness: entry.lit ? entry.p.brightness : 0; speed: entry.lit ? entry.p.speed : 50
+                        second: entry.lit ? entry.p.second : "transparent"; reverse: entry.lit && entry.p.reverse
                         glow: true; inner: 0.72
                         animate: hover.hovered && root.inFront && !app.reducedMotion
                     }
@@ -55,7 +56,7 @@ ScrollPage {
                         x: px(90); y: px(19); width: parent.width - x - px(18)
                         spacing: px(2)
                         Text { id: called; width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: (entry.lit ? entry.p.effectName : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { width: parent.width; text: (entry.lit ? entry.p.look : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {

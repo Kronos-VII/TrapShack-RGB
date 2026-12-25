@@ -53,7 +53,7 @@ namespace
         if(flags & MODE_FLAG_HAS_MODE_SPECIFIC_COLOR)
         {
             m.colors_min = 1;
-            m.colors_max = 1;
+            m.colors_max = (value == EFFECT_STATIC) ? 1 : 2;
             m.colors.resize(1, ToRGBColor(255, 0, 0));
         }
 
@@ -184,6 +184,12 @@ void RGBController_LianLiWireless::Upload()
     if(!m.colors.empty())
     {
         params.color = FromRGBColor(m.colors[0]);
+    }
+
+    if((m.colors.size() > 1) && (m.colors[1] != m.colors[0]))
+    {
+        params.two_colors = true;
+        params.second     = FromRGBColor(m.colors[1]);
     }
 
     if(params.mode == EFFECT_SCENE)

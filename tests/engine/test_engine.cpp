@@ -22,7 +22,7 @@ class TestController : public RGBController
 {
 public:
     std::atomic<int> mode_writes{0}, led_writes{0};
-    TestController(std::vector<std::pair<std::string,unsigned>> mode_list)
+    TestController(std::vector<std::pair<std::string,unsigned>> mode_list, unsigned most_colors = 2)
     {
         name = "Test"; location = "I2C: 0x40";
         for(auto& m : mode_list)
@@ -30,7 +30,7 @@ public:
             mode md; md.name = m.first; md.flags = m.second;
             md.speed_min = 0; md.speed_max = 4; md.speed = 2;
             md.brightness_min = 0; md.brightness_max = 255; md.brightness = 255;
-            md.colors_min = 1; md.colors_max = 2;
+            md.colors_min = 1; md.colors_max = most_colors;
             if(md.flags & MODE_FLAG_HAS_MODE_SPECIFIC_COLOR) { md.colors.resize(1); md.color_mode = MODE_COLORS_MODE_SPECIFIC; }
             else if(md.flags & MODE_FLAG_HAS_PER_LED_COLOR) md.color_mode = MODE_COLORS_PER_LED;
             else md.color_mode = MODE_COLORS_NONE;
@@ -190,6 +190,24 @@ int main()
         TrapShackKept::PutBack("", &g);
         TrapShackKept::PutBack("{\"mode\":\"Static\",\"colors\":\"red\"}", &g);
         assert(h.GetActiveMode() == 0 && g.GetModeColor(0,0) == ToRGBColor(4,5,6) && g.GetModeBrightness(0) == 77);
+    }
+
+    // A second color reaches a device's own effect where that has room for two, and only then
+    {
+        TrapShackLightingState two; two.effect = EFFECT_BREATHING; two.color = ToRGBColor(255,0,0); two.two_colors = true; two.second = ToRGBColor(0,0,255);
+        TestController pair({{"Breathing",MS}});
+        TestController single({{"Breathing",MS}}, 1);
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        TrapShackLighting::Apply(&single, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColorsCount(0) == 2 && pair.GetModeColor(0,0) == ToRGBColor(255,0,0) && pair.GetModeColor(0,1) == ToRGBColor(0,0,255));
+        assert(single.GetModeColorsCount(0) == 1 && single.GetModeColor(0,0) == ToRGBColor(255,0,0));
+        // Two alike are still two: a device that goes by whether they differ would fade to dark
+        two.second = two.color;
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColor(0,0) == ToRGBColor(255,0,0) && pair.GetModeColor(0,1) == ToRGBColor(255,0,1));
+        two.two_colors = false;
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColor(0,0) == pair.GetModeColor(0,1));
     }
 
     // Event-driven thread: burst of updates coalesces, idle thread does not spin

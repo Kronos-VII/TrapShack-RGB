@@ -33,7 +33,7 @@ Item {
     Grid {
         id: strip
         readonly property var fit: {
-            for(var size = px(48); ; size -= 1) {
+            for(var size = px(58); ; size -= 1) {
                 var gap = Math.round(size * 0.42), most = Math.max(1, Math.floor((zone.width + gap) / (size + gap))), rows = Math.max(1, Math.ceil(zone.count / most))
                 if(size <= px(18) || rows * (size + gap) - gap <= zone.room) return { size: size, gap: gap, columns: Math.max(1, Math.ceil(zone.count / rows)) }
             }

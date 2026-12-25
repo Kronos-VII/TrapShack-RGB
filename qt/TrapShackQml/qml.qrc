@@ -13,6 +13,7 @@
         <file>ColorPickerBox.qml</file>
         <file>CurveEditor.qml</file>
         <file>DevicePage.qml</file>
+        <file>Dropper.qml</file>
         <file>DevicesPage.qml</file>
         <file>Dropdown.qml</file>
         <file>EffectTile.qml</file>
@@ -39,6 +40,7 @@
         <file>ThinBar.qml</file>
         <file>LightingPage.qml</file>
         <file>Main.qml</file>
+        <file>NothingFound.qml</file>
         <file>PanelHead.qml</file>
         <file>PeripheralsCard.qml</file>
         <file>ProfilesPage.qml</file>

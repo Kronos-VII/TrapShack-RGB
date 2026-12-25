@@ -222,6 +222,7 @@ public:
 
 signals:
     void                            DevicesChanged();
+    void                            NewDevices(QString words);  /* seen for the first time on this PC */
     void                            ProfilesChanged();
     void                            DetectionStateChanged(bool running, int percent, QString text);
     void                            BootLightingSaved();

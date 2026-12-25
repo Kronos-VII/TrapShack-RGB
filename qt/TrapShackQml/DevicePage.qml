@@ -35,7 +35,7 @@ ScrollPage {
     /* What each zone's lights may take up, so that together they fill the panel */
     readonly property real zoneRoom: {
         var zones = Math.max(1, (d.zones || []).length)
-        return Math.max(px(82), (room - body.y - px(51) - liveHead.height - px(41) - (painting ? px(61) : few ? px(353) : 0)) / zones - px(66))
+        return Math.max(px(82), (room - body.y - px(51) - liveHead.height - px(41) - (painting ? px(61) : few ? px(353) : 0)) / zones - px(71))
     }
     function range(start, count) { var out = []; for(var i = 0; i < count; i++) out.push(start + i); return out }
     /* Few lights: show one big glow of what it's showing instead of a sparse strip */
@@ -174,7 +174,7 @@ ScrollPage {
                     model: page.d.zones || []
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: px(13)
+                        spacing: px(18)
                         RowLayout {
                             Layout.fillWidth: true
                             Text { text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
@@ -222,20 +222,30 @@ ScrollPage {
                 Text { visible: text !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: page.d.modeHint || ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
 
                 Text { visible: !page.d.takesColor; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "This effect picks its own colors."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
-                ColorPickerBox {
+                /* The wheel, and the usual colors and the exact one beside it */
+                Row {
+                    id: own
+                    readonly property color now: page.d.color || "#FF0000"
                     visible: page.d.takesColor === true
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: px(172); Layout.preferredHeight: px(172)
-                    value: page.d.color || "#FF0000"
-                    onPicked: (c) => app.setDeviceColor(c)
-                }
-                Flow {
-                    visible: page.d.takesColor === true
-                    Layout.fillWidth: true
-                    spacing: px(5)
-                    Repeater {
-                        model: app.quickColors
-                        ColorDot { swatch: modelData.color; current: Qt.colorEqual(page.d.color || "transparent", modelData.color); onPicked: (c) => app.setDeviceColor(c) }
+                    Layout.topMargin: px(6); Layout.bottomMargin: px(6)
+                    spacing: px(20)
+                    ColorPickerBox { width: px(174); height: width; value: own.now; onPicked: (c) => app.setDeviceColor(c) }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: px(13)
+                        Grid {
+                            columns: 4; spacing: px(5)
+                            Repeater {
+                                model: app.quickColors
+                                ColorDot { swatch: modelData.color; current: Qt.colorEqual(own.now, modelData.color); onPicked: (c) => app.setDeviceColor(c) }
+                            }
+                        }
+                        Row {
+                            spacing: px(9)
+                            Dropper { onPicked: (c) => app.setDeviceColor(c) }
+                            HexField { width: px(114); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: own.now; onPicked: (c) => app.setDeviceColor(c) }
+                        }
                     }
                 }
 

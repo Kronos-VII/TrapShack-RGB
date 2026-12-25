@@ -204,6 +204,9 @@ void TrapShackHardwareArtItem::Light()
         state.color      = ToRGBColor((unsigned int)color.red(), (unsigned int)color.green(), (unsigned int)color.blue());
         state.brightness = brightness;
         state.speed      = speed;
+        state.reverse    = reverse;
+        state.two_colors = second.alpha() > 0;
+        state.second     = ToRGBColor((unsigned int)second.red(), (unsigned int)second.green(), (unsigned int)second.blue());
         const double t   = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
         const float  one = 4.0f / PLACES;
 

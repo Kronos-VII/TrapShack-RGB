@@ -160,6 +160,16 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(const Actions& given, QWi
     Refresh();
 }
 
+void TrapShackSmartLightsDialog::DevicesChanged()
+{
+    if(!added.isEmpty() && !actions.looking())
+    {
+        status_label->clear();
+        added.clear();
+    }
+    Refresh();
+}
+
 void TrapShackSmartLightsDialog::Refresh()
 {
     while(QLayoutItem* item = found_layout->takeAt(0))
@@ -172,7 +182,8 @@ void TrapShackSmartLightsDialog::Refresh()
         delete item;
     }
 
-    int found = 0;
+    int         found = 0;
+    QStringList answering;
 
     for(RGBController* controller : actions.devices())
     {
@@ -183,6 +194,7 @@ void TrapShackSmartLightsDialog::Refresh()
 
         QString text = QString("%1  ·  %2 LEDs").arg(TrapShackNames::Name(controller)).arg(controller->GetLEDCount());
         found_layout->addWidget(TrapShackUi::MakeLabel(QString::fromUtf8("✓  ") + text, "CardTitle", this));
+        answering << QString::fromStdString(controller->GetDescription());
         found++;
     }
 
@@ -204,7 +216,9 @@ void TrapShackSmartLightsDialog::Refresh()
         QWidget*     row        = new QWidget(this);
         QHBoxLayout* row_layout = new QHBoxLayout(row);
         row_layout->setContentsMargins(0, 0, 0, 0);
-        row_layout->addWidget(TrapShackUi::MakeLabel(QString("Added by address  ·  %1").arg(address), "CardText", row), 1);
+        row_layout->addWidget(TrapShackUi::MakeLabel(QString("%1  ·  %2").arg(address, answering.contains("WLED at " + address) ? "Connected"
+                                                      : address == added || actions.looking() ? "Looking for it…" : "No answer. Check that it is on and the address is right."),
+                                                      "CardText", row), 1);
 
         QPushButton* remove = new QPushButton("Remove", row);
         TrapShackUi::SetVariant(remove, "ghost");
@@ -276,7 +290,8 @@ void TrapShackSmartLightsDialog::AddByAddress()
     Save(wled);
 
     address_edit->clear();
-    status_label->setText(QString("Added %1. Looking for it now. If it answers, its name shows above in a few seconds.").arg(address));
+    added = address;
+    status_label->setText(QString("Added %1. If it answers, its name shows above in a few seconds.").arg(address));
     Refresh();
     actions.rescan();
 }

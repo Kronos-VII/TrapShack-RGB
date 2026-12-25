@@ -42,6 +42,8 @@ namespace LianLiWireless
     {
         EffectMode          mode        = EFFECT_STATIC;
         Color               color       = { 255, 0, 0 };
+        bool                two_colors  = false;            /* what would be dark shows the second */
+        Color               second      = { 0, 0, 255 };
         unsigned int        speed       = 50;   /* 0 (slow) - 100 (fast)    */
         unsigned int        brightness  = 100;  /* 0 - 100                  */
         std::vector<Color>  per_led;            /* EFFECT_DIRECT only       */

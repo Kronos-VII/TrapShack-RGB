@@ -140,7 +140,7 @@ void TrapShackGlowPreview::UpdateTimer()
     }
 }
 
-QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, int spd, double position, double t, unsigned int index)
+QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, int spd, double position, double t, unsigned int index, const QColor& second, bool reverse)
 {
     TrapShackLightingState state;
     QColor                 rgb = base.toRgb();
@@ -149,6 +149,9 @@ QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, in
     state.color      = ToRGBColor((unsigned int)rgb.red(), (unsigned int)rgb.green(), (unsigned int)rgb.blue());
     state.brightness = bright;
     state.speed      = spd;
+    state.reverse    = reverse;
+    state.two_colors = second.isValid() && second.alpha() > 0;
+    state.second     = ToRGBColor((unsigned int)second.red(), (unsigned int)second.green(), (unsigned int)second.blue());
 
     if(id == EFFECT_OFF)
     {
@@ -160,7 +163,7 @@ QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, in
     return(QColor(RGBGetRValue(c), RGBGetGValue(c), RGBGetBValue(c)));
 }
 
-void TrapShackGlowPreview::Paint(QPainter& painter, const QRectF& area, qreal corner, int id, const QColor& base, int bright, int spd, double t)
+void TrapShackGlowPreview::Paint(QPainter& painter, const QRectF& area, qreal corner, int id, const QColor& base, int bright, int spd, double t, const QColor& second)
 {
     QPainterPath shape;
     shape.addRoundedRect(area, corner, corner);
@@ -198,8 +201,8 @@ void TrapShackGlowPreview::Paint(QPainter& painter, const QRectF& area, qreal co
         for(int i = 0; i < SAMPLES; i++)
         {
             double x = i / double(SAMPLES - 1);
-            QColor c = timed ? LedColor(id, base, shown, spd, 0.0, t + x * 5.0, 0)
-                             : LedColor(id, base, shown, spd, x * 0.999, t, (unsigned int)i);
+            QColor c = timed ? LedColor(id, base, shown, spd, 0.0, t + x * 5.0, 0, second)
+                             : LedColor(id, base, shown, spd, x * 0.999, t, (unsigned int)i, second);
             strip.setColorAt(x, c);
         }
 

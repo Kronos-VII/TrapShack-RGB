@@ -119,7 +119,7 @@ QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
 
     if(timed)
     {
-        QColor now = TrapShackGlowPreview::LedColor(effect, color, bright, speed, 0.0, t, 0);
+        QColor now = TrapShackGlowPreview::LedColor(effect, color, bright, speed, 0.0, t, 0, second, reverse);
         raw.fill(now);
         return(raw);
     }
@@ -128,8 +128,8 @@ QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
     {
         double p = (double)i / count;
         /* Blend toward one lap back near the end, so the last colour meets the first */
-        QColor a = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p, t, (unsigned int)i);
-        QColor b = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p - 1.0, t, (unsigned int)i);
+        QColor a = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p, t, (unsigned int)i, second, reverse);
+        QColor b = TrapShackGlowPreview::LedColor(effect, color, bright, speed, p - 1.0, t, (unsigned int)i, second, reverse);
         double w = p * p * (3.0 - 2.0 * p);
         raw[i] = QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * w, a.greenF() + (b.greenF() - a.greenF()) * w, a.blueF() + (b.blueF() - a.blueF()) * w);
     }

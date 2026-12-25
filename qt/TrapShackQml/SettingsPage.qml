@@ -16,7 +16,7 @@ Item {
         { id: "apps",       name: "Other Apps",      icon: icons.alert },
         { id: "updates",    name: "App Updates",     icon: icons.refresh },
         { id: "firmware",   name: "Device Updates",  icon: icons.arrowDown },
-        { id: "advanced",   name: "Advanced",        icon: icons.effects },
+        { id: "advanced",   name: "Advanced",        icon: icons.sliders },
         { id: "about",      name: "About",           icon: icons.info }
     ].filter(function(x) { return x.id !== "updates" || page.s.windows === true })
 
@@ -339,7 +339,9 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             Rectangle { width: px(46); height: px(46); radius: px(23); color: accentSheet.pick; border.color: theme.lineHi }
-            Text { text: accentSheet.pick.toString().toUpperCase(); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; Layout.fillWidth: true }
+            HexField { id: accentCode; value: accentSheet.pick; onPicked: (c) => accentSheet.pick = c }
+            Dropper { implicitWidth: px(46); implicitHeight: accentCode.height; onPicked: (c) => accentSheet.pick = c }
+            Item { Layout.fillWidth: true }
             Btn { text: "Cancel"; variant: "ghost"; onClicked: accentSheet.close() }
             Btn { text: "Use Color"; variant: "primary"; onClicked: { app.setAccent(accentSheet.pick); accentSheet.close() } }
         }

@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
@@ -350,6 +351,17 @@ void TrapShackSmokeTest::Run()
         Shot(window, "page-lighting-favorite");
         bridge->starEffect(last, false);
         Step("a favorite effect comes first", first.value("id").toInt() == last && first.value("starred").toBool() && bridge->Effects() == before);
+    }
+
+    /* So does a favorite look, and it is still the same one */
+    {
+        TrapShackBridge*   bridge = window->Bridge();
+        const QVariantList before = bridge->QuickLooks();
+        const QVariantMap  last   = before.last().toMap();
+        bridge->starLook(last.value("index").toInt(), true);
+        const QVariantMap  first  = bridge->QuickLooks().first().toMap();
+        bridge->starLook(last.value("index").toInt(), false);
+        Step("a favorite look comes first", first.value("name") == last.value("name") && first.value("index") == last.value("index") && bridge->QuickLooks() == before);
     }
 
     /* Once made, a page opens at once */
@@ -1008,6 +1020,93 @@ void TrapShackSmokeTest::Run()
     }
     Step("quick colours applied", true);
     Shot(window, "lighting-applied");
+
+    /*-----------------------------------------------------*\
+    | A second color: on, changed, kept in a look, and gone |
+    | with a look that has none                             |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app = window->Bridge();
+        lighting->ApplyEffectId(EFFECT_WAVE);
+        const QVariantMap plain = lighting->ExportLook();
+        app->setTwoColors(true);
+        app->setSecond(QColor(255, 120, 0), true);
+        Settle(400);
+        const QVariantMap look = lighting->ExportLook();
+        Step("a second color", app->Second() == QColor(255, 120, 0) && lighting->LookTitle().contains(" & ") && lighting->LookDiffers(plain), lighting->LookTitle());
+        window->NavigateTo(TrapShackWindow::PAGE_EFFECTS);
+        Shot(window, "effects-two-colors");
+        window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+        lighting->ApplyLook(plain);
+        Settle(400);
+        const bool gone = app->Second().alpha() == 0;
+        lighting->ApplyLook(look);
+        Settle(400);
+        Step("a look brings its second color back", gone && app->Second() == QColor(255, 120, 0) && !lighting->LookDiffers(look));
+        const QColor first = app->Color();
+        app->swapColors();
+        Settle(200);
+        Step("the two colors swap", app->Color() == QColor(255, 120, 0) && app->Second() == first);
+        app->swapColors();
+        app->setTwoColors(false);
+        Settle(400);
+        Step("and back to one color", app->Second().alpha() == 0);
+    }
+
+    /*-----------------------------------------------------*\
+    | Undo takes back one change at a time: one that has    |
+    | settled, and one still on its way to the devices      |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge*  app = window->Bridge();
+        const QVariantMap was = lighting->ExportLook();
+        lighting->ApplyEffectId(EFFECT_STATIC);
+        lighting->SetBrightness(80);
+        Settle(600);
+        const QVariantMap before = lighting->ExportLook();
+        app->applyQuickLook(8);
+        Settle(400);
+        const QVariantMap quick = lighting->ExportLook();
+        lighting->SetBrightness(35);
+        app->undoLook();
+        const bool sliding = lighting->ExportLook() == quick;
+        app->undoLook();
+        Settle(600);
+        Step("undo takes back one lighting change at a time", sliding && quick != before && lighting->ExportLook() == before, lighting->LookTitle());
+
+        app->power();
+        Settle(400);
+        const bool dark = !app->CanUndoLook();
+        app->power();
+        Settle(400);
+        Step("turning the lights off is no step to undo", dark && lighting->ExportLook() == before);
+        lighting->ApplyLook(was);
+    }
+
+    /*-----------------------------------------------------*\
+    | A device this PC hasn't had before is announced, once |
+    \*-----------------------------------------------------*/
+    if(!window->Controllers().empty())
+    {
+        QSettings*        settings = TrapShackTheme::Settings();
+        const QStringList known    = settings->value("health/known_devices").toStringList();
+        const QString     key      = QString::fromStdString(TrapShackLighting::ControllerKey(window->Controllers()[0]));
+        QStringList       without  = { "none\tNone" };
+        QStringList       told;
+        for(const QString& entry : known)
+        {
+            if(entry.section(QChar('\t'), 0, 0) != key) without.append(entry);
+        }
+        const QMetaObject::Connection hears = QObject::connect(window, &TrapShackWindow::NewDevices, window, [&told](const QString& words) { told.append(words); });
+        settings->setValue("health/known_devices", without);
+        emit window->DevicesChanged();
+        emit window->DevicesChanged();
+        QObject::disconnect(hears);
+        settings->setValue("health/known_devices", known);
+        emit window->DevicesChanged();
+        Settle(200);
+        Step("a new device is announced once", told.size() == 1, told.join(" | "));
+    }
 
     /*-----------------------------------------------------*\
     | Sync engine on and off                                |

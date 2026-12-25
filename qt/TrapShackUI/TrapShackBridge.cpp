@@ -105,6 +105,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
             emit toast(count == 1 ? QString("Found 1 device") : QString("Found %1 devices").arg(count));
         }
     });
+    connect(window, &TrapShackWindow::NewDevices,          this, &TrapShackBridge::toast);
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
@@ -185,6 +186,7 @@ void TrapShackBridge::Tell(void (TrapShackBridge::*changed)())
         { &TrapShackBridge::lookChanged,        "accentPalette" },
         { &TrapShackBridge::lookChanged,        "recentColors"  },
         { &TrapShackBridge::effectsChanged,     "effects"       },
+        { &TrapShackBridge::quickLooksChanged,  "quickLooks"    },
         { &TrapShackBridge::targetsChanged,     "targets"       },
         { &TrapShackBridge::profilesChanged,    "profiles"      },
         { &TrapShackBridge::devicesChanged,     "devices"       },
@@ -244,22 +246,41 @@ bool    TrapShackBridge::IsOn() const       { return(window->LightingPage()->IsO
 bool TrapShackBridge::UsesColor() const { return(TrapShackLighting::Effect(Effect()).uses_color); }
 bool TrapShackBridge::Reverse() const       { return(window->LightingPage()->Reverse()); }
 bool TrapShackBridge::UsesDirection() const { return(TrapShackLighting::HasDirection(Effect())); }
+QColor TrapShackBridge::Second() const      { return(window->LightingPage()->TwoColors() ? window->LightingPage()->SecondColor() : QColor(Qt::transparent)); }
+bool TrapShackBridge::TakesSecond() const   { return(TrapShackLighting::TakesSecond(Effect())); }
 bool TrapShackBridge::UsesSpeed() const { return(TrapShackLighting::Effect(Effect()).uses_speed); }
 
-static const char* const STARRED = "lighting/starred";
+static const char* const STARRED       = "lighting/starred";
+static const char* const STARRED_LOOKS = "lighting/starred_looks";
+
+static void Star(const char* list, const QString& which, bool on)
+{
+    QStringList starred = TrapShackTheme::Settings()->value(list).toStringList();
+
+    starred.removeAll(which);
+    if(on)
+    {
+        starred.append(which);
+    }
+
+    TrapShackTheme::Settings()->setValue(list, starred);
+}
 
 void TrapShackBridge::starEffect(int effect, bool on)
 {
-    QStringList starred = TrapShackTheme::Settings()->value(STARRED).toStringList();
-
-    starred.removeAll(QString::number(effect));
-    if(on)
-    {
-        starred.append(QString::number(effect));
-    }
-
-    TrapShackTheme::Settings()->setValue(STARRED, starred);
+    Star(STARRED, QString::number(effect), on);
     Tell(&TrapShackBridge::effectsChanged);
+}
+
+void TrapShackBridge::starLook(int index, bool on)
+{
+    const QVariantList looks = TrapShackProfilesPage::QuickLooks();
+
+    if(index >= 0 && index < looks.size())
+    {
+        Star(STARRED_LOOKS, looks[index].toMap().value("name").toString(), on);
+        Tell(&TrapShackBridge::quickLooksChanged);
+    }
 }
 
 QVariantList TrapShackBridge::Effects() const
@@ -706,12 +727,16 @@ void TrapShackBridge::SetHealth(const QString& text, const QString& action, cons
 void TrapShackBridge::applyColor(const QColor& color)   { window->LightingPage()->ApplyQuickColor(color); }
 void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()->ApplyEffectId(effect); }
 void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
-void TrapShackBridge::pickFromScreen()
+void TrapShackBridge::setTwoColors(bool on)             { window->LightingPage()->SetTwoColors(on); }
+void TrapShackBridge::setSecond(const QColor& color, bool settled) { window->LightingPage()->SetSecondColor(color, settled); }
+void TrapShackBridge::swapColors()                     { window->LightingPage()->SwapColors(); }
+void TrapShackBridge::pickFromScreen(const QString& who)
 {
+    eyedrops_for = who;
     if(eyedropper == nullptr)
     {
         eyedropper = new TrapShackEyedropper(this);
-        connect(eyedropper, &TrapShackEyedropper::Picked, this, &TrapShackBridge::applyColor);
+        connect(eyedropper, &TrapShackEyedropper::Picked, this, [this](const QColor& color) { emit screenPicked(eyedrops_for, color); });
     }
     eyedropper->Start();
 }
@@ -772,7 +797,25 @@ void TrapShackBridge::TellLook(const QString& what)
     else                   emit toast(what + " applied to " + lit);
 }
 
-QVariantList TrapShackBridge::QuickLooks() const        { return(TrapShackProfilesPage::QuickLooks()); }
+QVariantList TrapShackBridge::QuickLooks() const
+{
+    const QStringList starred = TrapShackTheme::Settings()->value(STARRED_LOOKS).toStringList();
+    QVariantList      looks   = TrapShackProfilesPage::QuickLooks();
+
+    for(int index = 0; index < looks.size(); index++)
+    {
+        QVariantMap look = looks[index].toMap();
+        look["index"]    = index;
+        look["starred"]  = starred.contains(look.value("name").toString());
+        looks[index]     = look;
+    }
+
+    std::stable_partition(looks.begin(), looks.end(), [](const QVariant& look) { return(look.toMap().value("starred").toBool()); });
+    return(looks);
+}
+
+bool TrapShackBridge::CanUndoLook() const               { return(window->LightingPage()->CanUndo()); }
+void TrapShackBridge::undoLook()                        { window->LightingPage()->Undo(); }
 void TrapShackBridge::applyQuickLook(int index)         { window->ProfilesPage()->ApplyQuickLook(index); TellLook("Look"); }
 void TrapShackBridge::applyProfile(const QString& name)
 {
@@ -892,10 +935,12 @@ QVariantList TrapShackBridge::Profiles() const
         {
             const TrapShackEffect& effect = TrapShackLighting::Effect(TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString()));
             item["effect"]     = effect.id;
-            item["effectName"] = QString::fromStdString(effect.name);
             item["color"]      = look.value("color");
             item["brightness"] = look.value("brightness", 100);
             item["speed"]      = look.value("speed", 50);
+            item["second"]     = look.value("second").toString().isEmpty() ? QString("transparent") : look.value("second").toString();
+            item["reverse"]    = look.value("reverse", false);
+            item["look"]       = TrapShackLightingPage::Named(effect.id, QColor(look.value("color").toString()), QColor(item["second"].toString()));
         }
         list.append(item);
     }
