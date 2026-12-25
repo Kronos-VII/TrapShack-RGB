@@ -144,6 +144,7 @@ Item {
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
     readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length     /* how many need a look */
+    readonly property var quiet: silent === 1 ? screens.coolers.find(function(c) { return c.state !== "ready" && c.state !== "standby" }) || null : null
     readonly property int connected: aios.length + bars.length + app.devices.length      /* every one the Devices page shows */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }

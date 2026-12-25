@@ -1159,6 +1159,14 @@ void TrapShackSmokeTest::Run()
             Step("and going back shows the page it was opened on", window->GamingView() == nullptr && window->isVisible() && root != nullptr
                  && root->property("page").toString() == before && had > 0 && fans() == had, QString("%1, %2 fans").arg(before).arg(fans()));
         }
+        window->hide();
+        window->Rest();
+        Settle(300);
+        const bool rested = window->QuickView()->rootObject() == nullptr;
+        window->show();
+        Settle(2000);
+        Step("hidden for long the pages are put away, and shown again they are there", rested && window->QuickView()->rootObject() != nullptr
+             && window->QuickView()->rootObject()->property("page").toString() == before);
         Shot(window, "after-gaming");
     }
 
@@ -1381,9 +1389,11 @@ void TrapShackSmokeTest::Run()
             Settle(3500);
             const std::string startup = window->StartupProfile();
 
+            app->setUiSetting("gaming_with_games", true);
             games->Add("Smoke Game", "Smoke-Game.exe");
             games->Look(game);
             Settle(1500);
+            Step("the Gaming View opens with the game when asked to", window->GamingView() != nullptr && !window->isVisible());
             Step("a profile comes on with its game", made && app->Brightness() == 30 && games->On() == "smoke-game.exe" && window->ActiveProfile() == "Smoke Game",
                  QString("%1, %2").arg(app->Brightness()).arg(QString::fromStdString(window->ActiveProfile())));
             const std::vector<std::string> listed = window->UserProfiles();
@@ -1391,6 +1401,8 @@ void TrapShackSmokeTest::Run()
             games->Look(none);
             games->Look(none);
             Settle(2000);
+            Step("and the app is back when it closes", window->GamingView() == nullptr && window->isVisible() && window->QuickView()->rootObject() != nullptr);
+            app->setUiSetting("gaming_with_games", false);
             Step("everything is back after the game, unsaved changes too", app->Brightness() == mine && games->On().isEmpty() && window->StartupProfile() == startup,
                  QString("%1 of %2, %3").arg(app->Brightness()).arg(mine).arg(QString::fromStdString(window->StartupProfile())));
 

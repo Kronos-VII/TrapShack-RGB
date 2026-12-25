@@ -4,7 +4,7 @@ import TrapShack 1.0
 /* A connected part: how it looks now, its name and its state. tall puts the
    picture over the words. part: { picture, name, detail, made (what its
    maker calls it), and cooler (a key), device (an index), open (a page) or heat (the
-   temperature that is its own) } */
+   temperature that is its own) and light (it shows the main look) } */
 Card {
     id: card
     property var part
@@ -32,7 +32,12 @@ Card {
         y: card.tall ? parent.height - height - px(16) : (parent.height - height) / 2 - px(1)
         spacing: px(3)
         Text { id: called; width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
-        Text { width: parent.width - (card.tall ? 0 : px(30)); text: card.part ? card.part.detail : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(13); elide: Text.ElideRight }
+        Row {
+            width: parent.width
+            spacing: px(8)
+            EffectSwatch { visible: card.part !== null && card.part !== undefined && card.part.light === true; anchors.verticalCenter: parent.verticalCenter; width: px(16); height: width; inner: 0; effect: app.effect; color: app.color; second: app.second; brightness: Math.max(40, app.brightness); speed: app.speed; reverse: app.reverse; animate: false }
+            Text { width: parent.width - (card.tall ? 0 : px(30)) - (x > 0 ? x : 0); text: card.part ? card.part.detail : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(13); elide: Text.ElideRight }
+        }
         Row {
             spacing: px(12)
             StatusDot { text: card.state.text; shade: card.state.shade }

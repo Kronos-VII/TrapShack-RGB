@@ -111,6 +111,8 @@ Item {
                                 currentIndex: Math.max(0, model.findIndex(function(m) { return m.value === root.refreshSeconds }))
                                 onActivated: (i) => { root.refreshSeconds = model[i].value; app.setUiSetting("refresh_seconds", root.refreshSeconds) }
                             } }
+                        SettingRow { visible: page.s.windows === true; title: "Gaming View with Your Games"; text: "When a game that has a profile starts, the app makes way for the small temperature window, and comes back when the game closes."
+                            Toggle { name: "Gaming View with Your Games"; property bool on: app.uiSetting("gaming_with_games", false); checked: on; onToggled: (now) => { on = now; app.setUiSetting("gaming_with_games", now) } } }
                         SettingRow { divider: false; title: "Welcome Guide"; text: "The quick setup from your first start: devices, a look, fans and startup."
                             Btn { text: "Open"; onClicked: app.showWelcome() } }
                     }

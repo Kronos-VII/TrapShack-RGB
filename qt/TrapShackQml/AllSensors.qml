@@ -18,6 +18,11 @@ Item {
     readonly property real line: Math.max(px(32), Math.min(px(40), (least + gap) / Math.max(1, tall)))
     readonly property real wide: px(84)                          /* a column of numbers */
 
+    /* A drive's name without what it is and its size, unless two are told apart by that */
+    function brief(name) {
+        function cut(n) { return n.replace(/ (SSD|NVMe)\b/g, "").replace(/ \d+ ?[TG]B$/, "") }
+        return sensors.parts.filter(function(p) { return p.kind === "drive" && cut(p.name) === cut(name) }).length > 1 ? name : cut(name)
+    }
     /* Drives share a panel, a line each */
     readonly property var parts: {
         var out = [], drives = null
@@ -25,7 +30,7 @@ Item {
             var p = sensors.parts[i]
             if(p.kind !== "drive") { out.push(p); continue }
             if(!drives) { drives = { kind: "drive", name: "", readings: [] }; out.push(drives) }
-            drives.readings.push(Object.assign({}, p.readings[0], { name: p.name }))
+            drives.readings.push(Object.assign({}, p.readings[0], { name: brief(p.name) }))
         }
         return out
     }
@@ -92,6 +97,12 @@ Item {
                             text: all.said(modelData, row.reading.unit); color: all.tone(row.reading.heat, modelData); opacity: index === 0 ? 1 : 0.75
                             font.family: theme.body; font.pixelSize: px(index === 0 ? 16.5 : 15); font.weight: index === 0 ? Font.DemiBold : Font.Normal; font.features: { "tnum": 1 }
                         }
+                    }
+                    /* A load is also seen without reading it */
+                    Rectangle {
+                        visible: row.reading.unit === "%"
+                        anchors.bottom: parent.bottom; anchors.bottomMargin: px(1); width: parent.width; height: px(3); radius: height / 2; color: Qt.rgba(1, 1, 1, 0.07)
+                        Rectangle { width: parent.width * Math.max(0, Math.min(1, row.reading.value / 100)); height: parent.height; radius: height / 2; color: theme.accent; Behavior on width { enabled: root.inFront && !app.reducedMotion; NumberAnimation { duration: theme.move } } }
                     }
                     HoverHandler { id: over }
                     Tip { visible: over.hovered && name.truncated; text: row.reading.name; delay: 500 }

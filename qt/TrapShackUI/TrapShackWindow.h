@@ -204,8 +204,9 @@ public:
     | The pages are put away meanwhile, so next to nothing  |
     | is kept in memory; the way back opens the same page   |
     \*-----------------------------------------------------*/
-    void                            OpenGamingView();
+    void                            OpenGamingView(bool quietly = false);  /* quietly: the game keeps the keyboard */
     void                            LeaveGamingView();
+    void                            Rest();                                /* hidden for a while: the pages give their memory back */
     class TrapShackGamingView*      GamingView() const      { return(gaming_view); }
     void                            NavigateTo(int page);
 
@@ -253,6 +254,8 @@ public slots:
 protected:
     void                            closeEvent(QCloseEvent* event) override;
     void                            changeEvent(QEvent* event) override;
+    void                            showEvent(QShowEvent* event) override;
+    void                            hideEvent(QHideEvent* event) override;
     bool                            nativeEvent(const QByteArray& event_type, void* message, TrapShackNativeResult* result) override;
 
 private slots:
@@ -326,6 +329,11 @@ private:
     QString                         page_before_gaming;
     class QQuickWidget*             MakeQuickView(QWidget* host);          /* nothing in it yet */
     bool                            pages_put_away      = false;
+    void                            BringPagesBack();
+    void                            FollowGame();
+    QString                         game_before;                            /* the game whose profile was on */
+    bool                            opened_for_game     = false;
+    QTimer                          rest_timer;                             /* hidden this long, the pages are put away */
     void                            PutPagesAway();
     class TrapShackBridge*          bridge              = nullptr;
     class TrapShackScreens*         screens             = nullptr;

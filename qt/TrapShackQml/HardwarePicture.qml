@@ -15,6 +15,9 @@ Item {
     property color color: app.color
     property color second: app.second
     property int speed: app.speed
+    property bool reverse: app.reverse
+    property color badge: theme.bright  /* the logo on a screen that shows nothing */
+    property int level: app.isOn ? Math.max(20, app.brightness) : 0        /* how bright its lights are drawn */
 
     readonly property real w: !screen || !screen.screen ? 320 : (screen.turn || 0) % 180 ? screen.screen.height : screen.screen.width
     readonly property real h: !screen || !screen.screen ? 240 : (screen.turn || 0) % 180 ? screen.screen.width : screen.screen.height
@@ -27,8 +30,8 @@ Item {
         anchors.fill: parent
         model: pic.model
         effect: pic.effect; color: pic.color
-        brightness: app.isOn ? Math.max(20, app.brightness) : 0
-        speed: pic.speed; second: pic.second; reverse: app.reverse
+        brightness: pic.level
+        speed: pic.speed; second: pic.second; reverse: pic.reverse
         animate: pic.animate
         rounded: pic.model === "pc" ? theme.rHero : 0
     }
@@ -50,6 +53,6 @@ Item {
             /* On a page nobody has open it stays as it was */
             Binding on source { when: pic.visible; restoreMode: Binding.RestoreNone; value: pic.source !== "" ? pic.source : pic.now }
         }
-        LogoArt { accent: theme.bright; visible: face.status !== Image.Ready; anchors.centerIn: parent; width: Math.min(parent.height * 0.62, 240); height: width }
+        LogoArt { accent: pic.badge; visible: face.status !== Image.Ready; anchors.centerIn: parent; width: Math.min(parent.height * 0.62, 240); height: width }
     }
 }

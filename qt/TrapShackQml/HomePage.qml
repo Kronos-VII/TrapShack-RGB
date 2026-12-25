@@ -77,10 +77,10 @@ ScrollPage {
                     id: count
                     anchors.centerIn: parent
                     spacing: px(13)
-                    Text { text: root.scanShown ? "Looking for devices…" : page.connected + (page.connected === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Text { text: root.scanShown ? "Looking for devices…" : root.quiet ? (root.quiet.pump_floor !== undefined ? root.aioName(root.quiet.key) : root.barName(root.quiet.key)) + " isn't answering" : page.connected + (page.connected === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
                     Rectangle { visible: page.hardware.length > 0; width: px(16); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: root.silent > 0 ? theme.warn : theme.good }
                 }
-                Clickable { name: "All devices"; round: theme.rSmall; anchors.fill: parent; onClicked: root.go("devices") }
+                Clickable { name: count.children[0].text; round: theme.rSmall; anchors.fill: parent; onClicked: if(root.quiet) root.openScreen(root.quiet.pump_floor !== undefined ? "aio" : "screens", root.quiet.key); else root.go("devices") }
             }
         }
         RowLayout {

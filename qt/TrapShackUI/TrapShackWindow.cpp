@@ -95,6 +95,7 @@
 #endif
 
 static const char* const MAIN_QML = "qrc:/qml/Main.qml";
+static const int REST_AFTER_MS = 5 * 60 * 1000;
 
 /*---------------------------------------------------------*\
 | Engine callbacks: always hop onto the interface thread    |
@@ -579,6 +580,14 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
 
     /* From here the classic pages are dressed when one is opened, not on every colour change */
     TrapShackTheme::Get()->DressClassicPages(QColor());
+
+    rest_timer.setSingleShot(true);
+    rest_timer.setInterval(REST_AFTER_MS);
+    connect(&rest_timer, &QTimer::timeout, this, &TrapShackWindow::Rest);
+    connect(games, &TrapShackGames::Changed, this, &TrapShackWindow::FollowGame, Qt::QueuedConnection);
+
+    /* Asked for while the pages are away: the one to come back to */
+    connect(bridge, &TrapShackBridge::pageRequested, this, [this](const QString& page) { if(pages_put_away) page_before_gaming = page; });
 
     connect(this, &TrapShackWindow::DetectionStateChanged, bridge, [this](bool running, int, QString) { bridge->SetScanning(running); });
 
@@ -1487,7 +1496,7 @@ void TrapShackWindow::ShowFromTray()
     activateWindow();
 }
 
-void TrapShackWindow::OpenGamingView()
+void TrapShackWindow::OpenGamingView(bool quietly)
 {
     if(quick == nullptr || gaming_view != nullptr)
     {
@@ -1502,6 +1511,7 @@ void TrapShackWindow::OpenGamingView()
     gaming_view = new TrapShackGamingView();
     connect(gaming_view, &TrapShackGamingView::Back, this, &TrapShackWindow::ShowFromTray, Qt::QueuedConnection);
     connect(gaming_view, &TrapShackGamingView::Read, bridge, &TrapShackBridge::pollFans);        /* for the icon by the clock */
+    gaming_view->setAttribute(Qt::WA_ShowWithoutActivating, quietly);
     gaming_view->show();
     hide();
 
@@ -1514,7 +1524,7 @@ void TrapShackWindow::PutPagesAway()
     QQuickItem* root   = quick->rootObject();
     QVariant    editing = false;
 
-    if(gaming_view == nullptr || root == nullptr)
+    if((gaming_view == nullptr && isVisible()) || root == nullptr)
     {
         return;
     }
@@ -1535,7 +1545,7 @@ void TrapShackWindow::PutPagesAway()
         delete before;
     }
     TrimMemory();
-    QTimer::singleShot(3000, this, [this]() { if(gaming_view != nullptr) TrimMemory(); });     /* what the graphics card gives back late */
+    QTimer::singleShot(3000, this, [this]() { if(!isVisible()) TrimMemory(); });     /* what the graphics card gives back late */
 }
 
 void TrapShackWindow::LeaveGamingView()
@@ -1545,16 +1555,70 @@ void TrapShackWindow::LeaveGamingView()
         return;
     }
 
+    BringPagesBack();
+    gaming_view->hide();
+    gaming_view->deleteLater();
+    gaming_view     = nullptr;
+    opened_for_game = false;
+}
+
+void TrapShackWindow::Rest()
+{
+    if(gaming_view == nullptr && panel == nullptr && !isVisible())
+    {
+        PutPagesAway();
+    }
+}
+
+void TrapShackWindow::BringPagesBack()
+{
     if(pages_put_away)
     {
         pages_put_away = false;
         quick->setSource(QUrl(MAIN_QML));
         emit bridge->pageRequested(page_before_gaming);
     }
+}
 
-    gaming_view->hide();
-    gaming_view->deleteLater();
-    gaming_view = nullptr;
+/* A game with a profile started, or the last one closed */
+void TrapShackWindow::FollowGame()
+{
+    const QString now = games->On();
+
+    if(now == game_before)
+    {
+        return;
+    }
+
+    const bool started = game_before.isEmpty();
+    game_before        = now;
+
+    if(started && gaming_view == nullptr && isVisible() && TrapShackTheme::Settings()->value("ui/gaming_with_games", false).toBool())
+    {
+        OpenGamingView(true);
+        opened_for_game = gaming_view != nullptr;
+    }
+    else if(now.isEmpty() && opened_for_game)
+    {
+        LeaveGamingView();
+        setAttribute(Qt::WA_ShowWithoutActivating, true);
+        show();
+        setAttribute(Qt::WA_ShowWithoutActivating, false);
+    }
+}
+
+void TrapShackWindow::showEvent(QShowEvent* event)
+{
+    rest_timer.stop();
+    BringPagesBack();
+    QMainWindow::showEvent(event);
+}
+
+/* Closed to the clock's corner: kept ready for a while, then its memory goes back */
+void TrapShackWindow::hideEvent(QHideEvent* event)
+{
+    if(quick != nullptr && !event->spontaneous() && !exiting) rest_timer.start();
+    QMainWindow::hideEvent(event);
 }
 
 void TrapShackWindow::StartMinimized()
