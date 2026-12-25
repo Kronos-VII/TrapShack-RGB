@@ -112,6 +112,14 @@ public:
     void                        SetSpeed(int value);
     bool                        Reverse() const         { return(state.reverse); }
     void                        SetReverse(bool reverse);
+    /*-----------------------------------------------------*\
+    | The color an effect in your color runs to, instead of |
+    | to dark. It is kept while that is switched off        |
+    \*-----------------------------------------------------*/
+    bool                        TwoColors() const       { return(state.two_colors); }
+    QColor                      SecondColor() const;
+    void                        SetTwoColors(bool on);
+    void                        SetSecondColor(const QColor& color, bool settled);
 
     /*-----------------------------------------------------*\
     | For the new Colour page                               |

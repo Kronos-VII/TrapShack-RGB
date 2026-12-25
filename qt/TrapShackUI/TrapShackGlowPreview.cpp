@@ -140,7 +140,7 @@ void TrapShackGlowPreview::UpdateTimer()
     }
 }
 
-QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, int spd, double position, double t, unsigned int index)
+QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, int spd, double position, double t, unsigned int index, const QColor& second, bool reverse)
 {
     TrapShackLightingState state;
     QColor                 rgb = base.toRgb();
@@ -149,6 +149,9 @@ QColor TrapShackGlowPreview::LedColor(int id, const QColor& base, int bright, in
     state.color      = ToRGBColor((unsigned int)rgb.red(), (unsigned int)rgb.green(), (unsigned int)rgb.blue());
     state.brightness = bright;
     state.speed      = spd;
+    state.reverse    = reverse;
+    state.two_colors = second.isValid() && second.alpha() > 0;
+    state.second     = ToRGBColor((unsigned int)second.red(), (unsigned int)second.green(), (unsigned int)second.blue());
 
     if(id == EFFECT_OFF)
     {

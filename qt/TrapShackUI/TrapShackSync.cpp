@@ -144,6 +144,8 @@ Config ConfigFromJson(const json& j)
     config.state.brightness     = (std::max)(0, (std::min)(100, j.value("brightness", 100)));
     config.state.speed          = (std::max)(0, (std::min)(100, j.value("speed", 50)));
     config.state.reverse        = j.value("reverse", false);
+    config.state.two_colors     = j.value("two_colors", false);
+    config.state.second         = (RGBColor)j.value("second", (unsigned int)config.state.second);
 
     if(j.contains("excluded") && j["excluded"].is_array())
     {
@@ -169,6 +171,8 @@ json ConfigToJson(const Config& config)
     j["brightness"] = config.state.brightness;
     j["speed"]      = config.state.speed;
     j["reverse"]    = config.state.reverse;
+    j["two_colors"] = config.state.two_colors;
+    j["second"]     = (unsigned int)config.state.second;
     j["excluded"]   = config.excluded;
     return(j);
 }
@@ -254,6 +258,12 @@ bool Drives(RGBController* controller, const Config& config)
         return(true);
     }
 
+    /* A device's own effects have one color */
+    if(config.state.two_colors && TrapShackLighting::TakesSecond(effect))
+    {
+        return(true);
+    }
+
     /*-----------------------------------------------------*\
     | Built-in effects cost the PC nothing: use them when   |
     | the device has this one. Scenes have no built-in      |
@@ -279,6 +289,22 @@ bool Drives(RGBController* controller, const Config& config)
 \*---------------------------------------------------------*/
 RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int device_index, unsigned int led_index, float position)
 {
+    /*-----------------------------------------------------*\
+    | Two colors: how bright the effect is in plain white   |
+    | says how far a light is from the second to the first. |
+    | Gradient runs between two colors as it is             |
+    \*-----------------------------------------------------*/
+    if(state.two_colors && TrapShackLighting::TakesSecond(state.effect) && (state.effect != EFFECT_GRADIENT))
+    {
+        TrapShackLightingState shape = state;
+        shape.two_colors = false;
+        shape.color      = ToRGBColor(0xFF, 0xFF, 0xFF);
+        shape.brightness = 100;
+
+        const double lit = RGBGetRValue(LedColor(shape, t, device_index, led_index, position)) / 255.0;
+        return(Scale(Mix(state.second, state.color, lit), (std::max)(0, (std::min)(100, state.brightness)) / 100.0));
+    }
+
     const double s      = (std::max)(0, (std::min)(100, state.speed)) / 100.0;
     const double bright = (std::max)(0, (std::min)(100, state.brightness)) / 100.0;
     const RGBColor base = state.color;
@@ -579,10 +605,10 @@ RGBColor LedColor(const TrapShackLightingState& state, double t, unsigned int de
 
         case EFFECT_GRADIENT:
         {
-            /* The neighbour leans a third of the way round the colour wheel */
+            /* To the second color, or a neighbour that leans a third of the way round the colour wheel */
             const auto near_by = [](double own, double next) { return((unsigned char)std::lround((std::min)(255.0, own * 0.45 + next * 0.75))); };
             const double   r = RGBGetRValue(base), g = RGBGetGValue(base), b = RGBGetBValue(base);
-            const RGBColor neighbour = ToRGBColor(near_by(r, g), near_by(g, b), near_by(b, r));
+            const RGBColor neighbour = state.two_colors ? state.second : ToRGBColor(near_by(r, g), near_by(g, b), near_by(b, r));
             const double   period    = Lerp(14.0, 2.5, s);
             const double   k         = 0.5 - 0.5 * std::cos(2.0 * PI * (position - t / period + device_index * 0.12));
             return(Scale(Mix(base, neighbour, k), bright));
@@ -651,7 +677,8 @@ namespace
         bool targets_changed = (fresh.excluded     != config.excluded)
                             || (fresh.enabled      != config.enabled)
                             || (fresh.fill_in      != config.fill_in)
-                            || (fresh.state.effect != config.state.effect);
+                            || (fresh.state.effect != config.state.effect)
+                            || (fresh.state.two_colors != config.state.two_colors);
 
         config = fresh;
 

@@ -13,6 +13,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
@@ -1008,6 +1009,58 @@ void TrapShackSmokeTest::Run()
     }
     Step("quick colours applied", true);
     Shot(window, "lighting-applied");
+
+    /*-----------------------------------------------------*\
+    | A second color: on, changed, kept in a look, and gone |
+    | with a look that has none                             |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app = window->Bridge();
+        lighting->ApplyEffectId(EFFECT_WAVE);
+        const QVariantMap plain = lighting->ExportLook();
+        app->setTwoColors(true);
+        app->setSecond(QColor(255, 120, 0), true);
+        Settle(400);
+        const QVariantMap look = lighting->ExportLook();
+        Step("a second color", app->Second() == QColor(255, 120, 0) && lighting->LookTitle().contains(" & ") && lighting->LookDiffers(plain), lighting->LookTitle());
+        window->NavigateTo(TrapShackWindow::PAGE_EFFECTS);
+        Shot(window, "effects-two-colors");
+        window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+        lighting->ApplyLook(plain);
+        Settle(400);
+        const bool gone = app->Second().alpha() == 0;
+        lighting->ApplyLook(look);
+        Settle(400);
+        Step("a look brings its second color back", gone && app->Second() == QColor(255, 120, 0) && !lighting->LookDiffers(look));
+        app->setTwoColors(false);
+        Settle(400);
+        Step("and back to one color", app->Second().alpha() == 0);
+    }
+
+    /*-----------------------------------------------------*\
+    | A device this PC hasn't had before is announced, once |
+    \*-----------------------------------------------------*/
+    if(!window->Controllers().empty())
+    {
+        QSettings*        settings = TrapShackTheme::Settings();
+        const QStringList known    = settings->value("health/known_devices").toStringList();
+        const QString     key      = QString::fromStdString(TrapShackLighting::ControllerKey(window->Controllers()[0]));
+        QStringList       without  = { "none\tNone" };
+        QStringList       told;
+        for(const QString& entry : known)
+        {
+            if(entry.section(QChar('\t'), 0, 0) != key) without.append(entry);
+        }
+        const QMetaObject::Connection hears = QObject::connect(window, &TrapShackWindow::NewDevices, window, [&told](const QString& words) { told.append(words); });
+        settings->setValue("health/known_devices", without);
+        emit window->DevicesChanged();
+        emit window->DevicesChanged();
+        QObject::disconnect(hears);
+        settings->setValue("health/known_devices", known);
+        emit window->DevicesChanged();
+        Settle(200);
+        Step("a new device is announced once", told.size() == 1, told.join(" | "));
+    }
 
     /*-----------------------------------------------------*\
     | Sync engine on and off                                |

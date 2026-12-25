@@ -26,7 +26,7 @@ Item {
         model: pic.model
         effect: pic.effect; color: pic.color
         brightness: app.isOn ? Math.max(20, app.brightness) : 0
-        speed: app.speed
+        speed: app.speed; second: app.second; reverse: app.reverse
         animate: pic.animate
         rounded: pic.model === "pc" ? theme.rHero : 0
     }

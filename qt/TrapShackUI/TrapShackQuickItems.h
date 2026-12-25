@@ -55,6 +55,8 @@ class TrapShackEffectSwatchItem : public TrapShackPaintedItem
     Q_OBJECT
     Q_PROPERTY(int    effect     MEMBER effect     NOTIFY Changed)
     Q_PROPERTY(QColor color      MEMBER color      NOTIFY Changed)
+    Q_PROPERTY(QColor second     MEMBER second     NOTIFY Changed)      /* transparent: none */
+    Q_PROPERTY(bool   reverse    MEMBER reverse    NOTIFY Changed)
     Q_PROPERTY(int    brightness MEMBER brightness NOTIFY Changed)
     Q_PROPERTY(int    speed      MEMBER speed      NOTIFY Changed)
     Q_PROPERTY(bool   animate    MEMBER animate    NOTIFY Changed)
@@ -76,6 +78,8 @@ private:
 
     int                 effect      = 0;
     QColor              color       = QColor(255, 42, 61);
+    QColor              second      = Qt::transparent;
+    bool                reverse     = false;
     int                 brightness  = 100;
     int                 speed       = 50;
     bool                animate     = false;

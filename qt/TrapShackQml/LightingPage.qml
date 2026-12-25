@@ -165,14 +165,26 @@ ScrollPage {
             /* With the height for it the wheel is as large as fits, the ways to an exact color
                and the last ones used under it; else those sit beside the wheel */
             readonly property bool tall: height >= px(350)
-            PanelHead { text: "Color"; icon: icons.colour }
+            /* The wheel and all round it are for one of the two */
+            property bool forSecond: false
+            readonly property bool two: app.takesSecond && app.second.a > 0
+            readonly property color now: forSecond ? app.second : app.color
+            onTwoChanged: if(!two) forSecond = false
+            function use(c) { if(forSecond) app.setSecond(c, true); else app.applyColor(c) }
+            PanelHead {
+                text: "Color"; icon: icons.colour
+                Btn { visible: app.takesSecond && !colors.two; implicitHeight: px(36); icon: icons.plusRound; text: "Second Color"; tip: "The effect runs between two colors instead of going dark"; onClicked: { app.setTwoColors(true); colors.forSecond = true } }
+                OneOfTwo { visible: colors.two; name: "First color"; shade: app.color; on: !colors.forSecond; onClicked: colors.forSecond = false }
+                OneOfTwo { visible: colors.two; name: "Second color"; shade: app.second; on: colors.forSecond; onClicked: colors.forSecond = true }
+                Btn { visible: colors.two; variant: "ghost"; implicitWidth: px(34); implicitHeight: px(34); icon: icons.close; iconSize: px(18); tip: "Back to one color"; onClicked: app.setTwoColors(false) }
+            }
             ColorPickerBox {
                 id: wheel
                 readonly property real high: height + (colors.tall ? px(56) : 0)
                 x: px(22); y: px(51) + (parent.height - px(51) - high) / 2 - px(1)
                 width: Math.min(parent.width - px(colors.tall ? 187 : 226), parent.height - px(colors.tall ? 126 : 62)); height: width
-                value: app.color
-                onPicked: (c) => app.pickColor(c)
+                value: colors.now
+                onPicked: (c) => { if(colors.forSecond) app.setSecond(c, false); else app.pickColor(c) }
             }
             Column {
                 id: swatches
@@ -183,7 +195,7 @@ ScrollPage {
                 Text { text: "Presets"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
                 Grid {
                     columns: colors.tall ? 3 : 4; spacing: px(6)
-                    Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; onPicked: (c) => app.applyColor(c) } }
+                    Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => colors.use(c) } }
                 }
             }
             Row {
@@ -195,21 +207,21 @@ ScrollPage {
                     width: px(40); height: px(38)
                     Surface { look: SurfaceArt.Button; hovered: dropper.containsMouse; pressed: dropper.pressed }
                     Icon { anchors.centerIn: parent; path: icons.dropper; size: px(23); stroke: 1.6; color: theme.text }
-                    Clickable { id: dropper; name: "Pick a color from the screen"; round: theme.r; anchors.fill: parent; onClicked: app.pickFromScreen() }
+                    Clickable { id: dropper; name: "Pick a color from the screen"; round: theme.r; anchors.fill: parent; onClicked: app.pickFromScreen(colors.forSecond) }
                     Tip { visible: dropper.containsMouse; text: "Pick a color from the screen"; delay: 400 }
                 }
-                HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: app.color; onPicked: (c) => app.applyColor(c) }
+                HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: colors.now; onPicked: (c) => colors.use(c) }
                 Row {
                     visible: colors.tall
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: px(6); spacing: px(6)
                     Text { visible: app.recentColors.length > 0; anchors.verticalCenter: parent.verticalCenter; rightPadding: px(3); text: "Recent"; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
-                    Repeater { model: colors.tall ? app.recentColors.slice(0, 4) : []; ColorDot { width: px(33); swatch: modelData; onPicked: (c) => app.applyColor(c) } }
+                    Repeater { model: colors.tall ? app.recentColors.slice(0, 4) : []; ColorDot { width: px(33); swatch: modelData; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => colors.use(c) } }
                 }
                 Item {
                     visible: !colors.tall
                     width: px(30); height: px(38)
-                    Rectangle { anchors.centerIn: parent; width: px(28); height: width; radius: px(6); color: app.color; border.color: Qt.rgba(1, 1, 1, 0.22) }
+                    Rectangle { anchors.centerIn: parent; width: px(28); height: width; radius: px(6); color: colors.now; border.color: Qt.rgba(1, 1, 1, 0.22) }
                     Clickable { id: recent; name: "Recent colors"; round: theme.rSmall; anchors.fill: parent; onClicked: recents.opened ? recents.close() : recents.open() }
                     Tip { visible: recent.containsMouse && !recents.opened; text: "Recent colors"; delay: 400 }
                     Popup {
@@ -221,7 +233,7 @@ ScrollPage {
                         contentItem: Column {
                             spacing: px(9)
                             Text { text: app.recentColors.length > 0 ? "Recent colors" : "Colors you use show up here."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
-                            Row { spacing: px(6); Repeater { model: app.recentColors; ColorDot { swatch: modelData; onPicked: (c) => { app.applyColor(c); recents.close() } } } }
+                            Row { spacing: px(6); Repeater { model: app.recentColors; ColorDot { swatch: modelData; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => { colors.use(c); recents.close() } } } }
                         }
                     }
                 }
@@ -287,6 +299,23 @@ ScrollPage {
             SettingRow { divider: false; title: "Smart Lights & Network Devices"; text: "Philips Hue, Nanoleaf, WLED, E1.31 and more."
                 Btn { text: "Set Up"; onClicked: { more.close(); app.openAdvanced("network") } } }
         }
+    }
+
+    /* One of the two colors of an effect; the wheel is for the one with the white line */
+    component OneOfTwo: Item {
+        id: one
+        property string name
+        property color shade
+        property bool on
+        signal clicked()
+        implicitWidth: px(42); implicitHeight: px(34)
+        Rectangle {
+            anchors.fill: parent; anchors.margins: px(2); radius: px(6)
+            color: one.shade
+            border.color: one.on ? "#FFFFFF" : Qt.rgba(1, 1, 1, pickOne.containsMouse ? 0.6 : 0.22); border.width: one.on ? Math.max(1, px(2)) : 1
+        }
+        Clickable { id: pickOne; name: one.name; round: theme.rSmall; anchors.fill: parent; onClicked: one.clicked() }
+        Tip { visible: pickOne.containsMouse; text: one.name; delay: 400 }
     }
 
     /* A named slider with its icon and its value */

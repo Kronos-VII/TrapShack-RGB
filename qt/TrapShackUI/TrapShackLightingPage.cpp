@@ -90,6 +90,37 @@ static RGBColor ToRGB(const QColor& color)
     return(ToRGBColor((unsigned int)rgb.red(), (unsigned int)rgb.green(), (unsigned int)rgb.blue()));
 }
 
+/* A quick pick's own name; a color from the wheel gets a plain one, not a hex code */
+static QString NameOf(const QColor& color)
+{
+    for(const QuickPick& pick : quick_picks)
+    {
+        if(pick.color.rgb() == color.rgb())
+        {
+            return(pick.name);
+        }
+    }
+
+    const int   hue = color.hsvHue();
+    const float sat = color.hsvSaturationF();
+    const float val = color.valueF();
+
+    if(val < 0.18f)                return("Black");
+    if(sat < 0.18f)                return((val > 0.8f) ? "White" : "Gray");
+    if(sat < 0.45f && val > 0.85f) return((hue >= 15 && hue < 70) ? "Warm White" : "Pastel");
+    if(hue < 12 || hue >= 345)     return("Red");
+    if(hue < 38)                   return("Orange");
+    if(hue < 62)                   return("Yellow");
+    if(hue < 95)                   return("Lime");
+    if(hue < 150)                  return("Green");
+    if(hue < 175)                  return("Teal");
+    if(hue < 200)                  return("Cyan");
+    if(hue < 245)                  return("Blue");
+    if(hue < 275)                  return("Purple");
+    if(hue < 315)                  return("Magenta");
+    return("Pink");
+}
+
 /*---------------------------------------------------------*\
 | Construction                                              |
 \*---------------------------------------------------------*/
@@ -194,39 +225,6 @@ void TrapShackLightingPage::UpdateHero()
 
     QColor  color   = ToQColor(state.color);
     QString name    = QString::fromStdString(effect.name);
-    QString color_name;
-
-    for(const QuickPick& pick : quick_picks)
-    {
-        if(pick.color == color)
-        {
-            color_name = pick.name;
-        }
-    }
-
-    if(color_name.isEmpty())
-    {
-        /* A colour from the wheel gets a plain name, not a hex code */
-        int   hue = color.hsvHue();
-        float sat = color.hsvSaturationF();
-        float val = color.valueF();
-
-        if(val < 0.18f)                     color_name = "Black";
-        else if(sat < 0.18f)                color_name = (val > 0.8f) ? "White" : "Gray";
-        else if(sat < 0.45f && val > 0.85f) color_name = (hue >= 15 && hue < 70) ? "Warm White" : "Pastel";
-        else if(hue < 12 || hue >= 345)     color_name = "Red";
-        else if(hue < 38)                   color_name = "Orange";
-        else if(hue < 62)                   color_name = "Yellow";
-        else if(hue < 95)                   color_name = "Lime";
-        else if(hue < 150)                  color_name = "Green";
-        else if(hue < 175)                  color_name = "Teal";
-        else if(hue < 200)                  color_name = "Cyan";
-        else if(hue < 245)                  color_name = "Blue";
-        else if(hue < 275)                  color_name = "Purple";
-        else if(hue < 315)                  color_name = "Magenta";
-        else                                color_name = "Pink";
-    }
-
     QString title;
 
     if(state.effect == EFFECT_OFF)
@@ -235,7 +233,8 @@ void TrapShackLightingPage::UpdateHero()
     }
     else if(effect.uses_color)
     {
-        title = QString("%1  ·  %2").arg(name, color_name);
+        const bool two = state.two_colors && TrapShackLighting::TakesSecond(state.effect);
+        title = QString("%1  ·  %2").arg(name, NameOf(color) + (two ? " & " + NameOf(SecondColor()) : QString()));
     }
     else
     {
@@ -421,6 +420,37 @@ void TrapShackLightingPage::SetReverse(bool reverse)
         QueueApply(true);
         UpdateHero();
     }
+}
+
+QColor TrapShackLightingPage::SecondColor() const
+{
+    return(ToQColor(state.second));
+}
+
+void TrapShackLightingPage::SetTwoColors(bool on)
+{
+    if(state.two_colors == on)
+    {
+        return;
+    }
+
+    /* Twice the same would show nothing */
+    if(on && (state.second == state.color))
+    {
+        state.second = (state.color == ToRGB(Qt::blue)) ? ToRGB(Qt::red) : ToRGB(Qt::blue);
+    }
+
+    state.two_colors = on;
+    QueueApply(true);
+    UpdateHero();
+}
+
+/* settled: not while it is still dragged across the wheel */
+void TrapShackLightingPage::SetSecondColor(const QColor& color, bool settled)
+{
+    state.second = ToRGB(color);
+    QueueApply(settled);
+    UpdateHero();
 }
 
 /*---------------------------------------------------------*\
@@ -1340,6 +1370,7 @@ QVariantMap TrapShackLightingPage::ExportLook() const
     look["brightness"]  = state.brightness;
     look["speed"]       = state.speed;
     look["reverse"]     = state.reverse;
+    look["second"]      = state.two_colors ? SecondColor().name() : QString();
     look["sync"]        = sync_enabled;
     look["excluded"]    = QStringList(excluded_devices.begin(), excluded_devices.end());
     if(!own_looks.isEmpty())
@@ -1374,9 +1405,15 @@ bool TrapShackLightingPage::LookDiffers(const QVariantMap& look) const
     const TrapShackEffect& effect = TrapShackLighting::Effect(state.effect);
     const QVariantMap      now    = ExportLook();
 
+    /* A look saved before there was a second color has none */
+    if(TrapShackLighting::TakesSecond(state.effect) && (look.value("second").toString() != now.value("second").toString()))
+    {
+        return(true);
+    }
+
     for(auto entry = look.constBegin(); entry != look.constEnd(); ++entry)
     {
-        if(!now.contains(entry.key()) || (entry.key() == "color" && !effect.uses_color) || (entry.key() == "speed" && !effect.uses_speed)
+        if(!now.contains(entry.key()) || (entry.key() == "second") || (entry.key() == "color" && !effect.uses_color) || (entry.key() == "speed" && !effect.uses_speed)
            || (entry.key() == "reverse" && !TrapShackLighting::HasDirection(state.effect)) || (entry.key() == "sync" && !TrapShackSync::IsAnimated(state.effect)))
         {
             continue;
@@ -1402,11 +1439,17 @@ bool TrapShackLightingPage::LookDiffers(const QVariantMap& look) const
 void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
 {
     QColor color(look.value("color").toString());
+    QColor second(look.value("second").toString());
 
     state.effect     = TrapShackLighting::EffectFromKey(look.value("effect").toString().toStdString());
     state.brightness = qBound(0, look.value("brightness", 100).toInt(), 100);
     state.speed      = qBound(0, look.value("speed", 50).toInt(), 100);
     state.reverse    = look.value("reverse", false).toBool();
+    state.two_colors = second.isValid();
+    if(second.isValid())
+    {
+        state.second = ToRGB(second);
+    }
     sync_enabled     = look.value("sync", sync_enabled).toBool();
 
     /* A device painted on its own when the look was saved is on its own again */
@@ -1509,6 +1552,13 @@ void TrapShackLightingPage::LoadState()
     state.speed         = qBound(0, settings->value("lighting/speed", 50).toInt(), 100);
 
     state.reverse       = settings->value("lighting/reverse", false).toBool();
+    state.two_colors    = settings->value("lighting/two_colors", false).toBool();
+
+    const QColor second(settings->value("lighting/second").toString());
+    if(second.isValid())
+    {
+        state.second = ToRGB(second);
+    }
 
     sync_enabled        = settings->value("lighting/sync", false).toBool();
     fill_in_enabled     = settings->value("lighting/fill_in", true).toBool();
@@ -1566,8 +1616,14 @@ void TrapShackLightingPage::SaveState()
     | Remember colours that aren't quick picks (newest      |
     | first, eight at most)                                 |
     \*-----------------------------------------------------*/
+    QList<QColor> used = { ToQColor(state.color) };
+    if(state.two_colors)
     {
-        QColor  color     = ToQColor(state.color);
+        used.prepend(SecondColor());
+    }
+
+    for(const QColor& color : used)
+    {
         bool    is_quick  = false;
 
         for(const QuickPick& pick : quick_picks)
@@ -1581,7 +1637,7 @@ void TrapShackLightingPage::SaveState()
         /* Not mid-drag on the picker: only colours you settle on */
         bool dragging = QGuiApplication::mouseButtons() != Qt::NoButton;
 
-        if(!is_quick && !dragging && (recent.isEmpty() || recent.first() != name))
+        if(!is_quick && !dragging && !recent.mid(0, used.size()).contains(name))
         {
             recent.removeAll(name);
             recent.prepend(name);
@@ -1603,6 +1659,8 @@ void TrapShackLightingPage::SaveState()
     settings->setValue("lighting/brightness", state.brightness);
     settings->setValue("lighting/speed",      state.speed);
     settings->setValue("lighting/reverse",    state.reverse);
+    settings->setValue("lighting/two_colors", state.two_colors);
+    settings->setValue("lighting/second",     SecondColor().name());
     settings->setValue("lighting/excluded",   excluded);
     settings->setValue("lighting/own_looks",  own_looks);
     settings->setValue("lighting/sync",       sync_enabled);

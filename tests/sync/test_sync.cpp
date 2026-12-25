@@ -139,4 +139,18 @@ int main(){
       for(int i=1;i<200 && !moves;i++) for(int l=0;l<8;l++){ if(TrapShackSync::LedColor(m,i*0.11,0,l,l/8.0f)!=TrapShackSync::LedColor(m,0.0,0,l,l/8.0f)) moves=true; }
       if(moves!=TrapShackSync::IsAnimated(e)){ all=false; printf("  %s\n",TrapShackLighting::Effect(e).name.c_str()); } }
     expect(all,"every effect that moves is one the engine plays, and only those"); }
+  // a second color: where the effect is dark it shows instead, and nothing changes without one
+  { const RGBColor red=ToRGBColor(255,0,0), blue=ToRGBColor(0,0,255); bool between=true, both=true, ignored=true, untouched=true, dims=true;
+    for(int e=0;e<EFFECT_COUNT;e++){ TrapShackLightingState one; one.effect=e; one.color=red; one.speed=50; TrapShackLightingState two=one; two.two_colors=true; two.second=blue; TrapShackLightingState half=two; half.brightness=50; TrapShackLightingState stored=one; stored.second=blue;
+      int most_red=0, most_blue=0;
+      for(int i=0;i<400;i++) for(int l=0;l<8;l++){ RGBColor a=TrapShackSync::LedColor(one,i*0.05,0,l,l/8.0f), b=TrapShackSync::LedColor(two,i*0.05,0,l,l/8.0f), h=TrapShackSync::LedColor(half,i*0.05,0,l,l/8.0f);
+        if(TrapShackSync::LedColor(stored,i*0.05,0,l,l/8.0f)!=a) untouched=false;
+        if(!TrapShackLighting::TakesSecond(e)){ if(a!=b) ignored=false; continue; }
+        const int r=RGBGetRValue(b), g=RGBGetGValue(b), u=RGBGetBValue(b); most_red=(std::max)(most_red,r); most_blue=(std::max)(most_blue,u);
+        if(g!=0 || r+u<254 || r+u>256) between=false; if(std::abs((int)RGBGetRValue(h)+(int)RGBGetBValue(h)-128)>2) dims=false; }
+      if(TrapShackLighting::TakesSecond(e) && (most_red<150 || most_blue<60)){ both=false; printf("  %s red %d blue %d\n",TrapShackLighting::Effect(e).name.c_str(),most_red,most_blue); } }
+    expect(between && both,"second color: every effect in your color runs between the two, never dark"); expect(dims,"second color: brightness dims both"); expect(ignored,"second color: static and scenes don't use it"); expect(untouched,"second color: switched off changes nothing");
+    expect(TrapShackLighting::TakesSecond(EFFECT_BREATHING) && !TrapShackLighting::TakesSecond(EFFECT_STATIC) && !TrapShackLighting::TakesSecond(EFFECT_AURORA) && !TrapShackLighting::TakesSecond(EFFECT_RAINBOW),"second color: offered where it shows");
+    Dev breathes("Pad","HID: /dev/9",{{"Direct",PL},{"Breathing",MS}},8); TrapShackSync::Config c; c.fill_in=false; c.state.effect=EFFECT_BREATHING; expect(!TrapShackSync::Drives(&breathes,c),"one color: the device's own effect plays"); c.state.two_colors=true; c.state.second=blue; expect(TrapShackSync::Drives(&breathes,c),"second color: drawn, a device's own effect has just one");
+    TrapShackSync::Config back=TrapShackSync::ConfigFromJson(TrapShackSync::ConfigToJson(c)); expect(back.state.two_colors && back.state.second==blue && !TrapShackSync::ConfigFromJson(json::object()).state.two_colors,"second color: remembered, and off when never set"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

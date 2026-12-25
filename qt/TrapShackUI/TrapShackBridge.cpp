@@ -105,6 +105,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
             emit toast(count == 1 ? QString("Found 1 device") : QString("Found %1 devices").arg(count));
         }
     });
+    connect(window, &TrapShackWindow::NewDevices,          this, &TrapShackBridge::toast);
     connect(window, &TrapShackWindow::UpdateStateChanged,  this, &TrapShackBridge::settingsChanged);
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
@@ -244,6 +245,8 @@ bool    TrapShackBridge::IsOn() const       { return(window->LightingPage()->IsO
 bool TrapShackBridge::UsesColor() const { return(TrapShackLighting::Effect(Effect()).uses_color); }
 bool TrapShackBridge::Reverse() const       { return(window->LightingPage()->Reverse()); }
 bool TrapShackBridge::UsesDirection() const { return(TrapShackLighting::HasDirection(Effect())); }
+QColor TrapShackBridge::Second() const      { return(window->LightingPage()->TwoColors() ? window->LightingPage()->SecondColor() : QColor(Qt::transparent)); }
+bool TrapShackBridge::TakesSecond() const   { return(TrapShackLighting::TakesSecond(Effect())); }
 bool TrapShackBridge::UsesSpeed() const { return(TrapShackLighting::Effect(Effect()).uses_speed); }
 
 static const char* const STARRED = "lighting/starred";
@@ -706,12 +709,19 @@ void TrapShackBridge::SetHealth(const QString& text, const QString& action, cons
 void TrapShackBridge::applyColor(const QColor& color)   { window->LightingPage()->ApplyQuickColor(color); }
 void TrapShackBridge::applyEffect(int effect)           { window->LightingPage()->ApplyEffectId(effect); }
 void TrapShackBridge::setBrightness(int value)          { window->LightingPage()->SetBrightness(value); }
-void TrapShackBridge::pickFromScreen()
+void TrapShackBridge::setTwoColors(bool on)             { window->LightingPage()->SetTwoColors(on); }
+void TrapShackBridge::setSecond(const QColor& color, bool settled) { window->LightingPage()->SetSecondColor(color, settled); }
+void TrapShackBridge::pickFromScreen(bool second)
 {
+    eyedrops_second = second;
     if(eyedropper == nullptr)
     {
         eyedropper = new TrapShackEyedropper(this);
-        connect(eyedropper, &TrapShackEyedropper::Picked, this, &TrapShackBridge::applyColor);
+        connect(eyedropper, &TrapShackEyedropper::Picked, this, [this](const QColor& color)
+        {
+            if(eyedrops_second) setSecond(color, true);
+            else                applyColor(color);
+        });
     }
     eyedropper->Start();
 }
@@ -896,6 +906,8 @@ QVariantList TrapShackBridge::Profiles() const
             item["color"]      = look.value("color");
             item["brightness"] = look.value("brightness", 100);
             item["speed"]      = look.value("speed", 50);
+            item["second"]     = look.value("second").toString().isEmpty() ? QString("transparent") : look.value("second").toString();
+            item["reverse"]    = look.value("reverse", false);
         }
         list.append(item);
     }

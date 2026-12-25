@@ -21,6 +21,12 @@ int main(){
    int worst=0, wrap=0; for(size_t f=1;f<fr.size();f++) for(size_t i=0;i<fr[f].size();i++) for(int c=0;c<3;c++) worst=std::max(worst,std::abs(fr[f][i][c]-fr[f-1][i][c]));
    for(size_t i=0;i<fr[0].size();i++) for(int c=0;c<3;c++) wrap=std::max(wrap,std::abs(fr[0][i][c]-fr.back()[i][c]));
    printf("scene step max=%d wrap=%d\n",worst,wrap); if(wrap>worst*2+4){fail++;printf("FAIL scene loop jumps at the wrap\n");} }
+ // a second color fills what would be dark, fits every family, and one color stays as it was
+ for(EffectMode m : {EFFECT_BREATHING,EFFECT_FLASHING,EFFECT_COMET,EFFECT_STARLIGHT}){ EffectParams p; p.mode=m; p.color={255,0,0}; p.two_colors=true; p.second={0,0,255};
+   for(auto&d:devs) for(int sp: {0,100}){ p.speed=sp; RgbUpload u; if(!BuildEffectUpload(p,d,u)){fail++;printf("FAIL two colors mode=%d leds=%u\n",m,d.total_leds);} }
+   std::vector<Frame> two, one; EffectParams q=p; q.two_colors=false; const unsigned int a=RenderEffect(p,devs[0],two,0), b=RenderEffect(q,devs[0],one,0); int red=0, blue=0; bool lit=true;
+   for(auto&f:two) for(auto&c:f){ red=std::max(red,(int)c[0]); blue=std::max(blue,(int)c[2]); if(c[1]!=0||c[0]+c[2]<254||c[0]+c[2]>256) lit=false; }
+   if(a!=b||two.size()!=one.size()||red<200||blue<200||!lit){fail++;printf("FAIL two colors mode=%d red=%d blue=%d\n",m,red,blue);} }
  // packet vector check
  std::vector<Frame> fr(120, Frame(174, Color{17,38,59})); RgbUpload u; BuildUpload(fr,50,0,u);
  Mac a; a.fill(1); Mac b; b.fill(2); auto h=BuildUploadPacket(u,a,b,0);

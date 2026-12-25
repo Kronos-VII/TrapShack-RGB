@@ -127,6 +127,36 @@ const std::vector<std::string>& SceneNames()
 
 unsigned int RenderEffect(const EffectParams& params, const DeviceInfo& info, std::vector<Frame>& frames, unsigned int frame_budget)
 {
+    /*-----------------------------------------------------*\
+    | Two colors: drawn in white, then each brightness is   |
+    | how far that light is from the second to the first    |
+    \*-----------------------------------------------------*/
+    if(params.two_colors)
+    {
+        EffectParams shape = params;
+        shape.two_colors   = false;
+        shape.color        = { 255, 255, 255 };
+        shape.brightness   = 100;
+
+        const unsigned int interval = RenderEffect(shape, info, frames, frame_budget);
+
+        for(Frame& frame : frames)
+        {
+            for(Color& light : frame)
+            {
+                const float lit = light[0] / 255.0f;
+
+                for(size_t ch = 0; ch < light.size(); ch++)
+                {
+                    light[ch] = (uint8_t)std::lround(params.second[ch] + (params.color[ch] - params.second[ch]) * lit);
+                }
+
+                light = Scale(light, (std::min)(100u, params.brightness) / 100.0f);
+            }
+        }
+        return(interval);
+    }
+
     const unsigned int  leds        = info.total_leds;
     const float         bright      = (std::min)(100u, params.brightness) / 100.0f;
     const float         s           = Speed01(params.speed);

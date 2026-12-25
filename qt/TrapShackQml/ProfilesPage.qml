@@ -40,6 +40,7 @@ ScrollPage {
                         x: px(13); y: px(11); width: px(64); height: width
                         effect: entry.lit ? entry.p.effect : 0; color: entry.lit ? entry.p.color : "#000000"
                         brightness: entry.lit ? entry.p.brightness : 0; speed: entry.lit ? entry.p.speed : 50
+                        second: entry.lit ? entry.p.second : "transparent"; reverse: entry.lit && entry.p.reverse
                         glow: true; inner: 0.72
                         animate: hover.hovered && root.inFront && !app.reducedMotion
                     }

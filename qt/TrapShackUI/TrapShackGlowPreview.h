@@ -45,9 +45,11 @@ public:
 
     /*-----------------------------------------------------*\
     | Colour of LED "position" (0-1) at time t (seconds),   |
-    | from the same maths the sync engine sends to devices  |
+    | from the same maths the sync engine sends to devices. |
+    | A second color that is transparent is none            |
     \*-----------------------------------------------------*/
-    static QColor   LedColor(int effect_id, const QColor& base, int brightness, int speed, double position, double t, unsigned int index = 0);
+    static QColor   LedColor(int effect_id, const QColor& base, int brightness, int speed, double position, double t, unsigned int index = 0,
+                             const QColor& second = QColor(), bool reverse = false);
     static bool     IsAnimated(int effect_id);
 
     /*-----------------------------------------------------*\

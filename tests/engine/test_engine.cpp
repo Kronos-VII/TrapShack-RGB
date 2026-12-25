@@ -192,6 +192,21 @@ int main()
         assert(h.GetActiveMode() == 0 && g.GetModeColor(0,0) == ToRGBColor(4,5,6) && g.GetModeBrightness(0) == 77);
     }
 
+    // A second color reaches a device's own effect where that has room for two, and only then
+    {
+        TrapShackLightingState two; two.effect = EFFECT_BREATHING; two.color = ToRGBColor(255,0,0); two.two_colors = true; two.second = ToRGBColor(0,0,255);
+        struct Single : TestController { Single() : TestController({{"Breathing",MODE_FLAG_HAS_MODE_SPECIFIC_COLOR}}) { modes[0].colors_max = 1; } };
+        TestController pair({{"Breathing",MS}});
+        Single single;
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        TrapShackLighting::Apply(&single, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColorsCount(0) == 2 && pair.GetModeColor(0,0) == ToRGBColor(255,0,0) && pair.GetModeColor(0,1) == ToRGBColor(0,0,255));
+        assert(single.GetModeColorsCount(0) == 1 && single.GetModeColor(0,0) == ToRGBColor(255,0,0));
+        two.two_colors = false;
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColor(0,0) == pair.GetModeColor(0,1));
+    }
+
     // Event-driven thread: burst of updates coalesces, idle thread does not spin
     int mw = a.mode_writes;
     for(int i=0;i<1000;i++) a.UpdateMode();

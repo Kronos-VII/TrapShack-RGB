@@ -85,6 +85,8 @@ struct TrapShackLightingState
     int                         brightness  = 100;  /* 0-100 */
     int                         speed       = 50;   /* 0-100 */
     bool                        reverse     = false;    /* moving effects run the other way */
+    bool                        two_colors  = false;    /* an effect in your color runs between it and the second */
+    RGBColor                    second      = ToRGBColor(0x00, 0x00, 0xFF);
 };
 
 class TrapShackLighting
@@ -112,6 +114,12 @@ public:
     | does have.  Returns -1 if nothing usable exists.      |
     \*-----------------------------------------------------*/
     static int                                  FindMode(RGBController* controller, int effect_id, int* resolved_effect);
+
+    /*-----------------------------------------------------*\
+    | Whether an effect can run between two colors: one     |
+    | that moves in the color you picked                    |
+    \*-----------------------------------------------------*/
+    static bool                                 TakesSecond(int effect_id);
 
     static void                                 Apply(RGBController* controller, const TrapShackLightingState& state, ApplyPhase phase);
 
