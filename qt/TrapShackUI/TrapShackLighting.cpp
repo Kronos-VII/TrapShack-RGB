@@ -567,6 +567,10 @@ std::string TrapShackKept::Of(RGBController* controller)
     std::vector<RGBColor> leds;
     std::vector<int>      zones;
 
+    colors.reserve(controller->GetModeColorsCount(mode));
+    leds.reserve(controller->GetLEDCount());
+    zones.reserve(controller->GetZoneCount());
+
     for(unsigned int idx = 0; idx < controller->GetModeColorsCount(mode); idx++)
     {
         colors.push_back(controller->GetModeColor(mode, idx));
