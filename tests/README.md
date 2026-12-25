@@ -16,6 +16,7 @@ of it yourself on Linux or WSL.
 
 - **engine** — the per-device worker thread: updates are coalesced, nothing is lost, it sleeps when idle.
 - **sync** — the cross-brand sync engine: which devices it drives, frame pacing, zero work when off.
+- **heat** — what is a good, warm and hot temperature, and the colour each gets.
 - **fanprofile** — the fans' part of a profile: what is kept, and the fewest commands that bring it back.
 - **reliability** — crash quarantine, freeze watchdog bookkeeping, boot retry and "forget after 3 boots".
 - **lianli_tinyuz** — the compressor matches L-Connect's bytes exactly (reference fixtures).

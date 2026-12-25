@@ -918,15 +918,28 @@ void TrapShackDeviceView::AppPaint(const QVariantList& leds, const QColor& new_c
             controller->SetColor((unsigned int)index, value);
         }
     }
-    controller->UpdateLEDs();
+    Painted();
+}
 
-    if(!paint_timer.isActive())
+/* Every light at once, as when a stroke is taken back */
+void TrapShackDeviceView::AppShowLeds(const QStringList& colors)
+{
+    if(colors.isEmpty() || !EnsurePerLed())
     {
-        paint_timer.setSingleShot(true);
-        paint_timer.setInterval(500);
-        connect(&paint_timer, &QTimer::timeout, this, &TrapShackDeviceView::LightingChanged, Qt::UniqueConnection);
+        return;
     }
-    paint_timer.start();
+
+    for(int led = 0; led < colors.size() && (unsigned int)led < controller->GetLEDCount(); led++)
+    {
+        controller->SetColor((unsigned int)led, ToRGB(QColor(colors[led])));
+    }
+    Painted();
+}
+
+void TrapShackDeviceView::Painted()
+{
+    controller->UpdateLEDs();
+    emit LightingChanged();
 
     /* Only a mode switch changes what the page shows; the lights
        themselves are read live */

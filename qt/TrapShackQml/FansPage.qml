@@ -95,7 +95,9 @@ ScrollPage {
 
     /* Following the liquid only once a cooler reports it; until then the engine follows the CPU and graphics card */
     readonly property bool onLiquid: source === "liquid" && app.liquidTemp > 0
-    readonly property real temp: root.heat(source === "liquid" && !onLiquid ? "max" : source)
+    readonly property string origin: root.origin(source === "liquid" && !onLiquid ? "max" : source)
+    readonly property real temp: root.heat(origin)
+    readonly property color tone: root.tone(origin, temp)
     readonly property real percent: fan ? fan.percent : root.fanPercent
     readonly property var points: draft ? draft : mode === "curve" && lead && lead.curve.length > 1 ? lead.curve : presetPoints(source)
     function presetPoints(follows) {
@@ -104,12 +106,12 @@ ScrollPage {
         return app.presetCurve(key, follows).map(function(p) { return { t: p.t, p: Math.max(page.part ? page.floor : 0, p.p) } })
     }
     function said(f) { return f.floor >= 100 ? "Full speed" : f.level > 0 ? "Your quiet speed" : root.presetNames[f.preset] || "Balanced" }
-    function degrees(t) { return t > 0 ? "  (" + root.shown(t) + " " + root.degree + ")" : "" }
+    function reading(name, value) { var from = root.origin(value), t = root.heat(from); return { text: name, value: value, aside: t > 0 ? root.shown(t) + " " + root.degree : "", shade: root.tone(from, t) } }
     readonly property var sources: {
-        var list = [{ text: "CPU" + degrees(app.cpuTemp), value: "cpu" }]
-        if(!part) list.push({ text: "GPU" + degrees(app.gpuTemp), value: "gpu" }, { text: "Hottest of Both" + degrees(Math.max(app.cpuTemp, app.gpuTemp)), value: "max" })
-        if(part && fan.role === "vrm" && (app.vrmTemp > 0 || source === "vrm")) list.unshift({ text: "VRM" + degrees(app.vrmTemp), value: "vrm" })
-        if(app.liquidTemp > 0 || source === "liquid") list.push({ text: "Liquid" + degrees(app.liquidTemp), value: "liquid" })
+        var list = [reading("CPU", "cpu")]
+        if(!part) list.push(reading("GPU", "gpu"), reading("Hottest of Both", "max"))
+        if(part && fan.role === "vrm" && (app.vrmTemp > 0 || source === "vrm")) list.unshift(reading("VRM", "vrm"))
+        if(app.liquidTemp > 0 || source === "liquid") list.push(reading("Liquid", "liquid"))
         if(mixed) list.push({ text: "Mixed", value: "mixed" })
         return list
     }
@@ -164,9 +166,9 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 2 : 4
         columnSpacing: px(15); rowSpacing: page.spacing
-        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps" }
-        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps" }
-        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid"; open: "temps" }
+        Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; celsius: app.cpuTemp; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps" }
+        Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; celsius: app.gpuTemp; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps" }
+        Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; celsius: app.liquidTemp; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid"; open: "temps" }
         Stat {
             readonly property bool pump: root.pumps.length > 0
             icon: pump ? icons.cooler : icons.fan; label: pump ? "Pump" : "Fans"; value: root.speed(pump ? root.pumpRpm : root.fanRpm); unit: "RPM"; detail: (pump ? root.pumpRpm : root.fanRpm) < 0 ? "" : pump ? "AIO Pump" : "Average"; series: pump ? "pump" : "fans"
@@ -353,6 +355,7 @@ ScrollPage {
                 editable: !page.handsOff && !page.twoScales && !page.fullOnly
                 floor: page.floor; showFloor: page.part && !page.fullOnly && !page.handsOff
                 temp: page.mixed || (page.source === "liquid" && !page.onLiquid) ? 0 : page.temp
+                shade: page.tone
                 percent: page.percent
                 dimmed: page.handsOff
                 onEdited: (pts) => page.change(pts, -1, dragging)
@@ -378,7 +381,7 @@ ScrollPage {
                 height: px(65); spacing: px(12)
                 Now { icon: page.fan && page.fan.role === "vrm" ? icons.fan : page.coolerTab ? icons.cooler : icons.fan; title: "Current Speed"; value: root.speed(page.fan ? page.fan.rpm : root.fanRpm); unit: "RPM" }
                 Now { icon: icons.gauge; title: "Current Duty"; value: page.percent >= 0 ? String(Math.round(page.percent)) : "--"; unit: "%" }
-                Now { icon: icons.temp; title: "Current Temp"; value: page.mixed ? "--" : root.shown(page.temp); unit: root.degree }
+                Now { icon: icons.temp; title: "Current Temp"; value: page.mixed ? "--" : root.shown(page.temp); unit: root.degree; tone: page.mixed ? theme.text : page.tone }
             }
         }
 
@@ -599,6 +602,7 @@ ScrollPage {
         property string title
         property string value
         property string unit
+        property color tone: theme.text
         Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13)
         Surface { look: SurfaceArt.Tile }
         Icon { id: sign; x: px(page.narrow ? 8 : 15); anchors.verticalCenter: parent.verticalCenter; path: reading.icon; size: px(36); stroke: 1.5; color: theme.text }
@@ -608,8 +612,8 @@ ScrollPage {
             Text { text: reading.title; color: theme.text; font.family: theme.body; font.pixelSize: px(15.5) }
             Row {
                 spacing: px(7)
-                Text { id: v; text: reading.value; color: theme.text; font.family: theme.display; font.pixelSize: px(24); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                Text { anchors.baseline: v.baseline; visible: reading.value !== "--"; text: reading.unit; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                Text { id: v; text: reading.value; color: reading.tone; font.family: theme.display; font.pixelSize: px(24); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                Text { anchors.baseline: v.baseline; visible: reading.value !== "--"; text: reading.unit; color: reading.tone; font.family: theme.body; font.pixelSize: px(18) }
             }
         }
     }

@@ -63,6 +63,12 @@ QVariant DetectorTableModel::data(const QModelIndex& index, int role) const
         | Column 0 is the detector name, 1 is the enable flag   |
         \*-----------------------------------------------------*/
         case Qt::DisplayRole:
+            return((index.column() == 0) ? QVariant(detectors[index.row()].key.c_str()) : QVariant());
+
+        /*-----------------------------------------------------*\
+        | What the table is sorted by                           |
+        \*-----------------------------------------------------*/
+        case Qt::EditRole:
             switch(index.column())
             {
                 case 0:
@@ -90,6 +96,7 @@ bool DetectorTableModel::setData(const QModelIndex& index, const QVariant& value
     \*-----------------------------------------------------*/
     if(index.column() == 1 && role == Qt::CheckStateRole)
     {
+        changed = changed || detectors[index.row()].value != value.toBool();
         detectors[index.row()].value = value.toBool();
         emit dataChanged(index, index);
     }
@@ -154,6 +161,7 @@ void DetectorTableModel::applySettings()
     \*-----------------------------------------------------*/
     ResourceManager::get()->GetSettingsManager()->SetSettings("Detectors", settings);
     ResourceManager::get()->GetSettingsManager()->SaveSettings();
+    changed = false;
 }
 
 void DetectorTableModel::toggleAll(const bool state, QSortFilterProxyModel* detectorSortModel)

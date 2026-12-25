@@ -14,6 +14,7 @@ ChartFrame {
     property int floor: 0                   /* it never runs slower, so no point goes below it */
     property bool showFloor: false
     property real temp: 0
+    property color shade: theme.text        /* of the temperature now */
     property real percent: -1
     property bool dimmed: false
     property bool dragging: false           /* a point is held */
@@ -98,7 +99,8 @@ ChartFrame {
             /* Under the dot, clear of the curve, or over it near the foot */
             y: here.y < here.parent.height - px(56) ? px(20) : -height - px(18)
             x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
-            text: root.shown(chart.temp) + " " + root.degree + "  ·  " + Math.round(chart.percent) + " %"
+            lead: root.shown(chart.temp) + " " + root.degree
+            text: "  ·  " + Math.round(chart.percent) + " %"
         }
     }
 
@@ -175,8 +177,10 @@ ChartFrame {
 
     component Bubble: Rectangle {
         property string text
-        width: words.implicitWidth + px(20); height: px(31); radius: px(8)
+        property string lead                /* before it, in the colour of the temperature */
+        width: first.implicitWidth + words.implicitWidth + px(20); height: px(31); radius: px(8)
         color: theme.bg2; border.color: theme.lineHi
-        Text { id: words; anchors.centerIn: parent; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+        Text { id: first; x: px(10); anchors.verticalCenter: parent.verticalCenter; text: parent.lead; color: chart.shade; font: words.font }
+        Text { id: words; anchors.left: first.right; anchors.verticalCenter: parent.verticalCenter; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
     }
 }

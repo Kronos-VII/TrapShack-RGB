@@ -135,4 +135,8 @@ int main(){
   { TrapShackLightingState m; m.effect=EFFECT_METEOR; m.color=ToRGBColor(255,0,0); m.speed=50; int dark=0, bright=0;
     for(int i=0;i<40;i++) for(int l=0;l<60;l++){ int v=RGBGetRValue(TrapShackSync::LedColor(m,i*0.11,0,l,l/60.0f)); if(v<40) dark++; if(v>160) bright++; }
     expect(dark>1200 && bright>20,"meteor: bright heads on a mostly dark strip"); expect(TrapShackLighting::HasDirection(EFFECT_METEOR) && TrapShackLighting::HasDirection(EFFECT_GRADIENT),"meteor and gradient can run the other way"); }
+  { bool all=true; for(int e=0;e<EFFECT_COUNT;e++){ TrapShackLightingState m; m.effect=e; m.color=ToRGBColor(255,0,0); m.speed=50; bool moves=false;
+      for(int i=1;i<200 && !moves;i++) for(int l=0;l<8;l++){ if(TrapShackSync::LedColor(m,i*0.11,0,l,l/8.0f)!=TrapShackSync::LedColor(m,0.0,0,l,l/8.0f)) moves=true; }
+      if(moves!=TrapShackSync::IsAnimated(e)){ all=false; printf("  %s\n",TrapShackLighting::Effect(e).name.c_str()); } }
+    expect(all,"every effect that moves is one the engine plays, and only those"); }
   printf("%s\n", fails?"FAILURES":"all sync tests passed"); fflush(stdout); _Exit(fails); }

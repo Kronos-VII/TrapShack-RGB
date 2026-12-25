@@ -39,7 +39,7 @@ json TrapShackPairingDialog::ReadState()
 
 TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent)
 {
-    setWindowTitle("Lian Li wireless");
+    setWindowTitle("Lian Li Wireless");
     setMinimumSize(560, 500);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
@@ -69,7 +69,7 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     scroll->setWidget(host);
     layout->addWidget(scroll, 1);
 
-    empty_label = TrapShackUi::MakeLabel("Looking for wireless devices...", "CardText", this);
+    empty_label = TrapShackUi::MakeLabel("Looking for wireless devices…", "CardText", this);
     empty_label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     empty_label->setWordWrap(true);
     layout->addWidget(empty_label, 1);
@@ -203,7 +203,7 @@ void TrapShackPairingDialog::PairNextQueued()
 
         if(available_macs.contains(mac))
         {
-            status_label->setText(QString("Pairing device %1 of %2...").arg(pair_total - pair_queue.size()).arg(pair_total));
+            status_label->setText(QString("Pairing device %1 of %2…").arg(pair_total - pair_queue.size()).arg(pair_total));
             SendCommand("pair", mac.toStdString());
             last_dump.clear();
             Refresh();
@@ -334,7 +334,7 @@ void TrapShackPairingDialog::Rebuild(const json& state)
                 unpair->setEnabled(!busy);
                 connect(unpair, &QPushButton::clicked, this, [this, mac, name]()
                 {
-                    status_label->setText(QString("Unpairing %1...").arg(name));
+                    status_label->setText(QString("Unpairing %1…").arg(name));
                     SendCommand("unpair", mac);
                     last_dump.clear();
                     Refresh();
@@ -349,7 +349,7 @@ void TrapShackPairingDialog::Rebuild(const json& state)
                 pair->setEnabled(!busy);
                 connect(pair, &QPushButton::clicked, this, [this, mac, name]()
                 {
-                    status_label->setText(QString("Pairing %1...").arg(name));
+                    status_label->setText(QString("Pairing %1…").arg(name));
                     SendCommand("pair", mac);
                     last_dump.clear();
                     Refresh();
@@ -376,7 +376,7 @@ void TrapShackPairingDialog::Rebuild(const json& state)
     scroll->setVisible(shown > 0);
     if(shown == 0)
     {
-        empty_label->setText("Looking for wireless devices...\n\n"
+        empty_label->setText("Looking for wireless devices…\n\n"
                              "1.  Make sure the fans or Strimers are powered on.\n"
                              "2.  Devices show up here within a few seconds of the receiver hearing them.\n"
                              "3.  New devices that have never been paired appear under Ready to pair.");

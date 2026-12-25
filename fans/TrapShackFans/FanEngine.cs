@@ -844,6 +844,13 @@ namespace TrapShackFans
             };
             cleanup();
 
+            string busyPath = config + ".log";
+            var    busy     = new Log(busyPath);
+            for(int i = 0; i < 700; i++) busy.Write(new string('x', 1024));
+            check(File.Exists(busyPath + ".old") && new FileInfo(busyPath).Length < 512 * 1024, "a log that keeps being written starts over");
+            File.Delete(busyPath);
+            File.Delete(busyPath + ".old");
+
             var engine = new FanEngine(config, log);
             engine.bridge.Offline = true;
             engine.opened         = true;

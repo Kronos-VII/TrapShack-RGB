@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import TrapShack 1.0
 
-/* Rounded dropdown in the app style. model: [{ text, value }] */
+/* Rounded dropdown in the app style. model: [{ text, value }], with an aside in
+   a shade of its own at the end where there is more to say */
 ComboBox {
     id: box
     property real menuWidth: Math.max(width, px(218))
@@ -21,8 +22,10 @@ ComboBox {
     background: Item {
         Surface { look: box.look; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
     }
+    readonly property var current: model && currentIndex >= 0 && model[currentIndex] || null
     contentItem: Text {
-        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 22 : 36)
+        Text { id: extra; anchors.right: parent.right; anchors.rightMargin: px(box.compact ? 30 : 42); anchors.verticalCenter: parent.verticalCenter; text: box.current && box.current.aside || ""; color: box.current && box.current.shade || theme.text; font: box.font }
+        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 22 : 36) + (extra.text !== "" ? extra.implicitWidth + px(14) : 0)
         Icon { visible: box.icon !== ""; x: px(box.compact ? 14 : 20); anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: box.iconSize; stroke: 1.6; color: theme.text }
         text: box.displayText
         color: theme.text
@@ -47,6 +50,8 @@ ComboBox {
             font.family: theme.body; font.pixelSize: px(18)
             font.weight: box.currentIndex === index ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
+            rightPadding: more.text !== "" ? more.implicitWidth + px(12) : 0
+            Text { id: more; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: modelData.aside || ""; color: modelData.shade || theme.text; font: parent.font }
         }
         background: Rectangle {
             radius: theme.rSmall

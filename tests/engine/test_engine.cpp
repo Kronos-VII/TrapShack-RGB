@@ -163,6 +163,35 @@ int main()
     }
     assert(g.GetActiveMode() == 0 && g.GetModeColor(0,0) == ToRGBColor(1,2,3) && g.GetModeBrightness(0) == 40);
 
+    // Lights off: a device with its own colors goes dark, and is then exactly as it was, also after the app was closed
+    {
+        TrapShackLightingState off; off.effect = EFFECT_OFF;
+
+        for(unsigned int led = 0; led < 4; led++) f.SetColor(led, ToRGBColor(led, 50, 60));
+        f.SetActiveMode(0);
+        const std::string painted = TrapShackKept::Of(&f);
+        TrapShackLighting::Apply(&f, off, TrapShackLighting::APPLY_FINAL);
+        assert(f.GetActiveMode() == 1 && f.GetModeColor(1,0) == 0);
+        f.SetAllColors(0);
+        TrapShackKept::PutBack(painted, &f);
+        assert(f.GetActiveMode() == 0 && f.GetColor(0) == ToRGBColor(0,50,60) && f.GetColor(3) == ToRGBColor(3,50,60));
+
+        g.SetModeColor(0, 0, ToRGBColor(4,5,6));
+        g.SetModeBrightness(0, 77);
+        g.SetActiveMode(0);
+        const std::string still = TrapShackKept::Of(&g);
+        TrapShackLighting::Apply(&g, off, TrapShackLighting::APPLY_FINAL);
+        assert(g.GetModeColor(0,0) == 0 && g.GetModeBrightness(0) == 255);
+        TrapShackKept::PutBack(still, &g);
+        assert(g.GetModeColor(0,0) == ToRGBColor(4,5,6) && g.GetModeBrightness(0) == 77);
+
+        // The settings of another device, or none at all, change nothing
+        TrapShackKept::PutBack(TrapShackKept::Of(&a), &h);
+        TrapShackKept::PutBack("", &g);
+        TrapShackKept::PutBack("{\"mode\":\"Static\",\"colors\":\"red\"}", &g);
+        assert(h.GetActiveMode() == 0 && g.GetModeColor(0,0) == ToRGBColor(4,5,6) && g.GetModeBrightness(0) == 77);
+    }
+
     // Event-driven thread: burst of updates coalesces, idle thread does not spin
     int mw = a.mode_writes;
     for(int i=0;i<1000;i++) a.UpdateMode();

@@ -264,25 +264,28 @@ namespace TrapShackFans
         readonly string path;
         readonly object sync = new object();
 
+        const long Longest = 512 * 1024;
+
         public Log(string path)
         {
             this.path = path;
-
-            try
-            {
-                if(File.Exists(path) && new FileInfo(path).Length > 512 * 1024)
-                {
-                    File.Copy(path, path + ".old", true);
-                    File.Delete(path);
-                }
-            }
-            catch { }
         }
 
         public void Write(string text)
         {
             lock(sync)
             {
+                // Looked at every time: the engine can run for months
+                try
+                {
+                    if(File.Exists(path) && new FileInfo(path).Length > Longest)
+                    {
+                        File.Copy(path, path + ".old", true);
+                        File.Delete(path);
+                    }
+                }
+                catch { }
+
                 try { File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + text + Environment.NewLine); }
                 catch { }
             }

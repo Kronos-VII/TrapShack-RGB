@@ -62,7 +62,7 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(const Actions& given, QWi
     QDialog(parent),
     actions(given)
 {
-    setWindowTitle("Smart lights");
+    setWindowTitle("Smart Lights");
     setMinimumWidth(540);
 
     QVBoxLayout* layout = new QVBoxLayout(this);

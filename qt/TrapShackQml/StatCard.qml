@@ -12,7 +12,9 @@ Card {
     property string detail
     property string series              /* a reading kept in root.history */
     property real least: unit === "RPM" ? 200 : 8              /* a change smaller than this stays small */
-    property bool hot: false
+    property real celsius: -1           /* a temperature is coloured by how warm it is */
+    readonly property var warmth: root.warmth(series, celsius)
+    readonly property color tone: warmth ? warmth.color : theme.text
     property string open: ""            /* the page a click leads to; none where it is empty */
     readonly property bool slim: width < px(300)        /* the line goes beside the detail, under the value */
     look: SurfaceArt.Stat
@@ -33,10 +35,10 @@ Card {
         Text { text: card.label; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium }
         Row {
             spacing: px(8)
-            Text { id: number; text: card.value; color: card.hot ? theme.bright : theme.text; font.family: theme.display; font.pixelSize: px(33); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { anchors.baseline: number.baseline; visible: card.value !== "--"; text: card.unit; color: theme.text; font.family: theme.body; font.pixelSize: card.unit.length > 2 ? px(18) : px(26) }
+            Text { id: number; text: card.value; color: card.tone; Behavior on color { ColorAnimation { duration: theme.move } } font.family: theme.display; font.pixelSize: px(33); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            Text { anchors.baseline: number.baseline; visible: card.value !== "--"; text: card.unit; color: number.color; font.family: theme.body; font.pixelSize: card.unit.length > 2 ? px(18) : px(26) }
         }
-        Text { id: small; text: card.detail !== "" ? card.detail : card.value === "--" ? "Not reported" : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+        Text { id: small; text: card.detail !== "" ? (card.warmth && card.warmth.word === "Hot" ? "Hot  \u00b7  " : "") + card.detail : card.value === "--" ? "Not reported" : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
     }
     Spark {
         readonly property var range: root.rangeOf(card.series, 5, card.least)
@@ -48,5 +50,10 @@ Card {
         lineWidth: px(card.slim ? 3 : 4); halo: px(4)
         fill: 0
     }
-    Clickable { id: way; visible: card.open !== ""; name: card.label + ", " + card.value + (card.value === "--" ? "" : " " + card.unit); round: theme.rHero; anchors.fill: parent; onClicked: root.go(card.open) }
+    Clickable { id: way; visible: card.open !== ""; name: card.label + ", " + card.value + (card.value === "--" ? "" : " " + card.unit) + (card.warmth ? ", " + card.warmth.word : ""); round: theme.rHero; anchors.fill: parent; onClicked: root.go(card.open) }
+    HoverHandler { id: over }
+    Tip {
+        visible: card.warmth !== null && (way.containsMouse || over.hovered); delay: 700
+        text: card.warmth ? card.warmth.word + ".  Warm from " + root.shown(card.warmth.warm) + " " + root.degree + ", hot from " + root.shown(card.warmth.hot) + " " + root.degree + "." : ""
+    }
 }

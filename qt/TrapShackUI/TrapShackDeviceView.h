@@ -59,6 +59,12 @@ public:
     void                    AppAdvanced()               { emit AdvancedRequested(); }
     bool                    AppCanPaint() const;
     void                    AppPaint(const QVariantList& leds, const QColor& color);
+    void                    AppShowLeds(const QStringList& colors);
+    /*-----------------------------------------------------*\
+    | Reads how the device is lit again, when that changed  |
+    | from outside this page                                |
+    \*-----------------------------------------------------*/
+    void                    RefreshForMode();
 
 signals:
     void                    AppStateChanged();
@@ -84,7 +90,6 @@ private:
     QWidget*                BuildZonesCard();
 
     void                    SelectMode(int mode);
-    void                    RefreshForMode();
     void                    SetColor(const QColor& color, bool from_picker);
     void                    PushColor(bool final_write);
     void                    PushModeParams();
@@ -115,8 +120,8 @@ private:
 
     QTimer                  live_timer;     /* ~20 updates a second while dragging   */
     QTimer                  final_timer;    /* one write after the last change       */
-    QTimer                  paint_timer;    /* saves once painting pauses            */
     bool                    EnsurePerLed();
+    void                    Painted();
     bool                    paint_mode_changed = false;
     QTimer                  params_timer;
 };

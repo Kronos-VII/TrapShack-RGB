@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackFansPage.h"
+#include "TrapShackHeat.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackFanProfile.h"
 #include "TrapShackFanClient.h"
@@ -236,11 +237,10 @@ private:
     QColor  fill;
 };
 
-static QColor TemperatureColor(double celsius)
+static QColor TemperatureColor(const char* kind, double celsius)
 {
-    if(celsius >= 80) return(QColor(0xEF, 0x44, 0x44));
-    if(celsius >= 65) return(QColor(0xF5, 0x9E, 0x0B));
-    return(QColor(0x22, 0xC5, 0x5E));
+    const TrapShackHeat::Colour colour = TrapShackHeat::Paint(*TrapShackHeat::Of(kind), celsius);
+    return(QColor(colour.r, colour.g, colour.b));
 }
 
 class FanRow : public QFrame
@@ -1264,10 +1264,10 @@ void TrapShackFansPage::onReply(QJsonObject status)
     gpu_value->setText((gpu_temp >= 0) ? QString("%1°C").arg(qRound(gpu_temp)) : QString("--"));
 
     /*-----------------------------------------------------*\
-    | Gauges run 25 to 95 C: green, amber from 65, red 80   |
+    | Gauges run 25 to 95 C, coloured by how warm it is     |
     \*-----------------------------------------------------*/
-    static_cast<MeterBar*>(cpu_gauge)->SetValue(cpu_temp >= 0 ? (cpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor(cpu_temp));
-    static_cast<MeterBar*>(gpu_gauge)->SetValue(gpu_temp >= 0 ? (gpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor(gpu_temp));
+    static_cast<MeterBar*>(cpu_gauge)->SetValue(cpu_temp >= 0 ? (cpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor("cpu", cpu_temp));
+    static_cast<MeterBar*>(gpu_gauge)->SetValue(gpu_temp >= 0 ? (gpu_temp - 25.0) / 70.0 : 0.0, TemperatureColor("gpu", gpu_temp));
     cpu_name->setText(status.value("cpu_name").toString());
     gpu_name->setText(status.value("gpu_name").toString());
     hot_banner->setVisible(status.value("critical").toBool(false));

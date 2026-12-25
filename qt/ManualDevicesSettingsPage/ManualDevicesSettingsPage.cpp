@@ -17,6 +17,7 @@
 #include "SettingsManager.h"
 
 #include <QLineEdit>
+#include <QVBoxLayout>
 
 static void ManualDevicesPageResourceManagerCallback(void* this_ptr, unsigned int update_reason)
 {
@@ -47,6 +48,12 @@ ManualDevicesSettingsPage::ManualDevicesSettingsPage(QWidget *parent) :
     ui->saveConfigurationButton->setMenu(saveButtonMenu);
     ui->saveConfigurationButton->setDefaultAction(ui->ActionSaveAndRescan);
 
+    emptyHint = new QLabel(tr("Nothing added yet. Choose Add Device to add a light or controller."), ui->deviceList->viewport());
+    emptyHint->setObjectName("Hint");
+    emptyHint->setAlignment(Qt::AlignCenter);
+    emptyHint->setWordWrap(true);
+    (new QVBoxLayout(ui->deviceList->viewport()))->addWidget(emptyHint);
+
     reloadList();
 }
 
@@ -55,6 +62,22 @@ ManualDevicesSettingsPage::~ManualDevicesSettingsPage()
     ResourceManager::get()->UnregisterResourceManagerCallback(&ManualDevicesPageResourceManagerCallback, this);
     clearList();
     delete ui;
+}
+
+bool ManualDevicesSettingsPage::eventFilter(QObject* watched, QEvent* event)
+{
+    if(event->type() == QEvent::LayoutRequest)
+    {
+        for(std::size_t i = 0; i < entries.size(); i++)
+        {
+            if(entries[i] == watched)
+            {
+                ui->deviceList->item((int)i)->setSizeHint(entries[i]->sizeHint());
+            }
+        }
+    }
+
+    return QWidget::eventFilter(watched, event);
 }
 
 void ManualDevicesSettingsPage::changeEvent(QEvent *event)
@@ -75,23 +98,66 @@ void ManualDevicesSettingsPage::on_removeDeviceButton_clicked()
         return;
     }
 
-    QListWidgetItem* item = ui->deviceList->takeItem(cur_row);
+    removeEntry(cur_row);
+    setUnsavedChanges(true);
+}
+
+void ManualDevicesSettingsPage::removeEntry(int row)
+{
+    QListWidgetItem* item = ui->deviceList->takeItem(row);
 
     ui->deviceList->removeItemWidget(item);
     delete item;
 
-    BaseManualDeviceEntry* entry = entries[cur_row];
-    entries.erase(entries.begin() + cur_row);
+    BaseManualDeviceEntry* entry = entries[row];
+    entries.erase(entries.begin() + row);
+    blankEntries.erase(entry);
     delete entry;
+}
+
+/*---------------------------------------------------------*\
+| The Nanoleaf window saves by itself. What was removed     |
+| from the list and not saved yet stays removed, unless it  |
+| was paired again                                          |
+\*---------------------------------------------------------*/
+void ManualDevicesSettingsPage::reloadNanoleaf()
+{
+    const auto devices = [](const json& all) { return all.value("NanoleafDevices", json::object()).value("devices", json::object()); };
+    const json saved   = devices(savedResult);
+    const json listed  = devices(collectSettings(true));
+
+    for(int row = (int)entries.size() - 1; row >= 0; row--)
+    {
+        if(entries[row]->getSettingsSection() == "NanoleafDevices")
+        {
+            removeEntry(row);
+        }
+    }
+
+    for(const ManualDeviceTypeBlock& block : ManualDevicesTypeManager::get()->getRegisteredTypes())
+    {
+        if(block.settingsSection == "NanoleafDevices")
+        {
+            addEntries(block);
+        }
+    }
+
+    for(int row = (int)entries.size() - 1; row >= 0; row--)
+    {
+        NanoleafSettingsEntry* entry = dynamic_cast<NanoleafSettingsEntry*>(entries[row]);
+
+        if(entry && !listed.contains(entry->getLocation()) && saved.value(entry->getLocation(), json()) == entry->saveSettings())
+        {
+            removeEntry(row);
+        }
+    }
 
     setUnsavedChanges(true);
 }
 
-void ManualDevicesSettingsPage::saveSettings()
+json ManualDevicesSettingsPage::collectSettings(bool withBlanks)
 {
-    SettingsManager* sm = ResourceManager::get()->GetSettingsManager();
-
-    json result;
+    json result = json::object();
 
     /*-----------------------------------------------------------------------------*\
     | First, cache the data that will be stored as JSON                             |
@@ -100,6 +166,12 @@ void ManualDevicesSettingsPage::saveSettings()
     \*-----------------------------------------------------------------------------*/
     for(std::size_t idx = 0; idx < entries.size(); idx++)
     {
+        std::map<BaseManualDeviceEntry*, json>::const_iterator blank = blankEntries.find(entries[idx]);
+        if(!withBlanks && blank != blankEntries.end() && (blank->second == entries[idx]->saveSettings() || !entries[idx]->isDataValid()))
+        {
+            continue;
+        }
+
         std::string section = entries[idx]->getSettingsSection();
         if(section == "NanoleafDevices")
         {
@@ -116,17 +188,51 @@ void ManualDevicesSettingsPage::saveSettings()
         }
     }
 
+    return result;
+}
+
+void ManualDevicesSettingsPage::saveSettings()
+{
+    storeSettings(collectSettings(true));
+}
+
+bool ManualDevicesSettingsPage::saveIfChanged()
+{
+    json result = collectSettings(false);
+
+    if(result == savedResult)
+    {
+        return false;
+    }
+
+    storeSettings(result);
+    return true;
+}
+
+void ManualDevicesSettingsPage::storeSettings(const json& result)
+{
+    SettingsManager* sm = ResourceManager::get()->GetSettingsManager();
+
     /*---------------------------------------------------------*\
     | Transfer data from the cached object into config sections |
+    | Only the kinds that were changed here: a pairing or the   |
+    | Nanoleaf window may have saved to the others meanwhile.   |
     | Use ALL possible settings entry names, so that those with |
     | all entries deleted are cleared properly                  |
     \*---------------------------------------------------------*/
     std::vector<ManualDeviceTypeBlock> blocks = ManualDevicesTypeManager::get()->getRegisteredTypes();
     for(std::size_t i = 0; i < blocks.size(); i++)
     {
-        sm->SetSettings(blocks[i].settingsSection, result[blocks[i].settingsSection]);
+        json section = result.value(blocks[i].settingsSection, json::object());
+
+        if(section != savedResult.value(blocks[i].settingsSection, json::object()))
+        {
+            sm->SetSettings(blocks[i].settingsSection, section);
+        }
     }
     sm->SaveSettings();
+
+    savedResult = result;
 
     setUnsavedChanges(false);
 }
@@ -145,6 +251,15 @@ void ManualDevicesSettingsPage::reloadMenu()
 
 void ManualDevicesSettingsPage::reloadList()
 {
+    /*---------------------------------------------------------*\
+    | A scan that ends while something is being typed in here   |
+    | must not wipe it                                          |
+    \*---------------------------------------------------------*/
+    if(collectSettings(true) != savedResult)
+    {
+        return;
+    }
+
     clearList();
     addDeviceMenu->clear();
 
@@ -163,6 +278,7 @@ void ManualDevicesSettingsPage::reloadList()
     /*---------------------------------------------------------*\
     | Refresh button state                                      |
     \*---------------------------------------------------------*/
+    savedResult = collectSettings(true);
     setUnsavedChanges(false);
     on_deviceList_itemSelectionChanged();
 }
@@ -176,6 +292,7 @@ void ManualDevicesSettingsPage::clearList()
 {
     std::vector<BaseManualDeviceEntry*> entries_copy;
     entries_copy.swap(entries);
+    blankEntries.clear();
     ui->deviceList->clear();
 
     for(std::size_t i = 0; i < entries_copy.size(); i++)
@@ -190,6 +307,7 @@ void ManualDevicesSettingsPage::clearList()
 void ManualDevicesSettingsPage::setUnsavedChanges(bool v)
 {
     unsavedChanges = v;
+    emptyHint->setVisible(entries.empty());
 
     if(v)
     {
@@ -235,6 +353,8 @@ QListWidgetItem* ManualDevicesSettingsPage::addEntry(BaseManualDeviceEntry* entr
     QListWidgetItem* item = new QListWidgetItem;
 
     item->setSizeHint(entry->sizeHint());
+
+    entry->installEventFilter(this);
 
     ui->deviceList->addItem(item);
     ui->deviceList->setItemWidget(item, entry);
@@ -306,6 +426,8 @@ void ManualDevicesSettingsPage::onAddDeviceItemSelected(QAction* action)
     \*---------------------------------------------------------*/
     if(entry)
     {
+        blankEntries[entry] = entry->saveSettings();
+
         QListWidgetItem* item = addEntry(entry);
 
         /*-----------------------------------------------------*\
@@ -315,6 +437,13 @@ void ManualDevicesSettingsPage::onAddDeviceItemSelected(QAction* action)
         {
             ui->deviceList->scrollToItem(item);
         }
+    }
+    else
+    {
+        /*-----------------------------------------------------*\
+        | Nanoleaf has a window of its own, which saved already  |
+        \*-----------------------------------------------------*/
+        reloadNanoleaf();
     }
 }
 

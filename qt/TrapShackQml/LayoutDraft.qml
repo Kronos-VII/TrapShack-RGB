@@ -34,6 +34,14 @@ Item {
     readonly property int gridStep: 25
 
     /* Liquid, pump and cooler fan only where something reads them */
+    /* The colour a part has when it was given none: a temperature shows how warm it is */
+    function usual(widget) {
+        var key = { cpu_temp: "cpu", gpu_temp: "gpu", coolant: "liquid" }[widget.kind]
+        return widget.kind === "logo" || widget.kind === "wordmark" ? theme.accent : key ? root.tone(key, root.heat(key)) : theme.text
+    }
+    /* The same for its ring or bar. The line of a graph keeps the accent */
+    function usualLight(widget) { return widget.colour || (["ring", "bar", "meter"].indexOf(widget.style) >= 0 && usualTip(widget) !== "The usual color" ? usual(widget) : theme.accent) }
+    function usualTip(widget) { return ["cpu_temp", "gpu_temp", "coolant"].indexOf(widget.kind) >= 0 ? "Green, amber or red by how warm it is" : "The usual color" }
     readonly property var kinds: screens.widgetKinds.filter(function(k) { return screens.cooling || ["coolant", "pump", "fan"].indexOf(k.kind) < 0 })
     function kindOf(name) { return screens.widgetKinds.find(function(k) { return k.kind === name }) || ({ title: "", ring: false }) }
     readonly property var groups: [

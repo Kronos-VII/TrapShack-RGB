@@ -67,8 +67,8 @@ MinVersion=10.0
 WelcomeLabel1=Welcome to TrapShack RGB
 WelcomeLabel2=One app for all your RGB.%n%nThis installs TrapShack RGB, the driver it needs for motherboard and RAM lighting, and a tiny background service that brings your lighting back every time your PC starts.
 FinishedHeadingLabel=TrapShack RGB is ready
-FinishedLabelNoIcons=Pick a colour, pick an effect, done. Your lighting will come back by itself every time you start your PC.
-FinishedLabel=Pick a colour, pick an effect, done. Your lighting will come back by itself every time you start your PC.
+FinishedLabelNoIcons=Pick a color, pick an effect, done. Your lighting will come back by itself every time you start your PC.
+FinishedLabel=Pick a color, pick an effect, done. Your lighting will come back by itself every time you start your PC.
 
 [Tasks]
 Name: "service"; Description: "Restore my lighting when the PC starts and after sleep (recommended)"

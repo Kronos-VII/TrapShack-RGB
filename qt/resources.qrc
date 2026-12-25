@@ -2,6 +2,12 @@
     <qresource prefix="/">
         <file>images/logo.png</file>
         <file>images/logo_small.png</file>
+        <file>images/ui/arrow.png</file>
+        <file>images/ui/arrow@2x.png</file>
+        <file>images/ui/tick.png</file>
+        <file>images/ui/tick@2x.png</file>
+        <file>images/ui/tick_dark.png</file>
+        <file>images/ui/tick_dark@2x.png</file>
         <file>images/hw/fans/base.png</file>
         <file>images/hw/fans/glow.png</file>
         <file>images/hw/fans/emit.png</file>

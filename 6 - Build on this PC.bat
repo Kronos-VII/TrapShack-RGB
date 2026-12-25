@@ -9,6 +9,17 @@ cd /d "%~dp0"
 :: ---------------------------------------------------------------------------
 set "QUIET="
 if "%~1"=="--quiet" set "QUIET=1"
+if "%~2"=="--quiet" set "QUIET=1"
+
+:: The newest version from GitHub first. This very file may be replaced by it,
+:: so the block (which Windows reads whole) starts it afresh and ends
+if not "%~1"=="--updated" if not "%~1"=="--logged" (
+    echo Checking GitHub for a newer version...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\get-newest.ps1"
+    cmd /c ""%~f0" --updated %1"
+    exit /b
+)
+
 if not "%~1"=="--logged" (
     if exist "build-failed.flag" del "build-failed.flag"
     if exist "build-ok.flag" del "build-ok.flag"

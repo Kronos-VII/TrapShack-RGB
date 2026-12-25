@@ -14,6 +14,7 @@ $out  = Join-Path ([IO.Path]::GetTempPath()) "trapshack-windows-tests"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
 & "$PSScriptRoot\test_package.ps1"
+& "$PSScriptRoot\test_newest.ps1"
 & "$PSScriptRoot\test_scan.ps1"
 
 function Invoke-Compiler([string]$name, [string[]]$arguments) {

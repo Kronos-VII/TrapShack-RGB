@@ -41,9 +41,9 @@ ScrollPage {
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 3 + stats.spacing * 2
             spacing: stats.spacing
-            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
-            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
-            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; hot: app.liquidTemp >= 45; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
+            Stat { icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; celsius: app.cpuTemp; detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu" }
+            Stat { icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; celsius: app.gpuTemp; detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu" }
+            Stat { icon: icons.drop; label: "Liquid"; value: root.shown(app.liquidTemp); unit: root.degree; celsius: app.liquidTemp; detail: app.liquidTemp > 0 ? "AIO Coolant" : ""; series: "liquid" }
         }
         RowLayout {
             width: page.narrow ? stats.width : stats.one * 2 + stats.spacing
@@ -186,7 +186,7 @@ ScrollPage {
                 Text { anchors.baseline: called.baseline; anchors.left: called.right; anchors.leftMargin: px(6); text: line.sensor.unit; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
                 Repeater {
                     model: line.given ? [line.ends[0], line.ends[2], line.ends[1]] : []
-                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.figure(line.sensor.key, modelData) : "--"; color: theme.text }
+                    Figure { place: index; height: line.height; text: isFinite(modelData) ? root.figure(line.sensor.key, modelData) : "--"; color: isFinite(modelData) ? root.tone(line.sensor.key, modelData) : theme.text }
                 }
                 Text { visible: !line.given; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "Not reported"; color: theme.muted; font.family: theme.body; font.pixelSize: px(15) }
             }
@@ -216,10 +216,11 @@ ScrollPage {
                     readonly property var line: legend.lines[index] || ({ key: "", name: "", color: theme.accent, on: false, value: -1 })
                     readonly property bool on: page.hidden[line.key] !== true
                     visible: line.on
-                    width: words.x + words.implicitWidth + px(4); height: parent.height
+                    width: says.x + says.implicitWidth + px(4); height: parent.height
                     opacity: on ? 1 : 0.4
                     LineKey { width: px(20); height: px(20); anchors.verticalCenter: parent.verticalCenter; line: key.line }
-                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name + "  (" + (key.line.value >= 0 ? root.figure(key.line.key, key.line.value) + (legend.unit || " " + root.degree) : "--") + ")"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
+                    Text { id: words; x: px(33); anchors.verticalCenter: parent.verticalCenter; text: key.line.name; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on }
+                    Text { id: says; anchors.left: words.right; anchors.leftMargin: px(9); anchors.baseline: words.baseline; text: "(" + (key.line.value >= 0 ? root.figure(key.line.key, key.line.value) + (legend.unit || " " + root.degree) : "--") + ")"; color: root.tone(key.line.key, key.line.value); font.family: theme.body; font.pixelSize: px(17); font.strikeout: !key.on; font.features: { "tnum": 1 } }
                     Clickable { id: km; name: (key.on ? "Hide " : "Show ") + key.line.name; round: theme.rSmall; anchors.fill: parent; onClicked: { var h = Object.assign({}, page.hidden); h[key.line.key] = key.on; page.hidden = h } }
                     Tip { visible: km.containsMouse && text !== ""; text: key.line.tip || ""; delay: 400 }
                 }

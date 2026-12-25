@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <QCheckBox>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
@@ -20,10 +21,14 @@
 #include "TrapShackUpdateDialog.h"
 #include "TrapShackLightingPage.h"
 #include "TrapShackDevicesPage.h"
+#include "TrapShackDeviceView.h"
 #include "TrapShackFansPage.h"
 #include "TrapShackPairingDialog.h"
 #include "TrapShackSmartLightsDialog.h"
 #include "TrapShackWindow.h"
+#include "ManualDevicesSettingsPage/ManualDevicesSettingsPage.h"
+#include "ResourceManager.h"
+#include "SettingsManager.h"
 #include "TrapShackLighting.h"
 #include "TrapShackSync.h"
 #include "TrapShackNames.h"
@@ -382,6 +387,18 @@ void TrapShackSmokeTest::Run()
         };
         Step("a stopped pump counts in the average", average({ 2000, 0 }) == 1000 && average({ 0 }) == 0);
         Step("a pump without a reading does not", average({ 2000, -1 }) == 2000 && average({ -1 }) == -1);
+    }
+
+    /* Temperatures are green, amber and red, by one scale on every page */
+    {
+        const auto heat = [this](const char* kind, double celsius) { return(window->Bridge()->heat(kind, celsius)); };
+        const QColor good = heat("cpu", 45)["color"].value<QColor>(), warm = heat("cpu", 75)["color"].value<QColor>(), hot = heat("cpu", 92)["color"].value<QColor>();
+
+        Step("a good temperature is green", good.green() > 150 && good.red() < 80, good.name());
+        Step("a warm one is amber", warm.red() > 180 && warm.green() > 120 && warm.blue() < 120, warm.name());
+        Step("a hot one is red and says so", hot.red() > 200 && hot.green() < 120 && heat("cpu", 92)["word"].toString() == "Hot", hot.name());
+        Step("liquid is hot long before a chip is", heat("liquid", 46)["word"].toString() == "Hot" && heat("cpu", 46)["word"].toString() == "Good");
+        Step("what isn't a temperature gets no color", heat("pump", 2100).isEmpty());
     }
 
     /* All Fans names the temperature its fans really follow, or says they differ */
@@ -1029,6 +1046,60 @@ void TrapShackSmokeTest::Run()
     }
 
     /*-----------------------------------------------------*\
+    | What is set on a device's own page stays on it        |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app     = window->Bridge();
+        const int        effect  = app->Effect();
+        const QColor     colour  = app->Color();
+        lighting->ApplyEffectId(EFFECT_AURORA);
+        Settle(1000);
+        window->OpenDeviceAt(0);
+
+        TrapShackDeviceView* view       = window->DevicesPage()->OpenView();
+        RGBController*       controller = view->Controller();
+        const auto           all        = [view](const QString& name) { const QStringList leds = view->AppLeds(); return(!leds.isEmpty() && leds.count(name) == leds.size()); };
+
+        app->setDeviceColor(QColor(0, 0, 255));
+        Settle(1500);
+        Step("a color set on one device stays while a scene plays", all("#0000ff") && !app->Device().value("followsLook").toBool(), view->AppLeds().join(' ').left(80));
+
+        app->paintLeds({ 0 }, QColor(255, 0, 0));
+        Settle(200);
+        const QStringList painted = view->AppLeds();
+        app->showLeds(QStringList(painted.size(), "#0000ff"));
+        Settle(200);
+        Step("a stroke of the brush can be taken back", painted.first() == "#ff0000" && all("#0000ff"));
+
+        app->showLeds(painted);
+        Settle(200);
+        const std::string own = TrapShackKept::Of(controller);
+        app->power();
+        Settle(600);
+        const bool dark = TrapShackKept::Of(controller) != own;
+        app->power();
+        Settle(600);
+        Step("the power button turns off a device with its own colors too, and it is then as it was", dark && TrapShackKept::Of(controller) == own && view->AppLeds() == painted);
+
+        app->deviceColorEverywhere();
+        Settle(600);
+        Step("its color on every device has it follow again", app->Device().value("followsLook").toBool());
+
+        window->DevicesPage()->ShowAdvancedFromApp();
+        Settle(1000);
+        const bool apart = !app->Device().value("followsLook").toBool();
+        window->ClosePanel();
+        Settle(300);
+        Step("looking at the advanced editor changes nothing", apart && app->Device().value("followsLook").toBool());
+
+        window->DevicesPage()->ShowList();
+        lighting->ApplyEffectId(effect);
+        lighting->ApplyQuickColor(colour);
+        Settle(600);
+        window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
+    }
+
+    /*-----------------------------------------------------*\
     | Profiles                                              |
     \*-----------------------------------------------------*/
     QString error;
@@ -1319,6 +1390,49 @@ void TrapShackSmokeTest::Run()
         }
         window->ClosePanel();
         Settle(200);
+    }
+
+    /* A light added by hand is kept on the way out, one never filled in is not */
+    {
+        SettingsManager* settings = ResourceManager::get()->GetSettingsManager();
+        auto             add      = [this]()
+        {
+            window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES);
+            Settle(200);
+            ManualDevicesSettingsPage* page = window->findChild<ManualDevicesSettingsPage*>();
+            for(QAction* kind : page ? page->findChild<QPushButton*>("addDeviceButton")->menu()->actions() : QList<QAction*>())
+            {
+                if(kind->text() == "Govee") kind->trigger();
+            }
+            Settle(100);
+            return(page);
+        };
+        const nlohmann::json before = settings->GetSettings("GoveeDevices");
+        const nlohmann::json leaves = settings->GetSettings("NanoleafDevices");
+
+        ManualDevicesSettingsPage* page   = add();
+        QList<QLineEdit*>          fields = page ? page->findChild<QListWidget*>()->findChildren<QLineEdit*>() : QList<QLineEdit*>();
+        Step("a light can be added by hand", !fields.isEmpty());
+        if(!fields.isEmpty())
+        {
+            fields.last()->setText("127.0.0.78");
+            page->reloadList();     /* as when a scan ends */
+        }
+        nlohmann::json leaf = leaves.is_object() ? leaves : nlohmann::json::object();     /* as its own window saves it */
+        leaf["devices"]["127.0.0.79:16021"] = {{"ip", "127.0.0.79"}, {"port", 16021}};
+        settings->SetSettings("NanoleafDevices", leaf);
+        Shot(window, "page-manual-devices");
+        window->ClosePanel();
+        Step("it is kept when the page is left", settings->GetSettings("GoveeDevices").dump().find("127.0.0.78") != std::string::npos);
+        Step("and what was saved elsewhere meanwhile stays", settings->GetSettings("NanoleafDevices").dump().find("127.0.0.79") != std::string::npos);
+
+        settings->SetSettings("NanoleafDevices", leaves);
+        settings->SetSettings("GoveeDevices", before);
+        settings->SaveSettings();
+        const nlohmann::json restored = settings->GetSettings("GoveeDevices");
+        add();
+        window->ClosePanel();
+        Step("one left empty is not", settings->GetSettings("GoveeDevices") == restored);
     }
 
     /* A download is run only when it is what was published */

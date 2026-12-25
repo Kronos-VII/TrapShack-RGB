@@ -11,8 +11,12 @@ Dropdown {
     readonly property int at: options.findIndex(function(o) { return o.value === pick.value })
     opacity: enabled ? 1 : 0.4
     Accessible.name: name
-    model: options
+    /* An open list holds still, also where its readings change every second. A new
+       model puts the index back to the first, so it is asked for again */
+    Binding on model { when: !pick.popup.visible; value: pick.options; restoreMode: Binding.RestoreNone }
+    onModelChanged: follow()
+    function follow() { currentIndex = Qt.binding(function() { return at }) }
     currentIndex: at
     displayText: at >= 0 ? options[at].text : other
-    onActivated: (i) => { var v = options[i].value; currentIndex = Qt.binding(function() { return at }); if(v !== value) chose(v) }
+    onActivated: (i) => { var v = model[i].value; follow(); if(v !== value) chose(v) }
 }

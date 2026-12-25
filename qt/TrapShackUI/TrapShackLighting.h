@@ -129,6 +129,19 @@ public:
 };
 
 /*---------------------------------------------------------*\
+| How one device is lit, as text that can be kept in the    |
+| settings: a device with its own colors goes dark with the |
+| rest, and is then exactly as it was. Putting back what    |
+| doesn't fit the device changes nothing                    |
+\*---------------------------------------------------------*/
+class TrapShackKept
+{
+public:
+    static std::string                          Of(RGBController* controller);
+    static void                                 PutBack(const std::string& kept, RGBController* controller);
+};
+
+/*---------------------------------------------------------*\
 | Blinks one device, so it can be told from others like it. |
 | Keeps how it was from the start, and puts that back       |
 \*---------------------------------------------------------*/

@@ -41,18 +41,18 @@ ScrollPage {
         columnSpacing: px(18); rowSpacing: px(18)
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; hot: app.cpuTemp >= 85
+            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; celsius: app.cpuTemp
             detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
         }
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; hot: app.gpuTemp >= 83
+            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; celsius: app.gpuTemp
             detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
         }
         StatCard {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; hot: app.liquidTemp >= 45
+            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; celsius: liquid ? app.liquidTemp : -1
             value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? root.degree : "RPM"
             detail: liquid ? (app.liquidTemp > 0 ? "AIO Coolant" : "") : root.fanRpm >= 0 ? "Case fans, average" : ""; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
         }
@@ -223,13 +223,14 @@ ScrollPage {
                         Row {
                             anchors.centerIn: parent
                             spacing: px(10)
+                            readonly property real most: { var l = parent.line; return past.part ? root.extremes(l.key, past.part.minutes, past.part.end)[1] : Math.max(l.value, root.extremes(l.key, span.minutes)[1]) }
                             LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.parent.line }
                             Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name + " Peak"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
-                                Text { id: degrees; text: root.shown(past.part ? root.extremes(parent.parent.parent.line.key, past.part.minutes, past.part.end)[1] : Math.max(parent.parent.parent.line.value, root.extremes(parent.parent.parent.line.key, span.minutes)[1])); color: theme.text; font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: theme.text; font.family: theme.body; font.pixelSize: px(21) }
+                                Text { id: degrees; text: root.shown(parent.parent.most); color: root.tone(parent.parent.parent.line.key, parent.parent.most); font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: degrees.color; font.family: theme.body; font.pixelSize: px(21) }
                             }
                         }
                     }

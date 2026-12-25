@@ -13,9 +13,10 @@ Item {
     readonly property int start: info ? info.start : 0
     /* The height it may use: its lights grow into it */
     property real room: px(82)
-    /* Painting: press and drag across lights to colour them */
+    /* Painting: press and drag across lights to colour them. A stroke starts, then colours lights as it goes */
     property bool painting: false
-    signal paint(int led)
+    signal stroke()
+    signal paint(var lights)
     function ledAt(x, y) {
         var box = shape === "linear" ? strip : shape === "ring" ? ring : shape === "matrix" ? grid : single
         var p = zone.mapToItem(box, x, y)
@@ -112,9 +113,19 @@ Item {
         visible: zone.painting
         cursorShape: Qt.CrossCursor
         preventStealing: true
-        function hit(x, y) { var i = zone.ledAt(x, y); if(i >= 0 && i !== zone.lastPainted) { zone.lastPainted = i; zone.paint(i) } }
-        onPressed: (m) => { zone.lastPainted = -1; hit(m.x, m.y) }
-        onPositionChanged: (m) => hit(m.x, m.y)
+        property point from
+        /* A quick mouse is seen only here and there: every light on the way counts */
+        function sweep(x, y) {
+            var steps = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / px(5))), lights = []
+            for(var i = 1; i <= steps; i++) {
+                var light = zone.ledAt(from.x + (x - from.x) * i / steps, from.y + (y - from.y) * i / steps)
+                if(light >= 0 && light !== zone.lastPainted) { zone.lastPainted = light; lights.push(light) }
+            }
+            from = Qt.point(x, y)
+            if(lights.length > 0) zone.paint(lights)
+        }
+        onPressed: (m) => { zone.lastPainted = -1; from = Qt.point(m.x, m.y); zone.stroke(); sweep(m.x, m.y) }
+        onPositionChanged: (m) => sweep(m.x, m.y)
         onReleased: zone.lastPainted = -1
     }
 }

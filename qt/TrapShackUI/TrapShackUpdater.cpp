@@ -182,7 +182,7 @@ static bool HttpGet(const std::wstring& url, std::string* body, std::function<bo
             {
                 error = "No update has been published yet";
             }
-            else if(status == 403)
+            else if(status == 403 || status == 429)
             {
                 error = "GitHub is busy, try again later";
             }

@@ -23,7 +23,6 @@
 #include "TrapShackReliability.h"
 
 using json  = nlohmann::json;
-using Clock = std::chrono::steady_clock;
 
 /*---------------------------------------------------------*\
 | Safety                                                    |
@@ -33,7 +32,8 @@ namespace TrapShackSafety
 
 namespace
 {
-    const auto              FREEZE_LIMIT    = std::chrono::seconds(90);
+    const auto              LOOK_EVERY      = std::chrono::seconds(5);
+    const int               FREEZE_LOOKS    = 18;   /* 90 s. Counted, not timed: a PC asleep in the middle of a scan is no freeze */
     const int               CRASH_STRIKES   = 2;
 
     std::mutex              safety_mutex;
@@ -45,7 +45,7 @@ namespace
     std::map<std::string, int>          strikes;
 
     std::string             active_stage;
-    Clock::time_point       active_since;
+    int                     active_looks    = 0;    /* how often the watchdog has seen it at work */
 
     SettingsManager* Settings()
     {
@@ -162,14 +162,14 @@ namespace
     {
         while(true)
         {
-            std::this_thread::sleep_for(std::chrono::seconds(5));
+            std::this_thread::sleep_for(LOOK_EVERY);
 
             std::string frozen;
             json        state;
             {
                 std::lock_guard<std::mutex> lock(safety_mutex);
 
-                if(active_stage.empty() || Clock::now() - active_since < FREEZE_LIMIT)
+                if(active_stage.empty() || ++active_looks < FREEZE_LOOKS)
                 {
                     continue;
                 }
@@ -285,7 +285,7 @@ void BeginDetector(const std::string& detector)
 {
     std::lock_guard<std::mutex> lock(safety_mutex);
     active_stage = detector;
-    active_since = Clock::now();
+    active_looks = 0;
     WriteCrumb(detector);
 }
 

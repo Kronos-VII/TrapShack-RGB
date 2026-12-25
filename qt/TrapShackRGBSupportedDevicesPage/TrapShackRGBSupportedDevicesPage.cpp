@@ -25,6 +25,7 @@ TrapShackRGBSupportedDevicesPage::TrapShackRGBSupportedDevicesPage(QWidget *pare
     detectorTableModel = new DetectorTableModel;
     detectorSortModel = new QSortFilterProxyModel;
 
+    detectorSortModel->setSortRole(Qt::EditRole);
     detectorSortModel->setSourceModel(detectorTableModel);
     ui->SupportedDevicesTable->setModel(detectorSortModel);
 
@@ -53,6 +54,17 @@ void TrapShackRGBSupportedDevicesPage::changeEvent(QEvent *event)
     {
         ui->retranslateUi(this);
     }
+}
+
+bool TrapShackRGBSupportedDevicesPage::saveIfChanged()
+{
+    if(!detectorTableModel->hasChanges())
+    {
+        return(false);
+    }
+
+    detectorTableModel->applySettings();
+    return(true);
 }
 
 void TrapShackRGBSupportedDevicesPage::on_SaveButton_clicked()

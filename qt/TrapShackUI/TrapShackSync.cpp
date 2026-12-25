@@ -175,35 +175,8 @@ json ConfigToJson(const Config& config)
 
 bool IsAnimated(int effect)
 {
-    switch(effect)
-    {
-        case EFFECT_BREATHING:
-        case EFFECT_FLASH:
-        case EFFECT_SPECTRUM:
-        case EFFECT_RAINBOW:
-        case EFFECT_COMET:
-        case EFFECT_STARLIGHT:
-        case EFFECT_HEARTBEAT:
-        case EFFECT_WAVE:
-        case EFFECT_SCANNER:
-        case EFFECT_AURORA:
-        case EFFECT_FIRE:
-        case EFFECT_OCEAN:
-        case EFFECT_NEON:
-        case EFFECT_SUNSET:
-        case EFFECT_GALAXY:
-        case EFFECT_DARK_MATTER:
-        case EFFECT_RIPPLE:
-        case EFFECT_CANDLE:
-        case EFFECT_CHASE:
-        case EFFECT_RAIN:
-        case EFFECT_ARCTIC:
-        case EFFECT_FOREST:
-        case EFFECT_CANDY:
-            return(true);
-        default:
-            return(false);
-    }
+    /* Read off the list of effects, so a new one can't be left out: what has a speed moves */
+    return(TrapShackLighting::Effect(effect).uses_speed);
 }
 
 /*---------------------------------------------------------*\

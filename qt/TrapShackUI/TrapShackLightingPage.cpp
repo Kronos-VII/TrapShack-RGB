@@ -372,6 +372,39 @@ void TrapShackLightingPage::SetDeviceIncluded(const QString& key, bool included)
     }
 }
 
+bool TrapShackLightingPage::TakeOwn(RGBController* controller)
+{
+    const QString key = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+
+    SetDeviceIncluded(key, false);
+
+    if(!own_looks.contains(key))
+    {
+        return(false);
+    }
+
+    TrapShackKept::PutBack(own_looks.take(key).toString().toStdString(), controller);
+    SaveState();
+    return(true);
+}
+
+/*---------------------------------------------------------*\
+| The lights switch is for every light: a device with its   |
+| own colors goes dark too, and is then as it was           |
+\*---------------------------------------------------------*/
+void TrapShackLightingPage::LightOwn(RGBController* controller, const QString& key)
+{
+    if(IsOn() && own_looks.contains(key))
+    {
+        TrapShackKept::PutBack(own_looks.take(key).toString().toStdString(), controller);
+    }
+    else if(!IsOn() && !own_looks.contains(key))
+    {
+        own_looks[key] = QString::fromStdString(TrapShackKept::Of(controller));
+        TrapShackLighting::Apply(controller, state, TrapShackLighting::APPLY_FINAL);
+    }
+}
+
 void TrapShackLightingPage::SetSpeed(int value)
 {
     if(speed_slider != nullptr && speed_slider->value() != value)
@@ -802,6 +835,7 @@ void TrapShackLightingPage::RebuildDeviceChips()
             if(checked)
             {
                 excluded_devices.remove(key);
+                own_looks.remove(key);
             }
             else
             {
@@ -916,7 +950,7 @@ void TrapShackLightingPage::onDetectionStateChanged(bool running, int percent, Q
     if(running)
     {
         detection_bar->setValue(percent);
-        devices_hint->setText(text.isEmpty() ? QString("Looking for devices...") : QString("Looking for devices: %1").arg(text));
+        devices_hint->setText(text.isEmpty() ? QString("Looking for devices…") : QString("Looking for devices: %1").arg(text));
         empty_label->setVisible(false);
     }
     else
@@ -1198,8 +1232,11 @@ void TrapShackLightingPage::ApplyNow(TrapShackLighting::ApplyPhase phase)
 
     for(RGBController* controller : window->Controllers())
     {
-        if(excluded_devices.contains(QString::fromStdString(TrapShackLighting::ControllerKey(controller))))
+        const QString key = QString::fromStdString(TrapShackLighting::ControllerKey(controller));
+
+        if(excluded_devices.contains(key))
         {
+            LightOwn(controller, key);
             continue;
         }
 
@@ -1305,6 +1342,10 @@ QVariantMap TrapShackLightingPage::ExportLook() const
     look["reverse"]     = state.reverse;
     look["sync"]        = sync_enabled;
     look["excluded"]    = QStringList(excluded_devices.begin(), excluded_devices.end());
+    if(!own_looks.isEmpty())
+    {
+        look["own_looks"] = own_looks;
+    }
     return(look);
 }
 
@@ -1373,6 +1414,7 @@ void TrapShackLightingPage::RestoreLook(const QVariantMap& look)
     {
         const QStringList excluded = look.value("excluded").toStringList();
         excluded_devices = QSet<QString>(excluded.begin(), excluded.end());
+        own_looks        = look.value("own_looks").toMap();
         RebuildDeviceChips();
         UpdateSupportNotes();
         emit TargetsChanged();
@@ -1480,6 +1522,8 @@ void TrapShackLightingPage::LoadState()
     {
         excluded_devices.insert(key);
     }
+
+    own_looks = settings->value("lighting/own_looks").toMap();
 }
 
 void TrapShackLightingPage::RefreshRecent()
@@ -1560,6 +1604,7 @@ void TrapShackLightingPage::SaveState()
     settings->setValue("lighting/speed",      state.speed);
     settings->setValue("lighting/reverse",    state.reverse);
     settings->setValue("lighting/excluded",   excluded);
+    settings->setValue("lighting/own_looks",  own_looks);
     settings->setValue("lighting/sync",       sync_enabled);
     settings->setValue("lighting/fill_in",    fill_in_enabled);
     settings->setValue("lighting/last_effect", QString::fromStdString(TrapShackLighting::Effect(last_on_effect).key));
