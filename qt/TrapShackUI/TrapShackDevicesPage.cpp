@@ -617,10 +617,11 @@ void TrapShackDevicesPage::ShowSmartLights()
     TrapShackSmartLightsDialog::Actions actions;
     actions.devices = [this]() { return(window->Controllers()); };
     actions.rescan  = [this]() { window->RescanDevices(); };
+    actions.looking = [this]() { return(window->IsDetecting()); };
     actions.others  = [this]() { window->OpenAdvancedPage(TrapShackWindow::ADVANCED_MANUAL_DEVICES); };
 
     TrapShackSmartLightsDialog* lights = new TrapShackSmartLightsDialog(actions, window);
-    connect(window, &TrapShackWindow::DevicesChanged, lights, &TrapShackSmartLightsDialog::Refresh);
+    connect(window, &TrapShackWindow::DevicesChanged, lights, &TrapShackSmartLightsDialog::DevicesChanged);
     window->ShowPanel("Smart Lights", lights, nullptr, "devices", true);
 }
 

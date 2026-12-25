@@ -2825,7 +2825,10 @@ void TrapShackWindow::RememberDevices()
 {
     QSettings*  settings = TrapShackTheme::Settings();
     QStringList known    = settings->value("health/known_devices").toStringList();
+    const bool  first    = known.isEmpty();     /* the first look at this PC: everything is new */
     bool        changed  = false;
+    QStringList fresh_ones;
+    int         following = 0;
 
     for(RGBController* controller : Controllers())
     {
@@ -2845,6 +2848,8 @@ void TrapShackWindow::RememberDevices()
         if(!found)
         {
             known.append(key + QStringLiteral("\t") + TrapShackNames::Name(controller));
+            fresh_ones.append(TrapShackNames::Name(controller));
+            following += LightingPage()->DeviceIncluded(key) ? 1 : 0;
             changed = true;
         }
     }
@@ -2858,6 +2863,18 @@ void TrapShackWindow::RememberDevices()
     if(changed)
     {
         settings->setValue("health/known_devices", known);
+    }
+
+    if(!first && !fresh_ones.isEmpty())
+    {
+        const bool one = fresh_ones.size() == 1;
+        QString    words = one ? fresh_ones.first() + " is new here" : QString("%1 new devices found").arg(fresh_ones.size());
+
+        if(following == fresh_ones.size())
+        {
+            words += one ? ". It follows your main look" : ". They follow your main look";
+        }
+        emit NewDevices(words);
     }
 }
 
