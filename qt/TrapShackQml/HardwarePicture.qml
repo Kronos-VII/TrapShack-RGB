@@ -47,7 +47,8 @@ Item {
             readonly property real k: Math.min(parent.width / pic.w, parent.height / pic.h)
             width: pic.w * k; height: pic.h * k
             cache: false; smooth: true; mipmap: true; antialiasing: true
-            source: pic.source !== "" ? pic.source : pic.now
+            /* On a page nobody has open it stays as it was */
+            Binding on source { when: pic.visible; restoreMode: Binding.RestoreNone; value: pic.source !== "" ? pic.source : pic.now }
         }
         LogoArt { accent: theme.bright; visible: face.status !== Image.Ready; anchors.centerIn: parent; width: Math.min(parent.height * 0.62, 240); height: width }
     }

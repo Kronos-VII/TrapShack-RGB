@@ -174,10 +174,14 @@ void TrapShackScreens::Tell()
     emit changed();
 }
 
+void TrapShackScreens::SetEngine(QJSEngine* now)
+{
+    coolers_script = QJSValue();
+    engine         = now;
+}
+
 QJSValue TrapShackScreens::CoolersScript() const
 {
-    QJSEngine* engine = qjsEngine(this);
-
     if(coolers_script.isUndefined() && engine != nullptr)
     {
         coolers_script = engine->toScriptValue(coolers);
@@ -1281,7 +1285,9 @@ QImage TrapShackScreenImages::requestImage(const QString& id, QSize* size, const
     }
     if(requested.isValid() && !image.isNull())
     {
-        image = image.scaled(requested, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        /* Never larger than drawn; a side that isn't given follows the other */
+        const QSize within(requested.width() > 0 ? qMin(requested.width(), image.width()) : image.width(), requested.height() > 0 ? qMin(requested.height(), image.height()) : image.height());
+        image = image.scaled(within, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     }
     return(image);
 }

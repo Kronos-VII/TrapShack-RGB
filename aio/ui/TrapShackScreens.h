@@ -56,6 +56,7 @@ public:
     ~TrapShackScreens();
 
     QVariantList        Coolers() const     { return(coolers); }
+    void                SetEngine(class QJSEngine* now);    /* the one the interface runs on, before it reads anything */
     QJSValue            CoolersScript() const;          /* the same, made for the interface once per change */
     bool                Reachable() const   { return(reachable); }
     QString             AsusCheck() const   { return(asus_check); }     /* "asking", "answered", "silent" or empty: nobody asked */
@@ -190,6 +191,7 @@ private:
     QVariantList            coolers;
     void                    Tell();                     /* coolers or reachable changed */
     mutable QJSValue        coolers_script;
+    class QJSEngine*        engine = nullptr;           /* the interface's */
     bool                    reachable   = false;
     QString                 asus_check;
     int                     asus_seconds = 0;
