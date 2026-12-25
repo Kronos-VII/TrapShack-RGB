@@ -488,6 +488,16 @@ void TrapShackLighting::Apply(RGBController* controller, const TrapShackLighting
     }
 
     /*-----------------------------------------------------*\
+    | A mode keeps its place for a second color, so devices |
+    | go by whether the two differ. Two that are alike do   |
+    | by the least there is, which nobody sees              |
+    \*-----------------------------------------------------*/
+    if(two_colors && (second == color))
+    {
+        second ^= ToRGBColor(0, 0, 1);
+    }
+
+    /*-----------------------------------------------------*\
     | Colours                                               |
     \*-----------------------------------------------------*/
     unsigned int color_mode = controller->GetModeColorMode((unsigned int)mode);

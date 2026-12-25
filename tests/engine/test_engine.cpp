@@ -202,6 +202,10 @@ int main()
         TrapShackLighting::Apply(&single, two, TrapShackLighting::APPLY_FINAL);
         assert(pair.GetModeColorsCount(0) == 2 && pair.GetModeColor(0,0) == ToRGBColor(255,0,0) && pair.GetModeColor(0,1) == ToRGBColor(0,0,255));
         assert(single.GetModeColorsCount(0) == 1 && single.GetModeColor(0,0) == ToRGBColor(255,0,0));
+        // Two alike are still two: a device that goes by whether they differ would fade to dark
+        two.second = two.color;
+        TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
+        assert(pair.GetModeColor(0,0) == ToRGBColor(255,0,0) && pair.GetModeColor(0,1) == ToRGBColor(255,0,1));
         two.two_colors = false;
         TrapShackLighting::Apply(&pair, two, TrapShackLighting::APPLY_FINAL);
         assert(pair.GetModeColor(0,0) == pair.GetModeColor(0,1));
