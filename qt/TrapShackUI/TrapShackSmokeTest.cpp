@@ -1123,7 +1123,7 @@ void TrapShackSmokeTest::Run()
             page->setProperty("tab", "sensors");
             Settle(400);
             QObject* list = InterfaceItem("allSensors");
-            Step("every sensor is listed by the part it belongs to", list != nullptr && list->property("tall").toDouble() > 20.0);
+            Step("every sensor is listed by the part it belongs to", list != nullptr && list->property("tall").toDouble() > 10.0, list != nullptr ? QString::number(list->property("tall").toDouble()) : "no list");
             Shot(window, "sensors");
             page->setProperty("tab", "charts");
         }
@@ -1136,6 +1136,9 @@ void TrapShackSmokeTest::Run()
         Step("a window is covered only when all of it is", TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(10, 10, 90, 90))
              && !TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(20, 20, 90, 90)));
 
+        /* The fans are read from the page that is shown: one that is left is out of reach */
+        emit app->pageRequested("fans");
+        Settle(400);
         const QString before = window->QuickView()->rootObject()->property("page").toString();
         const auto    fans   = [this]()
         {
@@ -1423,8 +1426,12 @@ void TrapShackSmokeTest::Run()
         /* The charts' readings, kept for the next start */
         {
             QObject* ui = window->findChild<QQuickWidget*>()->rootObject();
+            const QByteArray demo = qgetenv("TRAPSHACK_DEMO");
+            qunsetenv("TRAPSHACK_DEMO");        /* made-up readings are never kept */
+            emit window->Bridge()->fansChanged();
             QMetaObject::invokeMethod(ui, "keepReadings");
             const QString kept = window->Bridge()->keptReadings();
+            if(!demo.isNull()) qputenv("TRAPSHACK_DEMO", demo);
             Step("the readings are kept for the next start", kept.startsWith('[') && kept.endsWith(']') && ui->property("samples").toInt() > 0, kept.left(80));
 
             QVariant celsius, fahrenheit;

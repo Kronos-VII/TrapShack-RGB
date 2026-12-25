@@ -224,3 +224,16 @@ jobs:
         with:
           name: TrapShack-RGB-Portable
           path: dist/TrapShack RGB/
+
+      # The test steps above let the rest finish, so its pictures and the
+      # installer can still be looked at. What they found counts here
+      - name: The app passed its own test
+        shell: pwsh
+        run: |
+          $reports = @("smoke-output\report.txt") + @("1", "15", "2" | ForEach-Object { "smoke-output\sizes-at-$($_)x\report.txt" })
+          $bad = $reports | Where-Object { -not (Select-String -Quiet -Path $_ -Pattern "^RESULT PASS" -ErrorAction SilentlyContinue) }
+          foreach ($report in $bad) {
+            Write-Host "---- $report ----"
+            Get-Content $report -ErrorAction SilentlyContinue | Select-String "^FAIL|^INTERFACE|^RESULT"
+          }
+          if ($bad) { throw "The app didn't pass its own test: see the lines above" }
