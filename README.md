@@ -44,8 +44,12 @@ Pick a color, pick an effect, done. Every brand, one place, and it stays that wa
     <td><img src="docs/screenshots/screens.png" alt="Temperature Display"><br><b>Temperature Display.</b> Lay out a screen inside your case: drag temperatures, a clock, text and your logo into place.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/temps.png" alt="Monitoring"><br><b>Monitoring.</b> Temperatures, load, fan and pump speeds over time.</td>
+    <td><img src="docs/screenshots/temps.png" alt="Monitoring"><br><b>Monitoring.</b> Temperatures, load, fan and pump speeds over time, and every sensor in your PC with its lowest and highest.</td>
     <td><img src="docs/screenshots/devices.png" alt="Devices"><br><b>Devices.</b> Everything that was found. Open one for its own effect, color and Paint mode for single LEDs.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/profiles.png" alt="Profiles"><br><b>Profiles.</b> Lights, screens and cooling under one name, shown the way they light your PC. One can come on with a game.</td>
+    <td align="center"><img src="docs/screenshots/gaming-view.png" height="330" alt="Gaming View"><br><b>Gaming View.</b> The app steps aside while you play and leaves your temperatures in a small, light window.</td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/device.png" alt="One device"><br><b>One device.</b> A live view of every light, with its own color, brightness and speed.</td>
