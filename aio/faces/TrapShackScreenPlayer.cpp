@@ -111,6 +111,12 @@ namespace
         HANDLE timer;
     };
 
+    bool Write(const void* data, size_t size)
+    {
+        DWORD wrote = 0;
+        return(WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), data, (DWORD)size, &wrote, NULL) && wrote == (DWORD)size);
+    }
+
     bool Send(const QString& key, const aio::Frame& frame)
     {
         QByteArray name = key.toUtf8();
@@ -121,10 +127,8 @@ namespace
         out.append((const char*)&numbers[0], 2);
         out.append(name);
         out.append((const char*)&numbers[1], 4);
-        out.append((const char*)frame.rgba.data(), (int)frame.rgba.size());
 
-        DWORD wrote = 0;
-        return(WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), out.constData(), (DWORD)out.size(), &wrote, NULL) && wrote == (DWORD)out.size());
+        return(Write(out.constData(), (size_t)out.size()) && Write(frame.rgba.data(), frame.rgba.size()));
     }
 
     /*-----------------------------------------------------*\
@@ -151,6 +155,7 @@ namespace
         bool                            cache_complete = false;
         bool                            cache_full = false;
         size_t                          cache_at = 0;
+        aio::Frame                      decoded;    /* the one just read, when it did not come from there */
         unsigned int                    frames_this_pass = 0;
 
         /* Or an animation the app made ready for this screen: small enough to read as it plays */
@@ -175,28 +180,28 @@ namespace
         }
     };
 
-    bool NextGifFrame(Screen& screen, aio::Frame& frame, int& delay)
+    /* The next frame, which stays the screen's; none if the file does not play */
+    const aio::Frame* NextGifFrame(Screen& screen, int& delay)
     {
         if(screen.cache_complete)
         {
             const std::pair<aio::Frame, int>& cached = screen.cache[screen.cache_at++ % screen.cache.size()];
-            frame = cached.first;
             delay = cached.second;
-            return(true);
+            return(&cached.first);
         }
 
         if(!screen.clip_frames.empty())
         {
             const aio::ClipFrame&           next   = screen.clip_frames[screen.clip_at++ % screen.clip_frames.size()];
             const QImage                    image  = QImage::fromData(screen.clip.data() + next.at, (int)next.size, "JPG");
-            const std::optional<aio::Frame> fitted = image.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(image), screen.spec, screen.fit);
+            std::optional<aio::Frame>       fitted = image.isNull() ? std::nullopt : aio::FitToScreen(TrapShackScreenFaces::ToFrame(image), screen.spec, screen.fit);
             if(!fitted)
             {
-                return(false);
+                return(nullptr);
             }
-            frame = *fitted;
-            delay = (int)next.delay.count();
-            return(true);
+            screen.decoded = std::move(*fitted);
+            delay          = (int)next.delay.count();
+            return(&screen.decoded);
         }
 
         if(!screen.reader)
@@ -206,14 +211,14 @@ namespace
                 QFile gif(screen.File());
                 if(!gif.open(QIODevice::ReadOnly))
                 {
-                    return(false);
+                    return(nullptr);
                 }
                 const QByteArray data = gif.readAll();
                 screen.clip.assign(data.begin(), data.end());
                 screen.clip_frames = aio::ReadClip(screen.clip);
                 if(!screen.clip_frames.empty())
                 {
-                    return(NextGifFrame(screen, frame, delay));
+                    return(NextGifFrame(screen, delay));
                 }
                 std::vector<uint8_t>().swap(screen.clip);
                 screen.file = std::make_unique<QBuffer>();
@@ -235,29 +240,29 @@ namespace
 
             if(!played)
             {
-                return(false);      /* unreadable: tried again later */
+                return(nullptr);    /* unreadable: tried again later */
             }
             if(!screen.cache_full)
             {
                 screen.cache_complete = true;       /* the whole GIF fits: play it from memory from now on */
                 screen.file.reset();
             }
-            return(NextGifFrame(screen, frame, delay));
+            return(NextGifFrame(screen, delay));
         }
 
         std::optional<aio::Frame> fitted = aio::FitToScreen(TrapShackScreenFaces::ToFrame(image), screen.spec, screen.fit);
         if(!fitted)
         {
-            return(false);
+            return(nullptr);
         }
 
         screen.frames_this_pass++;
         delay = screen.reader->nextImageDelay();
-        frame = std::move(*fitted);
+        screen.decoded = std::move(*fitted);
 
         if(!screen.cache_full)
         {
-            screen.cache_bytes += frame.rgba.size();
+            screen.cache_bytes += screen.decoded.rgba.size();
             screen.cache_full   = screen.cache_bytes > GIF_CACHE_BYTES;
             if(screen.cache_full)
             {
@@ -265,10 +270,10 @@ namespace
             }
             else
             {
-                screen.cache.emplace_back(frame, delay);
+                screen.cache.emplace_back(screen.decoded, delay);
             }
         }
-        return(true);
+        return(&screen.decoded);
     }
 
     /* Draws the face again if it is due and reads differently now. Over: a layout without its backdrop */
@@ -299,9 +304,10 @@ namespace
 
     aio::Frame WithWidgets(const aio::Frame& behind, const QImage& widgets)
     {
-        QImage image = TrapShackScreenFaces::ToImage(behind);
+        aio::Frame frame = behind;
+        QImage     image(frame.rgba.data(), frame.width, frame.height, frame.width * 4, QImage::Format_RGBA8888);
         QPainter(&image).drawImage(0, 0, widgets);
-        return(TrapShackScreenFaces::ToFrame(image));
+        return(frame);
     }
 
     bool Play(Screen& screen, const QString& key, const TrapShackScreenFaces::Values& values, Clock::time_point now)
@@ -318,9 +324,9 @@ namespace
                 return(true);
             }
 
-            aio::Frame frame;
-            int        delay = 0;
-            if(!NextGifFrame(screen, frame, delay))
+            int               delay = 0;
+            const aio::Frame* frame = NextGifFrame(screen, delay);
+            if(frame == nullptr)
             {
                 screen.retry_gif = now + std::chrono::seconds(1);
 
@@ -336,9 +342,9 @@ namespace
             if(screen.Custom())
             {
                 NewFace(screen, values, now, screen.widgets, true);
-                frame = WithWidgets(frame, screen.widgets);
+                return(Send(key, WithWidgets(*frame, screen.widgets)));
             }
-            return(Send(key, frame));
+            return(Send(key, *frame));
         }
 
         QImage image;

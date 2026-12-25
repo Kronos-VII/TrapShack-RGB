@@ -311,7 +311,10 @@ struct CoolerHub::Cooler
         std::optional<Frame> fitted = FitToScreen(frame, Upright(), Fit::Cover);
         if(fitted)
         {
-            fitted = Turned(*fitted, turn);
+            if(turn != 0)
+            {
+                fitted = Turned(*fitted, turn);
+            }
             Dim(*fitted, brightness);
         }
         return(fitted);

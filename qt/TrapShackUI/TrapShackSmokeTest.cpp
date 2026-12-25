@@ -14,6 +14,8 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
@@ -414,6 +416,21 @@ void TrapShackSmokeTest::Run()
         Step("liquid is hot long before a chip is", heat("liquid", 46)["word"].toString() == "Hot" && heat("cpu", 46)["word"].toString() == "Good");
         Step("what isn't a temperature gets no color", heat("pump", 2100).isEmpty());
     }
+
+    /* A look under the mouse is only looked at: the lights keep theirs */
+    window->NavigateTo(TrapShackWindow::PAGE_HOME);
+    Settle(200);
+    if(QObject* page = InterfaceItem("homePage"))
+    {
+        const int before = window->Bridge()->property("effect").toInt();
+        page->setProperty("over", 1);
+        Settle(100);
+        const QString name = QQmlExpression(qmlContext(page), page, "looked ? looked.name : ''").evaluate().toString();
+        Step("a look under the mouse is previewed and not applied", !name.isEmpty() && window->Bridge()->property("effect").toInt() == before, name);
+        page->setProperty("over", -1);
+    }
+    window->NavigateTo(TrapShackWindow::PAGE_FANS);
+    Settle(200);
 
     /* All Fans names the temperature its fans really follow, or says they differ */
     if(QObject* page = InterfaceItem("fansPage"))

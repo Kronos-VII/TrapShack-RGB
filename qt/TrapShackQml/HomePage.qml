@@ -33,6 +33,8 @@ ScrollPage {
     }
     /* Every one the Devices page shows, also where a card here stands for several */
     readonly property int connected: Math.max(hardware.length, root.connected)
+    property int over: -1
+    readonly property var looked: over >= 0 && app.isOn ? app.quickLooks[over] || null : null     /* the look under the mouse: the hardware above shows it before it is picked */
     readonly property int columns: width < px(1000) ? 2 : width < px(1700) ? 3 : 4
 
     GridLayout {
@@ -88,7 +90,7 @@ ScrollPage {
             spacing: px(18)
             Repeater {
                 model: Math.min(page.columns, page.hardware.length)
-                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index] }
+                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index]; preview: page.looked }
             }
         }
         NothingFound { visible: page.hardware.length === 0; text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet." }
@@ -102,7 +104,7 @@ ScrollPage {
         look: SurfaceArt.PanelLit
         readonly property bool slim: width < px(1000)
         PanelHead {
-            text: "Lighting"; aside: app.isOn ? "(" + app.lookTitle + ")" : "(Off)"; line: false
+            text: "Lighting"; aside: page.looked && !root.plays(page.looked) ? "(Preview: " + page.looked.name + ")" : app.isOn ? "(" + app.lookTitle + ")" : "(Off)"; line: false
             Btn { visible: app.isOn; enabled: app.canUndoLook; variant: "ghost"; implicitWidth: px(36); implicitHeight: px(36); icon: icons.undo; iconSize: px(22); tip: "Undo the last lighting change"; onClicked: app.undoLook() }
             Icon { visible: !lighting.slim; path: icons.sun; size: px(26); stroke: 1.5; color: theme.text; opacity: bright.opacity }
             AccentSlider {
@@ -128,6 +130,7 @@ ScrollPage {
                     effect: entry.effect; title: entry.name; swatch: entry.color; second: entry.second; plainSwatch: entry.uses_color
                     active: root.plays(entry)
                     onClicked: app.applyQuickLook(entry.index)
+                    onHoveredChanged: if(hovered) page.over = index; else if(page.over === index) page.over = -1
                 }
             }
             Item {
@@ -157,6 +160,7 @@ ScrollPage {
             readonly property var followed: own ? [own.source || "cpu"] : root.follows(root.caseFans)
             readonly property string source: root.leading(followed)
             readonly property var presets: ["quiet", "balanced", "performance", "full", "custom"]
+            property string looked: ""          /* the preset under the mouse, seen over the curve before it is picked */
             readonly property bool works: app.fansProblem === "" && app.fans.length > 0
             PanelHead {
                 text: "Cooling Preset"
@@ -165,6 +169,7 @@ ScrollPage {
             }
             CurveEditor {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
+                ghost: cooling.looked === "" || cooling.looked === "custom" || cooling.looked === app.fanPreset || dimmed ? [] : cooling.looked === "full" ? [{ t: 20, p: 100 }, { t: 60, p: 100 }] : app.presetCurve(cooling.looked, cooling.source)
                 points: cooling.own ? cooling.own.curve : ["quiet", "balanced", "performance"].indexOf(app.fanPreset) >= 0 ? app.presetCurve(app.fanPreset, cooling.source) : []
                 fixed: app.fanPreset === "full" ? 100 : -1
                 liquid: cooling.source === "liquid"
@@ -188,7 +193,8 @@ ScrollPage {
                 Repeater {
                     model: cooling.presets
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(20); text: root.presetNames[modelData]; size: px(17); icon: buttons.width >= px(760) ? icons.preset(modelData) : ""; on: app.fanPreset === modelData; onClicked: if(!on) app.setFanPreset(modelData); else if(modelData === "custom") root.go("fans") }
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(20); text: root.presetNames[modelData]; size: px(17); icon: buttons.width >= px(760) ? icons.preset(modelData) : ""; on: app.fanPreset === modelData; onClicked: if(!on) app.setFanPreset(modelData); else if(modelData === "custom") root.go("fans")
+                        onHoveredChanged: if(hovered) cooling.looked = modelData; else if(cooling.looked === modelData) cooling.looked = "" }
                 }
             }
         }

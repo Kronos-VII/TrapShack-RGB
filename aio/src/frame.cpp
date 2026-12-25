@@ -2,6 +2,7 @@
 #include "aio/frame.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace aio
@@ -47,24 +48,63 @@ double ScaleFor(const Frame& source, const ScreenSpec& screen, Fit fit)
     return fit == Fit::Cover ? std::max(sx, sy) : std::min(sx, sy);
 }
 
-void SampleBilinear(const Frame& source, double u, double v, uint8_t* out)
+// Where one row or column of the panel comes from in the picture: between two
+// of its pixels, and how far along. Worked out once for each, not per pixel
+struct Place
 {
-    u = std::clamp(u, 0.0, static_cast<double>(source.width - 1));
-    v = std::clamp(v, 0.0, static_cast<double>(source.height - 1));
+    size_t first  = 0;
+    size_t second = 0;
+    double along  = 0.0;
+    bool   inside = false;      // outside the picture in Contain mode: stays transparent
+};
 
-    const size_t x0 = static_cast<size_t>(u);
-    const size_t y0 = static_cast<size_t>(v);
-    const size_t x1 = std::min<size_t>(x0 + 1, source.width - 1);
-    const size_t y1 = std::min<size_t>(y0 + 1, source.height - 1);
-    const double fx = u - static_cast<double>(x0);
-    const double fy = v - static_cast<double>(y0);
-
-    for(size_t c = 0; c < kChannels; c++)
+std::vector<Place> Places(size_t count, size_t length, double start, double drawn, double scale)
+{
+    std::vector<Place> places(count);
+    for(size_t i = 0; i < count; i++)
     {
-        const double top    = source.rgba[Index(source, x0, y0) + c] * (1.0 - fx) + source.rgba[Index(source, x1, y0) + c] * fx;
-        const double bottom = source.rgba[Index(source, x0, y1) + c] * (1.0 - fx) + source.rgba[Index(source, x1, y1) + c] * fx;
-        out[c] = static_cast<uint8_t>(top * (1.0 - fy) + bottom * fy + 0.5);
+        const double at     = i + 0.5;
+        const double source = std::clamp((at - start) / scale - 0.5, 0.0, static_cast<double>(length - 1));
+
+        places[i].first  = static_cast<size_t>(source);
+        places[i].second = std::min(places[i].first + 1, length - 1);
+        places[i].along  = source - static_cast<double>(places[i].first);
+        places[i].inside = at >= start && at <= start + drawn;
     }
+    return places;
+}
+
+Frame Scaled(const Frame& source, const ScreenSpec& screen, Fit fit)
+{
+    const double             scale   = ScaleFor(source, screen, fit);
+    const double             drawn_w = source.width * scale;
+    const double             drawn_h = source.height * scale;
+    const std::vector<Place> columns = Places(screen.width, source.width, (screen.width - drawn_w) / 2.0, drawn_w, scale);
+    const std::vector<Place> rows    = Places(screen.height, source.height, (screen.height - drawn_h) / 2.0, drawn_h, scale);
+
+    Frame    out(screen.width, screen.height);
+    uint8_t* pixel = out.rgba.data();
+
+    for(const Place& row : rows)
+    {
+        const uint8_t* above = &source.rgba[Index(source, 0, row.first)];
+        const uint8_t* below = &source.rgba[Index(source, 0, row.second)];
+
+        for(const Place& column : columns)
+        {
+            const size_t left  = column.first * kChannels;
+            const size_t right = column.second * kChannels;
+
+            for(size_t c = 0; row.inside && column.inside && c < kChannels; c++)
+            {
+                const double top    = above[left + c] * (1.0 - column.along) + above[right + c] * column.along;
+                const double bottom = below[left + c] * (1.0 - column.along) + below[right + c] * column.along;
+                pixel[c]            = static_cast<uint8_t>(top * (1.0 - row.along) + bottom * row.along + 0.5);
+            }
+            pixel += kChannels;
+        }
+    }
+    return out;
 }
 
 void ApplyCircleMask(Frame& frame)
@@ -94,34 +134,14 @@ std::optional<Frame> FitToScreen(const Frame& source, const ScreenSpec& screen, 
         return std::nullopt;
     }
 
-    Frame work = source;
-    while(ScaleFor(work, screen, fit) <= 0.5 && work.width >= 2 && work.height >= 2)
+    Frame out = source;     // already the size of the panel, as what the app and the player make is
+    if(source.width != screen.width || source.height != screen.height)
     {
-        work = Halve(work);
-    }
-
-    const double scale  = ScaleFor(work, screen, fit);
-    const double drawn_w = work.width * scale;
-    const double drawn_h = work.height * scale;
-    const double left   = (screen.width - drawn_w) / 2.0;
-    const double top    = (screen.height - drawn_h) / 2.0;
-
-    Frame out(screen.width, screen.height);
-
-    for(size_t y = 0; y < out.height; y++)
-    {
-        for(size_t x = 0; x < out.width; x++)
+        while(ScaleFor(out, screen, fit) <= 0.5 && out.width >= 2 && out.height >= 2)
         {
-            const double px = x + 0.5;
-            const double py = y + 0.5;
-
-            if(px < left || px > left + drawn_w || py < top || py > top + drawn_h)
-            {
-                continue;   // outside the picture in Contain mode: stays transparent
-            }
-
-            SampleBilinear(work, (px - left) / scale - 0.5, (py - top) / scale - 0.5, &out.rgba[Index(out, x, y)]);
+            out = Halve(out);
         }
+        out = Scaled(out, screen, fit);
     }
 
     if(screen.shape == ScreenShape::Circle)
@@ -164,11 +184,17 @@ void Dim(Frame& frame, unsigned percent)
         return;
     }
 
-    for(size_t i = 0; i < frame.rgba.size(); i++)
+    std::array<uint8_t, 256> dimmed;
+    for(size_t value = 0; value < dimmed.size(); value++)
     {
-        if(i % kChannels != 3)
+        dimmed[value] = static_cast<uint8_t>(value * percent / 100);
+    }
+
+    for(size_t i = 0; i < frame.rgba.size(); i += kChannels)
+    {
+        for(size_t c = 0; c < 3; c++)
         {
-            frame.rgba[i] = static_cast<uint8_t>(frame.rgba[i] * percent / 100);
+            frame.rgba[i + c] = dimmed[frame.rgba[i + c]];
         }
     }
 }
@@ -181,14 +207,17 @@ std::vector<uint8_t> ToBgr888(const Frame& frame)
         return bgr;
     }
 
-    bgr.reserve(static_cast<size_t>(frame.width) * frame.height * 3);
-    for(size_t i = 0; i < frame.rgba.size(); i += kChannels)
+    bgr.resize(static_cast<size_t>(frame.width) * frame.height * 3);
+
+    uint8_t* to = bgr.data();
+    for(const uint8_t *from = frame.rgba.data(), *end = from + frame.rgba.size(); from != end; from += kChannels, to += 3)
     {
-        const unsigned alpha = frame.rgba[i + 3];
-        for(size_t c = 3; c-- > 0;)     // blue, green, red
-        {
-            bgr.push_back(static_cast<uint8_t>((frame.rgba[i + c] * alpha + 127) / 255));
-        }
+        const unsigned alpha = from[3];
+        const auto     flat  = [alpha](unsigned value) { return static_cast<uint8_t>(alpha == 255 ? value : (value * alpha + 127) / 255); };
+
+        to[0] = flat(from[2]);
+        to[1] = flat(from[1]);
+        to[2] = flat(from[0]);
     }
 
     return bgr;

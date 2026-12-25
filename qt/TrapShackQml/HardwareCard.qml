@@ -9,6 +9,7 @@ Card {
     id: card
     property var part
     property bool tall: false
+    property var preview: null          /* a ready-made look to see it in */
     readonly property var cooler: part && part.cooler ? screens.coolers.find(function(c) { return c.key === part.cooler }) || null : null
     readonly property var state: cooler ? root.coolerState(cooler) : { text: "Connected", shade: theme.good }
     readonly property real celsius: part && part.heat ? root.heat(part.heat) : -1       /* how warm it is, where that is read */
@@ -25,6 +26,9 @@ Card {
         model: card.part ? card.part.picture : ""
         screen: card.cooler
         tick: root.samples
+        effect: card.preview ? card.preview.effect : app.effect; second: card.preview ? card.preview.second : app.second
+        color: card.preview ? card.preview.color : app.color
+        level: card.preview ? 100 : app.isOn ? Math.max(20, app.brightness) : 0
     }
     Column {
         x: card.tall ? px(22) : Math.min(parent.width - px(150), px(312))

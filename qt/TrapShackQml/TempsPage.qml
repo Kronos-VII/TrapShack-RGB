@@ -22,12 +22,6 @@ ScrollPage {
         function onSensorsRead(read) { page.every = read }
         function onFansChanged() { if(page.visible && page.tab === "sensors") page.readSensors(false) }
     }
-    /* While you last played; looked up when the page is opened, not with every reading */
-    property var session: null
-    function findSession() { if(visible) session = root.lastSession() }
-    onVisibleChanged: findSession()
-    Component.onCompleted: findSession()
-    Connections { target: root; function onSessionTimesChanged() { page.findSession() } }
     property var hidden: ({})               /* line key -> switched off in the legend */
     readonly property real spare: narrow ? 0 : Math.max(0, room - tabs.implicitHeight - px(104) - px(320) - px(205) - spacing * 3 - 1)
 
@@ -59,7 +53,6 @@ ScrollPage {
             anchors.right: parent.right; anchors.rightMargin: px(10); anchors.verticalCenter: parent.verticalCenter
             spacing: px(12)
             Text { visible: page.tab === "sensors" && page.every.since > 0 && !page.narrow; text: "Low and high since " + root.hour(page.every.since || 0); color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
-            Btn { visible: page.tab === "charts" && page.session !== null; enabled: page.part !== page.session; text: "Last Session"; icon: icons.clock; implicitHeight: px(38); tip: "Every chart, and the lowest, average and highest, while the Gaming View was last open"; onClicked: page.part = page.session }
             Btn { visible: page.tab === "sensors" && page.every.parts.length > 0; implicitWidth: px(42); implicitHeight: px(38); icon: icons.copy; iconSize: px(21); tip: "Copy every reading, to send or keep"; onClicked: app.copyText(list.written()) }
             Btn { visible: page.tab === "sensors"; text: "Start Over"; icon: icons.undo; implicitHeight: px(38); tip: "Low and high count from now on"; onClicked: page.readSensors(true) }
             Btn { text: "Gaming View"; icon: icons.game; implicitHeight: px(38); tip: "Your temperatures in a small window, and the app out of the way while you play"; onClicked: app.openGamingView() }
