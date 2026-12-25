@@ -16,6 +16,7 @@
     <LangVersion>latest</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>TrapShackFans</AssemblyName>
+    <ApplicationIcon>..\..\qt\TrapShackRGB.ico</ApplicationIcon>
     <RootNamespace>TrapShackFans</RootNamespace>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Product>TrapShack Fan Control</Product>
