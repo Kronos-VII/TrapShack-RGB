@@ -198,6 +198,15 @@ public:
     void                            OpenAdvancedPage(int page);
 
     void                            ShowFromTray();
+
+    /*-----------------------------------------------------*\
+    | The small window with temperatures for while you play.|
+    | The pages are put away meanwhile, so next to nothing  |
+    | is kept in memory; the way back opens the same page   |
+    \*-----------------------------------------------------*/
+    void                            OpenGamingView();
+    void                            LeaveGamingView();
+    class TrapShackGamingView*      GamingView() const      { return(gaming_view); }
     void                            NavigateTo(int page);
 
     enum
@@ -313,6 +322,11 @@ private:
     TrapShackNavButton*             nav_buttons[PAGE_COUNT] = { nullptr };
     class TrapShackAmbient*         ambient             = nullptr;
     class QQuickWidget*             quick               = nullptr;
+    class TrapShackGamingView*      gaming_view         = nullptr;
+    QString                         page_before_gaming;
+    class QQuickWidget*             MakeQuickView(QWidget* host);          /* nothing in it yet */
+    bool                            pages_put_away      = false;
+    void                            PutPagesAway();
     class TrapShackBridge*          bridge              = nullptr;
     class TrapShackScreens*         screens             = nullptr;
     class TrapShackGames*           games               = nullptr;

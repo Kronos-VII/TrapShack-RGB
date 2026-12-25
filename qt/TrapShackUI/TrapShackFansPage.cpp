@@ -929,7 +929,7 @@ void TrapShackFansPage::onPoll()
 
         QJsonObject status;
         status["ok"] = true; status["ready"] = true; status["enabled"] = true; status["preset"] = "balanced";
-        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["cpu_load"] = 23.0; status["gpu_load"] = 97.0; status["liquid"] = 31.4;
+        status["sync_rpm"] = false; status["cpu"] = 52.0; status["gpu"] = 41.0; status["cpu_load"] = 23.0; status["cpu_power"] = 74.0; status["gpu_power"] = 318.0; status["gpu_load"] = 97.0; status["liquid"] = 31.4;
         status["cpu_name"] = "AMD Ryzen 7 9800X3D"; status["gpu_name"] = "NVIDIA GeForce RTX 5080";
         status["fans"] = fans;
         onReply(status);
@@ -1169,6 +1169,39 @@ void TrapShackFansPage::RebuildRows(const QJsonArray& fans)
     }
 }
 
+void TrapShackFansPage::ReadSensors(bool restart)
+{
+    if(TrapShackSmokeTest::Enabled())
+    {
+        onReply(SampleSensors());
+        return;
+    }
+    client->Send(QJsonObject { { "cmd", "sensors" }, { "restart", restart } });
+}
+
+QJsonObject TrapShackFansPage::SampleSensors()
+{
+    const auto reading = [](const char* name, const char* unit, const char* heat, double value, double low, double high)
+    {
+        return(QJsonObject { { "name", name }, { "unit", unit }, { "heat", heat }, { "value", value }, { "low", low }, { "high", high } });
+    };
+    const auto part = [](const char* kind, const char* name, const QJsonArray& readings)
+    {
+        return(QJsonObject { { "kind", kind }, { "name", name }, { "readings", readings } });
+    };
+
+    return(QJsonObject { { "ok", true }, { "since", (double)QDateTime::currentMSecsSinceEpoch() }, { "parts", QJsonArray {
+        part("cpu", "AMD Ryzen 7 9800X3D", { reading("Temperature", "C", "cpu", 52, 41, 78), reading("Hottest Core", "C", "cpu", 49, 38, 74), reading("Load", "%", "", 23, 0, 88), reading("Busiest Core", "%", "", 61, 2, 100),
+                                             reading("Fastest Core", "MHz", "", 5225, 3600, 5240), reading("Power", "W", "", 74, 28, 131) }),
+        part("gpu", "NVIDIA GeForce RTX 5080", { reading("Temperature", "C", "gpu", 61, 34, 74), reading("Hot Spot", "C", "hotspot", 72, 41, 86), reading("Memory Heat", "C", "vram", 70, 40, 82), reading("Load", "%", "", 97, 0, 100),
+                                                 reading("Clock", "MHz", "", 2745, 210, 2820), reading("Power", "W", "", 318, 14, 352), reading("Memory Used", "GB", "", 9.4, 1.1, 11.2) }),
+        part("memory", "Memory", { reading("Load", "%", "", 47, 31, 58), reading("In Use", "GB", "", 15.1, 9.8, 18.6) }),
+        part("cooling", "Cooling", { reading("Liquid", "C", "liquid", 31.4, 28.1, 36.2), reading("Pump", "RPM", "", 2100, 2050, 2790), reading("VRM Fan", "RPM", "", 1240, 900, 2100), reading("CPU cooler", "RPM", "", 1240, 640, 1500), reading("Front intake", "RPM", "", 912, 510, 1300), reading("Rear exhaust", "RPM", "", 887, 500, 1290) }),
+        part("board", "Motherboard", { reading("VRM", "C", "vrm", 51, 38, 63), reading("Chipset", "C", "board", 58, 44, 64), reading("Motherboard", "C", "board", 36, 29, 39) }),
+        part("drive", "Samsung SSD 9100 PRO 1TB", { reading("Temperature", "C", "drive", 47, 39, 61) }),
+        part("drive", "Corsair MP600 PRO LPX", { reading("Temperature", "C", "drive", 46, 38, 58) }) } } });
+}
+
 void TrapShackFansPage::AskDay()
 {
     client->Send(QJsonObject { { "cmd", "history" } });
@@ -1179,6 +1212,11 @@ void TrapShackFansPage::onReply(QJsonObject status)
     if(status.contains("day"))
     {
         emit DayArrived(QString::fromUtf8(QJsonDocument(status.value("day").toArray()).toJson(QJsonDocument::Compact)));
+        return;
+    }
+    if(status.contains("parts"))
+    {
+        emit SensorsRead(status.toVariantMap());
         return;
     }
     if(!status.value("ok").toBool(false) || !status.contains("fans"))

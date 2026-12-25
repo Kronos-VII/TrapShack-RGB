@@ -17,6 +17,8 @@
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
+#include "TrapShackCovered.h"
+#include "TrapShackGamingView.h"
 #include "TrapShackTheme.h"
 #include "TrapShackDeviceUpdate.h"
 #include "TrapShackUpdateDialog.h"
@@ -1106,6 +1108,58 @@ void TrapShackSmokeTest::Run()
         emit window->DevicesChanged();
         Settle(200);
         Step("a new device is announced once", told.size() == 1, told.join(" | "));
+    }
+
+    /*-----------------------------------------------------*\
+    | Every sensor, and the small window for games          |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app = window->Bridge();
+
+        emit app->pageRequested("temps");
+        Settle(400);
+        if(QObject* page = InterfaceItem("tempsPage"))
+        {
+            page->setProperty("tab", "sensors");
+            Settle(400);
+            QObject* list = InterfaceItem("allSensors");
+            Step("every sensor is listed by the part it belongs to", list != nullptr && list->property("tall").toDouble() > 20.0);
+            Shot(window, "sensors");
+            page->setProperty("tab", "charts");
+        }
+
+        const QJsonObject sensors = TrapShackFansPage::SampleSensors();
+        const auto        few     = TrapShackGamingView::Rows(sensors, false, true);
+        const auto        many    = TrapShackGamingView::Rows(sensors, true, false);
+        Step("the small Gaming View has the three temperatures that matter", few.size() == 3 && few[0].value == "52 °C" && few[2].name == "Liquid");
+        Step("the large one has more, in the unit that is set", many.size() > 20 && many[0].value.isEmpty() && many[1].value == "126 °F" && many[1].high == "172 °F");
+        Step("a window is covered only when all of it is", TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(10, 10, 90, 90))
+             && !TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(20, 20, 90, 90)));
+
+        const QString before = window->QuickView()->rootObject()->property("page").toString();
+        const auto    fans   = [this]()
+        {
+            QObject* page = InterfaceItem("fansPage");
+            return(page != nullptr ? page->property("channels").value<QJSValue>().property("length").toInt() : 0);
+        };
+        const int     had    = fans();
+        for(int round = 0; round < 2; round++)
+        {
+            window->OpenGamingView();
+            Settle(900);
+            const bool away = window->GamingView() != nullptr && window->GamingView()->isVisible() && !window->isVisible() && window->QuickView()->rootObject() == nullptr;
+            Step("the Gaming View opens and the pages are put away", away);
+            if(round == 0 && window->GamingView() != nullptr)
+            {
+                window->GamingView()->grab().save(QDir(folder).filePath("gaming-view.png"));
+            }
+            emit window->GamingView()->Back();
+            Settle(2500);
+            QQuickItem* root = window->QuickView()->rootObject();
+            Step("and going back shows the page it was opened on", window->GamingView() == nullptr && window->isVisible() && root != nullptr
+                 && root->property("page").toString() == before && had > 0 && fans() == had, QString("%1, %2 fans").arg(before).arg(fans()));
+        }
+        Shot(window, "after-gaming");
     }
 
     /*-----------------------------------------------------*\

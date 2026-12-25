@@ -53,6 +53,8 @@ public:
     | aren't available (empty when they are), and commands  |
     \*-----------------------------------------------------*/
     QJsonObject                 LastStatus() const  { return(last_status); }
+    void                        ReadSensors(bool restart);          /* every sensor; restart: lowest and highest start over */
+    static QJsonObject          SampleSensors();                    /* for screenshots */
     void                        AskDay();                           /* the last 24 hours, kept by the fan engine */
     QString                     UnavailableTitle() const { return(app_unavailable_title); }
     QString                     UnavailableText() const  { return(app_unavailable_text); }
@@ -74,6 +76,7 @@ public:
 
 signals:
     void                        StatusChanged();
+    void                        SensorsRead(QVariantMap sensors);
     void                        DayArrived(QString readings);       /* the answer to AskDay(), as qt/TrapShackQml/Readings.js has them */
 
 public:

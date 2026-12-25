@@ -20,6 +20,7 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include "TrapShackConflicts.h"
+#include "TrapShackCovered.h"
 #include "TrapShackGames.h"
 #include "TrapShackPrograms.h"
 #include "TrapShackDiagnostics.h"
@@ -110,6 +111,7 @@ TrapShackBridge::TrapShackBridge(TrapShackWindow* parent_window) : QObject(paren
     connect(TrapShackTheme::Get(), &TrapShackTheme::AccentChanged, this, &TrapShackBridge::settingsChanged);
     connect(window->FansPage(),     &TrapShackFansPage::StatusChanged,   this, [this]() { Tell(&TrapShackBridge::fansChanged); });
 
+    connect(window->FansPage(),     &TrapShackFansPage::SensorsRead,     this, &TrapShackBridge::sensorsRead);
     connect(window->FansPage(),     &TrapShackFansPage::DayArrived,      this, &TrapShackBridge::dayArrived);
     connect(window->Games(),        &TrapShackGames::Changed,            this, [this]() { Tell(&TrapShackBridge::profilesChanged); });
     connect(window->Games(),        &TrapShackGames::Told,               this, &TrapShackBridge::toast);
@@ -165,8 +167,6 @@ QJSValue TrapShackBridge::Script(const char* name, const std::function<QVariant(
         return(*kept);
     }
 
-    QJSEngine* engine = qjsEngine(this);
-
     if(engine == nullptr)
     {
         return(QJSValue());
@@ -175,6 +175,13 @@ QJSValue TrapShackBridge::Script(const char* name, const std::function<QVariant(
     QJSValue value = engine->toScriptValue(make());
     scripts.insert(name, value);
     return(value);
+}
+
+/* Lists belong to the engine they were made for */
+void TrapShackBridge::SetEngine(QJSEngine* now)
+{
+    scripts.clear();
+    engine = now;
 }
 
 /* The interface reads a list again before anything connected to the signal
@@ -672,6 +679,8 @@ double TrapShackBridge::CpuTemp() const     { return(Reading("cpu")); }
 double TrapShackBridge::GpuTemp() const     { return(Reading("gpu")); }
 double TrapShackBridge::CpuLoad() const     { return(Reading("cpu_load")); }
 double TrapShackBridge::GpuLoad() const     { return(Reading("gpu_load")); }
+double TrapShackBridge::CpuPower() const    { return(Reading("cpu_power")); }
+double TrapShackBridge::GpuPower() const    { return(Reading("gpu_power")); }
 double TrapShackBridge::LiquidTemp() const  { return(Reading("liquid")); }
 double TrapShackBridge::VrmTemp() const     { return(Reading("vrm")); }
 QVariantMap TrapShackBridge::Tuning() const { return(window->FansPage()->LastStatus().value("tuning").toObject().toVariantMap()); }
@@ -1774,10 +1783,18 @@ void TrapShackBridge::healthRunSecond()                 { window->HealthRun(true
 void TrapShackBridge::healthDismiss()                   { window->HealthDismiss(); }
 void TrapShackBridge::showUpdate()                      { window->ShowUpdate(); }
 
-/* Minimized, only the temperatures of the icon by the clock need it */
+bool TrapShackBridge::unseen() const
+{
+    return(!TrapShackSmokeTest::Enabled() && TrapShackCovered::Unseen(window));
+}
+
+void TrapShackBridge::openGamingView()                  { window->OpenGamingView(); }
+void TrapShackBridge::readSensors(bool restart)         { window->FansPage()->ReadSensors(restart); }
+
+/* Where nobody sees it, only the temperatures of the icon by the clock need it */
 void TrapShackBridge::pollFans()
 {
-    if(window->isMinimized() && (!window->ShowsTrayIcon() || (polled.isValid() && polled.elapsed() < 30000)))
+    if(unseen() && (!window->ShowsTrayIcon() || (polled.isValid() && polled.elapsed() < 30000)))
     {
         return;
     }

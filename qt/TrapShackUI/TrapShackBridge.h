@@ -83,6 +83,8 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(double  gpuTemp     READ GpuTemp     NOTIFY fansChanged)
     Q_PROPERTY(double  cpuLoad     READ CpuLoad     NOTIFY fansChanged)
     Q_PROPERTY(double  gpuLoad     READ GpuLoad     NOTIFY fansChanged)
+    Q_PROPERTY(double  cpuPower    READ CpuPower    NOTIFY fansChanged)     /* watts; -1: unknown */
+    Q_PROPERTY(double  gpuPower    READ GpuPower    NOTIFY fansChanged)
     Q_PROPERTY(double  liquidTemp  READ LiquidTemp  NOTIFY fansChanged)
     Q_PROPERTY(double  vrmTemp     READ VrmTemp     NOTIFY fansChanged)     /* the motherboard's; -1 where it reports none */
     Q_PROPERTY(QVariantMap tuning  READ Tuning      NOTIFY fansChanged)     /* finding a quiet speed: id, state, reason, percent */
@@ -175,6 +177,8 @@ public:
     double          GpuTemp() const;
     double          CpuLoad() const;
     double          GpuLoad() const;
+    double          CpuPower() const;
+    double          GpuPower() const;
     double          LiquidTemp() const;
     double          VrmTemp() const;
     QVariantMap     Tuning() const;
@@ -202,6 +206,7 @@ public:
     | Set by the window                                     |
     \*-----------------------------------------------------*/
     void            SetHealth(const QString& text, const QString& action, const QString& second);
+    void            SetEngine(class QJSEngine* now);         /* the one the interface runs on, before it reads anything */
     void            SetScanning(bool now) { scanning = now; emit devicesChanged(); }
 
     /*-----------------------------------------------------*\
@@ -309,6 +314,9 @@ public:
     Q_INVOKABLE void    showUpdate();
     Q_INVOKABLE void    setClassicArea(qreal x, qreal y, qreal width, qreal height);
     Q_INVOKABLE void    pollFans();
+    Q_INVOKABLE bool    unseen() const;                 /* hidden, or a game or another window lies over all of it */
+    Q_INVOKABLE void    openGamingView();
+    Q_INVOKABLE void    readSensors(bool restart);      /* sensorsRead answers; restart: lowest and highest start over */
     Q_INVOKABLE void    readFirmware();
     Q_INVOKABLE void    askAsus();                  /* its update service checks for newer cooler firmware, without Armoury Crate */
     Q_INVOKABLE QString firmwareObstacle(const QString& route) const;              /* what has to be done before an update; "" when nothing */
@@ -321,6 +329,7 @@ signals:
     void            devicesChanged();
     void            peripheralsChanged();
     void            fansChanged();
+    void            sensorsRead(QVariantMap sensors);     /* since, parts: kind, name, readings: name, unit, heat, value, low, high */
     void            dayArrived(QString readings);
     void            statusChanged();
     void            healthChanged();
@@ -372,6 +381,7 @@ private:
     void                Tell(void (TrapShackBridge::*changed)());   /* a list changed: every such signal is sent through here */
 
     mutable QHash<QByteArray, QJSValue> scripts;
+    class QJSEngine*                    engine  = nullptr;     /* the interface's */
     TrapShackWindow*    window;
     TrapShackEyedropper* eyedropper = nullptr;
     QString             eyedrops_for;

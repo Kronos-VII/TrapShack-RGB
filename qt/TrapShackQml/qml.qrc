@@ -63,6 +63,7 @@
         <file>StatusDot.qml</file>
         <file>Surface.qml</file>
         <file>TempsPage.qml</file>
+        <file>AllSensors.qml</file>
         <file>Tip.qml</file>
         <file>Toasts.qml</file>
         <file>Toggle.qml</file>

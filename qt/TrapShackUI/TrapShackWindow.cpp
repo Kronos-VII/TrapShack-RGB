@@ -9,6 +9,7 @@
 #include "TrapShackWindow.h"
 #include <QQmlEngine>
 #include <QFileInfo>
+#include <QQuickItem>
 #include <QFile>
 #include <QWindow>
 #ifdef _WIN32
@@ -35,6 +36,7 @@
 #include "TrapShackEffectsPage.h"
 #include "TrapShackFansPage.h"
 #include "TrapShackGames.h"
+#include "TrapShackGamingView.h"
 #include "TrapShackScreens.h"
 #include "TrapShackSmokeTest.h"
 #include "TrapShackDevicesPage.h"
@@ -91,6 +93,8 @@
 #include <windowsx.h>
 #include "TrapShackService.h"
 #endif
+
+static const char* const MAIN_QML = "qrc:/qml/Main.qml";
 
 /*---------------------------------------------------------*\
 | Engine callbacks: always hop onto the interface thread    |
@@ -548,34 +552,14 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     games  = new TrapShackGames(this);
     bridge = new TrapShackBridge(this);
 
-    QQuickWidget* view = new QQuickWidget(host);
-    view->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    view->setClearColor(TrapShackTheme::Window());
-    view->rootContext()->setContextProperty("app", bridge);
-
     /* Coolers and screens: their page, and previews of what each screen will show */
     screens = new TrapShackScreens(this);
-    view->rootContext()->setContextProperty("screens", screens);
-    view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
     connect(screens, &TrapShackScreens::failed, bridge, &TrapShackBridge::problem);
     connect(screens, &TrapShackScreens::changed, this, [this]() { UpdateHealth(); });
     connect(screens, &TrapShackScreens::changed, bridge, &TrapShackBridge::CoolersChanged);
 
-    /* Interface warnings (bad bindings and the like) go to the log, and the
-       CI run lists them so they get fixed */
-    connect(view->engine(), &QQmlEngine::warnings, this, [this](const QList<QQmlError>& list)
-    {
-        for(const QQmlError& error : list)
-        {
-            QString text = error.toString();
-            LOG_WARNING("[TrapShack] Interface: %s", text.toStdString().c_str());
-            if(!interface_warnings.contains(text) && interface_warnings.size() < 60)
-            {
-                interface_warnings.append(text);
-            }
-        }
-    });
-    view->setSource(QUrl("qrc:/qml/Main.qml"));
+    QQuickWidget* view = MakeQuickView(host);
+    view->setSource(QUrl(MAIN_QML));
 
     if(view->status() != QQuickWidget::Ready)
     {
@@ -605,6 +589,35 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
         emit bridge->pageRequested("devices");
     });
     return(true);
+}
+
+QQuickWidget* TrapShackWindow::MakeQuickView(QWidget* host)
+{
+    QQuickWidget* view = new QQuickWidget(host);
+
+    view->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    view->setClearColor(TrapShackTheme::Window());
+    bridge->SetEngine(view->engine());
+    screens->SetEngine(view->engine());
+    view->rootContext()->setContextProperty("app", bridge);
+    view->rootContext()->setContextProperty("screens", screens);
+    view->engine()->addImageProvider("screens", new TrapShackScreenImages(screens));
+
+    /* Interface warnings (bad bindings and the like) go to the log, and the
+       CI run lists them so they get fixed */
+    connect(view->engine(), &QQmlEngine::warnings, this, [this](const QList<QQmlError>& list)
+    {
+        for(const QQmlError& error : list)
+        {
+            QString text = error.toString();
+            LOG_WARNING("[TrapShack] Interface: %s", text.toStdString().c_str());
+            if(!interface_warnings.contains(text) && interface_warnings.size() < 60)
+            {
+                interface_warnings.append(text);
+            }
+        }
+    });
+    return(view);
 }
 
 void TrapShackWindow::ShowClassicPage(const QString& page)
@@ -1306,6 +1319,7 @@ void TrapShackWindow::UpdateTrayMenu()
     tray_readings = tray_menu->addAction(QString());
     tray_readings->setEnabled(false);
     AddMenuAction(tray_menu, QIcon(), "Open TrapShack RGB", this, [this]() { ShowFromTray(); });
+    AddMenuAction(tray_menu, QIcon(), "Gaming View", this, [this]() { OpenGamingView(); });
     tray_menu->addSeparator();
 
     /*-----------------------------------------------------*\
@@ -1447,7 +1461,7 @@ void TrapShackWindow::onTrayActivated(QSystemTrayIcon::ActivationReason reason)
 {
     if((reason == QSystemTrayIcon::Trigger) || (reason == QSystemTrayIcon::DoubleClick))
     {
-        if(isVisible() && !isMinimized())
+        if(gaming_view == nullptr && isVisible() && !isMinimized())
         {
             hide();
             TrimMemory();
@@ -1461,6 +1475,7 @@ void TrapShackWindow::onTrayActivated(QSystemTrayIcon::ActivationReason reason)
 
 void TrapShackWindow::ShowFromTray()
 {
+    LeaveGamingView();
     show();
 
     if(isMinimized())
@@ -1470,6 +1485,76 @@ void TrapShackWindow::ShowFromTray()
 
     raise();
     activateWindow();
+}
+
+void TrapShackWindow::OpenGamingView()
+{
+    if(quick == nullptr || gaming_view != nullptr)
+    {
+        return;
+    }
+
+    if(panel != nullptr)
+    {
+        ClosePanel();
+    }
+
+    gaming_view = new TrapShackGamingView();
+    connect(gaming_view, &TrapShackGamingView::Back, this, &TrapShackWindow::ShowFromTray, Qt::QueuedConnection);
+    connect(gaming_view, &TrapShackGamingView::Read, bridge, &TrapShackBridge::pollFans);        /* for the icon by the clock */
+    gaming_view->show();
+    hide();
+
+    /* The button that was pressed is on one of the pages */
+    QTimer::singleShot(0, this, [this]() { PutPagesAway(); });
+}
+
+void TrapShackWindow::PutPagesAway()
+{
+    QQuickItem* root   = quick->rootObject();
+    QVariant    editing = false;
+
+    if(gaming_view == nullptr || root == nullptr)
+    {
+        return;
+    }
+
+    QMetaObject::invokeMethod(root, "beforeRest", Q_RETURN_ARG(QVariant, editing));
+    page_before_gaming = root->property("page").toString();
+
+    /* A layout that isn't on its screen yet would be lost */
+    if(!editing.toBool())
+    {
+        pages_put_away = true;
+
+        /* The view goes with its pages: it holds as much memory again */
+        QQuickWidget* before = quick;
+        quick = MakeQuickView(before->parentWidget());
+        delete before->parentWidget()->layout()->replaceWidget(before, quick);
+        quick->show();      /* once the window is */
+        delete before;
+    }
+    TrimMemory();
+    QTimer::singleShot(3000, this, [this]() { if(gaming_view != nullptr) TrimMemory(); });     /* what the graphics card gives back late */
+}
+
+void TrapShackWindow::LeaveGamingView()
+{
+    if(gaming_view == nullptr)
+    {
+        return;
+    }
+
+    if(pages_put_away)
+    {
+        pages_put_away = false;
+        quick->setSource(QUrl(MAIN_QML));
+        emit bridge->pageRequested(page_before_gaming);
+    }
+
+    gaming_view->hide();
+    gaming_view->deleteLater();
+    gaming_view = nullptr;
 }
 
 void TrapShackWindow::StartMinimized()
@@ -1819,6 +1904,8 @@ void TrapShackWindow::closeEvent(QCloseEvent* event)
     }
 
     exiting = true;
+    delete gaming_view;
+    gaming_view = nullptr;
     lighting_page->StopFinding();
 
     if(lighting_dirty || boot_save_timer.isActive())

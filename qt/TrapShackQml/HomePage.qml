@@ -42,12 +42,12 @@ ScrollPage {
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; celsius: app.cpuTemp
-            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; series: "cpu"; open: "temps"
+            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; corner: root.watts(app.cpuPower); series: "cpu"; open: "temps"
         }
         StatCard {
             Layout.fillWidth: true; Layout.preferredWidth: px(13)
             icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; celsius: app.gpuTemp
-            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; series: "gpu"; open: "temps"
+            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; corner: root.watts(app.gpuPower); series: "gpu"; open: "temps"
         }
         StatCard {
             readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0

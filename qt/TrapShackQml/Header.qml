@@ -16,7 +16,7 @@ Item {
         "fans":     ["Fan & Pump", app.fansProblem !== "" ? "Needs a look" : !app.fansEnabled ? "Your motherboard runs the fans" : root.presetNames[app.fanPreset] + " preset" + (root.fanRpm >= 0 ? " · " + root.speed(root.fanRpm) + " RPM average" : "")],
         "aio":      ["AIO Display", ofScreens(root.aios, "cooler", function(c) { return root.plainName(c.name) })],
         "screens":  ["Temperature Display", ofScreens(root.bars, "display", root.screenSize)],
-        "temps":    ["Monitoring", root.lately + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
+        "temps":    ["Monitoring", (root.everySensor ? "Every sensor" : root.lately) + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
         "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : root.connected + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
         "devices-detail": ["Devices", app.device.leds > 0 ? app.device.title + " · " + counted(app.device.leds, "LED") : "Effect, colors & zones"],
         "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" + (app.profileEdited ? ", changed since" : "") : "")],
@@ -38,7 +38,7 @@ Item {
         var p = item.mapToItem(root, 0, 0)
         return [p.x, p.y, item.width, item.height]
     }
-    function report() { app.setTitleBar(bar.height, [rectOf(profile), rectOf(save), rectOf(bell), rectOf(minBtn), rectOf(closeBtn)], rectOf(maxBtn)) }
+    function report() { app.setTitleBar(bar.height, [rectOf(profile), rectOf(save), rectOf(play), rectOf(bell), rectOf(minBtn), rectOf(closeBtn)], rectOf(maxBtn)) }
     onWidthChanged: Qt.callLater(report)
     onXChanged: Qt.callLater(report)
     Component.onCompleted: Qt.callLater(report)
@@ -80,11 +80,19 @@ Item {
             Rectangle { visible: save.edited; x: parent.width - px(9); y: -px(4); width: px(13); height: width; radius: width / 2; color: theme.bright }
         }
         Tool {
+            id: play
+            objectName: "gamingView"
+            icon: icons.game
+            tip: "Gaming View: your temperatures in a small window, and the app out of the way while you play"
+            onClicked: app.openGamingView()
+            Layout.leftMargin: px(12)
+        }
+        Tool {
             id: bell
             icon: icons.bell
             tip: bar.news > 0 ? "Something needs a look" : "Nothing new"
             onClicked: news.opened ? news.close() : news.open()
-            Layout.leftMargin: px(20)
+            Layout.leftMargin: px(4)
             Rectangle {
                 visible: bar.news > 0; x: parent.width - px(20); y: 0; width: px(16); height: width; radius: width / 2; color: theme.bright
                 Text { anchors.centerIn: parent; text: bar.news; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: px(11); font.weight: Font.DemiBold }

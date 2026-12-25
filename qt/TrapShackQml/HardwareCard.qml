@@ -3,13 +3,15 @@ import TrapShack 1.0
 
 /* A connected part: how it looks now, its name and its state. tall puts the
    picture over the words. part: { picture, name, detail, made (what its
-   maker calls it), and cooler (a key), device (an index) or open (a page) } */
+   maker calls it), and cooler (a key), device (an index), open (a page) or heat (the
+   temperature that is its own) } */
 Card {
     id: card
     property var part
     property bool tall: false
     readonly property var cooler: part && part.cooler ? screens.coolers.find(function(c) { return c.key === part.cooler }) || null : null
     readonly property var state: cooler ? root.coolerState(cooler) : { text: "Connected", shade: theme.good }
+    readonly property real celsius: part && part.heat ? root.heat(part.heat) : -1       /* how warm it is, where that is read */
     look: SurfaceArt.Card
     hovered: cm.containsMouse
 
@@ -31,7 +33,11 @@ Card {
         spacing: px(3)
         Text { id: called; width: parent.width; text: card.part ? card.part.name : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold; elide: Text.ElideRight }
         Text { width: parent.width - (card.tall ? 0 : px(30)); text: card.part ? card.part.detail : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(13); elide: Text.ElideRight }
-        StatusDot { text: card.state.text; shade: card.state.shade }
+        Row {
+            spacing: px(12)
+            StatusDot { text: card.state.text; shade: card.state.shade }
+            Text { visible: card.tall && card.celsius > 0; anchors.verticalCenter: parent.verticalCenter; text: root.shown(card.celsius) + " " + root.degree; color: card.celsius > 0 ? root.tone(card.part.heat, card.celsius) : theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+        }
     }
     Icon { anchors.right: parent.right; anchors.rightMargin: px(12); anchors.bottom: parent.bottom; anchors.bottomMargin: card.tall ? px(42) : (parent.height - height) / 2; path: icons.right; size: px(24); stroke: 2; color: cm.containsMouse ? "#FFFFFF" : theme.soft }
     Clickable {

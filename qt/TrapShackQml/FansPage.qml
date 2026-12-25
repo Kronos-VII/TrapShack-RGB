@@ -282,6 +282,8 @@ ScrollPage {
                 delegate: FanRow {
                     readonly property var f: page.channels[index] || ({ id: "", name: "", rpm: -1, hasRpm: false, mode: "", gpu: false, cardAuto: false, fixed: 0, part: false, on: false, unnamed: false, role: "" })
                     width: ListView.view.width
+                    /* A few fans use the room there is */
+                    height: Math.max(implicitHeight, Math.min(px(66), (ListView.view.height + ListView.view.spacing) / Math.max(1, page.channels.length) - ListView.view.spacing))
                     title: f.name
                     detail: f.part && !f.on ? "Off" : f.gpu && f.cardAuto ? "Graphics driver" : f.mode === "curve" ? "Custom curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" || (f.unnamed && !f.on) ? "Motherboard" : f.part ? page.said(f) : f.gpu ? "Graphics card, preset" : "Follows preset"
                     speed: f.hasRpm && f.rpm >= 0 ? root.speed(f.rpm) + " RPM" : "--"

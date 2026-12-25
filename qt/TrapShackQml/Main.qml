@@ -95,6 +95,8 @@ Item {
     function shown(v) { return v > 0 ? String(Math.round(degrees(v))) : "--" }
     /* Any reading, by its name */
     function figure(key, v) { return Readings.HEAT.indexOf(key) >= 0 ? shown(v) : speed(v) }
+    property bool everySensor: false    /* Monitoring shows the list of them, not the charts */
+    function watts(v) { return v > 0 ? Math.round(v) + " W" : "" }
     function speed(v) { return v >= 0 ? String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ",") : "--" }       /* 0 is a fan standing still */
     function real(key, v) { return Readings.real(key, v) }
     /* The time a chart shows, in words */
@@ -194,6 +196,15 @@ Item {
     /* Whether the lights are this ready-made look */
     function plays(look) {
         return app.isOn && app.effect === look.effect && (!look.uses_color || Qt.colorEqual(app.color, look.color)) && (!app.takesSecond || Qt.colorEqual(app.second, look.second))
+    }
+    /* The pages are about to be put away for the Gaming View. True: a layout here isn't on its screen yet, so they have to stay */
+    function beforeRest() {
+        keepReadings()
+        for(var i = 0; i < pages.count; i++) {
+            var it = pages.itemAt(i) ? pages.itemAt(i).item : null
+            if(it && it.editRef && (it.editRef.past.length > 0 || it.deskRef.waiting || it.deskRef.pick)) return true
+        }
+        return false
     }
     function go(p) {
         page = p
@@ -309,6 +320,7 @@ Item {
         readonly property string clock:    "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 7L12 12L15.5 14"
         readonly property string picture:  "M2 3.8H22V20.2H2ZM2 17L7.6 11L12 15.6L15.6 12.2L22 18M16 7.8A0.9 0.9 0 1 1 16 9.6A0.9 0.9 0 1 1 16 7.8"
         readonly property string letters:  "M5 6V4h14v2M12 4v16M9 20h6"
+        readonly property string drive:    "M5 4H19A2 2 0 0 1 21 6V18A2 2 0 0 1 19 20H5A2 2 0 0 1 3 18V6A2 2 0 0 1 5 4ZM3 14H21M7 17H7.1M11 17H17"
         readonly property string gauge:    "M5.4 19.2A10 10 0 1 1 18.6 19.2ZM11.2 14.6L15.6 8.6M4.6 12.4H6M18 12.4H19.4M6.8 7.4L7.8 8.4M12 4.9V6.3"
         readonly property string bars:     "M5 19v-5M10 19V9M15 19V5M20 19v-9"
         readonly property string star:     "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.9L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z"
@@ -490,11 +502,13 @@ Item {
     Timer {
         readonly property bool front: Qt.application.state === Qt.ApplicationActive
         readonly property bool watched: ["home", "fans", "aio", "screens", "temps"].indexOf(root.page) >= 0
+        onFrontChanged: if(front) restart()
         interval: watched ? (front ? root.refreshSeconds * 1000 : 5000) : (front ? 3000 : 15000)
         repeat: true
         triggeredOnStart: true
         running: true
-        onTriggered: { app.pollFans(); screens.refresh() }
+        /* Under a game nobody sees any of it */
+        onTriggered: { app.pollFans(); if(!app.unseen()) screens.refresh() }
     }
 
     Component.onCompleted: updateClassicArea()

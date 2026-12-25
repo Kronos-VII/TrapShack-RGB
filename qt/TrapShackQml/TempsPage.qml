@@ -13,8 +13,17 @@ ScrollPage {
     /* A stretch looked at closely, on every chart here and in the summary */
     property var part: null
     Connections { target: root; function onHistoryMinutesChanged() { page.part = null } }
+    property string tab: "charts"           /* or sensors: every reading */
+    property var every: ({ parts: [] })
+    function readSensors(restart) { app.readSensors(restart) }
+    onTabChanged: { root.everySensor = tab === "sensors"; if(root.everySensor) readSensors(false) }
+    Connections {
+        target: app
+        function onSensorsRead(read) { page.every = read }
+        function onFansChanged() { if(page.visible && page.tab === "sensors") page.readSensors(false) }
+    }
     property var hidden: ({})               /* line key -> switched off in the legend */
-    readonly property real spare: narrow ? 0 : Math.max(0, room - px(104) - px(320) - px(205) - spacing * 2 - 1)
+    readonly property real spare: narrow ? 0 : Math.max(0, room - tabs.implicitHeight - px(104) - px(320) - px(205) - spacing * 3 - 1)
 
     readonly property var loadLines: [
         { key: "cpuLoad", name: "CPU Usage", color: theme.accent, on: true, value: app.cpuLoad, tip: app.cpuName },
@@ -31,9 +40,30 @@ ScrollPage {
         { key: "fans", name: "Fans", unit: "RPM", now: root.fanRpm }
     ]
 
+    Card {
+        id: tabs
+        Layout.fillWidth: true
+        implicitHeight: px(56)
+        Segmented {
+            objectName: "monitoringTabs"
+            x: px(4); anchors.verticalCenter: parent.verticalCenter; height: px(48); wide: px(page.narrow ? 170 : 246)
+            options: [ { text: "Charts", value: "charts", icon: icons.pulse }, { text: "All Sensors", value: "sensors", icon: icons.temp } ]; current: page.tab; onPicked: (v) => page.tab = v
+        }
+        RowLayout {
+            anchors.right: parent.right; anchors.rightMargin: px(10); anchors.verticalCenter: parent.verticalCenter
+            spacing: px(12)
+            Text { visible: page.tab === "sensors" && page.every.since > 0 && !page.narrow; text: "Low and high since " + root.hour(page.every.since || 0); color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+            Btn { visible: page.tab === "sensors"; text: "Start Over"; icon: icons.undo; implicitHeight: px(38); tip: "Low and high count from now on"; onClicked: page.readSensors(true) }
+            Btn { text: "Gaming View"; icon: icons.game; implicitHeight: px(38); tip: "Your temperatures in a small window, and the app out of the way while you play"; onClicked: app.openGamingView() }
+        }
+    }
+
+    AllSensors { visible: page.tab === "sensors"; Layout.fillWidth: true; sensors: page.every; least: page.room - tabs.implicitHeight - page.spacing }
+
     /* Five in a row, or three over two that fill the width as well */
     Grid {
         id: stats
+        visible: page.tab === "charts"
         readonly property real one: (width - spacing * 4) / 5
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
@@ -54,6 +84,7 @@ ScrollPage {
     }
 
     GridLayout {
+        visible: page.tab === "charts"
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(20); rowSpacing: page.spacing
@@ -62,6 +93,7 @@ ScrollPage {
     }
 
     GridLayout {
+        visible: page.tab === "charts"
         Layout.fillWidth: true
         columns: page.narrow ? 2 : 3
         columnSpacing: px(15); rowSpacing: page.spacing

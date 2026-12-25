@@ -42,8 +42,13 @@ namespace TrapShackHeat
         static constexpr Scale GPU    { 60, 73, 83 };
         static constexpr Scale LIQUID { 34, 40, 45 };
         static constexpr Scale VRM    { 75, 90, 100 };     /* made to run warmer than the rest */
+        static constexpr Scale SPOT   { 75, 90, 100 };     /* a graphics card's hottest point    */
+        static constexpr Scale VRAM   { 80, 94, 104 };
+        static constexpr Scale DRIVE  { 55, 68, 78 };
+        static constexpr Scale BOARD  { 55, 70, 85 };
 
-        return(kind == "cpu" ? &CPU : kind == "gpu" ? &GPU : kind == "liquid" ? &LIQUID : kind == "vrm" ? &VRM : nullptr);
+        return(kind == "cpu" ? &CPU : kind == "gpu" ? &GPU : kind == "liquid" ? &LIQUID : kind == "vrm" ? &VRM
+             : kind == "hotspot" ? &SPOT : kind == "vram" ? &VRAM : kind == "drive" ? &DRIVE : kind == "board" ? &BOARD : nullptr);
     }
 
     inline Colour Mix(Colour a, Colour b, double part)
