@@ -223,6 +223,9 @@ namespace TrapShackFans
                     case "status":
                         return engine.Status().ToJsonString();
 
+                    case "sensors":
+                        return engine.AllSensors(command["restart"] is JsonValue again && again.TryGetValue(out bool restart) && restart).ToJsonString();
+
                     case "history":
                         return engine.History();
 

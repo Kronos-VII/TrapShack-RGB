@@ -255,6 +255,11 @@ namespace TrapShackFans
 
         double  cpuLoad = double.NaN, gpuLoad = double.NaN;          // only shown, never steered by
         readonly DayOfReadings day = new DayOfReadings();
+        readonly Sensors sensors = new Sensors();                    // every reading, only shown
+        List<Part> measured = new List<Part>();                      // of the hardware, this tick
+        volatile List<Part> drives = new List<Part>();
+        DateTime sensorsAsked = DateTime.MinValue, drivesRead = DateTime.MinValue;
+        int     drivesBusy;
         double  cpuTemp = double.NaN, gpuTemp = double.NaN;          // as measured: safety uses these
         double  cpuControl = double.NaN, gpuControl = double.NaN;    // spike-free: fan curves use these
         double  liquidTemp = double.NaN, liquidControl = double.NaN; // an AIO's liquid, from the service
@@ -322,6 +327,7 @@ namespace TrapShackFans
             lock(sync)
             {
                 AddFans(computer);
+                ForgetValues(computer);
 
                 log.Write($"Found {fans.Count} controllable fan(s): " + string.Join(", ", fans.Select(f => f.HardwareName + " / " + f.AutoName)));
 
@@ -348,6 +354,7 @@ namespace TrapShackFans
                     {
                         int before = fans.Count;
                         AddFans(controllers);
+                        ForgetValues(controllers);
                         none = fans.Count == before;
                         controllersOpened = !none;
 
@@ -375,6 +382,19 @@ namespace TrapShackFans
             // Motherboard and GPU fans don't wait for it; if a device hangs
             // the scan, everything else keeps working without it
             scan.Start();
+        }
+
+        // The library keeps a day of every value of every sensor by itself.
+        // Nobody reads those, and they add up to a lot of memory
+        static void ForgetValues(Computer source)
+        {
+            foreach(IHardware top in source.Hardware)
+            foreach(IHardware hardware in new[] { top }.Concat(top.SubHardware))
+            foreach(ISensor sensor in hardware.Sensors)
+            {
+                sensor.ValuesTimeWindow = TimeSpan.Zero;
+                sensor.ClearValues();
+            }
         }
 
         void AddFans(Computer source)
@@ -606,12 +626,15 @@ namespace TrapShackFans
 
                 Step();
                 Remember();
+                sensors.Keep(Parts());
 
                 sets     = new List<KeyValuePair<string, int>>(pendingSets);
                 releases = new List<string>(pendingReleases);
                 pendingSets.Clear();
                 pendingReleases.Clear();
             }
+
+            ReadDrives();
 
             // One that stopped answering never holds up the motherboard's fans
             bool answering = external != null;
@@ -625,6 +648,69 @@ namespace TrapShackFans
             {
                 answering = answering && bridge.Release(id);
             }
+        }
+
+        //--------------------------------------------------------------------//
+        // Every reading, for whoever looks at them. Caller holds sync        //
+        //--------------------------------------------------------------------//
+        List<Part> Parts()
+        {
+            var    memory = new Part { Kind = "memory", Name = "Memory" };
+            double load   = Memory.Load(), used = Memory.UsedGb();
+            if(!double.IsNaN(load)) memory.Readings.Add(new Reading { Name = "Load", Unit = "%", Value = load });
+            if(!double.IsNaN(used)) memory.Readings.Add(new Reading { Name = "In Use", Unit = "GB", Value = used });
+
+            var cooling = new Part { Kind = "cooling", Name = "Cooling" };
+            if(!double.IsNaN(liquidTemp)) cooling.Readings.Add(new Reading { Name = "Liquid", Unit = "C", Heat = "liquid", Value = liquidTemp });
+
+            foreach(Fan fan in fans.Where(f => f.External || (f.EverSpun && f.Rpm != null && f.Rpm.Value.HasValue)))
+            {
+                // Two fans may have been given the same name
+                string name = SettingsFor(fan).Name ?? fan.AutoName, called = name;
+                for(int i = 2; cooling.Readings.Any(r => r.Name == called); i++) called = name + " " + i;
+                cooling.Readings.Add(new Reading { Name = called, Unit = "RPM", Value = fan.External ? fan.ExternalRpm : fan.Rpm.Value.Value });
+            }
+
+            return Sensors.InOrder(measured.Concat(new[] { memory, cooling }.Where(p => p.Readings.Count > 0)).Concat(drives));
+        }
+
+        // Only while somebody looks, and never on the thread that drives the
+        // fans: a failing drive can take its time to answer
+        void ReadDrives()
+        {
+            bool wanted;
+            lock(sync) wanted = (DateTime.UtcNow - sensorsAsked).TotalSeconds < 15 && (DateTime.UtcNow - drivesRead).TotalSeconds >= 10;
+
+            if(!wanted || Interlocked.Exchange(ref drivesBusy, 1) == 1)
+            {
+                return;
+            }
+
+            drivesRead = DateTime.UtcNow;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try                { drives = Drives.Read(); }
+                catch(Exception e) { log.Write("Drive temperatures: " + e.Message); }
+                finally            { Interlocked.Exchange(ref drivesBusy, 0); }
+            });
+        }
+
+        // Unlike Status this doesn't make the engine read faster
+        public JsonObject AllSensors(bool restart)
+        {
+            lock(sync)
+            {
+                sensorsAsked = DateTime.UtcNow;
+                if(restart) sensors.Restart();
+                return sensors.Answer();
+            }
+        }
+
+        // The first processor's or graphics card's
+        JsonNode PowerOf(string kind)
+        {
+            Reading power = measured.Where(p => p.Kind == kind).SelectMany(p => p.Readings).Where(r => r.Name == "Power").OrderByDescending(r => r.Value).FirstOrDefault();
+            return power == null ? null : (JsonNode)Math.Round(power.Value);
         }
 
         //--------------------------------------------------------------------//
@@ -806,7 +892,7 @@ namespace TrapShackFans
             public float?       Max        { get { return Reading; } }
             public float?       Min        { get { return Reading; } }
             public IReadOnlyList<IParameter> Parameters { get { return new IParameter[0]; } }
-            public SensorType   SensorType { get { return SensorType.Fan; } }
+            public SensorType   SensorType { get; set; } = SensorType.Fan;
             public IEnumerable<SensorValue> Values { get { return new SensorValue[0]; } }
             public TimeSpan     ValuesTimeWindow { get; set; }
 
@@ -850,6 +936,42 @@ namespace TrapShackFans
             check(File.Exists(busyPath + ".old") && new FileInfo(busyPath).Length < 512 * 1024, "a log that keeps being written starts over");
             File.Delete(busyPath);
             File.Delete(busyPath + ".old");
+
+            // What is shown of every sensor
+            {
+                Func<SensorType, string, float, ISensor> has = (type, name, value) => new SimSensor { SensorType = type, Name = name, Reading = value };
+                Func<Part, string, double> of = (part, name) => part?.Readings.FirstOrDefault(r => r.Name == name)?.Value ?? double.NaN;
+
+                Part amd = Sensors.Of(HardwareType.Cpu, "Ryzen", new[] { has(SensorType.Temperature, "Core (Tctl/Tdie)", 52), has(SensorType.Temperature, "CCD1 (Tdie)", 48), has(SensorType.Load, "CPU Total", 0),
+                    has(SensorType.Clock, "Core #1", 4700), has(SensorType.Clock, "Core #2", 5225), has(SensorType.Clock, "Bus Speed", 9999), has(SensorType.Power, "Package", 88), has(SensorType.Voltage, "Core", 1.2f) });
+                check(of(amd, "Temperature") == 52 && of(amd, "Hottest Core") == 48 && of(amd, "Fastest Core") == 5225 && of(amd, "Power") == 88 && of(amd, "Load") == 0 && amd.Readings.Count == 5, "a processor shows its few readings");
+
+                Part card = Sensors.Of(HardwareType.GpuNvidia, "RTX", new[] { has(SensorType.Temperature, "GPU Core", 61), has(SensorType.Temperature, "GPU Hot Spot", 255), has(SensorType.SmallData, "GPU Memory Used", 2048), has(SensorType.Load, "GPU Core", float.NaN) });
+                check(of(card, "Temperature") == 61 && of(card, "Memory Used") == 2 && card.Readings.Count == 2, "a sensor that isn't there or says nonsense is left out");
+
+                Part built = Sensors.Of(HardwareType.GpuAmd, "Radeon", new[] { has(SensorType.Temperature, "GPU Core", 44), has(SensorType.SmallData, "GPU Memory Used", 300) });
+                Part chip  = Sensors.Of(HardwareType.SuperIO, "Nuvoton", new[] { has(SensorType.Temperature, "VRM MOS", 55), has(SensorType.Temperature, "Temperature #4", 30), has(SensorType.Temperature, "T Sensor", -40), has(SensorType.Temperature, "CPU", 60) });
+                Part other = Sensors.Of(HardwareType.EmbeddedController, "EC", new[] { has(SensorType.Temperature, "VRM", 54), has(SensorType.Temperature, "Chipset", 58) });
+                List<Part> order = Sensors.InOrder(new[] { chip, built, other, null, card, amd });
+                check(string.Join(",", order.Select(p => p.Name)) == "Ryzen,RTX,Radeon,Motherboard" && string.Join(",", order[3].Readings.Select(r => r.Name)) == "VRM,Chipset", "parts in order, the board's chips as one");
+                check(Sensors.Of(HardwareType.SuperIO, "Bare", new ISensor[0]) == null, "a part without readings isn't shown");
+
+                var    all  = new Sensors();
+                Func<double, double, List<Part>> two = (x, y) => new[] { x, y }.Select(t => new Part { Kind = "drive", Name = "Same", Readings = { new Reading { Name = "Temperature", Unit = "C", Value = t } } }).ToList();
+                all.Keep(two(40, 60)); all.Keep(two(50, 55)); all.Keep(two(45, 58));
+                JsonArray said = all.Answer()["parts"].AsArray();
+                Func<int, string, double> at = (i, what) => (double)said[i]["readings"][0][what];
+                check(at(0, "low") == 40 && at(0, "high") == 50 && at(0, "value") == 45 && at(1, "low") == 55 && at(1, "high") == 60, "lowest and highest of each, also of two alike");
+                all.Restart();
+                said = all.Answer()["parts"].AsArray();
+                check(at(0, "low") == 45 && at(0, "high") == 45, "and they start over when asked");
+
+                var heat = new byte[40];
+                heat[12] = 1; heat[26] = 47;
+                check(Drives.Warmest(heat) == 47 && Drives.Warmest(new byte[40]) == null && Drives.Warmest(new byte[12]) == null, "a drive's temperature, or none");
+                check(Drives.Called(null) == "Drive" && Drives.Called(new byte[8]) == "Drive", "a drive without a name");
+                foreach(Part drive in Drives.Read()) Console.WriteLine("     " + drive.Name + " " + drive.Readings[0].Value + " C");
+            }
 
             var engine = new FanEngine(config, log);
             engine.bridge.Offline = true;
@@ -2283,10 +2405,13 @@ namespace TrapShackFans
                 }
             }
 
+            List<Part> parts = AllHardware().Select(h => Sensors.Of(h.HardwareType, h.Name, h.Sensors)).Where(p => p != null).ToList();
+
             lock(sync)
             {
-                cpuLoad = cpuBusy;
-                gpuLoad = gpuBusy;
+                measured = parts;
+                cpuLoad  = cpuBusy;
+                gpuLoad  = gpuBusy;
             }
 
             return new Temperatures(cpu, gpu, vrm);
@@ -2497,6 +2622,8 @@ namespace TrapShackFans
                     ["gpu"]       = double.IsNaN(gpuTemp) ? (JsonNode)null : Math.Round(gpuTemp, 1),
                     ["cpu_load"]  = double.IsNaN(cpuLoad) ? (JsonNode)null : Math.Round(cpuLoad),
                     ["gpu_load"]  = double.IsNaN(gpuLoad) ? (JsonNode)null : Math.Round(gpuLoad),
+                    ["cpu_power"] = PowerOf("cpu"),
+                    ["gpu_power"] = PowerOf("gpu"),
                     ["liquid"]    = double.IsNaN(liquidTemp) ? (JsonNode)null : Math.Round(liquidTemp, 1),
                     ["vrm"]       = double.IsNaN(vrmTemp) ? (JsonNode)null : Math.Round(vrmTemp, 1),
                     ["pump_stopped"] = stoppedPump,
@@ -3022,6 +3149,12 @@ namespace TrapShackFans
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         static extern bool GlobalMemoryStatusEx(ref Status status);
+
+        public static double UsedGb()
+        {
+            var status = new Status { Length = (uint)System.Runtime.InteropServices.Marshal.SizeOf<Status>() };
+            return GlobalMemoryStatusEx(ref status) ? (status.TotalPhysical - status.FreePhysical) / (1024.0 * 1024.0 * 1024.0) : double.NaN;
+        }
 
         // How much of the PC's memory is in use, in percent
         public static double Load()
