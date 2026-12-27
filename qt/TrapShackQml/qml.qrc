@@ -76,7 +76,7 @@
         <file>MediaStrip.qml</file>
         <file>LayerList.qml</file>
         <file>ColorButton.qml</file>
-        <file>PlaceForm.qml</file>
+        <file>MediaSheet.qml</file>
         <file>ElementBar.qml</file>
         <file>PickOne.qml</file>
         <file>Stepper.qml</file>

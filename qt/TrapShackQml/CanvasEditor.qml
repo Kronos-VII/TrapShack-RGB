@@ -15,7 +15,7 @@ Card {
         id: head
         text: canvas.width < px(560) ? "Canvas" : "Canvas Editor"; icon: icons.frame
         Group {
-            Tool { icon: icons.undo; tip: "Undo  (Ctrl+Z)"; enabled: canvas.ed.past.length > 0 || canvas.desk.pick !== null; onClicked: canvas.ed.undo() }
+            Tool { icon: icons.undo; tip: "Undo  (Ctrl+Z)"; enabled: canvas.ed.past.length > 0; onClicked: canvas.ed.undo() }
             Tool { icon: icons.redo; tip: "Redo  (Ctrl+Y)"; enabled: canvas.ed.future.length > 0; onClicked: canvas.ed.redo() }
         }
         Group {
@@ -56,20 +56,13 @@ Card {
             Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: theme.bright; opacity: 0.75 }
         }
     }
-    PlaceForm {
-        visible: canvas.desk.pick !== null
-        desk: canvas.desk
-        x: px(24); width: parent.width - px(48); anchors.bottom: parent.bottom; anchors.bottomMargin: px(12)
-        onVisibleChanged: canvas.pan = false
-    }
     Text {
-        x: px(20); width: parent.width - px(40); y: canvas.desk.pick ? table.y + px(8) : table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+        x: px(20); width: parent.width - px(40); y: table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
         text: canvas.desk.news; color: theme.text2; font.family: theme.body; font.pixelSize: px(15)
     }
 
     Flow {
         id: tools
-        visible: canvas.desk.pick === null
         readonly property real natural: px(771)
         x: Math.max(px(12), (parent.width - Math.min(natural, parent.width)) / 2); width: Math.min(natural, parent.width - px(24))
         anchors.bottom: parent.bottom; anchors.bottomMargin: px(12)

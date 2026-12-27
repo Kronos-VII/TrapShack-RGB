@@ -907,6 +907,14 @@ QVariantMap TrapShackScreens::choose(const QString& key, const QString& file, bo
                          { "detail", QString::fromUtf8("%1 × %2, made to fit the screen's %3 × %4").arg(size.width()).arg(size.height()).arg(screen.width()).arg(screen.height()) } });
 }
 
+void TrapShackScreens::setBehind(const QString& key, bool behind_layout)
+{
+    if(chosen.contains(key))
+    {
+        chosen[key].behind = behind_layout;
+    }
+}
+
 void TrapShackScreens::setFit(const QString& key, const QString& fit)
 {
     if(chosen.contains(key))
@@ -1199,7 +1207,8 @@ QImage TrapShackScreens::Preview(const QString& id)
     /* face/<face>/<key>/<accent>/<cpu>/<gpu>/<cpu load>/<gpu load>/<behind it>/<tick>/...;
        with a tick "still<n>" everything read stays as it was the first time. The
        faces "template-<n>" and "saved-<n>" are layouts to start from, as they would look */
-    if(parts.size() >= 9 && parts[0] == "face")
+    const bool over = parts[0] == "over";       /* with nothing behind it */
+    if(parts.size() >= 9 && (parts[0] == "face" || over))
     {
         QJsonObject cooler = Cooler(parts[2]);
         QJsonObject reading = cooler.value("reading").toObject();
@@ -1241,6 +1250,12 @@ QImage TrapShackScreens::Preview(const QString& id)
         values.fahrenheit = cooler.value("fahrenheit").toBool();
         values.clock12    = cooler.value("clock12").toBool();
         values.back       = parts[8].isEmpty() ? cooler.value("back").toString() : parts[8];
+
+        if(over)
+        {
+            const QJsonObject layout = parts[1] == "custom" ? drafts.value(parts[2], cooler.value("layout").toObject()) : Layout(faceLayout(parts[2], parts[1]));
+            return(TrapShackScreenFaces::RenderLayout(layout, QSize(spec.width, spec.height), spec.shape == aio::ScreenShape::Circle, QColor("#" + parts[3]), values, true));
+        }
 
         const bool kept       = parts[1].startsWith("saved-");
         const bool ready_made = kept || parts[1].startsWith("template-");

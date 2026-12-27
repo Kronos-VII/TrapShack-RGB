@@ -55,8 +55,8 @@ ScrollPage {
                                 { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "card" },
                                 { title: "Usage", icon: icons.gauge, kind: "cpu_load", look: "ring" },
                                 { title: "Clock", icon: icons.clock, kind: "time" },
-                                { title: "Image", icon: icons.picture, tip: "A picture behind the widgets" },
-                                { title: "GIF", icon: icons.gif, tip: "A GIF that plays behind the widgets" },
+                                { title: "Image", icon: icons.picture, tip: "A picture, on its own or behind the widgets" },
+                                { title: "GIF", icon: icons.gif, tip: "A GIF, on its own or behind the widgets" },
                                 { title: "Text", icon: icons.letters, kind: "text" },
                                 { title: "Graph", icon: icons.bars, kind: "cpu_load", look: "graph" },
                                 screens.cooling ? { title: "Fan Speed", icon: icons.fan, kind: "fan" } : { title: "CPU", icon: icons.cpu, kind: "cpu", tip: "Its usage and temperature in one line" },
@@ -69,7 +69,7 @@ ScrollPage {
                                 enabled: !modelData.kind || !draft.full
                                 on: draft.one !== null && modelData.kind !== undefined && (modelData.look === "graph" ? draft.one.style === "graph"
                                     : draft.one.style !== "graph" && draft.group !== null && draft.group.kinds.indexOf(modelData.kind) >= 0 && (!draft.group.add || modelData.kind !== "gpu" || draft.one.kind === "gpu"))
-                                onClicked: if(modelData.kind) draft.add(modelData.kind, modelData.look); else desk.pickFile(screens.browse(modelData.title === "GIF" ? "gif" : "picture"), true)
+                                onClicked: if(modelData.kind) draft.add(modelData.kind, modelData.look); else desk.pickFile(screens.browse(modelData.title === "GIF" ? "gif" : "picture"))
                             }
                         }
                     }
@@ -86,7 +86,7 @@ ScrollPage {
         Card {
             Layout.preferredWidth: px(275); Layout.fillHeight: true
             look: SurfaceArt.PanelLit
-            PanelHead { id: props; text: desk.pick ? "Your Image" : draft.one ? "Properties" : "Display Settings"; icon: icons.sliders }
+            PanelHead { id: props; text: draft.one ? "Properties" : "Display Settings"; icon: icons.sliders }
             Flickable {
                 id: flick
                 x: px(10); y: props.height + px(3); width: parent.width - px(20); height: parent.height - y - px(8)
@@ -98,17 +98,10 @@ ScrollPage {
                     id: form
                     width: flick.width
                     spacing: px(7)
-                    Text {
-                        visible: desk.pick !== null
-                        Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap
-                        text: desk.pick ? desk.pick.detail + (desk.pick.gif ? ", at a speed it can show" : "") + ". Drag it on the canvas to move it, scroll to zoom." : ""
-                        color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
-                    }
-                    WidgetForm { visible: draft.one !== null && !desk.pick; Layout.fillWidth: true; desk: page.deskRef; ed: page.editRef }
-                    ScreenSettings { visible: draft.one === null && !desk.pick; Layout.fillWidth: true; Layout.margins: px(8); brief: true; desk: page.deskRef }
-                    Text { visible: draft.one === null && !desk.pick; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    WidgetForm { visible: draft.one !== null; Layout.fillWidth: true; desk: page.deskRef; ed: page.editRef }
+                    ScreenSettings { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); brief: true; desk: page.deskRef }
+                    Text { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     Card {
-                        visible: !desk.pick
                         Layout.fillWidth: true; implicitHeight: px(42)
                         look: SurfaceArt.Tile; hovered: am.containsMouse
                         Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: icons.settings; size: px(25); stroke: 1.6; color: theme.text }
@@ -141,8 +134,8 @@ ScrollPage {
             Tick { text: "Snap to Grid"; on: draft.grid; tip: "Otherwise widgets snap to each other and the middle"; onClicked: draft.grid = !draft.grid }
             Item { Layout.fillWidth: true }
             Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(134); implicitHeight: px(40); onClicked: sheets.preview() }
-            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face" && !desk.pick; onClicked: sheets.save() }
-            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.apply() }
+            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face"; onClicked: sheets.save() }
+            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.show() }
         }
     }
 

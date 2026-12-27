@@ -73,7 +73,7 @@ Card {
         visible: list.count === 0
         anchors.left: list.left; anchors.right: list.right; anchors.verticalCenter: list.verticalCenter; anchors.margins: px(8)
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
-        text: layers.desk.tab === "builtin" ? "The screen shows its own display. Add something to make a layout." : "Your picture fills the screen. Add something to make a layout."
+        text: layers.desk.tab === "builtin" ? "The screen shows its own display. Add something to make a layout." : "Your picture or GIF fills the screen. Pick a template to see your readings again."
         color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
     }
 

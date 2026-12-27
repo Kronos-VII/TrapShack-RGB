@@ -670,6 +670,37 @@ void TrapShackSmokeTest::Run()
             Step("a picture goes behind the face looked at", !face.isEmpty() && editor->property("mine").toList() == face);
             QMetaObject::invokeMethod(editor, "reset");
 
+            /* A GIF: one window asks how, only its button sends it. No service runs here, so nothing is reached */
+            const QString gif   = folder.filePath("Test.gif");
+            QFile         small(gif);
+            const bool    drawn = small.open(QIODevice::WriteOnly)
+                                  && small.write(QByteArray::fromHex("47494638396102000200800000ff00000000ff21f904000a0000002c000000000200020000020284510021f904000a0000002c00000000020002000002028451003b")) > 0;
+            small.close();
+            QMetaObject::invokeMethod(desk, "pickFile", Q_ARG(QVariant, gif));
+            Settle(500);
+            QObject* sheet = InterfaceItem("mediaSheet");
+            Step("a picked GIF opens its window", drawn && sheet != nullptr && sheet->property("title").toString() == "Your GIF");
+            QMetaObject::invokeMethod(desk, "withReadings", Q_ARG(QVariant, true));
+            const bool    over = desk->property("pick").value<QJSValue>().property("behind").toBool();
+            const QImage  glass = screens->Preview(desk->property("overSource").toString().section("image://screens/", 1));
+            Step("your readings can go over it", over && !glass.isNull() && glass.hasAlphaChannel() && qAlpha(glass.pixel(0, 0)) == 0);
+            QMetaObject::invokeMethod(desk, "withReadings", Q_ARG(QVariant, false));
+            QMetaObject::invokeMethod(desk, "dropPick");
+            Settle(500);
+            Step("cancelling closes it and changes nothing", InterfaceItem("mediaSheet") == nullptr && !desk->property("waiting").toBool());
+            QMetaObject::invokeMethod(desk, "pickFile", Q_ARG(QVariant, gif));
+            Settle(500);
+            QObject* apply = InterfaceItem("putOnScreen");
+            Step("one button applies it", apply != nullptr && apply->property("enabled").toBool());
+            if(apply != nullptr)
+            {
+                QMetaObject::invokeMethod(apply, "clicked");
+                Settle(2000);
+                Step("and the window closes once the GIF is made ready", InterfaceItem("mediaSheet") == nullptr && screens->Preparing() < 0);
+            }
+            screens->forgetRecent(gif);
+            QMetaObject::invokeMethod(editor, "reset");
+
             /* Without Live Preview nothing new is asked for, and what is redrawn shows the same */
             desk->setProperty("live", false);
             const QString still = desk->property("source").toString();

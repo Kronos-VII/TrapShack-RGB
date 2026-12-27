@@ -2,14 +2,12 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-/* The words on a screen and how they look, or whatever part is chosen.
-   While a picture is on its way: how it lies on the screen */
+/* The words on a screen and how they look, or whatever part is chosen */
 Card {
     id: bar
     property var desk
     property var ed
     signal more()
-    readonly property bool placing: desk.pick !== null
     readonly property var one: ed.one || ({ kind: "text", style: "number", size: 24 })
     readonly property bool words: ["text", "time", "date"].indexOf(one.kind) >= 0
     readonly property bool named: ["time", "date", "logo", "wordmark"].indexOf(one.kind) < 0 && one.style !== "plain"
@@ -17,13 +15,11 @@ Card {
 
     PanelHead {
         id: head
-        text: bar.placing ? "Your Image" : bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
-        icon: bar.placing ? icons.picture : bar.ed.group ? bar.ed.group.icon : icons.letters
+        text: bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
+        icon: bar.ed.group ? bar.ed.group.icon : icons.letters
     }
-    PlaceForm { visible: bar.placing; desk: bar.desk; x: px(24); width: parent.width - px(44); y: head.height + px(5) }
 
     ColumnLayout {
-        visible: !bar.placing
         x: px(24); width: parent.width - px(44); y: head.height + px(6) + (parent.height - head.height - px(14) - height) / 2; height: Math.min(parent.height - head.height - px(14), px(110))
         spacing: px(8)
         RowLayout {

@@ -76,6 +76,7 @@ public:
     /*-----------------------------------------------------*\
     | Previews: "face/<face>/<key>/<accent>/<cpu>/<gpu>/    |
     | <cpu load>/<gpu load>/<behind it>/...",               |
+    | "over/..." (the same with nothing behind it),         |
     | "back/<behind it>/<key>/<accent>" (nothing on it),    |
     | "chosen/<key>/..." (the picture or GIF picked but not |
     | sent yet) and "shown/<key>/..." (what is on it now)   |
@@ -121,6 +122,7 @@ public:
     \*-----------------------------------------------------*/
     Q_INVOKABLE QString     browse(const QString& kind = QString());     /* "picture", "gif" or both */
     Q_INVOKABLE QVariantMap choose(const QString& key, const QString& file, bool behind);
+    Q_INVOKABLE void        setBehind(const QString& key, bool behind);                 /* the layout goes over it, or it is on its own */
     Q_INVOKABLE void        setFit(const QString& key, const QString& fit);             /* "cover", "contain" or "blur": all of it, its own blur around it */
     Q_INVOKABLE void        setZoom(const QString& key, double zoom);                   /* 1 to 4 */
     Q_INVOKABLE void        move(const QString& key, double dx, double dy);             /* in screens */

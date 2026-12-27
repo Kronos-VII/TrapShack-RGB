@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-/* The windows both pages with a screen open: all its settings, the screen
+/* The windows both pages with a screen open: a picture or GIF to put on it, all its settings, the screen
    on its own, a name for a template, and everything about one part */
 Item {
     id: sheets
@@ -15,6 +15,7 @@ Item {
     function save() { name.text = ""; keep.open(); name.forceActiveFocus() }
     function part() { one.open() }
 
+    MediaSheet { desk: sheets.desk; ed: sheets.ed }
     Sheet {
         id: all
         objectName: "screenSettings"

@@ -2,23 +2,24 @@ import QtQuick
 import QtQuick.Layouts
 import TrapShack 1.0
 
-/* What can lie behind the widgets: the app's own backgrounds, and pictures
-   and GIFs you used before. The first tile brings in a new one */
+/* The one place for what fills a screen: GIFs and pictures you used before,
+   and the app's own backgrounds. The first tile brings in a new one */
 Card {
     id: strip
     property var desk
     property var ed
     property bool below: false              /* the groups in a row of their own, and two rows of pictures */
     property string group: "images"
-    readonly property var groups: [ { text: "Images", value: "images" }, { text: "GIFs", value: "gifs" }, { text: "Custom", value: "custom" } ]
+    readonly property var groups: [ { text: "GIFs", value: "gifs" }, { text: "Pictures", value: "custom" }, { text: "Backgrounds", value: "images" } ]
     readonly property var entries: group === "images" ? screens.backgrounds.map(function(b) { return { title: b.text, back: b.value } })
         : screens.recent.filter(function(r) { return r.gif === (strip.group === "gifs") }).map(function(r) { return { title: r.name, path: r.path, url: r.url } })
-    function browse() { desk.pickFile(screens.browse(), ed.own) }
+    readonly property string adds: group === "gifs" ? "Add GIF" : "Add Picture"
+    function browse() { desk.pickFile(screens.browse(group === "gifs" ? "gif" : "picture")) }
 
     PanelHead {
         id: head
-        text: "Media Library"; icon: icons.picture
-        Repeater { model: strip.below ? 0 : strip.groups.length; Chip_ { entry: strip.groups[index]; implicitWidth: px(100) } }
+        text: "Pictures & GIFs"; icon: icons.gif
+        Repeater { model: strip.below ? 0 : strip.groups.length; Chip_ { entry: strip.groups[index]; implicitWidth: px(112) } }
     }
     RowLayout {
         id: row
@@ -31,11 +32,16 @@ Card {
     Arrow { id: back; x: px(8); anchors.verticalCenter: list.verticalCenter; implicitWidth: px(34); icon: icons.left; tip: "Back"; enabled: list.contentX > 1; onClicked: list.slide(-1) }
     Item {
         id: fresh
-        x: back.x + back.width + px(8); y: list.y; width: px(84); height: list.height
-        Surface { look: SurfaceArt.Tile; hovered: nm.containsMouse }
-        Icon { anchors.centerIn: parent; path: icons.plus; size: px(28); stroke: 1.8; color: theme.text }
-        Clickable { id: nm; name: "Bring in a picture or GIF"; round: theme.rTile; anchors.fill: parent; onClicked: strip.browse() }
-        Tip { visible: nm.containsMouse; text: "Bring in a picture or GIF, of any size" }
+        x: back.x + back.width + px(8); y: list.y; width: px(104); height: list.height
+        Surface { look: SurfaceArt.TileOn; hovered: nm.containsMouse }
+        Column {
+            anchors.centerIn: parent
+            spacing: px(4)
+            Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.plus; size: px(28); stroke: 1.8; color: theme.text }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: strip.adds; color: theme.text; font.family: theme.body; font.pixelSize: px(15); font.weight: Font.DemiBold }
+        }
+        Clickable { id: nm; name: strip.adds; round: theme.rTile; anchors.fill: parent; onClicked: strip.browse() }
+        Tip { visible: nm.containsMouse; text: "From your PC, of any size" }
     }
     GridView {
         id: list
@@ -66,7 +72,7 @@ Card {
                     source: tile.entry.back !== undefined ? strip.desk.key === "" ? "" : "image://screens/back/" + tile.entry.back + "/" + strip.desk.key + "/" + String(app.accent).substring(1) : tile.entry.url || ""
                 }
                 Rectangle { anchors.fill: parent; radius: px(6); color: "transparent"; border.color: tile.on ? theme.bright : mm.containsMouse ? "#8A8A90" : "#4A4A4E"; border.width: tile.on ? Math.max(1, px(2)) : 1 }
-                Clickable { id: mm; name: tile.entry.title; round: px(6); anchors.fill: parent; onClicked: tile.entry.back !== undefined ? strip.ed.setBack(tile.entry.back) : strip.desk.pickFile(tile.entry.path, strip.ed.own) }
+                Clickable { id: mm; name: tile.entry.title; round: px(6); anchors.fill: parent; onClicked: tile.entry.back !== undefined ? strip.ed.setBack(tile.entry.back) : strip.desk.pickFile(tile.entry.path) }
                 Tip { visible: mm.containsMouse; text: tile.entry.title }
                 Btn {
                     visible: tile.entry.path !== undefined && (mm.containsMouse || hovered)
@@ -81,7 +87,7 @@ Card {
     Text {
         visible: strip.entries.length === 0
         anchors.left: list.left; anchors.right: list.right; anchors.verticalCenter: list.verticalCenter
-        text: strip.group === "gifs" ? "GIFs you put on a screen show up here." : "Pictures you put on a screen show up here."
+        text: strip.group === "gifs" ? "Add a GIF from your PC. It stays here, to use again with one click." : "Add a picture from your PC. It stays here, to use again with one click."
         wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
     }
     Arrow { id: next; anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: list.verticalCenter; implicitWidth: px(34); icon: icons.right; tip: "More"; enabled: !list.atXEnd; onClicked: list.slide(1) }

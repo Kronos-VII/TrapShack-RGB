@@ -2,8 +2,7 @@ import QtQuick
 import TrapShack 1.0
 
 /* Lies over the picture of a screen: drag widgets into place, or by a handle
-   to another size, or the picture
-   you are about to put on it. A file can be dropped on it too */
+   to another size. A picture or GIF can be dropped on it too */
 Item {
     id: stage
     objectName: "screenStage"
@@ -33,7 +32,7 @@ Item {
 
     Item {
         anchors.fill: parent
-        visible: stage.gridShown && !stage.desk.pick
+        visible: stage.gridShown
         Repeater { model: 1000 / stage.ed.gridStep - 1; Rectangle { x: (index + 1) * stage.ed.gridStep / 1000 * stage.width; width: 1; height: stage.height; color: Qt.rgba(1, 1, 1, (index + 1) % 4 ? 0.07 : 0.16) } }
         Repeater { model: 1000 / stage.ed.gridStep - 1; Rectangle { y: (index + 1) * stage.ed.gridStep / 1000 * stage.height; height: 1; width: stage.width; color: Qt.rgba(1, 1, 1, (index + 1) % 4 ? 0.07 : 0.16) } }
     }
@@ -42,7 +41,7 @@ Item {
 
     /* By count, so the one being dragged stays in hand as they move */
     Repeater {
-        model: stage.desk.pick || stage.still ? 0 : stage.ed.widgets.length
+        model: stage.still ? 0 : stage.ed.widgets.length
         Rectangle {
             id: piece
             readonly property var box: stage.ed.boxes[index] || ({ x: 0, y: 0, w: 0, h: 0 })
@@ -125,41 +124,16 @@ Item {
     Rectangle { visible: stage.guideX >= 0; x: stage.guideX / 1000 * parent.width; width: 1; height: parent.height; color: theme.bright }
     Rectangle { visible: stage.guideY >= 0; y: stage.guideY / 1000 * parent.height; height: 1; width: parent.width; color: theme.bright }
 
-    /* A picture on its way: a GIF plays where it will lie. Drag to move it, scroll to zoom */
-    Item {
-        anchors.fill: parent
-        visible: stage.desk.pick !== null
-        clip: true
-        AnimatedImage {
-            readonly property rect at: screens.revision >= 0 && stage.desk.pick ? screens.placed(stage.desk.key) : Qt.rect(0, 0, 1, 1)
-            visible: stage.desk.pick !== null && stage.desk.pick.gif === true
-            x: at.x * parent.width; y: at.y * parent.height
-            width: at.width * parent.width; height: at.height * parent.height
-            playing: visible && root.inFront
-            source: visible ? stage.desk.pick.url : ""
-            cache: false
-        }
-        MouseArea {
-            property real lastX: 0
-            property real lastY: 0
-            anchors.fill: parent
-            preventStealing: true
-            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            onPressed: (m) => { lastX = m.x; lastY = m.y }
-            onPositionChanged: (m) => { screens.move(stage.desk.key, (m.x - lastX) / width, (m.y - lastY) / height); lastX = m.x; lastY = m.y }
-            onWheel: (w) => { stage.desk.zoom = Math.max(1, Math.min(4, stage.desk.zoom + w.angleDelta.y / 1200)); screens.setZoom(stage.desk.key, stage.desk.zoom) }
-        }
-    }
     DropArea {
         id: drop
         anchors.fill: parent
         enabled: stage.desk.hasScreen
         keys: ["text/uri-list"]
-        onDropped: (d) => { if(d.urls.length > 0) stage.desk.pickFile(d.urls[0].toString(), stage.ed.own) }
+        onDropped: (d) => { if(d.urls.length > 0) stage.desk.pickFile(d.urls[0].toString()) }
         Rectangle {
             visible: drop.containsDrag
             anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.6); border.color: theme.bright; border.width: 2
-            Text { anchors.centerIn: parent; text: "Drop to preview"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+            Text { anchors.centerIn: parent; text: "Drop it here"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
         }
     }
 }

@@ -37,13 +37,13 @@ Item {
     onKeyChanged: { settled(); if(pick) pick = null }
 
     readonly property string mode: !cooler ? "" : cooler.mode === "picture" || cooler.mode === "gif" ? "file" : cooler.mode
-    readonly property string tab: pick ? (pick.behind ? "face" : "file") : want || mode
+    readonly property string tab: want || mode
     readonly property string face: wantFace || (cooler && cooler.face) || "temps"
     readonly property string back: wantBack || (cooler && cooler.back) || "wave"
     readonly property bool unsent: screens.revision >= 0 && cooler !== null && screens.unsent(key)
     readonly property bool waiting: cooler !== null && differs()
     function differs() {
-        if(pick || tab === "file") return false
+        if(tab === "file") return false
         return tab !== mode || (tab === "face" && (face !== cooler.face || (face === "custom" ? unsent || (bare && cooler.behind === true) : back !== cooler.back)))
     }
     function settled() { want = ""; wantFace = ""; wantBack = ""; bare = false }
@@ -53,7 +53,7 @@ Item {
         if(bare && cooler && cooler.behind !== true) bare = false
         if(cooler && want !== "" && want === mode && (mode !== "face" || face === cooler.face) && face !== "custom" && (wantBack === "" || wantBack === cooler.back)) settled()
     }
-    function look(tab, face) { if(pick) dropPick(); want = tab; wantFace = face }
+    function look(tab, face) { want = tab; wantFace = face }
     function show() {
         if(tab === "builtin") screens.showBuiltIn(key)
         else if(face === "custom") {
@@ -65,26 +65,21 @@ Item {
             screens.showFace(key, face, app.accent)
         }
     }
-    /* One button for all of it: the picture on its way, or what is looked at */
-    readonly property bool sendable: pick ? (screenUsable || pick.behind === true) && !(pick.gif && screens.preparing >= 0) : waiting && screenUsable
-    function apply() { if(pick) sendPick(); else show() }
+    readonly property bool sendable: waiting && screenUsable
     readonly property string news: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
-        : blocked !== "" ? blocked : pick || waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : hasScreen ? "This is on the screen now." : ""
+        : blocked !== "" ? blocked : waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : hasScreen ? "This is on the screen now." : ""
 
-    function pickFile(file, behind) {
+    /* A picture or GIF to put on the screen: how is asked in MediaSheet, which opens with it */
+    function pickFile(file) {
         if(!file) return
-        var info = screens.choose(key, file, behind)
+        var info = screens.choose(key, file, app.uiSetting("media_with_readings", false))
         if(!info.ok) { app.problem(info.error); return }
         fit = "cover"; zoom = 1
         pick = info
     }
-    /* The same file, behind the layout or on its own */
-    function pickAgain(behind) {
-        var was = { fit: fit, zoom: zoom }
-        pickFile(String(pick.path), behind)
-        fit = was.fit; zoom = was.zoom
-        screens.setFit(key, fit); screens.setZoom(key, zoom)
-    }
+    function withReadings(on) { app.setUiSetting("media_with_readings", on); screens.setBehind(key, on); pick = Object.assign({}, pick, { behind: on }) }
+    function setFit(way) { fit = way; zoom = 1; screens.setFit(key, way) }
+    function enlarge(times) { zoom = times; screens.setZoom(key, times) }
     function dropPick() { pick = null; screens.forget(key) }
     /* It lies behind what is looked at: a ready-made face becomes your own layout first */
     signal layBehind()
@@ -107,6 +102,7 @@ Item {
     readonly property bool hasScreen: cooler !== null && !!cooler.screen
     readonly property bool screenUsable: hasScreen && cooler !== null && cooler.screen.available && ready && controlled
     readonly property bool armouryRunning: app.conflicts.some(function(c) { return c.id === "armourycrate" })
+    readonly property bool armouryHolds: controlled && hasScreen && !cooler.screen.available && armouryRunning
     readonly property string status: !cooler ? ""
                                    : cooler.state === "ready" ? "Firmware " + cooler.firmware
                                    : cooler.state === "standby" ? "Switched off here, so its own app can use it"
@@ -119,7 +115,7 @@ Item {
                                    : screenOnly && controlled ? "The screen works once its own app lets go of it."
                                    : hasScreen && !cooler.screen.available && armouryRunning ? "Armoury Crate is using this screen. Pause it in Display Settings and TrapShack takes over by itself."
                                    : hasScreen && !cooler.screen.available ? "This screen's picture connection isn't available on this PC, so only the pump and VRM fan can be run for now."
-                                   : controlled && !ready ? "The screen works once the cooler answers."
+                                   : !switchable || (controlled && !ready) ? "The screen works once the cooler answers."
                                    : "Set it up here first if you like. It goes on the screen once you switch on TrapShack control."
 
     /* As you look at it: a screen turned on its side is taller than wide */
@@ -130,15 +126,18 @@ Item {
     function faceSource(name) { return cooler ? root.faceSource(cooler, name, held ? "still" + tick : tick, back, held) : "" }
     /* What the picture of the screen shows; empty when there is nothing to draw */
     readonly property string source: !cooler ? ""
-        : pick ? "image://screens/chosen/" + key + "/" + screens.revision
         : tab === "face" ? faceSource(face)
         : tab === "file" && mode === "file" && screens.revision >= 0 && screens.hasShown(key) ? "image://screens/shown/" + key + "/" + screens.revision : ""
+
+    /* Only what would lie over a picture or GIF, with nothing behind it */
+    readonly property string overSource: faceSource(tab === "face" ? face : "custom").replace("/face/", "/over/")
 
     function control(on) { if(on && !verified) confirmSheet.open(); else screens.setControl(key, on) }
 
     /* Switching on an Experimental device: what that means, once */
     Sheet {
         id: confirmSheet
+        parent: root
         panelWidth: px(691)
         title: desk.screenOnly ? "Let TrapShack run this screen?" : "Let TrapShack control this cooler?"
         subtitle: desk.cooler ? desk.cooler.name : ""
