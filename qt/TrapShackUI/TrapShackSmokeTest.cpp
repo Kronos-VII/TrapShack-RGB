@@ -49,6 +49,7 @@
 #include <QFile>
 #include <QPixmap>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSet>
 #include <QImage>
 #include <QJSValue>
@@ -136,12 +137,41 @@ void TrapShackSmokeTest::Step(const QString& name, bool ok, const QString& detai
     }
 }
 
+/* Text a person would read as a fault: a page asked for something the app doesn't have */
+static void FindBrokenText(QQuickItem* in, QStringList& found)
+{
+    static const QRegularExpression fault("\\b(undefined|NaN)\\b|\\[object ", QRegularExpression::CaseInsensitiveOption);
+
+    if(!in->isVisible())
+    {
+        return;
+    }
+
+    QString text = in->property("text").toString();
+    if(text.contains(fault) && !found.contains(text))
+    {
+        found.append(text);
+    }
+
+    for(QQuickItem* child : in->childItems())
+    {
+        FindBrokenText(child, found);
+    }
+}
+
 void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
 {
     Settle(900);    /* let entrance animations finish */
     QPixmap pixmap = widget->grab();
     bool    saved  = !pixmap.isNull() && pixmap.save(QDir(folder).filePath(name + ".png"));
     Step("screenshot " + name, saved, QString("%1x%2").arg(pixmap.width()).arg(pixmap.height()));
+
+    if(widget == window && window->QuickView() != nullptr && window->QuickView()->rootObject() != nullptr)
+    {
+        QStringList broken;
+        FindBrokenText(window->QuickView()->rootObject(), broken);
+        Step("every text reads right in " + name, broken.isEmpty(), broken.join(" | "));
+    }
 }
 
 /* By what is drawn inside what: items made by a Repeater have no other parent */

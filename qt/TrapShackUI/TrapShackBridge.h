@@ -55,6 +55,7 @@ class TrapShackBridge : public QObject
     Q_PROPERTY(bool    takesSecond READ TakesSecond NOTIFY lookChanged)
     Q_PROPERTY(bool    usesDirection READ UsesDirection NOTIFY lookChanged)
     Q_PROPERTY(bool    isOn        READ IsOn        NOTIFY lookChanged)
+    Q_PROPERTY(QString lookTitle   READ LookTitle   NOTIFY lookChanged)     /* what the lights do, in words */
     Q_PROPERTY(bool    usesColor   READ UsesColor   NOTIFY lookChanged)
     Q_PROPERTY(bool    usesSpeed   READ UsesSpeed   NOTIFY lookChanged)
     Q_PROPERTY(bool    canUndoLook READ CanUndoLook NOTIFY lookChanged)
@@ -137,6 +138,7 @@ public:
     int             Finding() const;
     QVariantList    Notices() const;
     bool            IsOn() const;
+    QString         LookTitle() const;
     bool            UsesColor() const;
     bool            UsesSpeed() const;
     QVariantList    Effects() const;

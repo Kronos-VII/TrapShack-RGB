@@ -248,6 +248,7 @@ QColor  TrapShackBridge::Color() const      { return(window->LightingPage()->Cur
 int     TrapShackBridge::Brightness() const { return(window->LightingPage()->CurrentBrightness()); }
 int     TrapShackBridge::Speed() const      { return(window->LightingPage()->CurrentSpeed()); }
 bool    TrapShackBridge::IsOn() const       { return(window->LightingPage()->IsOn()); }
+QString TrapShackBridge::LookTitle() const  { return(window->LightingPage()->LookTitle()); }
 
 
 bool TrapShackBridge::UsesColor() const { return(TrapShackLighting::Effect(Effect()).uses_color); }
