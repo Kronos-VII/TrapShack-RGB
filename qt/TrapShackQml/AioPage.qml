@@ -65,6 +65,8 @@ ScrollPage {
                 onChose: (v) => desk.selKey = v
             }
         }
+        /* In a small window right under the cooler, so it is seen without scrolling */
+        Item { id: under; visible: page.narrow && desk.hasScreen; Layout.columnSpan: 2; Layout.fillWidth: true; implicitHeight: px(148) }
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 268; Layout.fillHeight: true
             implicitHeight: px(288)
@@ -79,7 +81,7 @@ ScrollPage {
             Layout.fillWidth: true; Layout.preferredWidth: 346; Layout.fillHeight: true
             implicitHeight: px(288)
             desk: page.deskRef; ed: page.editRef
-            onBrowse: desk.pickFile(screens.browse(), true)
+            onBrowse: desk.pickFile(screens.browse())
         }
     }
 
@@ -92,14 +94,14 @@ ScrollPage {
         Card {
             Layout.fillWidth: true; Layout.preferredWidth: 533
             implicitHeight: px(152) + page.spare * 0.25
-            PanelHead { id: add; text: "Add Element"; icon: icons.plusRound }
+            PanelHead { id: add; text: "Add Readings & Text"; icon: icons.plusRound }
             RowLayout {
                 x: px(32); y: add.height + px(5); width: parent.width - px(54); height: parent.height - y - px(16)
                 spacing: px(13)
                 Tile { title: "Sensor"; icon: icons.gauge; enabled: !draft.full; onClicked: draft.add("cpu_temp", "number") }
                 Tile { title: "Text"; icon: icons.letters; enabled: !draft.full; onClicked: draft.add("text") }
-                Tile { title: "Image"; icon: icons.picture; onClicked: desk.pickFile(screens.browse("picture"), true) }
-                Tile { title: "GIF"; icon: icons.play; onClicked: desk.pickFile(screens.browse("gif"), true) }
+                Tile { title: "Clock"; icon: icons.clock; enabled: !draft.full; onClicked: draft.add("time", "number") }
+                Tile { title: "Graph"; icon: icons.bars; enabled: !draft.full; onClicked: draft.add("cpu_load", "graph") }
             }
         }
     }
@@ -108,7 +110,7 @@ ScrollPage {
         Layout.fillWidth: true
         columns: page.narrow ? 1 : 2
         columnSpacing: px(18); rowSpacing: page.spacing
-        MediaStrip { Layout.fillWidth: true; Layout.preferredWidth: 687; implicitHeight: px(148) + page.spare * 0.25; desk: page.deskRef; ed: page.editRef }
+        Item { id: beside; visible: !page.narrow; Layout.fillWidth: true; Layout.preferredWidth: 687; implicitHeight: px(148) + page.spare * 0.25 }
         ElementBar { Layout.fillWidth: true; Layout.preferredWidth: 646; implicitHeight: px(148) + page.spare * 0.25; desk: page.deskRef; ed: page.editRef; onMore: sheets.part() }
     }
 
@@ -117,6 +119,8 @@ ScrollPage {
         desk: page.deskRef; ed: page.editRef
         onPreview: sheets.preview(); onSave: sheets.save()
     }
+
+    MediaStrip { parent: page.narrow ? under : beside; anchors.fill: parent; group: "gifs"; desk: page.deskRef; ed: page.editRef }
 
     component Tile: PartTile { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: px(13) }
 }

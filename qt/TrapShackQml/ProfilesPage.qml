@@ -8,7 +8,8 @@ ScrollPage {
     id: page
     objectName: "profilesPage"
     readonly property bool gaming: app.settings.windows === true       /* only Windows says what runs */
-    readonly property real tall: px(gaming ? 266 : 214)
+    readonly property real banner: px(150)                                 /* the picture */
+    readonly property real tall: banner + px(gaming ? 184 : 134)
     ProfileSheets { id: sheets }
 
     Card {
@@ -34,33 +35,34 @@ ScrollPage {
                     readonly property bool playing: games.some(function(g) { return g.on })
                     Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: page.tall
                     look: p.active ? SurfaceArt.PanelLit : SurfaceArt.Card
-                    /* Its own light, as a fan's ring shows it */
-                    EffectSwatch {
-                        visible: entry.lit
-                        x: px(13); y: px(11); width: px(64); height: width
-                        effect: entry.lit ? entry.p.effect : 0; color: entry.lit ? entry.p.color : "#000000"
-                        brightness: entry.lit ? entry.p.brightness : 0; speed: entry.lit ? entry.p.speed : 50
-                        second: entry.lit ? entry.p.second : "transparent"; reverse: entry.lit && entry.p.reverse
-                        glow: true; inner: 0.72
+                    /* The PC as this profile lights it; it plays under the mouse */
+                    HardwarePicture {
+                        x: 1; y: 1; width: parent.width - 2; height: page.banner - 1
+                        model: "pc"; badge: entry.lit ? entry.p.color : theme.muted
+                        effect: entry.lit ? entry.p.effect : 0; color: entry.lit ? entry.p.color : "#000000"; second: entry.lit ? entry.p.second : "transparent"
+                        speed: entry.lit ? entry.p.speed : 50; reverse: entry.lit && entry.p.reverse
+                        level: entry.lit ? Math.max(20, entry.p.brightness) : 0
                         animate: hover.hovered && root.inFront && !app.reducedMotion
                     }
-                    HoverHandler { id: hover }
-                    Tip { visible: hover.hovered && called.truncated && hover.point.position.y < px(80); text: entry.p.name; delay: 600 }
-                    Item {
-                        visible: !entry.lit
-                        x: px(18); y: px(17); width: px(54); height: px(52)
-                        Surface { look: SurfaceArt.Badge; radius: px(11) }
-                        Icon { anchors.centerIn: parent; path: icons.layers; size: px(34); stroke: 1.5; color: theme.text }
+                    Rectangle {
+                        x: 1; y: page.banner - height; width: parent.width - 2; height: page.banner * 0.62
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "transparent" }
+                            GradientStop { position: 0.6; color: Qt.rgba(0.02, 0.02, 0.024, 0.82) }
+                            GradientStop { position: 1.0; color: "#08080A" }
+                        }
                     }
+                    HoverHandler { id: hover }
+                    Tip { visible: hover.hovered && called.truncated && hover.point.position.y < page.banner; text: entry.p.name; delay: 600 }
                     Column {
-                        x: px(90); y: px(19); width: parent.width - x - px(18)
+                        x: px(20); y: page.banner - height - px(4); width: parent.width - px(40)
                         spacing: px(2)
                         Text { id: called; width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
                         Text { width: parent.width; text: (entry.lit ? entry.p.look : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
                     }
                     /* What it brings back */
                     Row {
-                        x: px(18); y: px(88); width: parent.width - px(36)
+                        x: px(18); y: page.banner + px(12); width: parent.width - px(36)
                         spacing: px(8)
                         Repeater {
                             model: [ { text: "Lighting", icon: icons.colour, has: true }, { text: "Screens", icon: icons.screen, has: entry.p.screens }, { text: root.presetNames[entry.p.fanPreset] || "Cooling", icon: icons.preset(entry.p.fanPreset || "balanced"), has: entry.p.fans } ]
@@ -84,7 +86,7 @@ ScrollPage {
                     Item {
                         id: play
                         visible: page.gaming
-                        x: px(18); y: px(146); width: parent.width - px(36); height: px(44)
+                        x: px(18); y: page.banner + px(66); width: parent.width - px(36); height: px(44)
                         Rectangle { anchors.fill: parent; radius: theme.rSmall; color: pm.containsMouse ? theme.hover : "transparent" }
                         Icon { x: px(6); anchors.verticalCenter: parent.verticalCenter; path: icons.game; size: px(25); stroke: 1.5; color: entry.playing ? theme.bright : entry.games.length > 0 ? theme.text : theme.soft }
                         Text {

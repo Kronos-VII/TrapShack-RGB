@@ -12,7 +12,7 @@ static bool same(Colour a, Colour b) { return a.r == b.r && a.g == b.g && a.b ==
 
 int main()
 {
-    for(const char* kind : { "cpu", "gpu", "liquid", "vrm" })
+    for(const char* kind : { "cpu", "gpu", "liquid", "vrm", "hotspot", "vram", "drive", "board" })
     {
         const Scale* scale = Of(kind);
         expect(scale != nullptr && scale->good < scale->warm && scale->warm < scale->hot, kind);

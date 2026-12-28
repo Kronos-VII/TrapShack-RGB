@@ -14,9 +14,13 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSettings>
+#include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWidget>
 #include "TrapShackBridge.h"
+#include "TrapShackCovered.h"
+#include "TrapShackGamingView.h"
 #include "TrapShackTheme.h"
 #include "TrapShackDeviceUpdate.h"
 #include "TrapShackUpdateDialog.h"
@@ -44,6 +48,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPixmap>
+#include <QPointer>
 #include <QSet>
 #include <QImage>
 #include <QJSValue>
@@ -413,6 +418,21 @@ void TrapShackSmokeTest::Run()
         Step("what isn't a temperature gets no color", heat("pump", 2100).isEmpty());
     }
 
+    /* A look under the mouse is only looked at: the lights keep theirs */
+    window->NavigateTo(TrapShackWindow::PAGE_HOME);
+    Settle(200);
+    if(QObject* page = InterfaceItem("homePage"))
+    {
+        const int before = window->Bridge()->property("effect").toInt();
+        page->setProperty("over", 1);
+        Settle(100);
+        const QString name = QQmlExpression(qmlContext(page), page, "looked ? looked.name : ''").evaluate().toString();
+        Step("a look under the mouse is previewed and not applied", !name.isEmpty() && window->Bridge()->property("effect").toInt() == before, name);
+        page->setProperty("over", -1);
+    }
+    window->NavigateTo(TrapShackWindow::PAGE_FANS);
+    Settle(200);
+
     /* All Fans names the temperature its fans really follow, or says they differ */
     if(QObject* page = InterfaceItem("fansPage"))
     {
@@ -649,6 +669,37 @@ void TrapShackSmokeTest::Run()
             const QVariantList face = editor->property("widgets").toList();
             QMetaObject::invokeMethod(desk, "layBehind");
             Step("a picture goes behind the face looked at", !face.isEmpty() && editor->property("mine").toList() == face);
+            QMetaObject::invokeMethod(editor, "reset");
+
+            /* A GIF: one window asks how, only its button sends it. No service runs here, so nothing is reached */
+            const QString gif   = folder.filePath("Test.gif");
+            QFile         small(gif);
+            const bool    drawn = small.open(QIODevice::WriteOnly)
+                                  && small.write(QByteArray::fromHex("47494638396102000200800000ff00000000ff21f904000a0000002c000000000200020000020284510021f904000a0000002c00000000020002000002028451003b")) > 0;
+            small.close();
+            QMetaObject::invokeMethod(desk, "pickFile", Q_ARG(QVariant, gif));
+            Settle(500);
+            QObject* sheet = InterfaceItem("mediaSheet");
+            Step("a picked GIF opens its window", drawn && sheet != nullptr && sheet->property("title").toString() == "Your GIF");
+            QMetaObject::invokeMethod(desk, "withReadings", Q_ARG(QVariant, true));
+            const bool    over = desk->property("pick").value<QJSValue>().property("behind").toBool();
+            const QImage  glass = screens->Preview(desk->property("overSource").toString().section("image://screens/", 1));
+            Step("your readings can go over it", over && !glass.isNull() && glass.hasAlphaChannel() && qAlpha(glass.pixel(0, 0)) == 0);
+            QMetaObject::invokeMethod(desk, "withReadings", Q_ARG(QVariant, false));
+            QMetaObject::invokeMethod(desk, "dropPick");
+            Settle(500);
+            Step("cancelling closes it and changes nothing", InterfaceItem("mediaSheet") == nullptr && !desk->property("waiting").toBool());
+            QMetaObject::invokeMethod(desk, "pickFile", Q_ARG(QVariant, gif));
+            Settle(500);
+            QObject* apply = InterfaceItem("putOnScreen");
+            Step("one button applies it", apply != nullptr && apply->property("enabled").toBool());
+            if(apply != nullptr)
+            {
+                QMetaObject::invokeMethod(apply, "clicked");
+                Settle(2000);
+                Step("and the window closes once the GIF is made ready", InterfaceItem("mediaSheet") == nullptr && screens->Preparing() < 0);
+            }
+            screens->forgetRecent(gif);
             QMetaObject::invokeMethod(editor, "reset");
 
             /* Without Live Preview nothing new is asked for, and what is redrawn shows the same */
@@ -1109,6 +1160,111 @@ void TrapShackSmokeTest::Run()
     }
 
     /*-----------------------------------------------------*\
+    | Every sensor, and the small window for games          |
+    \*-----------------------------------------------------*/
+    {
+        TrapShackBridge* app = window->Bridge();
+
+        emit app->pageRequested("temps");
+        Settle(400);
+        if(QObject* page = InterfaceItem("tempsPage"))
+        {
+            page->setProperty("tab", "sensors");
+            Settle(400);
+            QObject* list = InterfaceItem("allSensors");
+            Step("every sensor is listed by the part it belongs to", list != nullptr && list->property("tall").toDouble() > 10.0, list != nullptr ? QString::number(list->property("tall").toDouble()) : "no list");
+            Shot(window, "sensors");
+            page->setProperty("tab", "charts");
+        }
+
+        const QJsonObject sensors = TrapShackFansPage::SampleSensors();
+        const auto        few     = TrapShackGamingView::Rows(sensors, false, true);
+        const auto        many    = TrapShackGamingView::Rows(sensors, true, false);
+        Step("the small Gaming View has the three temperatures that matter", few.size() == 3 && few[0].value == "52 °C" && few[2].name == "Liquid");
+        Step("the large one has more, in the unit that is set", many.size() > 20 && many[0].value.isEmpty() && many[1].value == "126 °F" && many[1].high == "172 °F");
+        const auto        less    = TrapShackGamingView::Rows(sensors, false, false, { "cpu", "drive" });
+        Step("parts that are switched off are left out", !less.isEmpty() && less[0].name == "GPU" && std::none_of(less.begin(), less.end(), [](const TrapShackGamingView::Row& row) { return(row.name == "Drives" || row.name == "CPU"); }));
+        Step("a window is covered only when all of it is", TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(10, 10, 90, 90))
+             && !TrapShackCovered::Covers(QRect(0, 0, 100, 100), QRect(20, 20, 90, 90)));
+
+        /* The fans are read from the page that is shown: one that is left is out of reach */
+        emit app->pageRequested("fans");
+        Settle(400);
+        const QString before = window->QuickView()->rootObject()->property("page").toString();
+        const auto    fans   = [this]()
+        {
+            QObject* page = InterfaceItem("fansPage");
+            return(page != nullptr ? page->property("channels").value<QJSValue>().property("length").toInt() : 0);
+        };
+        const int     had    = fans();
+        for(int round = 0; round < 2; round++)
+        {
+            window->OpenGamingView();
+            Settle(900);
+            const bool away = window->GamingView() != nullptr && window->GamingView()->isVisible() && !window->isVisible() && window->QuickView()->rootObject() == nullptr;
+            Step("the Gaming View opens and the pages are put away", away);
+            if(round == 0 && window->GamingView() != nullptr)
+            {
+                TrapShackGamingView* view = window->GamingView();
+                view->grab().save(QDir(folder).filePath("gaming-view.png"));
+                const QSize normal = view->size();
+                view->SetScale(150);
+                Step("the Gaming View can be larger", view->width() == qRound(normal.width() * 1.5) && view->height() == qRound(normal.height() * 1.5), QString::number(view->width()));
+                view->SetScale(100);
+                view->SetHidden({ "drive" });
+                Step("and shorter with less in it", view->height() < normal.height() && view->width() == normal.width());
+                view->SetHidden({});
+            }
+            emit window->GamingView()->Back();
+            Settle(2500);
+            QQuickItem* root = window->QuickView()->rootObject();
+            Step("and going back shows the page it was opened on", window->GamingView() == nullptr && window->isVisible() && root != nullptr
+                 && root->property("page").toString() == before && had > 0 && fans() == had, QString("%1, %2 fans").arg(before).arg(fans()));
+        }
+        /* A fan speed that waits for Apply is still there after a long time hidden */
+        QPointer<QObject> shaped = InterfaceItem("fansPage");
+        if(shaped != nullptr)
+        {
+            QMetaObject::invokeMethod(shaped, "change", Q_ARG(QVariant, QVariant::fromValue(nullptr)), Q_ARG(QVariant, 60), Q_ARG(QVariant, false));
+        }
+        window->hide();
+        window->Rest();
+        Settle(300);
+        window->show();
+        Settle(300);
+        Step("a fan change that waits for Apply is kept while the app is hidden", shaped != nullptr && shaped->property("pending").toBool()
+             && shaped->property("draftFixed").toInt() == 60);
+        if(shaped != nullptr)
+        {
+            QMetaObject::invokeMethod(shaped, "drop");
+        }
+
+        window->hide();
+        window->Rest();
+        Settle(300);
+        const bool rested = window->QuickView()->rootObject() == nullptr;
+
+        /* The icon by the clock goes on reading: its timer, made quick for the test */
+        QTimer* away  = window->findChild<QTimer*>("awayTimer");
+        int     reads = 0;
+        const QMetaObject::Connection counted = connect(window->FansPage(), &TrapShackFansPage::StatusChanged, this, [&reads]() { reads++; });
+        const bool ticking = away != nullptr && away->isActive();
+        if(ticking)
+        {
+            away->setInterval(200);
+        }
+        Settle(1500);
+        disconnect(counted);
+        Step("the icon's temperatures stay current while the pages are away", rested && ticking && reads > 0, QString::number(reads));
+
+        window->show();
+        Settle(2000);
+        Step("hidden for long the pages are put away, and shown again they are there", rested && window->QuickView()->rootObject() != nullptr
+             && window->QuickView()->rootObject()->property("page").toString() == before);
+        Shot(window, "after-gaming");
+    }
+
+    /*-----------------------------------------------------*\
     | Sync engine on and off                                |
     \*-----------------------------------------------------*/
     lighting->ApplyEffectId(EFFECT_RAINBOW);
@@ -1327,9 +1483,11 @@ void TrapShackSmokeTest::Run()
             Settle(3500);
             const std::string startup = window->StartupProfile();
 
+            app->setUiSetting("gaming_with_games", true);
             games->Add("Smoke Game", "Smoke-Game.exe");
             games->Look(game);
             Settle(1500);
+            Step("the Gaming View opens with the game when asked to", window->GamingView() != nullptr && !window->isVisible());
             Step("a profile comes on with its game", made && app->Brightness() == 30 && games->On() == "smoke-game.exe" && window->ActiveProfile() == "Smoke Game",
                  QString("%1, %2").arg(app->Brightness()).arg(QString::fromStdString(window->ActiveProfile())));
             const std::vector<std::string> listed = window->UserProfiles();
@@ -1337,6 +1495,8 @@ void TrapShackSmokeTest::Run()
             games->Look(none);
             games->Look(none);
             Settle(2000);
+            Step("and the app is back when it closes", window->GamingView() == nullptr && window->isVisible() && window->QuickView()->rootObject() != nullptr);
+            app->setUiSetting("gaming_with_games", false);
             Step("everything is back after the game, unsaved changes too", app->Brightness() == mine && games->On().isEmpty() && window->StartupProfile() == startup,
                  QString("%1 of %2, %3").arg(app->Brightness()).arg(mine).arg(QString::fromStdString(window->StartupProfile())));
 
@@ -1357,8 +1517,12 @@ void TrapShackSmokeTest::Run()
         /* The charts' readings, kept for the next start */
         {
             QObject* ui = window->findChild<QQuickWidget*>()->rootObject();
+            const QByteArray demo = qgetenv("TRAPSHACK_DEMO");
+            qunsetenv("TRAPSHACK_DEMO");        /* made-up readings are never kept */
+            emit window->Bridge()->fansChanged();
             QMetaObject::invokeMethod(ui, "keepReadings");
             const QString kept = window->Bridge()->keptReadings();
+            if(!demo.isNull()) qputenv("TRAPSHACK_DEMO", demo);
             Step("the readings are kept for the next start", kept.startsWith('[') && kept.endsWith(']') && ui->property("samples").toInt() > 0, kept.left(80));
 
             QVariant celsius, fahrenheit;

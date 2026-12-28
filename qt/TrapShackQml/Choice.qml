@@ -11,16 +11,17 @@ Item {
     property bool on: false
     property real size: px(18)
     readonly property real base: face.implicitWidth     /* what is in it, without the room round it */
+    readonly property bool hovered: cm.containsMouse
     signal clicked()
     implicitHeight: px(42)
     implicitWidth: face.implicitWidth + px(36)
     opacity: enabled ? 1 : 0.4
-    Surface { look: choice.on ? SurfaceArt.Bright : SurfaceArt.Button; hovered: cm.containsMouse; pressed: cm.pressed }
+    Surface { look: choice.on ? SurfaceArt.Bright : SurfaceArt.Button; hovered: choice.hovered; pressed: cm.pressed }
     Row {
         id: face
         anchors.centerIn: parent
         spacing: px(11)
-        opacity: choice.on || cm.containsMouse ? 1 : 0.94
+        opacity: choice.on || choice.hovered ? 1 : 0.94
         Icon { visible: choice.icon !== ""; anchors.verticalCenter: parent.verticalCenter; path: choice.icon; size: choice.text === "" ? px(27) : px(26); stroke: 1.6; color: theme.text }
         Text { visible: text !== ""; anchors.verticalCenter: parent.verticalCenter; text: choice.text; color: theme.text; font.family: theme.body; font.pixelSize: choice.size - px(0.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
     }

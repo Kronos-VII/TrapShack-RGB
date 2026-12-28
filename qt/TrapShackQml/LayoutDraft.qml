@@ -92,7 +92,6 @@ Item {
         send()
     }
     function undo() {
-        if(desk.pick) { desk.dropPick(); return }
         if(past.length === 0) return
         var was = past[past.length - 1]
         future = future.concat([now()])

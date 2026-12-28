@@ -28,7 +28,52 @@ uint8_t Alpha(const Frame& frame, size_t x, size_t y)
 const ScreenSpec kRectangle{320, 240, ScreenShape::Rectangle, std::chrono::milliseconds(0)};
 const ScreenSpec kCircle{200, 200, ScreenShape::Circle, std::chrono::milliseconds(0)};
 
+// Every pixel its own, transparency too
+Frame Mixed(uint16_t width, uint16_t height)
+{
+    Frame    frame(width, height);
+    unsigned value = 7;
+    for(uint8_t& byte : frame.rgba)
+    {
+        value = value * 1103515245u + 12345u;
+        byte  = static_cast<uint8_t>(value >> 16);
+    }
+    return frame;
+}
+
 } // namespace
+
+TEST(frame_of_the_panel_size_is_left_as_it_is)
+{
+    const Frame ready = Mixed(kRectangle.width, kRectangle.height);
+
+    for(const Fit fit : {Fit::Cover, Fit::Contain})
+    {
+        const auto fitted = FitToScreen(ready, kRectangle, fit);
+        CHECK(fitted.has_value());
+        CHECK(fitted->rgba == ready.rgba);
+    }
+}
+
+TEST(frame_dim_and_bgr_are_right_for_every_pixel)
+{
+    const Frame                ready = Mixed(64, 48);
+    const std::vector<uint8_t> bgr   = ToBgr888(ready);
+    Frame                      dark  = ready;
+    Dim(dark, 37);
+
+    bool right = bgr.size() == size_t(64) * 48 * 3;
+    for(size_t i = 0; right && i < size_t(64) * 48; i++)
+    {
+        for(size_t c = 0; c < 3; c++)
+        {
+            const unsigned value = ready.rgba[i * 4 + c];
+            right = right && bgr[i * 3 + 2 - c] == (value * ready.rgba[i * 4 + 3] + 127) / 255 && dark.rgba[i * 4 + c] == value * 37 / 100;
+        }
+        right = right && dark.rgba[i * 4 + 3] == ready.rgba[i * 4 + 3];
+    }
+    CHECK(right);
+}
 
 TEST(frame_output_is_exactly_the_panel_size)
 {

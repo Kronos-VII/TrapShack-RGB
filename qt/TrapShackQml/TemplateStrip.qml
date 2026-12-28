@@ -91,7 +91,9 @@ Card {
                     Image {
                         anchors.fill: parent; anchors.margins: px(2)
                         fillMode: Image.PreserveAspectFit; cache: false; smooth: true; mipmap: true
-                        source: tile.entry.show !== "" ? strip.desk.faceSource(tile.entry.show) : ""
+                        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), 0)
+                        /* On a page nobody has open it stays as it was */
+                        Binding on source { when: strip.visible; restoreMode: Binding.RestoreNone; value: tile.entry.show !== "" ? strip.desk.faceSource(tile.entry.show) : "" }
                     }
                     Icon { visible: tile.entry.show === ""; anchors.centerIn: parent; path: tile.entry.file ? icons.folder : strip.desk.screenOnly ? icons.power : icons.cooler; size: px(32); stroke: 1.4; color: theme.text }
                 }

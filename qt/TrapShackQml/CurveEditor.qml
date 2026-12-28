@@ -11,6 +11,7 @@ ChartFrame {
     property bool liquid: false             /* liquid sits far below the CPU, so it gets its own scale */
     property real fixed: -1                 /* a flat speed instead of a curve */
     property bool dashed: false
+    property var ghost: []                  /* another curve to compare with, over this one */
     property int floor: 0                   /* it never runs slower, so no point goes below it */
     property bool showFloor: false
     property real temp: 0
@@ -64,6 +65,13 @@ ChartFrame {
             out.push(1, p[p.length - 1].p / 100)
             return out
         }
+    }
+
+    PlotLine {
+        anchors.fill: parent
+        visible: chart.ghost.length > 1
+        color: theme.text; lineWidth: px(3); fill: 0; dashed: true
+        points: visible ? [0, chart.ghost[0].p / 100].concat(chart.ghost.reduce(function(out, p) { return out.concat([chart.ax(p.t), p.p / 100]) }, []), [1, chart.ghost[chart.ghost.length - 1].p / 100]) : []
     }
 
     /* The safe minimum */

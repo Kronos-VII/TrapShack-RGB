@@ -10,6 +10,7 @@ Card {
     property string value: "--"
     property string unit
     property string detail
+    property string corner              /* a second, smaller reading beside its name */
     property string series              /* a reading kept in root.history */
     property real least: unit === "RPM" ? 200 : 8              /* a change smaller than this stays small */
     property real celsius: -1           /* a temperature is coloured by how warm it is */
@@ -40,6 +41,7 @@ Card {
         }
         Text { id: small; text: card.detail !== "" ? (card.warmth && card.warmth.word === "Hot" ? "Hot  \u00b7  " : "") + card.detail : card.value === "--" ? "Not reported" : ""; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
     }
+    Text { anchors.right: parent.right; anchors.rightMargin: px(18); y: words.y + px(3); text: card.corner; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
     Spark {
         readonly property var range: root.rangeOf(card.series, 5, card.least)
         anchors.right: parent.right; anchors.rightMargin: px(11)
