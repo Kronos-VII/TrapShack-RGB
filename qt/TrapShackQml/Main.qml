@@ -198,11 +198,12 @@ Item {
     function plays(look) {
         return app.isOn && app.effect === look.effect && (!look.uses_color || Qt.colorEqual(app.color, look.color)) && (!app.takesSecond || Qt.colorEqual(app.second, look.second))
     }
-    /* The pages are about to be put away for the Gaming View. True: a layout here isn't on its screen yet, so they have to stay */
+    /* The pages are about to be put away. True: a layout isn't on its screen yet or a fan change waits for Apply, so they have to stay */
     function beforeRest() {
         keepReadings()
         for(var i = 0; i < pages.count; i++) {
             var it = pages.itemAt(i) ? pages.itemAt(i).item : null
+            if(it && it.pending === true) return true
             if(it && it.editRef && (it.editRef.past.length > 0 || it.deskRef.waiting || it.deskRef.pick)) return true
         }
         return false

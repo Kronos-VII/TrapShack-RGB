@@ -96,6 +96,7 @@
 
 static const char* const MAIN_QML = "qrc:/qml/Main.qml";
 static const int REST_AFTER_MS = 5 * 60 * 1000;
+static const int AWAY_POLL_MS  = 32 * 1000;      /* just over the 30 s pollFans leaves between two readings nobody sees */
 
 /*---------------------------------------------------------*\
 | Engine callbacks: always hop onto the interface thread    |
@@ -367,6 +368,8 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
 
 TrapShackWindow::~TrapShackWindow()
 {
+    delete gaming_view;
+
 #ifdef _WIN32
     RemovePropW((HWND)winId(), MAIN_WINDOW_PROPERTY);
 #endif
@@ -584,6 +587,9 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     rest_timer.setSingleShot(true);
     rest_timer.setInterval(REST_AFTER_MS);
     connect(&rest_timer, &QTimer::timeout, this, &TrapShackWindow::Rest);
+    away_timer = new QTimer(this);
+    away_timer->setObjectName("awayTimer");
+    connect(away_timer, &QTimer::timeout, bridge, &TrapShackBridge::pollFans);
     connect(games, &TrapShackGames::Changed, this, &TrapShackWindow::FollowGame, Qt::QueuedConnection);
 
     /* Asked for while the pages are away: the one to come back to */
@@ -1532,7 +1538,7 @@ void TrapShackWindow::PutPagesAway()
     QMetaObject::invokeMethod(root, "beforeRest", Q_RETURN_ARG(QVariant, editing));
     page_before_gaming = root->property("page").toString();
 
-    /* A layout that isn't on its screen yet would be lost */
+    /* A change that waits for Apply would be lost */
     if(!editing.toBool())
     {
         pages_put_away = true;
@@ -1542,6 +1548,7 @@ void TrapShackWindow::PutPagesAway()
         quick = MakeQuickView(before->parentWidget());
         delete before->parentWidget()->layout()->replaceWidget(before, quick);
         quick->show();      /* once the window is */
+        away_timer->start(AWAY_POLL_MS);
         delete before;
     }
     TrimMemory();
@@ -1575,6 +1582,7 @@ void TrapShackWindow::BringPagesBack()
     if(pages_put_away)
     {
         pages_put_away = false;
+        away_timer->stop();
         quick->setSource(QUrl(MAIN_QML));
         emit bridge->pageRequested(page_before_gaming);
     }

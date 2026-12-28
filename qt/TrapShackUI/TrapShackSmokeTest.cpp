@@ -48,6 +48,7 @@
 #include <QElapsedTimer>
 #include <QFile>
 #include <QPixmap>
+#include <QPointer>
 #include <QSet>
 #include <QImage>
 #include <QJSValue>
@@ -1220,10 +1221,42 @@ void TrapShackSmokeTest::Run()
             Step("and going back shows the page it was opened on", window->GamingView() == nullptr && window->isVisible() && root != nullptr
                  && root->property("page").toString() == before && had > 0 && fans() == had, QString("%1, %2 fans").arg(before).arg(fans()));
         }
+        /* A fan speed that waits for Apply is still there after a long time hidden */
+        QPointer<QObject> shaped = InterfaceItem("fansPage");
+        if(shaped != nullptr)
+        {
+            QMetaObject::invokeMethod(shaped, "change", Q_ARG(QVariant, QVariant::fromValue(nullptr)), Q_ARG(QVariant, 60), Q_ARG(QVariant, false));
+        }
+        window->hide();
+        window->Rest();
+        Settle(300);
+        window->show();
+        Settle(300);
+        Step("a fan change that waits for Apply is kept while the app is hidden", shaped != nullptr && shaped->property("pending").toBool()
+             && shaped->property("draftFixed").toInt() == 60);
+        if(shaped != nullptr)
+        {
+            QMetaObject::invokeMethod(shaped, "drop");
+        }
+
         window->hide();
         window->Rest();
         Settle(300);
         const bool rested = window->QuickView()->rootObject() == nullptr;
+
+        /* The icon by the clock goes on reading: its timer, made quick for the test */
+        QTimer* away  = window->findChild<QTimer*>("awayTimer");
+        int     reads = 0;
+        const QMetaObject::Connection counted = connect(window->FansPage(), &TrapShackFansPage::StatusChanged, this, [&reads]() { reads++; });
+        const bool ticking = away != nullptr && away->isActive();
+        if(ticking)
+        {
+            away->setInterval(200);
+        }
+        Settle(1500);
+        disconnect(counted);
+        Step("the icon's temperatures stay current while the pages are away", rested && ticking && reads > 0, QString::number(reads));
+
         window->show();
         Settle(2000);
         Step("hidden for long the pages are put away, and shown again they are there", rested && window->QuickView()->rootObject() != nullptr

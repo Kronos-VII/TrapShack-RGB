@@ -334,6 +334,7 @@ private:
     QString                         game_before;                            /* the game whose profile was on */
     bool                            opened_for_game     = false;
     QTimer                          rest_timer;                             /* hidden this long, the pages are put away */
+    QTimer*                         away_timer          = nullptr;          /* keeps the icon's temperatures current meanwhile */
     void                            PutPagesAway();
     class TrapShackBridge*          bridge              = nullptr;
     class TrapShackScreens*         screens             = nullptr;
