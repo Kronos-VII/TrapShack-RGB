@@ -1,0 +1,390 @@
+Detected locale "C" with character encoding "ANSI_X3.4-1968", which is not UTF-8.
+Qt depends on a UTF-8 locale, and has switched to "C.UTF-8" instead.
+If this causes problems, reconfigure your locale. See the locale(1) manual
+for more information.
+[1518      ][Dialog ]<h2>Warning:</h2><p>The TrapShack RGB udev rules are not installed.</p><p>Most devices will not be available unless running TrapShack RGB as as a system service or as root.</p><p>If using AppImage, Flatpak, or self-compiled versions of TrapShack RGB you must install the udev rules manually</p><p>Run <b>TrapShackRGB --generate-udev-rules</b> to create the rules file, then copy it to /etc/udev/rules.d</p>
+Model size of -1 is less than 0
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support raise()
+This plugin does not support raise()
+[200801    ][Dialog ]<h2>Warning:</h2><p>The TrapShack RGB udev rules are not installed.</p><p>Most devices will not be available unless running TrapShack RGB as as a system service or as root.</p><p>If using AppImage, Flatpak, or self-compiled versions of TrapShack RGB you must install the udev rules manually</p><p>Run <b>TrapShackRGB --generate-udev-rules</b> to create the rules file, then copy it to /etc/udev/rules.d</p>
+[202402    ][Warning][SettingsManager] Settings for key "NanoleafDevices" is not a JSON object, nothing will be stored
+[202403    ][Warning][SettingsManager] Settings for key "GoveeDevices" is not a JSON object, nothing will be stored
+[204509    ][Dialog ]<h2>Warning:</h2><p>The TrapShack RGB udev rules are not installed.</p><p>Most devices will not be available unless running TrapShack RGB as as a system service or as root.</p><p>If using AppImage, Flatpak, or self-compiled versions of TrapShack RGB you must install the udev rules manually</p><p>Run <b>TrapShackRGB --generate-udev-rules</b> to create the rules file, then copy it to /etc/udev/rules.d</p>
+PASS detection finished
+PASS devices found (6 devices)
+PASS new interface loaded
+PASS window built in under 5 seconds (247 ms)
+PASS a first start has no note about keyboards and mice
+PASS screenshot note-keyboards (1280x800)
+PASS every text reads right in note-keyboards
+PASS screenshot page-home (1280x800)
+PASS every text reads right in page-home
+PASS screenshot page-lighting (1280x800)
+PASS every text reads right in page-lighting
+PASS screenshot page-looks (1280x800)
+PASS every text reads right in page-looks
+PASS screenshot page-fans (1280x800)
+PASS every text reads right in page-fans
+PASS screenshot page-aio (1280x800)
+PASS every text reads right in page-aio
+PASS screenshot page-screens (1280x800)
+PASS every text reads right in page-screens
+PASS screenshot page-temps (1280x800)
+PASS every text reads right in page-temps
+PASS screenshot page-devices (1280x800)
+PASS every text reads right in page-devices
+PASS screenshot page-settings (1280x800)
+PASS every text reads right in page-settings
+PASS screenshot page-lighting-advanced (1280x800)
+PASS every text reads right in page-lighting-advanced
+PASS a pop-up holds the keyboard
+PASS and lets it go when it closes
+PASS screenshot page-lighting-favorite (1280x800)
+PASS every text reads right in page-lighting-favorite
+PASS a favorite effect comes first
+PASS a favorite look comes first
+PASS pages open at once (29 ms at most)
+PASS diagnostics report
+PASS diagnostics report hides the user folder
+PASS a stopped pump counts in the average
+PASS a pump without a reading does not
+PASS a good temperature is white in the app (#f5f5f5)
+PASS and green on a cooler's screen (#16d02e)
+PASS a warm one is amber (#e6ac42)
+PASS a hot one is red and says so (#ff4545)
+PASS liquid is hot long before a chip is
+PASS what isn't a temperature gets no color
+PASS a look under the mouse is previewed and not applied (Ice)
+PASS All Fans shows the temperature they follow (max cpu)
+PASS Cooler shows the pump and VRM fan with their floors (30)
+PASS undo takes a fan curve back one change at a time
+PASS undo in the middle of a drag loses nothing
+PASS a fan curve gets and loses a point (3 points, then 2)
+PASS a flat fan curve can be given a higher top
+PASS the chart reads the nearest sample
+PASS the chart reads nothing in a break
+PASS the chart shows the temperatures there are (30 to 70)
+PASS the top fan can't move further up
+PASS move a fan up (s2)
+PASS the interface has the new order at once (s2 s1 s3 s5)
+PASS move it back down (s1)
+PASS the canvas shows the screen in its own shape
+PASS the picture has a comfortable size (360)
+PASS screen layout editor
+PASS move a widget and undo it (480, 500)
+PASS and do it again
+PASS a run of small moves is one step back
+PASS a widget gets another size by its handle (30, 378.542 and 378.68)
+PASS the picture behind a layout goes only once applied
+PASS hide a widget
+PASS bring it to the front
+PASS keep a layout as a template
+PASS a template goes into a file and comes back beside the first (Test 2)
+PASS a file that isn't one adds nothing
+PASS and take it off again
+PASS reset brings back what there was
+PASS a picture goes behind the face looked at
+PASS a picked GIF opens its window
+PASS your readings can go over it
+PASS cancelling closes it and changes nothing
+PASS one button applies it
+PASS and the window closes once the GIF is made ready
+PASS the preview stands still
+PASS screenshot page-screens-editor (1280x800)
+PASS every text reads right in page-screens-editor
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards (1280x800)
+PASS every text reads right in page-devices-keyboards
+PASS scroll devicesPage
+PASS screenshot page-devices-keyboards-brands (1280x800)
+PASS every text reads right in page-devices-keyboards-brands
+PASS a fan engine that stopped gives no readings (-1)
+PASS and a button to start it again (Try Again)
+PASS which brings the readings back
+PASS screenshot accent-home (1280x800)
+PASS every text reads right in accent-home
+PASS screenshot accent-fans (1280x800)
+PASS every text reads right in accent-fans
+PASS screenshot accent-devices (1280x800)
+PASS every text reads right in accent-devices
+PASS matching the lighting takes its colour (#00c8ff)
+PASS a colour too dark to read is lifted (#7038e0)
+PASS plain red is TrapShack's own red (#e50914)
+PASS screenshot page-home-small (1200x760)
+PASS every text reads right in page-home-small
+PASS screenshot page-home-later (1280x800)
+PASS every text reads right in page-home-later
+PASS other RGB apps are listed (4)
+PASS Ignore is remembered
+PASS Watch again undoes it
+PASS screenshot small-900x620-home (900x620)
+PASS every text reads right in small-900x620-home
+PASS screenshot small-900x620-lighting (900x620)
+PASS every text reads right in small-900x620-lighting
+PASS screenshot small-900x620-looks (900x620)
+PASS every text reads right in small-900x620-looks
+PASS screenshot small-900x620-fans (900x620)
+PASS every text reads right in small-900x620-fans
+PASS screenshot small-900x620-aio (900x620)
+PASS every text reads right in small-900x620-aio
+PASS screenshot small-900x620-screens (900x620)
+PASS every text reads right in small-900x620-screens
+PASS screenshot small-900x620-temps (900x620)
+PASS every text reads right in small-900x620-temps
+PASS screenshot small-900x620-devices (900x620)
+PASS every text reads right in small-900x620-devices
+PASS screenshot small-900x620-settings (900x620)
+PASS every text reads right in small-900x620-settings
+PASS scroll devicesPage
+PASS screenshot small-900x620-devices-keyboards (900x620)
+PASS every text reads right in small-900x620-devices-keyboards
+PASS screenshot small-900x620-welcome-notes (900x620)
+PASS every text reads right in small-900x620-welcome-notes
+PASS screenshot small-900x620-welcome-look (900x620)
+PASS every text reads right in small-900x620-welcome-look
+PASS screenshot small-1280x700-home (1280x700)
+PASS every text reads right in small-1280x700-home
+PASS screenshot small-1280x700-lighting (1280x700)
+PASS every text reads right in small-1280x700-lighting
+PASS screenshot small-1280x700-looks (1280x700)
+PASS every text reads right in small-1280x700-looks
+PASS screenshot small-1280x700-fans (1280x700)
+PASS every text reads right in small-1280x700-fans
+PASS screenshot small-1280x700-aio (1280x700)
+PASS every text reads right in small-1280x700-aio
+PASS screenshot small-1280x700-screens (1280x700)
+PASS every text reads right in small-1280x700-screens
+PASS screenshot small-1280x700-temps (1280x700)
+PASS every text reads right in small-1280x700-temps
+PASS screenshot small-1280x700-devices (1280x700)
+PASS every text reads right in small-1280x700-devices
+PASS screenshot small-1280x700-settings (1280x700)
+PASS every text reads right in small-1280x700-settings
+PASS scroll devicesPage
+PASS screenshot small-1280x700-devices-keyboards (1280x700)
+PASS every text reads right in small-1280x700-devices-keyboards
+PASS screenshot small-1280x700-welcome-notes (1280x700)
+PASS every text reads right in small-1280x700-welcome-notes
+PASS screenshot small-1280x700-welcome-look (1280x700)
+PASS every text reads right in small-1280x700-welcome-look
+PASS the setup guide leaves out what is ignored (4)
+PASS screenshot dialog-update (560x441)
+PASS screenshot page-settings-apps (1280x800)
+PASS every text reads right in page-settings-apps
+PASS screenshot page-settings-general (1280x800)
+PASS every text reads right in page-settings-general
+PASS screenshot page-settings-service (1280x800)
+PASS every text reads right in page-settings-service
+PASS screenshot page-settings-hardware (1280x800)
+PASS every text reads right in page-settings-hardware
+PASS screenshot page-settings-updates (1280x800)
+PASS every text reads right in page-settings-updates
+PASS screenshot page-settings-advanced (1280x800)
+PASS every text reads right in page-settings-advanced
+PASS screenshot page-settings-about (1280x800)
+PASS every text reads right in page-settings-about
+PASS an update is offered only for the older controller (1 of 5)
+PASS both ASUS coolers can be looked up in Armoury Crate (2)
+PASS a cooler's version is compared with what ASUS offers
+PASS nothing chosen is refused
+PASS an unknown controller is refused
+PASS with other controllers connected it is refused too
+PASS screenshot page-settings-firmware (1280x800)
+PASS every text reads right in page-settings-firmware
+PASS the guide waits for the tool to be done
+PASS screenshot dialog-device-update (624x488)
+PASS screenshot dialog-device-update-warning (624x540)
+PASS screenshot dialog-device-update-done (600x222)
+PASS the app stays closed until asked
+PASS then it opens again
+PASS screenshot dialog-visit-armoury (600x469)
+PASS screenshot dialog-visit-still-open (392x150)
+PASS it asks first while the app is open, and stays
+PASS the app closed: the visit is over
+PASS and TrapShack opens again
+PASS screenshot dialog-visit-lconnect (600x469)
+PASS screenshot dialog-visit-still-open (377x150)
+PASS it asks first while the app is open, and stays
+PASS the app closed: the visit is over
+PASS and TrapShack opens again
+PASS the page tells what the cooler had before
+PASS screenshot welcome (1280x800)
+PASS every text reads right in welcome
+PASS the version is in words (Development build)
+PASS screenshot toast (1280x800)
+PASS every text reads right in toast
+PASS open a device page
+PASS screenshot page-device-detail (1280x800)
+PASS every text reads right in page-device-detail
+PASS rename a device (Desk strip)
+PASS an empty name brings its own name back (Debug Motherboard)
+PASS a device page opens its device again after a rescan
+PASS screenshot panel-advanced (1280x800)
+PASS every text reads right in panel-advanced
+PASS effect Static (6 devices)
+PASS effect Breathing (6 devices)
+PASS effect Strobe (6 devices)
+PASS effect Color Cycle (6 devices)
+PASS effect Rainbow (6 devices)
+PASS effect Comet (6 devices)
+PASS effect Starlight (6 devices)
+PASS effect Off (6 devices)
+PASS effect Pulse (6 devices)
+PASS effect Wave (6 devices)
+PASS effect Visor (6 devices)
+PASS effect Aurora (6 devices)
+PASS effect Fire (6 devices)
+PASS effect Ocean (6 devices)
+PASS effect Neon (6 devices)
+PASS effect Sunset (6 devices)
+PASS effect Galaxy (6 devices)
+PASS effect Dark Matter (6 devices)
+PASS effect Ripple (6 devices)
+PASS effect Candle (6 devices)
+PASS effect Marquee (6 devices)
+PASS effect Rain (6 devices)
+PASS effect Arctic (6 devices)
+PASS effect Forest (6 devices)
+PASS effect Candy (6 devices)
+PASS effect Gradient (6 devices)
+PASS effect Meteor (6 devices)
+PASS quick colours applied
+PASS screenshot lighting-applied (1280x800)
+PASS every text reads right in lighting-applied
+PASS a second color (Wave  ·  White & Orange)
+PASS screenshot effects-two-colors (1280x800)
+PASS every text reads right in effects-two-colors
+PASS a look brings its second color back
+PASS the two colors swap
+PASS and back to one color
+PASS undo takes back one lighting change at a time (Static  ·  White)
+PASS turning the lights off is no step to undo
+PASS a new device is announced once (Debug Motherboard is new here. It follows your main look)
+PASS every sensor is listed by the part it belongs to (15.8)
+PASS screenshot sensors (1280x800)
+PASS every text reads right in sensors
+PASS the small Gaming View has the three temperatures that matter
+PASS the large one has more, in the unit that is set
+PASS parts that are switched off are left out
+PASS a window is covered only when all of it is
+PASS the Gaming View opens and the pages are put away
+PASS the Gaming View can be larger (483)
+PASS and shorter with less in it
+PASS and going back shows the page it was opened on (fans, 5 fans)
+PASS the Gaming View opens and the pages are put away
+PASS and going back shows the page it was opened on (fans, 5 fans)
+PASS a fan change that waits for Apply is kept while the app is hidden
+PASS the icon's temperatures stay current while the pages are away (7)
+PASS hidden for long the pages are put away, and shown again they are there
+PASS screenshot after-gaming (1280x800)
+PASS every text reads right in after-gaming
+PASS screenshot lighting-rainbow (1280x800)
+PASS every text reads right in lighting-rainbow
+PASS screenshot effects-rainbow (1280x800)
+PASS every text reads right in effects-rainbow
+PASS screenshot effects-aurora (1280x800)
+PASS every text reads right in effects-aurora
+PASS screenshot lighting-aurora (1280x800)
+PASS every text reads right in lighting-aurora
+PASS sync on
+PASS sync off
+PASS the power button turns the lights off
+PASS and back on to the same look (effect 11 -> 11, brightness 100 -> 100)
+PASS a color set on one device stays while a scene plays (#0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff #0000ff )
+PASS a stroke of the brush can be taken back
+PASS the power button turns off a device with its own colors too, and it is then as it was
+PASS its color on every device has it follow again
+PASS looking at the advanced editor changes nothing
+PASS save profile
+PASS and it is the one in use (Smoke Test)
+PASS a profile brings the fans back
+PASS apply profile (Smoke Test)
+PASS the tray menu ticks what is on (Balanced, Smoke Test)
+PASS the tray menu turns the lights off and back on
+PASS and dims them (25)
+PASS a device that is looked for blinks, and saving the look waits for it
+PASS and is then as it was (finding -1, mode 0 -> 0)
+PASS a second click ends it
+PASS and a moving look goes on
+PASS a profile just applied is as it was saved
+PASS a change to the lights shows on it
+PASS so does a change to a screen
+PASS a change still on its way is dropped, and the profile stays the startup look (Smoke Test)
+PASS and putting it back clears that (100)
+PASS a changed profile is saved in one click (40)
+PASS with its screens and fans
+PASS the Gaming View opens with the game when asked to
+PASS a profile comes on with its game (30, Smoke Game)
+PASS what the PC starts with stays, and what was there is kept out of sight
+PASS and the app is back when it closes
+PASS everything is back after the game, unsaved changes too (80 of 80, TrapShack Startup Lighting)
+PASS a profile picked during the game stays (100)
+PASS its games follow a new name and go with it
+PASS the readings are kept for the next start ([{"cpu":52,"gpu":41,"liquid":31.4,"vrm":-1,"cpuLoad":23,"gpuLoad":97,"memory":-1)
+PASS temperatures in Fahrenheit (104)
+PASS a switch that is off is still off when read again
+PASS a Look remembers each cooler screen (2)
+PASS with its brightness, and the layout made for it
+PASS and a copy of the picture behind it, only where there is one
+PASS and the page says what it holds, in its own colors
+PASS saving again replaces that copy, not its name
+PASS a profile of only the lights holds nothing else
+PASS nor does the page name a cooling preset for it
+PASS with the screens back in, a new copy
+PASS screenshot page-profiles-saved (1280x800)
+PASS every text reads right in page-profiles-saved
+PASS a profile keeps its own look (brightness color effect excluded fans reverse second speed sync)
+PASS rename profile
+PASS renamed profile stays the startup look (Smoke Test Renamed)
+PASS rename refuses an empty name
+PASS the fans follow the new name
+PASS rename only the capitals (Give your profile a name first.)
+PASS saving it in other capitals updates it (Give your profile a name first.)
+PASS a name Windows can't keep is refused
+PASS copy profile (Use letters and numbers in the name.)
+PASS a profile that isn't there can't be copied
+PASS delete profile
+PASS wireless pairing opens
+PASS screenshot page-wireless-pairing (1280x800)
+PASS every text reads right in page-wireless-pairing
+PASS smart lights open
+PASS screenshot page-smart-lights (1280x800)
+PASS every text reads right in page-smart-lights
+PASS an address can be added and removed
+PASS the page for other lights takes its place
+PASS a light can be added by hand
+PASS screenshot page-manual-devices (1280x800)
+PASS every text reads right in page-manual-devices
+PASS it is kept when the page is left
+PASS and what was saved elsewhere meanwhile stays
+PASS one left empty is not
+PASS a download is checked against its published fingerprint
+PASS rescan (6 devices)
+PASS screenshot page-devices-after-rescan (1280x800)
+PASS every text reads right in page-devices-after-rescan

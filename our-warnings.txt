@@ -1,0 +1,1 @@
+../qt/TrapShackUI/TrapShackSurface.cpp:111:42: warning: variable 'tr' set but not used [-Wunused-but-set-variable]
