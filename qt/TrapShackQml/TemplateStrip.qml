@@ -103,11 +103,12 @@ Card {
                 Tip { visible: tm.containsMouse; text: tile.entry.title }
                 HoverHandler { id: at }
                 Row {
-                    visible: tile.entry.saved !== undefined && at.hovered
+                    visible: tile.entry.saved !== undefined
+                    opacity: at.hovered || tm.activeFocus || share.activeFocus || drop.activeFocus ? 1 : 0
                     anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(4)
                     spacing: px(4)
-                    Btn { implicitWidth: px(28); implicitHeight: px(28); icon: icons.share; tip: "Save as a file to share"; onClicked: screens.shareTemplate(tile.entry.saved) }
-                    Btn { implicitWidth: px(28); implicitHeight: px(28); icon: icons.close; tip: "Delete this template"; onClicked: { gone.entry = tile.entry; gone.open() } }
+                    Btn { id: share; implicitWidth: px(28); implicitHeight: px(28); icon: icons.share; tip: "Save as a file to share"; onClicked: screens.shareTemplate(tile.entry.saved) }
+                    Btn { id: drop; implicitWidth: px(28); implicitHeight: px(28); icon: icons.close; tip: "Delete this template"; onClicked: { gone.entry = tile.entry; gone.open() } }
                 }
             }
         }

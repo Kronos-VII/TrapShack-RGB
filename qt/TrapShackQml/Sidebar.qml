@@ -27,7 +27,7 @@ Item {
     }
     WordmarkArt {
         visible: !side.compact
-        setting: WordmarkArt.Upright; accent: theme.accent
+        setting: WordmarkArt.Upright; accent: theme.seen
         anchors.horizontalCenter: parent.horizontalCenter
         y: px(112); width: px(200); height: px(60)
         Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"

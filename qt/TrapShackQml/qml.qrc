@@ -26,6 +26,7 @@
         <file>QuietSpeed.qml</file>
         <file>Field.qml</file>
         <file>FocusRing.qml</file>
+        <file>HoldKeys.qml</file>
         <file>HardwareCard.qml</file>
         <file>HardwarePicture.qml</file>
         <file>Header.qml</file>

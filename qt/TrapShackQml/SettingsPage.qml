@@ -358,7 +358,7 @@ Item {
                                 RowLayout {
                                     spacing: px(8)
                                     Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontFigure; font.weight: Font.Bold }
-                                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: theme.fontFigure; font.weight: Font.Bold }
+                                    Text { text: "RGB"; color: theme.seen; font.family: theme.display; font.pixelSize: theme.fontFigure; font.weight: Font.Bold }
                                 }
                                 Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText }
                             }

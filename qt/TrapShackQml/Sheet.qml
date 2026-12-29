@@ -10,15 +10,17 @@ FocusScope {
     property string subtitle: ""
     property real panelWidth: px(589)
     default property alias content: body.data
+    signal opened()
     signal closed()
     anchors.fill: parent
     visible: opacity > 0
     opacity: 0
     z: 100
 
-    /* The keyboard works in here while it is open */
-    function open() { opacity = 1; forceActiveFocus() }
-    function close() { opacity = 0; focus = false; closed() }
+    property bool shown: false          /* at once, while opacity still fades */
+    function open() { shown = true; opacity = 1; opened() }
+    function close() { shown = false; opacity = 0; closed() }
+    HoldKeys { on: sheet.shown }
     Keys.onEscapePressed: close()
     Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
 

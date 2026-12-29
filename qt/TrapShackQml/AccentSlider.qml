@@ -23,6 +23,7 @@ Slider {
         color: "#FFFFFF"
         scale: control.pressed || control.hovered ? 1.1 : 1.0
         Behavior on scale { NumberAnimation { duration: theme.quick } }
-        Rectangle { z: -1; anchors.centerIn: parent; width: px(36); height: px(36); radius: px(18); color: theme.tint(control.pressed ? 0.28 : 0.16); visible: control.pressed || control.hovered || control.activeFocus }
+        Rectangle { z: -1; anchors.centerIn: parent; width: px(36); height: px(36); radius: px(18); color: theme.tint(control.pressed ? 0.28 : 0.16); visible: control.pressed || control.hovered }
+        Rectangle { visible: control.visualFocus; anchors.centerIn: parent; width: px(32); height: width; radius: width / 2; color: "transparent"; border.width: 2; border.color: theme.text }
     }
 }
