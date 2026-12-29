@@ -1673,6 +1673,18 @@ void TrapShackSmokeTest::Run()
             return(false);
         };
 
+        /* The app's own settings gone, as after moving to a new Windows account: the profile still knows its look */
+        {
+            const QString     key    = "looks/" + QString::fromLatin1(QByteArray("Smoke Test").toHex());
+            const QVariantMap before = TrapShackWindow::SavedLook("Smoke Test");
+            TrapShackTheme::Settings()->remove(key);
+            const QVariantMap after  = TrapShackWindow::SavedLook("Smoke Test");
+            bool same = !after.isEmpty();
+            for(const char* what : { "effect", "color", "second", "brightness", "speed", "reverse", "fans" }) same = same && after.value(what).toString() == before.value(what).toString();
+            Step("a profile keeps its own look", same && after.contains("effect"), QStringList(after.keys()).join(' '));
+            TrapShackTheme::Settings()->setValue(key, before);
+        }
+
         /* Rename: the new name is there and still starts up, the old one is gone */
         bool renamed = window->RenameProfile("Smoke Test", "Smoke Test Renamed", &error);
         Settle(500);
