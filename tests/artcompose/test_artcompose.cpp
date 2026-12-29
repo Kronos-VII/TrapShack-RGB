@@ -179,8 +179,38 @@ static void shrinking_averages_light_and_keeps_the_two_lights_most_seen()
     std::printf("PASS shrinking_averages_light_and_keeps_the_two_lights_most_seen\n");
 }
 
+static void a_part_that_throws_no_light_keeps_and_adds_none()
+{
+    Layers zeros;
+    zeros.width = 2; zeros.height = 2;
+    zeros.base  = { 0.1f, 0.2f, 0.3f, 0.4f };
+    zeros.cover = { 1.0f, 0.5f, 1.0f, 0.0f };
+    for(int z = 0; z < ZONES; z++) zeros.glow[z] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    zeros.direct[0] = { Direct{ 1, 4, 1.0f }, Direct{}, Direct{ 0, 3, 0.5f }, Direct{} };
+    zeros.direct[1] = std::vector<Direct>(4);
+    zeros.glow[5]   = { 0.1f, 0.0f, 0.2f, 0.0f };
+
+    Layers none = zeros;
+    for(int z = 0; z < ZONES; z++) if(z != 5) none.glow[z].clear();
+
+    Rgb zones[ZONES], lights[LIGHTS][PLACES];
+    for(Rgb& zone : zones) zone = { 0.9f, 0.4f, 0.1f };
+    for(auto& light : lights) for(Rgb& place : light) place = { 0.2f, 0.7f, 0.5f };
+
+    std::vector<uint32_t> with(4), without(4);
+    Compose(zeros, zones, lights, with.data());
+    Compose(none, zones, lights, without.data());
+    CHECK(with == without);
+
+    Layers small = Scale(none, 1, 1);
+    CHECK(small.glow[0].empty() && small.glow[11].empty());
+    CHECK(small.glow[5] == Scale(zeros, 1, 1).glow[5]);
+    std::printf("PASS a_part_that_throws_no_light_keeps_and_adds_none\n");
+}
+
 int main()
 {
+    a_part_that_throws_no_light_keeps_and_adds_none();
     shrinking_averages_light_and_keeps_the_two_lights_most_seen();
     dark_shows_the_base_alone();
     one_zone_adds_its_light_in_its_colour();

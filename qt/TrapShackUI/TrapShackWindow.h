@@ -151,7 +151,8 @@ public:
     QVariantList                    OnlyIn(const std::string& name, const QVariantList& screens);
     std::string                     CopyProfile(const std::string& name, QString* error);
     bool                            RenameProfile(const std::string& old_name, const std::string& name, QString* error);
-    static QVariantMap              SavedLook(const std::string& name);
+    static QVariantMap              SavedLook(const std::string& name);         /* out of the profile itself when the app's settings don't have it */
+    void                            PutLooksInProfiles();                       /* once: into the profiles saved before they kept their own */
     void                            DeleteProfile(const std::string& name);
     std::vector<std::string>        UserProfiles();
     std::string                     ActiveProfile();

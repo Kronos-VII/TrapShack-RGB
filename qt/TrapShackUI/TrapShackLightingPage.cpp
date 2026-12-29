@@ -1592,6 +1592,22 @@ void TrapShackLightingPage::LoadState()
 
     own_looks = settings->value("lighting/own_looks").toMap();
 
+    /* The app's own settings are gone or new: the engine still knows what the lights are doing */
+    SettingsManager* engine = ResourceManager::get()->GetSettingsManager();
+    if(!settings->contains("lighting/effect") && engine != nullptr)
+    {
+        const nlohmann::json playing = engine->GetSettings(TrapShackSync::SETTINGS_KEY);
+        if(playing.is_object() && playing.contains("effect"))
+        {
+            const TrapShackSync::Config config = TrapShackSync::ConfigFromJson(playing);
+            state           = config.state;
+            sync_enabled    = config.enabled;
+            fill_in_enabled = config.fill_in;
+            for(const std::string& key : config.excluded) excluded_devices.insert(QString::fromStdString(key));
+            if(state.effect != EFFECT_OFF) last_on_effect = state.effect;
+        }
+    }
+
     NoteLook();
 }
 

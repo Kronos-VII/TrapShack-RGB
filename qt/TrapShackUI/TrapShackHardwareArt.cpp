@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackHardwareArt.h"
+#include "TrapShackFrameClock.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 #include "TrapShackLogo.h"
@@ -96,8 +97,12 @@ namespace
         const int w = glow.width() / 4, h = glow.height() / 3;
         for(int z = 0; z < ZONES; z++)
         {
-            QImage g = glow.copy(z % 4 * w, z / 4 * h, w, h).scaled(layers.width, layers.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                           .convertToFormat(QImage::Format_Grayscale8);
+            QImage g = glow.copy(z % 4 * w, z / 4 * h, w, h);
+            bool   any = false;
+            for(int y = 0; y < h && !any; y++) any = std::any_of(g.constScanLine(y), g.constScanLine(y) + w, [](uchar v) { return(v != 0); });
+            if(!any) continue;
+
+            g = g.scaled(layers.width, layers.height, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).convertToFormat(QImage::Format_Grayscale8);
             layers.glow[z].resize(count);
             for(int y = 0; y < layers.height; y++)
             {
@@ -122,9 +127,6 @@ namespace
 
 TrapShackHardwareArtItem::TrapShackHardwareArtItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
-    timer.setInterval(33);
-    timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { stale = true; Repaint(); });
     connect(this, &TrapShackHardwareArtItem::Changed, this, [this]() { stale = true; UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,        this, [this]() { UpdateTimer(); });
 }
@@ -153,8 +155,8 @@ void TrapShackHardwareArtItem::SetModel(const QString& name)
 void TrapShackHardwareArtItem::UpdateTimer()
 {
     const bool moving = animate && isVisible() && brightness > 0 && TrapShackGlowPreview::IsAnimated(effect);
-    if(moving && !timer.isActive())      timer.start();
-    else if(!moving && timer.isActive()) timer.stop();
+    if(moving && !beat)      beat = connect(&TrapShackFrameClock::Get(), &TrapShackFrameClock::Calm, this, [this]() { stale = true; Repaint(); });
+    else if(!moving && beat) disconnect(std::exchange(beat, {}));
 }
 
 /*---------------------------------------------------------*\
@@ -207,7 +209,7 @@ void TrapShackHardwareArtItem::Light()
         state.reverse    = reverse;
         state.two_colors = second.alpha() > 0;
         state.second     = ToRGBColor((unsigned int)second.red(), (unsigned int)second.green(), (unsigned int)second.blue());
-        const double t   = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
+        const double t   = beat ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
         const float  one = 4.0f / PLACES;
 
         for(int light = 0; light < LIGHTS; light++)

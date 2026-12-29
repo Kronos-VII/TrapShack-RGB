@@ -25,6 +25,7 @@
 #include "TrapShackBridge.h"
 #include <QSlider>
 #include "TrapShackGlowPreview.h"
+#include <QJsonDocument>
 #include <QJsonObject>
 #include "TrapShackNames.h"
 #include "TrapShackFanClient.h"
@@ -835,9 +836,49 @@ static QString LookKey(const std::string& profile_name)
     return(QString("looks/%1").arg(QString::fromLatin1(QByteArray::fromStdString(profile_name).toHex())));
 }
 
+/*---------------------------------------------------------*\
+| A profile keeps its look as well, next to the devices'    |
+| colors. Screens stay out: their pictures are the app's    |
+\*---------------------------------------------------------*/
+static const char* const LOOK_IN_PROFILE = "trapshack_look";
+
+static json LookForProfile(QVariantMap look)
+{
+    look.remove("screens");
+    return(json::parse(QJsonDocument(QJsonObject::fromVariantMap(look)).toJson(QJsonDocument::Compact).toStdString()));
+}
+
+/* Profiles read and found without one, so each is read once */
+static QSet<QString>& WithoutLook()
+{
+    static QSet<QString> none;
+    return(none);
+}
+
 QVariantMap TrapShackWindow::SavedLook(const std::string& name)
 {
-    return(TrapShackTheme::Settings()->value(LookKey(name)).toMap());
+    const QString key  = LookKey(name);
+    QVariantMap   look = TrapShackTheme::Settings()->value(key).toMap();
+    if(!look.isEmpty() || WithoutLook().contains(key) || IsHiddenProfile(name))
+    {
+        return(look);
+    }
+
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+    if(profile_manager == nullptr) return(look);
+
+    const std::vector<std::string> all = profile_manager->GetProfileList();
+    if(std::find(all.begin(), all.end(), name) == all.end()) return(look);
+
+    const json profile = profile_manager->ReadProfileJSON(name);
+    if(profile.is_object() && profile.contains(LOOK_IN_PROFILE) && profile[LOOK_IN_PROFILE].is_object())
+    {
+        look = QJsonDocument::fromJson(QByteArray::fromStdString(profile[LOOK_IN_PROFILE].dump())).object().toVariantMap();
+    }
+
+    if(look.isEmpty()) WithoutLook().insert(key);
+    else               TrapShackTheme::Settings()->setValue(key, look);
+    return(look);
 }
 
 static QString BrandMarkup()
@@ -2113,6 +2154,7 @@ void TrapShackWindow::FinishFirstDetection()
         /* Every time the app opens, so a new version is offered straight away */
         TrapShackTheme::Settings()->remove("updates/last_check");
         CheckForUpdates(false);
+        PutLooksInProfiles();
     });
 
     /*-------------------------------------------------*\
@@ -2471,6 +2513,38 @@ QVariantList TrapShackWindow::OnlyIn(const std::string& name, const QVariantList
     return(only);
 }
 
+/* Writes a profile that was read, under a name; true when it is there afterwards */
+static bool StoreProfile(nlohmann::json profile, const std::string& name)
+{
+    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
+    NetworkClient*  client          = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
+    if(profile_manager == nullptr) return(false);
+
+    profile["profile_name"] = name;
+    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    {
+        client->ProfileManager_UploadProfile(profile.dump());
+    }
+    else
+    {
+        profile_manager->SaveProfileFromJSON(profile);
+    }
+    return(profile_manager->ReadProfileJSON(name).contains("controllers"));
+}
+
+static void PutLookInProfile(const std::string& name, const QVariantMap& look)
+{
+    WithoutLook().remove(LookKey(name));
+
+    json profile = ResourceManager::get()->GetProfileManager()->ReadProfileJSON(name);
+    if(!profile.is_object() || !profile.contains("controllers")) return;
+
+    json kept = LookForProfile(look);
+    if(profile.contains(LOOK_IN_PROFILE) && profile[LOOK_IN_PROFILE] == kept) return;
+    profile[LOOK_IN_PROFILE] = std::move(kept);
+    StoreProfile(std::move(profile), name);
+}
+
 bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString* error, bool with_screens, bool with_fans)
 {
     QString name    = QString::fromStdString(raw_name).trimmed();
@@ -2536,6 +2610,7 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
 
     TrapShackTheme::Settings()->setValue(LookKey(name.toStdString()), look);
     TrapShackTheme::Settings()->sync();
+    PutLookInProfile(name.toStdString(), look);
 
     if(screens != nullptr)
     {
@@ -2546,23 +2621,17 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
     return(true);
 }
 
-/* Writes a profile that was read, under a name; true when it is there afterwards */
-static bool StoreProfile(nlohmann::json profile, const std::string& name)
+void TrapShackWindow::PutLooksInProfiles()
 {
-    ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
-    NetworkClient*  client          = ResourceManager::get()->IsLocalClient() ? ResourceManager::get()->GetLocalClient() : nullptr;
-    if(profile_manager == nullptr) return(false);
+    const std::vector<std::string> profiles = UserProfiles();
+    if(profiles.empty() || TrapShackTheme::Settings()->value("profiles/keep_looks", false).toBool()) return;
 
-    profile["profile_name"] = name;
-    if(client != nullptr && client->GetSupportsProfileManagerAPI())
+    for(const std::string& name : profiles)
     {
-        client->ProfileManager_UploadProfile(profile.dump());
+        const QVariantMap look = SavedLook(name);
+        if(look.contains("effect")) PutLookInProfile(name, look);
     }
-    else
-    {
-        profile_manager->SaveProfileFromJSON(profile);
-    }
-    return(profile_manager->ReadProfileJSON(name).contains("controllers"));
+    TrapShackTheme::Settings()->setValue("profiles/keep_looks", true);
 }
 
 /*---------------------------------------------------------*\

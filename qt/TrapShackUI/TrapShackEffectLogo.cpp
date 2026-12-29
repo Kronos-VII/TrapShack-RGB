@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackEffectLogo.h"
+#include "TrapShackFrameClock.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 
@@ -112,8 +113,6 @@ namespace
 TrapShackEffectLogoItem::TrapShackEffectLogoItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    timer.setInterval(33);
-    connect(&timer, &QTimer::timeout, this, [this]() { Repaint(); });
     connect(this, &TrapShackEffectLogoItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,       this, [this]() { UpdateTimer(); });
 }
@@ -122,13 +121,13 @@ void TrapShackEffectLogoItem::UpdateTimer()
 {
     const bool moving = animate && isVisible() && TrapShackGlowPreview::IsAnimated(effect);
 
-    if(moving && !timer.isActive())       timer.start();
-    else if(!moving && timer.isActive())  timer.stop();
+    if(moving && !beat)      beat = connect(&TrapShackFrameClock::Get(), &TrapShackFrameClock::Calm, this, [this]() { Repaint(); });
+    else if(!moving && beat) disconnect(std::exchange(beat, {}));
 }
 
 void TrapShackEffectLogoItem::paint(QPainter* painter)
 {
-    Draw(painter, QRectF(0, 0, width(), height()), effect, color, second, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0);
+    Draw(painter, QRectF(0, 0, width(), height()), effect, color, second, beat ? TrapShackGlowPreview::Now() : 0.0);
 }
 
 /*---------------------------------------------------------*\
