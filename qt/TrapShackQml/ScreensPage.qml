@@ -52,7 +52,7 @@ ScrollPage {
                         columns: 2; columnSpacing: px(9); rowSpacing: px(9)
                         Repeater {
                             model: [
-                                { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "card" },
+                                { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "level" },
                                 { title: "Usage", icon: icons.gauge, kind: "cpu_load", look: "ring" },
                                 { title: "Clock", icon: icons.clock, kind: "time" },
                                 { title: "Image", icon: icons.picture, tip: "A picture, on its own or behind the widgets" },

@@ -56,10 +56,7 @@ Card {
             Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: theme.bright; opacity: 0.75 }
         }
     }
-    Text {
-        x: px(20); width: parent.width - px(40); y: table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-        text: canvas.desk.news; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
-    }
+    ScreenNews { x: px(20); width: parent.width - px(40); y: table.y + table.height - height; desk: canvas.desk }
 
     Flow {
         id: tools

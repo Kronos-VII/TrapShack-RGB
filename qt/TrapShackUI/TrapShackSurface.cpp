@@ -99,7 +99,7 @@ void TrapShackSurfaceItem::SetAccent(const QColor& color)
 {
     if(color == accent) return;
     accent = color;
-    if(look != Panel && look != Tile && look != Button && look != Field && look != Frame) emit Changed();
+    if(look != Panel && look != Tile && look != Button && look != Field && look != Frame && look != Dashed) emit Changed();
 }
 
 void TrapShackSurfaceItem::paint(QPainter* p)
@@ -183,7 +183,7 @@ void TrapShackSurfaceItem::paint(QPainter* p)
 
         case RowOn:
             p->fillPath(shape, QColor(0x0B, 0x0A, 0x0A));
-            p->fillPath(shape, Faded(accent, hovered ? 0.14 : 0.08));
+            p->fillPath(shape, Faded(accent, hovered ? 0.09 : 0.04));
             line(Lit(accent, 0.12, hovered ? 0.85 : 0.65));
             break;
 
@@ -201,6 +201,14 @@ void TrapShackSurfaceItem::paint(QPainter* p)
             p->fillPath(shape, Between(tl, br, { { 0.0, Faded(accent, 0.28) }, { 0.5, Faded(accent, 0.13) }, { 1.0, Faded(accent, 0.17) } }));
             line(Between(tl, br, { { 0.0, Lit(accent, 0.26, 0.55) }, { 0.5, Lit(accent, 0.12, 0.34) }, { 1.0, Lit(accent, 0.24, 0.45) } }));
             break;
+
+        case Dashed:
+        {
+            QPen pen(White(0.85), 1.0);
+            pen.setDashPattern({ 5.0, 3.0 });
+            p->strokePath(shape, pen);
+            break;
+        }
 
         case Frame:
             line(Between(tl, bl, { { 0.0, White(0.26) }, { 0.6, White(0.13) }, { 1.0, White(0.10) } }));

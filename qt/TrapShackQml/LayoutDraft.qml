@@ -45,7 +45,7 @@ Item {
     readonly property var kinds: screens.widgetKinds.filter(function(k) { return screens.cooling || ["coolant", "pump", "fan"].indexOf(k.kind) < 0 })
     function kindOf(name) { return screens.widgetKinds.find(function(k) { return k.kind === name }) || ({ title: "", ring: false }) }
     readonly property var groups: [
-        { name: "Temperature", icon: icons.temp,    kinds: ["cpu_temp", "gpu_temp", "coolant"], add: "card" },
+        { name: "Temperature", icon: icons.temp,    kinds: ["cpu_temp", "gpu_temp", "coolant"], add: "level" },
         { name: "Usage",       icon: icons.gauge,   kinds: ["cpu_load", "gpu_load"], add: "ring" },
         { name: "Usage and temperature", icon: icons.cpu, kinds: ["cpu", "gpu"], add: "number" },
         { name: "Fan Speed",   icon: icons.fan,     kinds: ["fan"], add: "number" },
@@ -153,7 +153,7 @@ Item {
     function add(kind, look, words) {
         if(full) return
         begin()
-        var small = { date: 12, logo: 50, wordmark: 40 }[kind] || { ring: 60, card: 62, graph: 50, row: 28, meter: 18 }[look] || 24
+        var small = { date: 12, logo: 50, wordmark: 40 }[kind] || { ring: 60, card: 62, level: 60, graph: 50, row: 28, meter: 18 }[look] || 24
         var widget = { kind: kind, style: look || "number", x: 500, y: 500, size: small }
         if(words) widget.text = words
         Object.assign(widget, roomFor(widget))
@@ -258,5 +258,6 @@ Item {
         chosen = -1
         mineBack = template.back || "wave"
         setWidgets(template.widgets)
+        if(startChosen && widgets.length > 0) chosen = 0
     }
 }

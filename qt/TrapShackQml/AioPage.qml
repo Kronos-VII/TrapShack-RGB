@@ -14,7 +14,7 @@ ScrollPage {
     /* What a window taller than the design leaves over: half to the cooler, half to the tools under it */
     readonly property real spare: narrow ? 0 : Math.max(0, Math.min(px(300), room - px(288) - px(152) - px(148) - px(42) - spacing * 3 - 1 - (notice.visible ? notice.height + spacing : 0)))
     ScreenDesk { id: desk; parent: page.parent || page; devices: root.aios; active: root.page === "aio" }
-    LayoutDraft { id: draft; parent: page.parent || page; desk: page.deskRef }
+    LayoutDraft { id: draft; startChosen: true; parent: page.parent || page; desk: page.deskRef }
     ScreenSheets { id: sheets; desk: page.deskRef; ed: page.editRef }
 
     EmptyState {
@@ -42,7 +42,7 @@ ScrollPage {
 
         Item {
             Layout.columnSpan: page.narrow ? 2 : 1
-            Layout.fillWidth: true; Layout.preferredWidth: 700
+            Layout.fillWidth: true; Layout.preferredWidth: 692
             implicitHeight: px(288) + page.spare * 0.5
             Item {
                 anchors.fill: parent
@@ -53,7 +53,7 @@ ScrollPage {
                     width: Math.min(parent.width + px(20), (parent.height - px(6)) * 1400 / 746); height: width * 746 / 1400
                     x: parent.width - width + px(14); y: parent.height - height
                     model: "pump"; screen: desk.cooler; source: desk.source; tick: desk.tick
-                    ScreenStage { anchors.fill: parent; visible: desk.hasScreen; desk: page.deskRef; ed: page.editRef }
+                    ScreenStage { anchors.fill: parent; visible: desk.hasScreen; quiet: true; desk: page.deskRef; ed: page.editRef }
                 }
             }
             Card { anchors.fill: parent; look: SurfaceArt.Frame }
@@ -68,7 +68,7 @@ ScrollPage {
         /* In a small window right under the cooler, so it is seen without scrolling */
         Item { id: under; visible: page.narrow && desk.hasScreen; Layout.columnSpan: 2; Layout.fillWidth: true; implicitHeight: px(148) }
         Card {
-            Layout.fillWidth: true; Layout.preferredWidth: 268; Layout.fillHeight: true
+            Layout.fillWidth: true; Layout.preferredWidth: 286; Layout.fillHeight: true
             implicitHeight: px(288)
             PanelHead {
                 id: how
@@ -78,10 +78,9 @@ ScrollPage {
             ScreenSettings { x: px(20); y: how.height + px(4); width: parent.width - px(34); brief: true; desk: page.deskRef }
         }
         LayerList {
-            Layout.fillWidth: true; Layout.preferredWidth: 346; Layout.fillHeight: true
+            Layout.fillWidth: true; Layout.preferredWidth: 336; Layout.fillHeight: true
             implicitHeight: px(288)
             desk: page.deskRef; ed: page.editRef
-            onBrowse: desk.pickFile(screens.browse())
         }
     }
 

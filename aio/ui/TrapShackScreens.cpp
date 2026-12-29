@@ -212,7 +212,7 @@ QVariantList TrapShackScreens::Backgrounds() const
 {
     const auto one = [](const char* text, const char* value) { return(QVariant(QVariantMap { { "text", text }, { "value", value } })); };
     return(QVariantList { one("Waves", "wave"), one("Silk", "silk"), one("Angular", "angular"), one("Diagonal", "diagonal"),
-                         one("Graphite", "graphite"), one("Three parts", "triptych"), one("Glow", "glow"), one("Your color", "colour"), one("Black", "black") });
+                         one("Graphite", "graphite"), one("Three parts", "pillars"), one("Three parts, wide", "triptych"), one("Glow", "glow"), one("Your color", "colour"), one("Black", "black") });
 }
 
 QVariantList TrapShackScreens::Faces() const

@@ -145,10 +145,11 @@ TEST(layout_knows_graphs_the_wordmark_and_every_background)
     CHECK(CleanLayout(With("kind", "wordmark")));
     CHECK(CleanLayout(With("style", "graph")));
     CHECK(CleanLayout(With("style", "card")));
+    CHECK(CleanLayout(With("style", "level")));
     CHECK(CleanLayout(With("style", "row")));
     CHECK(CleanLayout(With("style", "meter")));
     CHECK(CleanLayout(With("font", "segoe")));
-    for(const char* back : {"silk", "angular", "diagonal", "graphite", "triptych"})
+    for(const char* back : {"silk", "angular", "diagonal", "graphite", "triptych", "pillars"})
     {
         CHECK(IsBackground(back));
     }

@@ -15,7 +15,7 @@ Card {
 
     PanelHead {
         id: head
-        text: bar.ed.one && bar.one.kind !== "text" ? bar.ed.nameOf(bar.one) : "Custom Text"
+        text: bar.ed.one ? "Edit " + (bar.one.kind === "text" ? "Text" : bar.ed.nameOf(bar.one)) : "Custom Text"
         icon: bar.ed.group ? bar.ed.group.icon : icons.letters
     }
 

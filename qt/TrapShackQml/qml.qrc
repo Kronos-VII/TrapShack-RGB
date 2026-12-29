@@ -47,6 +47,7 @@
         <file>ProfilesPage.qml</file>
         <file>Ray.qml</file>
         <file>ScreenDesk.qml</file>
+        <file>ScreenNews.qml</file>
         <file>ScreenNotice.qml</file>
         <file>ScreenSettings.qml</file>
         <file>ScreensPage.qml</file>

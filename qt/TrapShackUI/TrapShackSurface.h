@@ -36,6 +36,7 @@ public:
         Tile,           /* a panel in a panel                           */
         TileOn,         /* the chosen one                               */
         RowOn,          /* the chosen one of a list: darker inside      */
+        Dashed,         /* only a dashed line round something */
         Button,
         Field,
         Bright,         /* the open tab or page, the preset in use, the one thing to press */

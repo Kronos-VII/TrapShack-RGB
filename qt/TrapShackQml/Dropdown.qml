@@ -25,13 +25,13 @@ ComboBox {
     readonly property var current: model && currentIndex >= 0 && model[currentIndex] || null
     contentItem: Text {
         Text { id: extra; anchors.right: parent.right; anchors.rightMargin: px(box.compact ? 30 : 42); anchors.verticalCenter: parent.verticalCenter; text: box.current && box.current.aside || ""; color: box.current && box.current.shade || theme.text; font: box.font }
-        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 22 : 36) + (extra.text !== "" ? extra.implicitWidth + px(14) : 0)
+        leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 28 : 38) + (extra.text !== "" ? extra.implicitWidth + px(14) : 0)
         Icon { visible: box.icon !== ""; x: px(box.compact ? 14 : 20); anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: box.iconSize; stroke: 1.6; color: theme.text }
         text: box.displayText
         color: theme.text
         font: box.font
         verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+        elide: Text.ElideRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: theme.fontTiny
     }
     indicator: Icon {
         x: box.width - width - (box.compact ? px(6) : px(14)); y: (box.height - height) / 2

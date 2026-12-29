@@ -21,8 +21,8 @@ constexpr int    kSmallest     = 5;        // percent of the shorter side
 
 constexpr std::array<const char*, 14> kKinds{"cpu", "gpu", "cpu_load", "gpu_load", "cpu_temp", "gpu_temp",
                                              "coolant", "pump", "fan", "time", "date", "text", "logo", "wordmark"};
-constexpr std::array<const char*, 8>  kStyles{"number", "plain", "ring", "bar", "graph", "card", "row", "meter"};
-constexpr std::array<const char*, 9>  kBacks{"wave", "silk", "angular", "diagonal", "graphite", "triptych", "glow", "colour", "black"};
+constexpr std::array<const char*, 9>  kStyles{"number", "plain", "ring", "bar", "graph", "card", "level", "row", "meter"};
+constexpr std::array<const char*, 10> kBacks{"wave", "silk", "angular", "diagonal", "graphite", "triptych", "pillars", "glow", "colour", "black"};
 constexpr std::array<const char*, 3>  kFonts{"modern", "clean", "segoe"};
 constexpr std::array<const char*, 4>  kSwitches{"bold", "italic", "underline", "hidden"};
 

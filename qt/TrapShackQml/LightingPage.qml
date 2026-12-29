@@ -66,14 +66,14 @@ ScrollPage {
                         hovered: pick.containsMouse || open.containsMouse
                         CheckMark { x: px(20); anchors.verticalCenter: parent.verticalCenter; on: row.target.included }
                         HardwarePicture {
-                            x: px(66); y: px(5); width: px(page.narrow ? 130 : 142); height: parent.height - px(10)
+                            x: px(54); y: px(5); width: px(page.narrow ? 104 : 116); height: parent.height - px(10)
                             model: root.pictureOf(row.device)
                             screen: model === "cooler" && root.aios.length > 0 ? root.aios[0] : null
                             readonly property var light: row.target.included ? page.preview : page.playing
                             effect: light.effect; color: light.color; second: light.second; speed: light.speed
                         }
                         Column {
-                            x: px(page.narrow ? 212 : 226); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
+                            x: px(page.narrow ? 170 : 182); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
                             Text { id: called; width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.Medium; elide: Text.ElideRight }
                             Text { width: parent.width; text: row.device.leds + (row.device.leds === 1 ? " LED" : " LEDs"); color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight }
                         }

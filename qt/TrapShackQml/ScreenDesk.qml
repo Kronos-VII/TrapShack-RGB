@@ -66,8 +66,9 @@ Item {
         }
     }
     readonly property bool sendable: waiting && screenUsable
+    readonly property bool   shown: hasScreen && !waiting && blocked === "" && screens.preparing < 0 && !(tab === "file" && mode !== "file")    /* the screen shows just this */
     readonly property string news: screens.preparing >= 0 ? "Making your GIF fit the screen… " + screens.preparing + " %"
-        : blocked !== "" ? blocked : waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : hasScreen ? "This is on the screen now." : ""
+        : blocked !== "" ? blocked : waiting ? "Only a preview until you apply it." : tab === "file" && mode !== "file" ? "On its way to the screen…" : shown ? "On the screen now" : ""
 
     /* A picture or GIF to put on the screen: how is asked in MediaSheet, which opens with it */
     function pickFile(file) {

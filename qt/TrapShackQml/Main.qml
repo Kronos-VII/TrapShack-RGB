@@ -166,7 +166,7 @@ Item {
         return Math.max(cooler.screen.width, cooler.screen.height) + " \u00d7 " + Math.min(cooler.screen.width, cooler.screen.height)
     }
     /* A live face, drawn exactly as the screen shows it. tick asks for a fresh one */
-    readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card", value: "card" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
+    readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card with line", value: "card" }, { text: "Card with bar", value: "level" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
     readonly property var widgetFonts: [ { text: "Segoe UI", value: "segoe" }, { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
     readonly property string readings: app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
     function faceSource(cooler, face, tick, back, held) {
