@@ -380,7 +380,8 @@ void TrapShackSmokeTest::Run()
         Settle(400);
         Shot(window, "page-lighting-advanced");
 
-        /* A screen reader goes from one thing in the interface to the next, and back */
+#ifdef _WIN32
+        /* A screen reader goes from one thing in the interface to the next, and back (TrapShackAccessible) */
         {
             QAccessibleInterface* shown  = QAccessible::queryAccessibleInterface(window->QuickView());
             QAccessibleInterface* first  = (shown != nullptr && shown->childCount() > 1) ? shown->child(0) : nullptr;
@@ -399,6 +400,7 @@ void TrapShackSmokeTest::Run()
             Step("and that it is in view", first != nullptr && !first->state().offscreen);
             window->move(before);
         }
+#endif
 
         /* The keyboard stays in a pop-up while it is open, and is let go after */
         QObject* root = window->QuickView()->rootObject();
