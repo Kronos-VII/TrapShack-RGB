@@ -6,6 +6,7 @@
         <file>Btn.qml</file>
         <file>Card.qml</file>
         <file>ChartFrame.qml</file>
+        <file>ChartNote.qml</file>
         <file>Chip.qml</file>
         <file>Choice.qml</file>
         <file>Clickable.qml</file>
@@ -46,6 +47,7 @@
         <file>ProfilesPage.qml</file>
         <file>Ray.qml</file>
         <file>ScreenDesk.qml</file>
+        <file>ScreenNews.qml</file>
         <file>ScreenNotice.qml</file>
         <file>ScreenSettings.qml</file>
         <file>ScreensPage.qml</file>
@@ -60,6 +62,7 @@
         <file>SpanPicker.qml</file>
         <file>Spark.qml</file>
         <file>StatCard.qml</file>
+        <file>StatRow.qml</file>
         <file>StatusDot.qml</file>
         <file>Surface.qml</file>
         <file>TempsPage.qml</file>

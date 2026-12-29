@@ -239,7 +239,7 @@ private:
 
 static QColor TemperatureColor(const char* kind, double celsius)
 {
-    const TrapShackHeat::Colour colour = TrapShackHeat::Paint(*TrapShackHeat::Of(kind), celsius);
+    const TrapShackHeat::Colour colour = TrapShackHeat::Calm(*TrapShackHeat::Of(kind), celsius);
     return(QColor(colour.r, colour.g, colour.b));
 }
 

@@ -13,6 +13,6 @@ Rectangle {
         anchors.centerIn: parent
         text: parent.text
         color: parent.accent ? theme.text : theme.text2
-        font.family: theme.body; font.pixelSize: px(16); font.weight: Font.Medium; font.capitalization: Font.AllUppercase; font.letterSpacing: 0.5
+        font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.Medium; font.capitalization: Font.AllUppercase; font.letterSpacing: 0.5
     }
 }

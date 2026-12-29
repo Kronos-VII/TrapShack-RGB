@@ -38,7 +38,7 @@ Card {
             anchors.centerIn: parent
             spacing: px(4)
             Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.plus; size: px(28); stroke: 1.8; color: theme.text }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: strip.adds; color: theme.text; font.family: theme.body; font.pixelSize: px(15); font.weight: Font.DemiBold }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: strip.adds; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
         }
         Clickable { id: nm; name: strip.adds; round: theme.rTile; anchors.fill: parent; onClicked: strip.browse() }
         Tip { visible: nm.containsMouse; text: "From your PC, of any size" }
@@ -88,13 +88,13 @@ Card {
         visible: strip.entries.length === 0
         anchors.left: list.left; anchors.right: list.right; anchors.verticalCenter: list.verticalCenter
         text: strip.group === "gifs" ? "Add a GIF from your PC. It stays here, to use again with one click." : "Add a picture from your PC. It stays here, to use again with one click."
-        wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
+        wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
     }
     Arrow { id: next; anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: list.verticalCenter; implicitWidth: px(34); icon: icons.right; tip: "More"; enabled: !list.atXEnd; onClicked: list.slide(1) }
 
     component Chip_: Choice {
         property var entry
-        size: px(16.5); implicitHeight: px(30)
+        size: theme.fontSmall; implicitHeight: px(30)
         text: entry.text; on: strip.group === entry.value
         onClicked: { strip.group = entry.value; list.contentX = 0 }
     }

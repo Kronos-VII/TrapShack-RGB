@@ -26,7 +26,7 @@ Item {
     width: implicitWidth; height: implicitHeight
 
     Surface { look: toggle.checked ? SurfaceArt.Bright : SurfaceArt.Button; radius: px(15); hovered: area.containsMouse }
-    Rectangle { visible: toggle.checked; anchors.fill: parent; radius: px(15); color: theme.tint(0.45) }
+    Rectangle { visible: toggle.checked; anchors.fill: parent; radius: px(15); color: theme.tint(0.25) }
     Rectangle {
         width: px(23); height: px(23); radius: px(12); y: px(4)
         x: toggle.checked ? toggle.width - width - px(4) : px(4)

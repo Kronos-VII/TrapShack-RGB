@@ -83,12 +83,12 @@ Item {
             look: SurfaceArt.PanelLit
 
             PanelHead {
-                text: all.called[panel.part.kind] || panel.part.name; icon: all.icon[panel.part.kind] || icons.pulse; size: px(20)
-                Text { visible: text !== "" && text !== all.called[panel.part.kind]; text: panel.part.name; color: theme.text2; font.family: theme.body; font.pixelSize: px(15); elide: Text.ElideRight; Layout.maximumWidth: panel.width - px(240) }
+                text: all.called[panel.part.kind] || panel.part.name; icon: all.icon[panel.part.kind] || icons.pulse
+                Text { visible: text !== "" && text !== all.called[panel.part.kind]; text: panel.part.name; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight; Layout.maximumWidth: panel.width - px(240) }
             }
             Repeater {
                 model: ["Now", "Low", "High"]
-                Text { x: panel.width - (3 - index) * all.wide - px(20); y: all.head + px(7); width: all.wide; horizontalAlignment: Text.AlignRight; text: modelData; color: theme.text2; font.family: theme.body; font.pixelSize: px(14) }
+                Text { x: panel.width - (3 - index) * all.wide - px(20); y: all.head + px(7); width: all.wide; horizontalAlignment: Text.AlignRight; text: modelData; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontTiny }
             }
             Repeater {
                 model: panel.part.readings.length
@@ -97,13 +97,13 @@ Item {
                     readonly property var reading: panel.part.readings[index] || ({ name: "", unit: "", heat: "", value: 0, low: 0, high: 0 })
                     x: px(22); y: all.head + all.titles + index * all.line; width: panel.width - px(42); height: all.line
                     Rectangle { visible: index > 0; width: parent.width; height: 1; color: theme.line }
-                    Text { id: name; width: parent.width - all.wide * 3 - px(4); anchors.verticalCenter: parent.verticalCenter; text: row.reading.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
+                    Text { id: name; width: parent.width - all.wide * 3 - px(4); anchors.verticalCenter: parent.verticalCenter; text: row.reading.name; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight }
                     Repeater {
                         model: [row.reading.value, row.reading.low, row.reading.high]
                         Text {
                             x: row.width - (3 - index) * all.wide; width: all.wide; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight
                             text: all.said(modelData, row.reading.unit); color: all.tone(row.reading.heat, modelData); opacity: index === 0 ? 1 : 0.75
-                            font.family: theme.body; font.pixelSize: px(index === 0 ? 16.5 : 15); font.weight: index === 0 ? Font.DemiBold : Font.Normal; font.features: { "tnum": 1 }
+                            font.family: theme.body; font.pixelSize: index === 0 ? theme.fontText : theme.fontSmall; font.weight: index === 0 ? Font.DemiBold : Font.Normal; font.features: { "tnum": 1 }
                         }
                     }
                     /* A load is also seen without reading it */
@@ -118,5 +118,5 @@ Item {
             }
         }
     }
-    Text { visible: all.parts.length === 0; anchors.centerIn: parent; text: app.fansProblem !== "" ? app.fansProblem : "Reading your sensors…"; color: theme.text2; font.family: theme.body; font.pixelSize: px(18) }
+    Text { visible: all.parts.length === 0; anchors.centerIn: parent; text: app.fansProblem !== "" ? app.fansProblem : "Reading your sensors…"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge }
 }

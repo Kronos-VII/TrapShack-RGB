@@ -3,7 +3,8 @@ import TrapShack 1.0
 
 /* A fan curve: speed against temperature. With editable on, any point can
    be dragged, a click on the line adds one and a right click takes one away;
-   edited(points) says so. The dot is where it runs now */
+   edited(points) says so. The green dot is where it runs now, which is off the
+   line while the fans are catching up */
 ChartFrame {
     id: chart
     property var points: []                 /* [{ t, p }] */
@@ -15,7 +16,6 @@ ChartFrame {
     property int floor: 0                   /* it never runs slower, so no point goes below it */
     property bool showFloor: false
     property real temp: 0
-    property color shade: theme.text        /* of the temperature now */
     property real percent: -1
     property bool dimmed: false
     property bool dragging: false           /* a point is held */
@@ -55,7 +55,7 @@ ChartFrame {
         anchors.fill: parent
         opacity: chart.dimmed ? 0.3 : 1
         color: theme.bright
-        lineWidth: px(4.5); fill: 0.92; dashed: chart.dashed
+        lineWidth: px(4); fill: 0.24; dashed: chart.dashed
         points: {
             if(chart.fixed >= 0) return [0, chart.fixed / 100, 1, chart.fixed / 100]
             var p = chart.points, out = []
@@ -83,32 +83,33 @@ ChartFrame {
             y: -1; width: parent.width; height: 2; clip: true; spacing: px(6)
             Repeater { model: Math.ceil(parent.width / px(15)); Rectangle { width: px(9); height: 2; color: theme.soft } }
         }
-        Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(7); text: "Safe minimum " + chart.floor + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(15); font.weight: Font.Medium }
+        Text { anchors.right: parent.right; anchors.rightMargin: px(12); y: px(7); text: "Safe minimum " + chart.floor + " %"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.Medium }
     }
 
     /* Now */
-    Rectangle {
-        visible: chart.temp > 0 && !chart.dimmed
-        x: chart.ax(chart.temp) * parent.width; width: 1; height: parent.height; color: theme.lineHi
-        Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-    }
     Item {
         id: here
         z: 1
         visible: chart.temp > 0 && chart.percent >= 0 && !chart.dimmed
         x: chart.ax(chart.temp) * parent.width
         y: (1 - Math.min(100, chart.percent) / 100) * parent.height
-        Behavior on x { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-        Behavior on y { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-        Rectangle { anchors.centerIn: parent; width: px(23); height: px(23); radius: px(12); color: theme.tint(0.28) }
-        Rectangle { anchors.centerIn: parent; width: px(10); height: px(10); radius: px(5); color: theme.accent; border.color: theme.text; border.width: 1 }
+        Behavior on x { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
+        /* Down to its temperature */
+        Column {
+            x: Math.round(here.x) - here.x; y: px(14); height: Math.max(0, here.parent.height - here.y - y); clip: true; spacing: px(5)
+            Repeater { model: here.visible ? Math.ceil(here.parent.height / px(10)) : 0; Rectangle { width: 1; height: px(5); color: Qt.alpha(theme.good, 0.6) } }
+        }
+        Rectangle { anchors.centerIn: parent; width: px(25); height: width; radius: width / 2; color: Qt.alpha(theme.good, 0.25) }
+        Rectangle { anchors.centerIn: parent; width: px(13); height: width; radius: width / 2; color: theme.good; border.color: "#0B0B0B" }
         Bubble {
-            visible: chart.editable && chart.over < 0 && !line.near
-            /* Under the dot, clear of the curve, or over it near the foot */
-            y: here.y < here.parent.height - px(56) ? px(20) : -height - px(18)
-            x: Math.max(-here.x, Math.min(here.parent.width - here.x - width, -width / 2))
-            lead: root.shown(chart.temp) + " " + root.degree
-            text: "  ·  " + Math.round(chart.percent) + " %"
+            readonly property real beside: px(19)
+            visible: chart.over < 0 && !line.near
+            /* On the right and under the line, where the curve leaves room; the other side at the edges */
+            x: here.x + beside + width <= here.parent.width ? beside : -beside - width
+            y: here.y + px(11) + height <= here.parent.height ? px(11) : -height - px(11)
+            text: root.shown(chart.temp) + " " + root.degree + "  " + Math.round(chart.percent) + " %"
+            strong: true
         }
     }
 
@@ -185,10 +186,9 @@ ChartFrame {
 
     component Bubble: Rectangle {
         property string text
-        property string lead                /* before it, in the colour of the temperature */
-        width: first.implicitWidth + words.implicitWidth + px(20); height: px(31); radius: px(8)
+        property bool strong: false
+        width: words.implicitWidth + px(20); height: px(31); radius: px(8)
         color: theme.bg2; border.color: theme.lineHi
-        Text { id: first; x: px(10); anchors.verticalCenter: parent.verticalCenter; text: parent.lead; color: chart.shade; font: words.font }
-        Text { id: words; anchors.left: first.right; anchors.verticalCenter: parent.verticalCenter; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+        Text { id: words; anchors.centerIn: parent; text: parent.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: parent.strong ? Font.DemiBold : Font.Normal; font.features: { "tnum": 1 } }
     }
 }

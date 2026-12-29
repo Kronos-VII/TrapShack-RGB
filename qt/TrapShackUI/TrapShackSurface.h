@@ -2,7 +2,7 @@
 | TrapShackSurface.h                                        |
 |                                                           |
 |   What the interface is made of: the panels, buttons and  |
-|   tabs, with their sheen, edge light and glow. Drawn once |
+|   tabs, with their sheen and edges. Drawn once           |
 |   and kept until its size or colour changes               |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |
@@ -15,6 +15,9 @@
 
 #include <QColor>
 #include <QString>
+
+/* The accent as a ground for white words: deep enough to read them on, whatever the accent */
+QColor AccentGround(const QColor& accent);
 
 class TrapShackSurfaceItem : public TrapShackPaintedItem
 {
@@ -31,12 +34,12 @@ public:
     enum Look
     {
         Panel,          /* black metal, its upper edge catching the light */
-        PanelLit,       /* a panel, lit by the accent from below        */
-        Stat,           /* a panel, lit by the accent from its left     */
-        Card,           /* a panel in a panel, on a pool of light       */
+        PanelLit,       /* a panel with a faint light along its foot    */
+        Card,           /* a panel in a panel, with the same light      */
         Tile,           /* a panel in a panel                           */
         TileOn,         /* the chosen one                               */
         RowOn,          /* the chosen one of a list: darker inside      */
+        Dashed,         /* only a dashed line round something */
         Button,
         Field,
         Bright,         /* the open tab or page, the preset in use, the one thing to press */
@@ -45,8 +48,8 @@ public:
     };
     Q_ENUM(Look)
 
-    /* Space round the shape for its glow and shadow. The item is this much larger on every side */
-    static constexpr qreal ROOM = 12.0;
+    /* Space round the shape for its shadow. The item is this much larger on every side */
+    static constexpr qreal ROOM = 7.0;
 
     explicit TrapShackSurfaceItem(QQuickItem* parent = nullptr);
     void                paint(QPainter* painter) override;

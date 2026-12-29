@@ -15,11 +15,13 @@
 #include "TrapShackRGBFont.h"
 
 #include <QConicalGradient>
+#include <QDialog>
 #include <QHBoxLayout>
 #include <QScrollArea>
 #include <QVBoxLayout>
 #include <QFontMetrics>
 #include <QLinearGradient>
+#include <QPushButton>
 #include <QPainter>
 #include <QPainterPath>
 #include <QRadialGradient>
@@ -83,11 +85,87 @@ QFrame* MakeDivider(QWidget* parent)
     return(divider);
 }
 
+QVBoxLayout* MakeGroup(QVBoxLayout* into, const QString& title, QWidget* parent)
+{
+    into->addWidget(MakeLabel(title, "GroupLabel", parent));
+
+    QFrame*      box    = new QFrame(parent);
+    QVBoxLayout* layout = new QVBoxLayout(box);
+    box->setObjectName("Group");
+    layout->setContentsMargins(18, 14, 14, 14);
+    layout->setSpacing(12);
+    into->addWidget(box);
+    return(layout);
+}
+
 void SetVariant(QWidget* widget, const char* variant)
 {
     widget->setProperty("variant", QString(variant));
     widget->style()->unpolish(widget);
     widget->style()->polish(widget);
+}
+
+/* The two slanted strokes before a title */
+class Strokes : public QWidget
+{
+public:
+    explicit Strokes(QWidget* parent) : QWidget(parent) { setFixedSize(29, 23); }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(TrapShackTheme::Get()->Accent().lighter(109));
+
+        const qreal high = height();
+        for(int i = 0; i < 2; i++)
+        {
+            const qreal x = i * high * 0.47;
+            painter.drawPolygon(QPolygonF({ QPointF(x + high * 0.5, 0), QPointF(x + high * 0.77, 0), QPointF(x + high * 0.27, high), QPointF(x, high) }));
+        }
+    }
+};
+
+QPushButton* FillPanel(QWidget* panel, const QString& title, const QString& note, QWidget* content)
+{
+    QVBoxLayout* layout = new QVBoxLayout(panel);
+    layout->setContentsMargins(0, 13, 0, 8);
+
+    QFrame*      card        = MakeCard(panel);
+    QVBoxLayout* card_layout = new QVBoxLayout(card);
+    card_layout->setContentsMargins(26, 18, 26, 20);
+    card_layout->setSpacing(16);
+
+    QHBoxLayout* header = new QHBoxLayout();
+    QPushButton* back   = new QPushButton(QString::fromUtf8("\u2039  Back"), card);
+    back->setCursor(Qt::PointingHandCursor);
+    header->addWidget(back);
+    header->addSpacing(20);
+    header->addWidget(new Strokes(card));
+    header->addSpacing(12);
+    header->addWidget(MakeLabel(title, "PanelTitle", card));
+    header->addSpacing(20);
+
+    /* Wraps in a small window rather than pushing at its edge */
+    QLabel* aside = MakeLabel(note, "CardText", card);
+    aside->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    aside->setWordWrap(true);
+    header->addWidget(aside, 1);
+
+    card_layout->addLayout(header);
+    card_layout->addWidget(MakeDivider(card));
+
+    content->setParent(card);
+    if(QDialog* inner = qobject_cast<QDialog*>(content))
+    {
+        inner->setWindowFlags(Qt::Widget);
+    }
+    card_layout->addWidget(content, 1);
+    content->show();
+    layout->addWidget(card);
+    return(back);
 }
 
 QPixmap LoadLogo(int logical_size, qreal device_pixel_ratio, bool small_variant)

@@ -83,21 +83,21 @@ Sheet {
                 }
                 Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: theme.lineHi }
             }
-            Text { Layout.alignment: Qt.AlignHCenter; text: "Drag to move it, scroll to zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: px(15) }
+            Text { Layout.alignment: Qt.AlignHCenter; text: "Drag to move it, scroll to zoom"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
         }
 
         ColumnLayout {
             Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
             enabled: sheet.desk.pick !== null
             spacing: px(12)
-            Text { text: "What to Show"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+            Text { text: "What to Show"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: px(12)
                 Way { title: "Only the " + sheet.kind; words: "It fills the screen"; icon: sheet.kind === "GIF" ? icons.gif : icons.picture; behind: false }
                 Way { title: "With My Readings"; words: "Your layout goes on top"; icon: icons.temp; behind: true }
             }
-            Text { Layout.topMargin: px(6); text: "How It Fits"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+            Text { Layout.topMargin: px(6); text: "How It Fits"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             Segmented {
                 small: true
                 options: [ { text: "Fill", value: "cover" }, { text: "Show It All", value: "contain" }, { text: "Blurred Sides", value: "blur" } ]
@@ -107,7 +107,7 @@ Sheet {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: px(14)
-                Text { text: "Zoom"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Text { text: "Zoom"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
                 AccentSlider {
                     id: zoom
                     Layout.fillWidth: true
@@ -126,7 +126,7 @@ Sheet {
         Layout.fillWidth: true
         spacing: px(14)
         Icon { path: icons.alert; size: px(22); color: theme.warn }
-        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.desk.blocked; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sheet.desk.blocked; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
         Btn { visible: !sheet.desk.controlled && sheet.desk.switchable; text: "Turn On TrapShack Control"; onClicked: sheet.desk.control(true) }
         Btn { visible: sheet.desk.armouryHolds; text: "Pause Armoury Crate"; onClicked: screens.pauseArmoury(sheet.desk.key, true) }
     }
@@ -134,12 +134,12 @@ Sheet {
         visible: sheet.going !== null
         Layout.fillWidth: true
         spacing: px(14)
-        Text { text: "Making your GIF fit the screen"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+        Text { text: "Making your GIF fit the screen"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
         Rectangle {
             Layout.fillWidth: true; implicitHeight: px(8); radius: height / 2; color: theme.lift
             Rectangle { width: parent.width * Math.max(0, screens.preparing) / 100; height: parent.height; radius: height / 2; color: theme.accent }
         }
-        Text { Layout.preferredWidth: px(50); horizontalAlignment: Text.AlignRight; text: Math.max(0, screens.preparing) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.features: { "tnum": 1 } }
+        Text { Layout.preferredWidth: px(50); horizontalAlignment: Text.AlignRight; text: Math.max(0, screens.preparing) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText; font.features: { "tnum": 1 } }
     }
     RowLayout {
         Layout.fillWidth: true
@@ -170,8 +170,8 @@ Sheet {
             anchors.centerIn: parent; width: parent.width - px(16)
             spacing: px(3)
             Icon { anchors.horizontalCenter: parent.horizontalCenter; path: way.icon; size: px(34); stroke: 1.6; color: theme.text }
-            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: way.title; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.weight: Font.DemiBold }
-            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: way.words; color: way.on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(14.5) }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: way.title; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText; font.weight: Font.DemiBold }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; text: way.words; color: way.on ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: theme.fontTiny }
         }
         Clickable { id: pm; name: way.title; round: theme.rTile; anchors.fill: parent; onClicked: sheet.desk.withReadings(way.behind) }
     }

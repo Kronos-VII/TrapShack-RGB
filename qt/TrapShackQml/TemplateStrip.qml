@@ -144,7 +144,7 @@ Card {
 
     component Chip_: Choice {
         property var entry
-        size: px(16.5); implicitHeight: px(30); implicitWidth: Math.max(px(78), base + px(26))
+        size: theme.fontSmall; implicitHeight: px(30); implicitWidth: Math.max(px(78), base + px(26))
         text: entry.text; on: strip.group === entry.value
         onClicked: { strip.group = entry.value; list.contentX = 0 }
     }

@@ -41,7 +41,6 @@ private:
     void                    SendCommand(const std::string& action, const std::string& mac);
     void                    Rebuild(const nlohmann::json& state);
     void                    PairNextQueued();
-    QWidget*                MakeGroupLabel(const QString& text);
 
     QVBoxLayout*            list_layout     = nullptr;
     QLabel*                 status_label    = nullptr;

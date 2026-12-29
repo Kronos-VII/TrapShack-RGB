@@ -667,7 +667,7 @@ void TrapShackWindow::ShowClassicPage(const QString& page)
 }
 
 void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close, const QString& return_page, bool own_buttons,
-                                std::function<void()> on_leave)
+                                std::function<void()> on_leave, const QString& note)
 {
     /*-----------------------------------------------------*\
     | Old look: a window, as before                         |
@@ -710,51 +710,17 @@ void TrapShackWindow::ShowPanel(const QString& title, QWidget* content, std::fun
     }
 
     /*-----------------------------------------------------*\
-    | New look: Back, the title, Done, then the content,    |
-    | in the page area                                      |
+    | New look: in the page area. Back keeps what was done  |
     \*-----------------------------------------------------*/
     panel = new QWidget(page_stack);
     panel->setObjectName("PanelHost");
 
-    QVBoxLayout* layout = new QVBoxLayout(panel);
-    layout->setContentsMargins(36, 24, 36, 24);
-    layout->setSpacing(18);
+    connect(TrapShackUi::FillPanel(panel, title, note, content), &QPushButton::clicked, this, [this]() { ClosePanel(); });
 
-    QHBoxLayout* header = new QHBoxLayout();
-    header->setSpacing(14);
-
-    QPushButton* back = new QPushButton(QString::fromUtf8("\u2039  Back"), panel);
-    back->setCursor(Qt::PointingHandCursor);
-    TrapShackUi::SetVariant(back, "ghost");
-    connect(back, &QPushButton::clicked, this, [this]() { ClosePanel(); });
-
-    header->addWidget(back, 0, Qt::AlignVCenter);
-    header->addWidget(TrapShackUi::MakeLabel(title, "PageTitle", panel), 0, Qt::AlignVCenter);
-    header->addStretch(1);
-
-    if(!own_buttons)
-    {
-        QPushButton* done = new QPushButton("Done", panel);
-        done->setCursor(Qt::PointingHandCursor);
-        TrapShackUi::SetVariant(done, "primary");
-        connect(done, &QPushButton::clicked, this, [this]() { ClosePanel(); });
-        header->addWidget(done, 0, Qt::AlignVCenter);
-    }
-
-    layout->addLayout(header);
-
-    QFrame*      card        = TrapShackUi::MakeCard(panel);
-    QVBoxLayout* card_layout = new QVBoxLayout(card);
-    card_layout->setContentsMargins(20, 18, 20, 18);
-    content->setParent(card);
     if(QDialog* inner = qobject_cast<QDialog*>(content))
     {
-        inner->setWindowFlags(Qt::Widget);
         connect(inner, &QDialog::finished, this, [this]() { QTimer::singleShot(0, this, [this]() { ClosePanel(); }); });
     }
-    card_layout->addWidget(content);
-    content->show();
-    layout->addWidget(card, 1);
 
     panel_leaving = on_leave;
     panel_closed  = on_close;
@@ -3693,7 +3659,7 @@ void TrapShackWindow::OpenAdvancedPage(int page)
             break;
     }
 
-    /* Done and Back keep the changes, as everywhere else in the app */
+    /* Back keeps the changes, as everywhere else in the app */
     ShowPanel(title, content, nullptr, "settings", false, [this, keep]()
     {
         if(keep && keep())

@@ -20,8 +20,8 @@ Item {
             id: texts
             Layout.fillWidth: true
             spacing: 2
-            Text { Layout.fillWidth: true; text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
-            Text { visible: row.text !== ""; Layout.fillWidth: true; text: row.text; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); wrapMode: Text.WordWrap }
+            Text { Layout.fillWidth: true; text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+            Text { visible: row.text !== ""; Layout.fillWidth: true; text: row.text; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText; wrapMode: Text.WordWrap }
         }
         RowLayout { id: slot; Layout.alignment: Qt.AlignVCenter; spacing: px(10) }
     }

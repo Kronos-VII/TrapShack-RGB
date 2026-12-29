@@ -7,6 +7,7 @@ import TrapShack 1.0
 ScrollPage {
     id: page
     objectName: "screensPage"
+    readonly property real footButtons: desk.hasScreen ? px(42) : 0      /* messages stay above them */
     readonly property var deskRef: desk
     readonly property var editRef: draft
     readonly property real gap: px(14)
@@ -19,6 +20,7 @@ ScrollPage {
 
     EmptyState {
         visible: !screens.reachable
+        Layout.minimumHeight: page.room - 1
         icon: icons.alert
         title: "The background service isn't running"
         text: "Screens are run by TrapShack's background service, so they keep going with the app closed. Turn it on in Settings."
@@ -27,6 +29,7 @@ ScrollPage {
     }
     EmptyState {
         visible: screens.reachable && desk.cooler === null
+        Layout.minimumHeight: page.room - 1
         icon: icons.barscreen
         title: "No temperature display found"
         text: "TrapShack runs the Turzx 8.8\" screen today, and more are on the way. Plugged one in just now? It shows up within 30 seconds."
@@ -46,13 +49,13 @@ ScrollPage {
                 spacing: page.gap
                 Card {
                     Layout.preferredWidth: px(230); Layout.fillHeight: true
-                    PanelHead { id: shelf; text: "Widget Library"; icon: icons.layers; size: px(21) }
+                    PanelHead { id: shelf; text: "Widget Library"; icon: icons.layers }
                     GridLayout {
                         x: px(16); y: shelf.height + px(12); width: parent.width - px(28); height: Math.min(parent.height - y - px(12), px(520))
                         columns: 2; columnSpacing: px(9); rowSpacing: px(9)
                         Repeater {
                             model: [
-                                { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "card" },
+                                { title: "Temperature", icon: icons.temp, kind: "cpu_temp", look: "level" },
                                 { title: "Usage", icon: icons.gauge, kind: "cpu_load", look: "ring" },
                                 { title: "Clock", icon: icons.clock, kind: "time" },
                                 { title: "Image", icon: icons.picture, tip: "A picture, on its own or behind the widgets" },
@@ -100,12 +103,12 @@ ScrollPage {
                     spacing: px(7)
                     WidgetForm { visible: draft.one !== null; Layout.fillWidth: true; desk: page.deskRef; ed: page.editRef }
                     ScreenSettings { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); brief: true; desk: page.deskRef }
-                    Text { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Text { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                     Card {
                         Layout.fillWidth: true; implicitHeight: px(42)
                         look: SurfaceArt.Tile; hovered: am.containsMouse
                         Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: icons.settings; size: px(25); stroke: 1.6; color: theme.text }
-                        Text { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: "Advanced"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                        Text { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: "Advanced"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
                         Icon { anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(20); stroke: 2; color: theme.text }
                         Clickable { id: am; name: "Advanced: all settings of this display"; round: theme.rTile; anchors.fill: parent; onClicked: sheets.settings() }
                     }
@@ -118,12 +121,14 @@ ScrollPage {
         visible: desk.cooler !== null
         Layout.fillWidth: true; implicitHeight: px(58)
         RowLayout {
-            anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(10)
-            spacing: px(12)
-            Icon { path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
-            Text { text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+            id: feet
+            readonly property bool tight: parent.width < px(1288)      /* a small window: every button still fits */
+            anchors.fill: parent; anchors.leftMargin: px(tight ? 10 : 18); anchors.rightMargin: px(10)
+            spacing: px(tight ? 9 : 12)
+            Icon { visible: !feet.tight; path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
+            Text { visible: !feet.tight; text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
             PickOne {
-                Layout.preferredWidth: px(258); Layout.leftMargin: px(8); implicitHeight: px(38)
+                Layout.fillWidth: true; Layout.minimumWidth: px(120); Layout.maximumWidth: px(258); Layout.preferredWidth: px(258); Layout.leftMargin: feet.tight ? 0 : px(8); implicitHeight: px(38)
                 name: "Which display"
                 options: root.bars.map(function(c, i) { return { text: (root.bars.length > 1 ? "Display " + (i + 1) : "Temp Display") + " (" + root.screenSize(c) + ")", value: c.key } }); value: desk.key
                 onChose: (v) => desk.selKey = v
@@ -132,10 +137,10 @@ ScrollPage {
             Tick { id: live; text: "Live Preview"; on: desk.live; tip: "The preview follows your readings, once a second"; onClicked: desk.live = !desk.live }
             Tick { id: grid; property bool shown: false; text: "Show Grid"; on: shown; onClicked: shown = !shown }
             Tick { text: "Snap to Grid"; on: draft.grid; tip: "Otherwise widgets snap to each other and the middle"; onClicked: draft.grid = !draft.grid }
-            Item { Layout.fillWidth: true }
-            Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(134); implicitHeight: px(40); onClicked: sheets.preview() }
-            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face"; onClicked: sheets.save() }
-            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.show() }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+            Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(feet.tight ? 120 : 134); implicitHeight: px(40); onClicked: sheets.preview() }
+            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(feet.tight ? 98 : 120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face"; onClicked: sheets.save() }
+            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(feet.tight ? 108 : 132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.show() }
         }
     }
 
@@ -147,7 +152,7 @@ ScrollPage {
         signal clicked()
         implicitWidth: words.x + words.implicitWidth + px(8); implicitHeight: px(38)
         CheckMark { x: px(4); anchors.verticalCenter: parent.verticalCenter; on: tick.on }
-        Text { id: words; x: px(37); anchors.verticalCenter: parent.verticalCenter; text: tick.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+        Text { id: words; x: px(37); anchors.verticalCenter: parent.verticalCenter; text: tick.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
         Clickable { id: cm; name: tick.text; round: theme.rSmall; anchors.fill: parent; onClicked: tick.clicked(); Accessible.role: Accessible.CheckBox; Accessible.checkable: true; Accessible.checked: tick.on }
         Tip { visible: tick.tip !== "" && cm.containsMouse; text: tick.tip }
     }

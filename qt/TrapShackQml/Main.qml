@@ -76,16 +76,18 @@ Item {
     /* The one a shared curve is shown for. The liquid has a scale of its own, so a chip goes first */
     function leading(sources) { return sources.find(function(s) { return s !== "liquid" }) || sources[0] || "cpu" }
     function heat(source) { return source === "liquid" ? app.liquidTemp : source === "vrm" ? app.vrmTemp : source === "gpu" ? app.gpuTemp : source === "max" ? Math.max(app.cpuTemp, app.gpuTemp) : app.cpuTemp }
-    /* Green, amber or red by how warm it is; anything that is no temperature is plain */
+    /* Plain while it is normal, then amber and red by how warm it is */
     function warmth(key, v) { return Readings.HEAT.indexOf(key) >= 0 && v > 0 ? app.heat(key, v) : null }
     function tone(key, v) { var h = warmth(key, v); return h ? h.color : theme.text }
     /* The part a followed temperature comes from */
     function origin(source) { return source !== "max" ? source : app.gpuTemp > app.cpuTemp ? "gpu" : "cpu" }
+    /* A reading has one colour in every chart */
+    function lineColor(key) { return key === "gpu" || key === "gpuLoad" ? theme.second : key === "liquid" ? theme.third : theme.bright }
     function peak(key, unit) { return highest[key] > 0 ? "Highest " + Math.round(highest[key]) + unit : "" }
     readonly property var temperatureLines: [
-        { key: "cpu",    name: "CPU",    color: theme.bright, on: true,                value: app.cpuTemp },
-        { key: "gpu",    name: "GPU",    color: theme.second, on: true,                value: app.gpuTemp },
-        { key: "liquid", name: "Liquid", color: theme.third,  on: app.liquidTemp > 0,  value: app.liquidTemp }
+        { key: "cpu",    name: "CPU",    color: lineColor("cpu"),    on: true,                value: app.cpuTemp },
+        { key: "gpu",    name: "GPU",    color: lineColor("gpu"),    on: true,                value: app.gpuTemp },
+        { key: "liquid", name: "Liquid", color: lineColor("liquid"), on: app.liquidTemp > 0,  value: app.liquidTemp }
     ]
     /* Temperatures are °C everywhere inside; these are for the eye */
     property bool fahrenheit: app.uiSetting("fahrenheit", false) === true
@@ -143,8 +145,11 @@ Item {
     /* Coolers have a pump; a screen on its own does not */
     readonly property var aios: screens.coolers.filter(function(c) { return c.pump_floor !== undefined })
     readonly property var bars: screens.coolers.filter(function(c) { return c.pump_floor === undefined })
-    readonly property int silent: screens.coolers.filter(function(c) { return c.state !== "ready" && c.state !== "standby" }).length     /* how many need a look */
-    readonly property var quiet: silent === 1 ? screens.coolers.find(function(c) { return c.state !== "ready" && c.state !== "standby" }) || null : null
+    readonly property bool wet: app.liquidTemp > 0 || screens.cooling        /* there is a liquid to show */
+    function answers(c) { return ["ready", "standby", "unknown_firmware"].indexOf(c.state) >= 0 }
+    readonly property int silent: screens.coolers.filter(function(c) { return !answers(c) }).length     /* how many need a look */
+    /* Whether its page has a way out: another program that holds it can be closed or paused */
+    function fixable(c) { return c.state === (c.pump_floor === undefined ? "no_access" : "no_answer") }
     readonly property int connected: aios.length + bars.length + app.devices.length      /* every one the Devices page shows */
     /* One name for each, the same on every page */
     function aioName(key) { return "AIO Display" + (aios.length > 1 ? " " + (aios.findIndex(function(c) { return c.key === key }) + 1) : "") }
@@ -154,13 +159,14 @@ Item {
     function clock(t) { return Qt.formatTime(new Date(t), halfDays ? "h:mm:ss AP" : "HH:mm:ss") }
     function hour(t) { return Qt.formatTime(new Date(t), halfDays ? "h:mm AP" : "HH:mm") }
     /* Without its maker's name */
-    function plainName(name) { return name.replace(/^((asus|rog|tuf gaming|corsair|nzxt|lian li|turzx|turing)\s+)+/i, "") }
+    function plainName(name) { return name.replace(/^((asus|rog|tuf gaming|corsair|nzxt|lian li|turzx|turing)\s+)+/i, "").replace(/ edition$/i, "") }
+    function realName(c) { return c.pump_floor === undefined ? c.name.replace(/ screen$/, " Screen") : plainName(c.name) }
     function screenSize(cooler) { 
         if(!cooler.screen) return "Screen"
         return Math.max(cooler.screen.width, cooler.screen.height) + " \u00d7 " + Math.min(cooler.screen.width, cooler.screen.height)
     }
     /* A live face, drawn exactly as the screen shows it. tick asks for a fresh one */
-    readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card", value: "card" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
+    readonly property var widgetStyles: [ { text: "Number", value: "number" }, { text: "Card with line", value: "card" }, { text: "Card with bar", value: "level" }, { text: "Graph", value: "graph" }, { text: "Ring", value: "ring" }, { text: "Bar", value: "bar" }, { text: "Row", value: "row" }, { text: "Row with bar", value: "meter" }, { text: "No label", value: "plain" } ]
     readonly property var widgetFonts: [ { text: "Segoe UI", value: "segoe" }, { text: "Modern", value: "modern" }, { text: "Clean", value: "clean" } ]
     readonly property string readings: app.cpuTemp + "/" + app.gpuTemp + "/" + app.cpuLoad + "/" + app.gpuLoad
     function faceSource(cooler, face, tick, back, held) {
@@ -173,9 +179,21 @@ Item {
         switch(cooler.state) {
         case "ready":   return { text: "Connected", shade: theme.good }
         case "standby": return { text: "Off here", shade: theme.muted }
+        case "unknown_firmware": return { text: "Only watched", shade: theme.muted }
         default:        return { text: "Not answering", shade: theme.warn }
         }
     }
+
+    /* What a screen shows now, in words; empty when that isn't known */
+    function onScreen(c) {
+        if(c.state !== "ready" || !c.control || !c.screen || !c.screen.available) return ""
+        if(c.mode !== "face") return ({ builtin: "Its own display", picture: "Picture", gif: "GIF" })[c.mode] || ""
+        var face = screens.faces.find(function(f) { return f.id === c.face })
+        return c.face === "custom" ? "Your layout" : face ? face.title : ""
+    }
+    /* What the lights of a device do, by its place in app.devices */
+    function showsLook(index) { return app.targets[index] !== undefined && app.targets[index].included }
+    function lightsOf(index) { return !app.isOn ? "Lights off" : showsLook(index) ? app.lookTitle : "Its own colors" }
 
     /* The picture that stands for a lit device */
     function pictureOf(device) {
@@ -256,10 +274,10 @@ Item {
         }
         property color accent: cycling ? flow(phase) : app.accent
         Behavior on accent { enabled: !theme.cycling; ColorAnimation { duration: 450; easing.type: Easing.InOutCubic } }
-        /* The second and third line of a chart: the accent's neighbour and white.
-           Beside a pale accent, the red of the logo and grey */
-        readonly property color second: pale ? "#E50914" : Qt.hsva((accent.hsvHue + 0.945) % 1, 0.88, 0.92, 1)
-        readonly property color third:  pale ? "#8C8C92" : "#ECECEE"
+        /* The second and third line of a chart: orange and white. An accent from orange to green gets sky blue for orange.
+           Beside a pale accent, sky blue */
+        readonly property color second: !pale && accent.hsvHue > 0.035 && accent.hsvHue < 0.45 ? "#4DB8FF" : "#FFA028"
+        readonly property color third:  pale ? "#4DB8FF" : "#ECECEE"
         readonly property bool  pale:   accent.hslLightness > 0.75 || accent.hsvSaturation < 0.25
         /* Grounds, darkest first */
         readonly property color bg0:     "#000000"
@@ -277,12 +295,24 @@ Item {
         readonly property color good:    "#16D02E"
         readonly property color warn:    "#E6AC42"
         readonly property color bad:     "#FF4545"
+        /* On the accent itself: white, or black where white can't be read */
+        readonly property color ink:     light(accent) > 0.183 ? "#0A0A0E" : "#FFFFFF"
+        function light(c) { function part(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) } return 0.2126 * part(c.r) + 0.7152 * part(c.g) + 0.0722 * part(c.b) }
         readonly property color hover:   Qt.rgba(1, 1, 1, 0.04)
         readonly property color lift:    Qt.rgba(1, 1, 1, 0.07)
         readonly property color grid:    Qt.rgba(1, 1, 1, 0.13)
         readonly property color line:    "#262627"
         readonly property color lineHi:  "#3C3C3E"
         readonly property color thumb:   "#565659"    /* scroll bars */
+        /* Text sizes, smallest first */
+        readonly property int   fontTiny:   px(14)
+        readonly property int   fontSmall:  px(16)
+        readonly property int   fontText:   px(17)
+        readonly property int   fontLarge:  px(18)
+        readonly property int   fontHead:   px(22)    /* the name of a panel */
+        readonly property int   fontValue:  px(25)
+        readonly property int   fontFigure: px(32)
+        readonly property int   fontTitle:  px(38)    /* the name of the page */
         /* Space between panels */
         readonly property real  gap:     px(16)
         /* How long things take to change; at once when Windows is set to show no animations */
@@ -328,6 +358,7 @@ Item {
         readonly property string star:     "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.9L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z"
         readonly property string undo:     "M9 7L4 12L9 17M4 12H15C18 12 20 14 20 17V18"
         readonly property string copy:     "M9 9h11v11H9zM5 15H4V4h11v1"
+        readonly property string search:   "M10.5 4A6.5 6.5 0 1 1 10.5 17A6.5 6.5 0 1 1 10.5 4M15.2 15.2L20.5 20.5"
         readonly property string info:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
         readonly property string right:    "M9 6l6 6-6 6"
         readonly property string up:       "M6 15l6-6 6 6"
@@ -477,10 +508,11 @@ Item {
     /* The edge of the window catches the light */
     Surface { visible: app.customFrame && !app.maximized; look: SurfaceArt.Frame; radius: 8 }
 
-    /* Confirmations, at the top right */
+    /* Confirmations, at the bottom right, over the buttons a page has there */
     Toasts {
-        anchors.right: contentArea.right; anchors.rightMargin: px(26)
-        anchors.top: header.bottom; anchors.topMargin: px(20)
+        readonly property Item shown: { for(var i = 0; i < pages.count; i++) if(pages.itemAt(i) && pages.itemAt(i).current) return pages.itemAt(i).item; return null }
+        anchors.right: contentArea.right; anchors.rightMargin: px(36)
+        anchors.bottom: contentArea.bottom; anchors.bottomMargin: root.pageFoot + px(18) + (shown && shown.footButtons ? shown.footButtons : 0)
         z: 50
     }
 
@@ -532,7 +564,7 @@ Item {
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
         function save() { problem = app.saveProfile(profileName.text, screens.any && withScreens, fansReady && withFans); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }
-        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+        Text { visible: saveSheet.taken !== null && saveSheet.problem === ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.taken ? "Replaces what \u201c" + saveSheet.taken.name + "\u201d has now." : ""; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
@@ -548,7 +580,7 @@ Item {
                 Toggle { enabled: saveSheet.fansReady; opacity: enabled ? 1 : 0.4; checked: saveSheet.fansReady && saveSheet.withFans; onToggled: (on) => saveSheet.withFans = on }
             }
         }
-        Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: px(17) }
+        Text { visible: saveSheet.problem !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: saveSheet.problem; color: theme.bad; font.family: theme.body; font.pixelSize: theme.fontText }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

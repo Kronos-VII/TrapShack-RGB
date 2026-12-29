@@ -57,8 +57,8 @@ ScrollPage {
                     Column {
                         x: px(20); y: page.banner - height - px(4); width: parent.width - px(40)
                         spacing: px(2)
-                        Text { id: called; width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold; elide: Text.ElideRight }
-                        Text { width: parent.width; text: (entry.lit ? entry.p.look : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                        Text { id: called; width: parent.width; text: entry.p.name; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontHead; font.weight: Font.Bold; elide: Text.ElideRight }
+                        Text { width: parent.width; text: (entry.lit ? entry.p.look : "Saved") + (entry.edited ? "  ·  Changed since you saved it" : entry.p.startup ? "  ·  Applied at startup" : ""); elide: Text.ElideRight; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                     }
                     /* What it brings back */
                     Row {
@@ -75,7 +75,7 @@ ScrollPage {
                                     anchors.centerIn: parent
                                     spacing: px(6)
                                     Icon { anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(23); stroke: 1.5; color: theme.text }
-                                    Text { width: Math.min(implicitWidth, held.width - px(38)); anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16); fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12) }
+                                    Text { width: Math.min(implicitWidth, held.width - px(38)); anchors.verticalCenter: parent.verticalCenter; text: modelData.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12) }
                                 }
                                 HoverHandler { id: over }
                                 Tip { visible: over.hovered; text: modelData.has ? (index === 2 ? "Cooling comes back with this profile" : "Comes back with this profile") : "Stays as it is when you apply this profile" }
@@ -93,7 +93,7 @@ ScrollPage {
                             id: withGames
                             x: px(42); width: parent.width - x - px(30); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight
                             text: entry.games.length === 0 ? "Turn on with a game" : (entry.playing ? "On for " : "Turns on with ") + (entry.playing ? entry.games.filter(function(g) { return g.on }) : entry.games).map(function(g) { return g.name }).join(", ")
-                            color: entry.games.length > 0 || pm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: px(16)
+                            color: entry.games.length > 0 || pm.containsMouse ? theme.text : theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
                         }
                         Icon { anchors.right: parent.right; anchors.rightMargin: px(4); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(18); stroke: 1.8; color: theme.soft }
                         Clickable { id: pm; name: "Games for " + entry.p.name; round: theme.rSmall; anchors.fill: parent; onClicked: sheets.games(entry.p.name) }
@@ -111,7 +111,7 @@ ScrollPage {
                                 anchors.centerIn: parent
                                 spacing: px(10)
                                 Icon { anchors.verticalCenter: parent.verticalCenter; path: icons.check; size: px(20); stroke: 2.2; color: activeWord.color }
-                                Text { id: activeWord; text: "Active"; color: rename.bright ? "#0A0A0E" : "#FFFFFF"; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+                                Text { id: activeWord; text: "Active"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
                             }
                         }
                         Btn { visible: !entry.p.active || entry.edited; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: entry.edited ? "Put Back" : "Apply"; tip: entry.edited ? "Back to how you saved it" : ""; onClicked: app.applyProfile(entry.p.name) }
@@ -129,8 +129,8 @@ ScrollPage {
                     anchors.centerIn: parent; width: parent.width - px(50)
                     spacing: px(8)
                     Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.plusRound; size: px(44); stroke: 1.3; color: theme.text }
-                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "New Profile"; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.DemiBold }
-                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: "Set your PC the way you like, then keep it here"; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; text: "New Profile"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
+                    Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: "Set your PC the way you like, then keep it here"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                 }
                 Clickable { id: nm; name: "New profile"; round: theme.rTile; anchors.fill: parent; onClicked: root.saveLights() }
             }

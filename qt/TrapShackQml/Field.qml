@@ -8,7 +8,7 @@ TextField {
     implicitHeight: px(46)
     leftPadding: px(15); rightPadding: px(15)
     color: theme.text
-    font.family: theme.body; font.pixelSize: px(18)
+    font.family: theme.body; font.pixelSize: theme.fontLarge
     placeholderTextColor: theme.muted
     selectByMouse: true
     selectionColor: theme.tint(0.5); selectedTextColor: theme.text

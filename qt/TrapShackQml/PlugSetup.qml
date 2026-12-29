@@ -59,8 +59,8 @@ Sheet {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: px(2)
-            Text { text: setup.plug && setup.plug.hasRpm ? root.speed(setup.plug.rpm) + " RPM" : "Speed not reported"; color: theme.text; font.family: theme.display; font.pixelSize: px(24); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Speed it up for five seconds and listen for what gets louder. Nothing is ever slowed down here."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+            Text { text: setup.plug && setup.plug.hasRpm ? root.speed(setup.plug.rpm) + " RPM" : "Speed not reported"; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontValue; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Speed it up for five seconds and listen for what gets louder. Nothing is ever slowed down here."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText }
         }
         Btn { text: "Speed It Up"; icon: icons.target; onClicked: app.identifyFan(setup.plug.id) }
     }
@@ -77,7 +77,7 @@ Sheet {
                 Layout.fillWidth: true; Layout.preferredWidth: px(13); implicitHeight: px(100)
                 Surface { look: tile.on ? SurfaceArt.TileOn : SurfaceArt.Tile; hovered: tm.containsMouse; pressed: tm.pressed }
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; y: px(19); path: modelData.icon; size: px(32); stroke: 1.5; color: theme.text }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; y: px(63); text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; y: px(63); text: modelData.name; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold }
                 Clickable { id: tm; name: modelData.name; round: theme.rTile; anchors.fill: parent; onClicked: setup.role = modelData.role }
             }
         }
@@ -86,7 +86,7 @@ Sheet {
         visible: !setup.done
         Layout.fillWidth: true; wrapMode: Text.WordWrap
         text: setup.role === "" ? "Not sure? Skip it, and it stays as it is." : setup.roles.find(function(r) { return r.role === setup.role }).text
-        color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+        color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText
     }
 
     ColumnLayout {
@@ -96,7 +96,7 @@ Sheet {
         RowLayout {
             Layout.fillWidth: true
             spacing: px(18)
-            Text { text: "Which cooler is it?"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold }
+            Text { text: "Which cooler is it?"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
             Item { Layout.fillWidth: true }
             PickOne { implicitWidth: px(400); implicitHeight: px(42); name: "Which cooler is it?"; options: setup.coolers; value: setup.cooler; onChose: (v) => setup.cooler = v }
         }
@@ -105,7 +105,7 @@ Sheet {
             text: setup.cooler === "arctic" ? "Never below 50 %. Arctic publishes this pump's speed at every setting. Its plug has to be set to PWM in your BIOS, not DC."
                 : setup.cooler === "adjustable" ? "Never below 60 %. Choose this only if the manual says the pump's speed can be controlled. Most pumps with a three-pin plug can't be."
                 : "The pump then runs at full speed only. Some pumps are damaged or stop when slowed, so TrapShack doesn't guess."
-            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+            color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText
         }
     }
 
@@ -114,7 +114,7 @@ Sheet {
         Layout.fillWidth: true; wrapMode: Text.WordWrap; lineHeight: 1.2
         text: setup.named.length === 0 ? (!app.fans.some(function(f) { return f.plug && !f.unnamed }) ? "No plug has a name yet, so they stay as they are." : app.fansEnabled ? "Your fans follow the preset now." : "Your motherboard still runs everything. Turn on Cooling at the top of the page to let TrapShack run your fans.")
             : "Your pump and VRM fan each have a switch under Cooler. Off, your motherboard runs them. TrapShack runs one only when its switch is on."
-        color: theme.text2; font.family: theme.body; font.pixelSize: px(18)
+        color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge
     }
 
     RowLayout {

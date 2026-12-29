@@ -17,7 +17,7 @@ Item {
         "aio":      ["AIO Display", ofScreens(root.aios, "cooler", function(c) { return root.plainName(c.name) })],
         "screens":  ["Temperature Display", ofScreens(root.bars, "display", root.screenSize)],
         "temps":    ["Monitoring", (root.everySensor ? "Every sensor" : root.lately) + " · read every " + (root.refreshSeconds === 1 ? "second" : root.refreshSeconds + " seconds")],
-        "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : root.connected + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
+        "devices":  ["Devices", root.connected === 0 ? "Nothing found yet" : (root.connected - root.silent) + " connected" + (root.silent > 0 ? " · " + root.silent + " not answering" : "")],
         "devices-detail": ["Devices", app.device.leds > 0 ? app.device.title + " · " + counted(app.device.leds, "LED") : "Effect, colors & zones"],
         "profiles": ["Profiles", app.profiles.length === 0 ? "None saved yet" : app.profiles.length + " saved" + (profile.active >= 0 ? " · " + app.profiles[profile.active].name + " is on" + (app.profileEdited ? ", changed since" : "") : "")],
         "settings": ["Settings", "Changes are saved straight away"]
@@ -46,8 +46,8 @@ Item {
     ShellArt { anchors.fill: parent; part: ShellArt.Header; accent: theme.bright; unit: root.unit }
 
     Slashes { x: px(32); y: px(24); size: px(29) }
-    Text { x: px(84); y: px(27) - height / 2; width: Math.min(implicitWidth, row.x - x - px(16)); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: px(36); font.weight: Font.Bold; elide: Text.ElideRight }
-    Text { x: px(86); y: px(51); width: row.x - x - px(16); text: bar.now[1]; color: theme.text; font.family: theme.body; font.pixelSize: px(14); font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: px(row.x > px(700) ? 4.3 : 1.4); elide: Text.ElideRight }
+    Text { x: px(84); y: px(27) - height / 2; width: Math.min(implicitWidth, row.x - x - px(16)); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontTitle; fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(28); font.weight: Font.Bold; elide: Text.ElideRight }
+    Text { x: px(86); y: px(51); width: row.x - x - px(16); text: bar.now[1]; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontTiny; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: px(row.x > px(700) ? 4.3 : 1.4); elide: Text.ElideRight }
 
     RowLayout {
         id: row
@@ -94,8 +94,8 @@ Item {
             onClicked: news.opened ? news.close() : news.open()
             Layout.leftMargin: px(4)
             Rectangle {
-                visible: bar.news > 0; x: parent.width - px(20); y: 0; width: px(16); height: width; radius: width / 2; color: theme.bright
-                Text { anchors.centerIn: parent; text: bar.news; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: px(11); font.weight: Font.DemiBold }
+                visible: bar.news > 0; x: parent.width - px(21); y: -px(1); width: px(18); height: width; radius: width / 2; color: theme.accent
+                Text { anchors.centerIn: parent; text: bar.news; color: theme.ink; font.family: theme.body; font.pixelSize: theme.fontTiny; font.weight: Font.DemiBold }
             }
 
             Popup {
@@ -114,7 +114,7 @@ Item {
                         RowLayout {
                             spacing: px(15)
                             Icon { Layout.alignment: Qt.AlignTop; path: icons.alert; size: px(23); color: theme.warn }
-                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                            Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: app.healthText; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                         }
                         RowLayout {
                             Layout.alignment: Qt.AlignRight
@@ -130,14 +130,14 @@ Item {
                         Layout.fillWidth: true
                         spacing: px(15)
                         Icon { path: icons.refresh; size: px(23); color: theme.accent }
-                        Text { Layout.fillWidth: true; text: "Version " + app.updateVersion + " is ready"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                        Text { Layout.fillWidth: true; text: "Version " + app.updateVersion + " is ready"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                         Btn { text: "See It"; variant: "primary"; implicitHeight: px(42); onClicked: { app.showUpdate(); news.close() } }
                     }
                     RowLayout {
                         visible: bar.news === 0
                         spacing: px(15)
                         Icon { path: icons.check; size: px(23); color: theme.good }
-                        Text { text: "Everything is running as it should."; color: theme.text2; font.family: theme.body; font.pixelSize: px(18) }
+                        Text { text: "Everything is running as it should."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge }
                     }
                 }
             }

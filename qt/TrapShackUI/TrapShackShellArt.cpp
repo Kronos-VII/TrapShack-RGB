@@ -204,6 +204,15 @@ namespace
             case TrapShackShellArtItem::Side:   DrawSide(bench);    break;
             case TrapShackShellArtItem::Stage:  DrawStage(bench);   break;
         }
+        /* Round the pages the light is only a hint: the PC's own lights are the bright thing on them */
+        if(part != TrapShackShellArtItem::Stage)
+        {
+            for(Light::Point& point : light->points)
+            {
+                point.tint *= 0.20f;
+                point.core *= 0.30f;
+            }
+        }
         return(light);
     }
 

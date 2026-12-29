@@ -9,7 +9,9 @@ Item {
     property var desk
     property var ed                         /* the LayoutDraft */
     property bool still: false              /* the canvas is being moved: hands off the widgets */
+    property bool quiet: false              /* the handles come with the mouse */
     property bool gridShown: false
+    readonly property real off: Math.min(px(9), height * 0.045)
     property real guideX: -1
     property real guideY: -1
 
@@ -50,8 +52,15 @@ Item {
             x: box.x / 1000 * stage.width; y: box.y / 1000 * stage.height
             width: box.w / 1000 * stage.width; height: box.h / 1000 * stage.height
             color: "transparent"
-            border.width: Math.max(1, stage.width / 700)
-            border.color: on ? theme.bright : grab.containsMouse ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
+            /* The box stands a little off what it is round */
+            Rectangle {
+                id: frame
+                anchors.fill: parent; anchors.margins: -stage.off
+                color: "transparent"
+                border.width: Math.max(1, stage.width / 700)
+                border.color: piece.on && !stage.quiet ? "#FFFFFF" : grab.containsMouse && !piece.on ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
+                Surface { visible: piece.on && stage.quiet; look: SurfaceArt.Dashed; radius: px(4) }
+            }
             Repeater {
                 model: piece.on ? 8 : 0
                 Rectangle {
@@ -60,8 +69,9 @@ Item {
                     readonly property int across: spot % 3 - 1
                     readonly property int down: Math.floor(spot / 3) - 1
                     readonly property real side: Math.max(px(5), Math.min(px(10), piece.height * 0.12))
-                    x: (spot % 3) / 2 * piece.width - side / 2; y: Math.floor(spot / 3) / 2 * piece.height - side / 2
+                    x: frame.x + (spot % 3) / 2 * frame.width - side / 2; y: frame.y + Math.floor(spot / 3) / 2 * frame.height - side / 2
                     z: 1
+                    opacity: stage.quiet && !grab.containsMouse && !pull.containsMouse && !pull.pressed ? 0 : 1
                     width: side; height: side; color: pull.containsMouse || pull.pressed ? theme.bright : "#FFFFFF"
                     MouseArea {
                         id: pull
@@ -133,7 +143,7 @@ Item {
         Rectangle {
             visible: drop.containsDrag
             anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.6); border.color: theme.bright; border.width: 2
-            Text { anchors.centerIn: parent; text: "Drop it here"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+            Text { anchors.centerIn: parent; text: "Drop it here"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
         }
     }
 }

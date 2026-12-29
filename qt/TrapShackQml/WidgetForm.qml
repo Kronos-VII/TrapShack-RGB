@@ -18,7 +18,7 @@ ColumnLayout {
     /* Its kind, lit like the tile it came from */
     PickOne {
         Layout.fillWidth: true; Layout.bottomMargin: px(4); implicitHeight: px(42)
-        look: SurfaceArt.RowOn; font.pixelSize: px(17)
+        look: SurfaceArt.RowOn; font.pixelSize: theme.fontText
         name: "Kind"; icon: form.group ? form.group.icon : ""
         options: form.ed.groups.map(function(g) { return { text: g.name + (g.name.indexOf(" and ") < 0 ? " Widget" : ""), value: g.kinds[0] } })
         value: form.group ? form.group.kinds[0] : ""
@@ -39,7 +39,7 @@ ColumnLayout {
         label: form.one.kind === "text" ? "Text" : "Label"
         Field {
             id: words
-            Layout.fillWidth: true; implicitHeight: px(32); font.pixelSize: px(16)
+            Layout.fillWidth: true; implicitHeight: px(32); font.pixelSize: theme.fontSmall
             maximumLength: 20                   /* the service takes 80 bytes, whatever the alphabet */
             placeholderText: "Automatic"
             Accessible.name: "Label"
@@ -74,14 +74,14 @@ ColumnLayout {
         label: "Color"
         Item { Layout.fillWidth: true }
         ColorButton { implicitWidth: px(32); implicitHeight: px(32); usual: form.one.colour !== undefined; value: hex.value; usualTip: form.ed.usualTip(form.one); onPicked: (c) => form.ed.style("colour", String(c)); onCleared: form.ed.style("colour", "") }
-        HexField { id: hex; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.colour || form.ed.usual(form.one); onPicked: (c) => form.ed.style("colour", String(c)) }
+        HexField { id: hex; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: theme.fontSmall; value: form.one.colour || form.ed.usual(form.one); onPicked: (c) => form.ed.style("colour", String(c)) }
     }
     Line_ {
         visible: form.metric && form.one.style !== "plain" && form.one.style !== "number"
         label: "Accent"
         Item { Layout.fillWidth: true }
         ColorButton { name: "Accent Color"; implicitWidth: px(32); implicitHeight: px(32); usual: form.one.light !== undefined; value: glow.value; onPicked: (c) => form.ed.style("light", String(c)); onCleared: form.ed.style("light", "") }
-        HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: px(16); value: form.one.light || form.ed.usualLight(form.one); onPicked: (c) => form.ed.style("light", String(c)) }
+        HexField { id: glow; Layout.preferredWidth: px(94); implicitHeight: px(32); leftPadding: px(9); rightPadding: px(4); font.pixelSize: theme.fontSmall; value: form.one.light || form.ed.usualLight(form.one); onPicked: (c) => form.ed.style("light", String(c)) }
     }
     Line_ {
         label: "Background"
@@ -157,7 +157,7 @@ ColumnLayout {
         }
     }
 
-    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
     component Line_: RowLayout {
         id: line
         property string label
@@ -175,7 +175,7 @@ ColumnLayout {
         property string unit: ""
         signal typed(int value)
         Layout.preferredWidth: px(56); implicitHeight: px(32); leftPadding: px(6); rightPadding: px(6)
-        font.pixelSize: px(16)
+        font.pixelSize: theme.fontSmall
         horizontalAlignment: Text.AlignHCenter
         Accessible.name: name
         validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}( px)?/ }
@@ -190,7 +190,7 @@ ColumnLayout {
         Layout.fillWidth: true; implicitHeight: px(42); Layout.topMargin: px(1)
         look: SurfaceArt.Tile; hovered: fm.containsMouse
         Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: fold.icon; size: px(25); stroke: 1.6; color: theme.text }
-        Words { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: fold.title; font.pixelSize: px(17) }
+        Words { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: fold.title; font.pixelSize: theme.fontText }
         Icon { anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(20); stroke: 2; color: theme.text; rotation: form.open === fold.key ? 90 : 0 }
         Clickable { id: fm; name: fold.title; round: theme.rTile; anchors.fill: parent; onClicked: form.open = form.open === fold.key ? "" : fold.key }
     }

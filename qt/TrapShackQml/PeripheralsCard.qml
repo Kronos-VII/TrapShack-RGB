@@ -15,9 +15,15 @@ Card {
             if(!seen[all[i].brand]) { seen[all[i].brand] = true; out.push(all[i].brand) }
         return out.sort(function(a, b) { return a.localeCompare(b) })
     }
+    readonly property string sought: search.text.trim().toLowerCase()
+    readonly property int most: 40          /* rows at a time */
+    readonly property var matches: sought === "" ? [] : all.filter(function(p) {
+        var words = (p.brand + " " + p.name + " " + p.type).toLowerCase()
+        return card.sought.split(/\s+/).every(function(w) { return words.indexOf(w) >= 0 })
+    })
     readonly property var others: expanded && brand !== "" ? all.filter(function(p) { return p.brand === card.brand && !p.on && !p.found }) : []
 
-    implicitHeight: col.implicitHeight + px(51)
+    implicitHeight: head.height + col.implicitHeight + px(34)
 
     component PeripheralRow: SettingRow {
         property var entry
@@ -26,32 +32,48 @@ Card {
         Toggle { name: entry.name; checked: entry.on; onToggled: (on) => app.setPeripheral(entry.name, on) }
     }
 
+    PanelHead {
+        id: head
+        text: "Keyboards & Mice"
+        Field {
+            id: search
+            objectName: "peripheralSearch"
+            Layout.preferredWidth: px(330); implicitHeight: px(36)
+            leftPadding: px(44); font.pixelSize: theme.fontText
+            placeholderText: "Search by name or brand"
+            Accessible.name: "Search keyboards and mice"
+            Keys.onEscapePressed: clear()
+            Icon { x: px(13); anchors.verticalCenter: parent.verticalCenter; path: icons.search; size: px(22); color: theme.soft }
+        }
+    }
     ColumnLayout {
         id: col
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-        anchors.leftMargin: px(33); anchors.rightMargin: px(33); anchors.topMargin: px(28)
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom
+        anchors.leftMargin: px(22); anchors.rightMargin: px(22); anchors.topMargin: px(12)
         spacing: 0
 
-        Heading { text: "Keyboards & Mice" }
         Text {
-            Layout.fillWidth: true; Layout.topMargin: px(8)
+            Layout.fillWidth: true
             wrapMode: Text.WordWrap; lineHeight: 1.2
             text: "Off until you switch one on: TrapShack doesn't open it or send it anything. Mousepads, headsets, keypads, game controllers and laptop keyboards too."
-            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+            color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText
         }
 
         Repeater {
-            model: card.here
-            PeripheralRow { entry: modelData; divider: index < card.here.length - 1 }
+            model: card.sought === "" ? card.here : card.matches.slice(0, card.most)
+            PeripheralRow { entry: modelData; divider: index < (card.sought === "" ? card.here.length : Math.min(card.most, card.matches.length)) - 1 }
         }
         Text {
-            visible: card.here.length === 0
+            visible: text !== ""
             Layout.topMargin: px(18)
-            text: "None that TrapShack supports is plugged in."
-            color: theme.muted; font.family: theme.body; font.pixelSize: px(17)
+            text: card.sought === "" ? card.here.length === 0 ? "None that TrapShack supports is plugged in." : ""
+                : card.matches.length === 0 ? "Nothing matches \u201c" + search.text.trim() + "\u201d."
+                : card.matches.length > card.most ? card.matches.length - card.most + " more. Type a little more of the name." : ""
+            color: theme.muted; font.family: theme.body; font.pixelSize: theme.fontText
         }
 
         Btn {
+            visible: card.sought === ""
             Layout.topMargin: px(18)
             implicitHeight: px(44)
             text: card.expanded ? "Show Less" : "Show Other Brands"
@@ -59,7 +81,7 @@ Card {
         }
 
         Flow {
-            visible: card.expanded
+            visible: card.expanded && card.sought === ""
             Layout.fillWidth: true; Layout.topMargin: px(18)
             spacing: px(10)
             Repeater {
@@ -74,7 +96,7 @@ Card {
         }
 
         Repeater {
-            model: card.others
+            model: card.sought === "" ? card.others : []
             PeripheralRow { entry: modelData; divider: index < card.others.length - 1 }
         }
     }

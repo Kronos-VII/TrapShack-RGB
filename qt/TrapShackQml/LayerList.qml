@@ -9,7 +9,6 @@ Card {
     id: layers
     property var desk
     property var ed
-    signal browse()
     readonly property int count: ed.widgets.length
     PanelHead { id: head; text: "Layers"; icon: icons.layers }
 
@@ -42,16 +41,15 @@ Card {
                 }
                 Text {
                     id: title
-                    x: px(85); width: parent.width - px(170); anchors.verticalCenter: parent.verticalCenter
+                    x: px(85); width: parent.width - px(135); anchors.verticalCenter: parent.verticalCenter
                     text: row.ground ? layers.ed.behind ? "Your picture or GIF" : "Background" : layers.ed.nameOf(row.widget)
-                    color: theme.text; opacity: row.seen ? 1 : 0.5; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight
+                    color: theme.text; opacity: row.seen ? 1 : 0.5; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight
                 }
                 Tool {
-                    visible: !(row.ground && layers.ed.behind)
-                    x: parent.width - px(82); icon: row.seen ? icons.eye : icons.eyeOff; name: (row.seen ? "Hide " : "Show ") + title.text
-                    onClicked: if(row.ground) layers.ed.setBack(row.seen ? "black" : "wave"); else layers.ed.toggleHidden(row.at)
+                    readonly property bool picture: row.ground && layers.ed.behind
+                    x: parent.width - px(46); icon: picture ? icons.trash : row.seen ? icons.eye : icons.eyeOff; name: (picture ? "Remove " : row.seen ? "Hide " : "Show ") + title.text
+                    onClicked: if(picture) layers.ed.takeBehind(); else if(row.ground) layers.ed.setBack(row.seen ? "black" : "wave"); else layers.ed.toggleHidden(row.at)
                 }
-                Tool { x: parent.width - px(40); icon: icons.menu; name: "More for " + title.text; onClicked: { if(!row.ground) layers.ed.chosen = row.at; menu.ground = row.ground; menu.parent = row; menu.open() } }
                 MouseArea {
                     id: grip
                     enabled: !row.ground
@@ -74,7 +72,7 @@ Card {
         anchors.left: list.left; anchors.right: list.right; anchors.verticalCenter: list.verticalCenter; anchors.margins: px(8)
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
         text: layers.desk.tab === "builtin" ? "The screen shows its own display. Add something to make a layout." : "Your picture or GIF fills the screen. Pick a template to see your readings again."
-        color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
+        color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
     }
 
     RowLayout {
@@ -87,22 +85,6 @@ Card {
         Foot { icon: icons.trash; tip: "Remove"; enabled: layers.ed.one !== null; onClicked: layers.ed.remove() }
     }
 
-    Popup {
-        id: menu
-        property bool ground: false
-        x: parent ? parent.width - width : 0; y: px(38)
-        padding: px(5)
-        background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
-        contentItem: Column {
-            Line { visible: !menu.ground; text: "Duplicate"; enabled: !layers.ed.full; onClicked: layers.ed.copy() }
-            Line { visible: !menu.ground; text: "Bring to the front"; onClicked: layers.ed.moveTo(layers.ed.chosen, layers.count - 1) }
-            Line { visible: !menu.ground; text: "Send to the back"; onClicked: layers.ed.moveTo(layers.ed.chosen, 0) }
-            Line { visible: !menu.ground; text: "Remove"; onClicked: layers.ed.remove() }
-            Line { visible: menu.ground; text: "Choose a picture or GIF"; onClicked: layers.browse() }
-            Line { visible: menu.ground && layers.ed.behind; text: "Remove your picture"; onClicked: layers.ed.takeBehind() }
-        }
-    }
-
     component Tool: Item {
         id: tool
         property string icon
@@ -113,14 +95,4 @@ Card {
         Clickable { id: tm; name: tool.name; round: theme.rSmall; anchors.fill: parent; onClicked: tool.clicked() }
     }
     component Foot: Btn { Layout.fillWidth: true; implicitHeight: px(34) }
-    component Line: Item {
-        id: line
-        property string text
-        signal clicked()
-        width: px(210); height: visible ? px(38) : 0
-        opacity: enabled ? 1 : 0.4
-        Rectangle { anchors.fill: parent; radius: theme.rSmall; color: lm.containsMouse ? theme.lift : "transparent" }
-        Text { x: px(12); anchors.verticalCenter: parent.verticalCenter; text: line.text; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
-        Clickable { id: lm; name: line.text; round: theme.rSmall; anchors.fill: parent; onClicked: { menu.close(); line.clicked() } }
-    }
 }

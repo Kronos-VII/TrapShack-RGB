@@ -10,7 +10,7 @@ ToolTip {
     contentItem: Text {
         text: tip.text
         color: theme.text
-        font.family: theme.body; font.pixelSize: px(17)
+        font.family: theme.body; font.pixelSize: theme.fontText
         wrapMode: Text.WordWrap
     }
     background: Rectangle { color: theme.bg2; radius: theme.r; border.width: 1; border.color: theme.lineHi }

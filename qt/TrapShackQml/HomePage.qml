@@ -20,80 +20,84 @@ ScrollPage {
         /* A cooler, then the display: one of each comes before a second of either */
         for(i = 0; i < Math.max(root.aios.length, root.bars.length); i++) {
             var aio = root.aios[i], bar = root.bars[i]
-            if(aio) out.push({ picture: "cooler", name: root.aioName(aio.key), detail: root.plainName(aio.name), made: aio.name, cooler: aio.key, open: "aio" })
-            if(bar) out.push({ picture: "panel", name: "Temp Display", detail: root.screenSize(bar), made: bar.name, cooler: bar.key, open: "screens" })
+            if(aio) out.push({ picture: "cooler", name: root.realName(aio), detail: root.aioName(aio.key), made: aio.name, cooler: aio.key, open: "aio", silent: !root.answers(aio) })
+            if(bar) out.push({ picture: "panel", name: root.realName(bar), detail: root.barName(bar.key), made: bar.name, cooler: bar.key, open: "screens", silent: !root.answers(bar) })
         }
         for(i = 0; i < app.devices.length; i++) {
             var d = app.devices[i], picture = root.pictureOf(d)
             if(seen[picture] || picture === "fans" || (picture === "cooler" && root.aios.length > 0)) continue
             seen[picture] = true
-            out.push({ picture: picture, name: d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs"), made: d.name, device: d.index })
+            out.push({ picture: picture, name: d.name, detail: d.title, made: d.name, device: d.index })
         }
-        return out
+        /* What needs a look comes first */
+        return out.filter(function(p) { return p.silent === true }).concat(out.filter(function(p) { return p.silent !== true }))
     }
-    /* Every one the Devices page shows, also where a card here stands for several */
-    readonly property int connected: Math.max(hardware.length, root.connected)
+    /* What one of them does now; empty where nothing says so */
+    function doing(part) {
+        if(part.open === "fans") return root.fanRpm >= 0 ? root.speed(root.fanRpm) + " RPM" : ""
+        if(part.device !== undefined) return root.lightsOf(part.device)
+        var c = screens.coolers.find(function(c) { return c.key === part.cooler })
+        if(!c) return ""
+        if(part.open === "screens") return root.onScreen(c)
+        var now = c.reading || {}
+        return [now.coolant > 0 ? root.shown(now.coolant) + " " + root.degree : "", now.pump_rpm > 0 ? root.speed(now.pump_rpm) + " RPM" : ""].filter(function(t) { return t !== "" }).join(" \u00b7 ")
+    }
+
+    /* The ready-made looks there is room for. One that plays and isn't among them goes first, as it is */
+    readonly property int tiles: Math.max(3, Math.floor((width - px(32)) / px(142)) - 1)
+    readonly property var looks: {
+        var list = app.quickLooks.slice(0, tiles)
+        if(!app.isOn || list.some(root.plays)) return list
+        var playing = app.quickLooks.find(root.plays) || { index: -1, name: app.lookTitle, effect: app.effect, color: app.color, second: app.takesSecond ? app.second : "transparent", uses_color: app.usesColor }
+        return [playing].concat(list.slice(0, tiles - 1))
+    }
     property int over: -1
-    readonly property var looked: over >= 0 && app.isOn ? app.quickLooks[over] || null : null     /* the look under the mouse: the hardware above shows it before it is picked */
+    readonly property var looked: over >= 0 && app.isOn ? looks[over] || null : null     /* the look under the mouse: the hardware above shows it before it is picked */
     readonly property int columns: width < px(1000) ? 2 : width < px(1700) ? 3 : 4
 
-    GridLayout {
-        Layout.fillWidth: true
-        columns: page.width < px(1152) ? 2 : 4
-        columnSpacing: px(18); rowSpacing: px(18)
-        StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.cpu; label: "CPU"; value: root.shown(app.cpuTemp); unit: root.degree; celsius: app.cpuTemp
-            detail: app.cpuLoad >= 0 ? Math.round(app.cpuLoad) + " % Load" : ""; corner: root.watts(app.cpuPower); series: "cpu"; open: "temps"
-        }
-        StatCard {
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: icons.gpu; label: "GPU"; value: root.shown(app.gpuTemp); unit: root.degree; celsius: app.gpuTemp
-            detail: app.gpuLoad >= 0 ? Math.round(app.gpuLoad) + " % Load" : ""; corner: root.watts(app.gpuPower); series: "gpu"; open: "temps"
-        }
-        StatCard {
-            readonly property bool liquid: app.liquidTemp > 0 || root.aios.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: liquid ? icons.drop : icons.fan; label: liquid ? "Liquid" : "Fans"; celsius: liquid ? app.liquidTemp : -1
-            value: liquid ? root.shown(app.liquidTemp) : root.speed(root.fanRpm); unit: liquid ? root.degree : "RPM"
-            detail: liquid ? (app.liquidTemp > 0 ? "AIO Coolant" : "") : root.fanRpm >= 0 ? "Case fans, average" : ""; series: liquid ? "liquid" : "fans"; open: liquid ? "temps" : "fans"
-        }
-        StatCard {
-            readonly property bool pump: root.pumps.length > 0
-            Layout.fillWidth: true; Layout.preferredWidth: px(13)
-            icon: pump ? icons.cooler : icons.gauge; label: pump ? "Pump" : "Memory"
-            value: pump ? root.speed(root.pumpRpm) : root.speed(root.memoryLoad); unit: pump ? "RPM" : "%"
-            detail: pump ? (root.pumpRpm >= 0 ? "AIO Pump" : "") : app.memoryTotal > 0 ? "of " + Math.round(app.memoryTotal) + " GB" : ""; series: pump ? "pump" : "memory"; open: "temps"
-        }
-    }
+    StatRow { }
 
     Card {
         id: connected
         Layout.fillWidth: true
         implicitHeight: px(199)
+        readonly property int shown: Math.min(page.columns, page.hardware.length)
         PanelHead {
             text: "Connected Hardware"; line: false
-            Item {
-                implicitWidth: count.implicitWidth + px(20); implicitHeight: px(38)
-                Row {
-                    id: count
-                    anchors.centerIn: parent
-                    spacing: px(13)
-                    Text { text: root.scanShown ? "Looking for devices…" : root.quiet ? (root.quiet.pump_floor !== undefined ? root.aioName(root.quiet.key) : root.barName(root.quiet.key)) + " isn't answering" : page.connected + (page.connected === 1 ? " Device" : " Devices"); color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-                    Rectangle { visible: page.hardware.length > 0; width: px(16); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: root.silent > 0 ? theme.warn : theme.good }
-                }
-                Clickable { name: count.children[0].text; round: theme.rSmall; anchors.fill: parent; onClicked: if(root.quiet) root.openScreen(root.quiet.pump_floor !== undefined ? "aio" : "screens", root.quiet.key); else root.go("devices") }
+            Btn {
+                readonly property int all: root.connected       /* what is on the page it opens */
+                visible: all > 0 && Math.max(all, page.hardware.length) > connected.shown
+                implicitHeight: px(36); text: "View All (" + all + ")"; onClicked: root.go("devices")
             }
         }
         RowLayout {
             anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(9)
             spacing: px(18)
             Repeater {
-                model: Math.min(page.columns, page.hardware.length)
-                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index]; preview: page.looked }
+                model: connected.shown
+                HardwareCard { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; part: page.hardware[index]; live: page.doing(part); preview: page.looked }
+            }
+            /* Every place is there from the start, so what is found doesn't move the others */
+            Repeater {
+                model: page.columns - connected.shown
+                Item {
+                    id: place
+                    readonly property bool first: index === 0 && !app.scanning && connected.shown > 0
+                    Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
+                    Shimmer { visible: app.scanning; anchors.fill: parent; radius: theme.rTile }
+                    Rectangle { visible: place.first; anchors.fill: parent; radius: theme.rTile; color: more.containsMouse ? theme.hover : "transparent"; border.color: theme.line }
+                    Column {
+                        visible: place.first
+                        anchors.centerIn: parent
+                        spacing: px(8)
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; path: icons.plus; size: px(28); stroke: 1.6; color: theme.text2 }
+                        Text { text: "Add Device"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
+                    }
+                    Clickable { id: more; visible: place.first; name: "Add Device"; round: theme.rTile; anchors.fill: parent; onClicked: root.addDevice() }
+                }
             }
         }
-        NothingFound { visible: page.hardware.length === 0; text: root.scanShown ? "Looking for your hardware…" : "Nothing found yet." }
+        NothingFound { visible: page.hardware.length === 0 && !app.scanning; text: "Nothing found yet." }
     }
 
     /* What the lights do now; a ready-made look is one click */
@@ -113,7 +117,7 @@ ScrollPage {
                 value: app.brightness; Accessible.name: "Brightness"
                 onMoved2: (v) => app.setBrightness(v)
             }
-            Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: app.brightness + " %"; color: theme.text; opacity: bright.opacity; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
+            Text { Layout.preferredWidth: px(56); horizontalAlignment: Text.AlignRight; text: app.brightness + " %"; color: theme.text; opacity: bright.opacity; font.family: theme.body; font.pixelSize: theme.fontLarge; font.features: { "tnum": 1 } }
             Item { implicitWidth: px(8) }
             Toggle { id: lights; name: "Lights"; checked: app.isOn; onToggled: app.power()
                 HoverHandler { id: overLights }
@@ -123,13 +127,13 @@ ScrollPage {
             anchors.fill: parent; anchors.margins: px(16); anchors.topMargin: px(51); anchors.bottomMargin: px(10)
             spacing: px(10)
             Repeater {
-                model: Math.min(app.quickLooks.length, Math.max(3, Math.floor((lighting.width - px(32)) / px(142)) - 1))
+                model: page.looks.length
                 EffectTile {
-                    readonly property var entry: app.quickLooks[index]
+                    readonly property var entry: page.looks[index]
                     Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
-                    effect: entry.effect; title: entry.name; swatch: entry.color; second: entry.second; plainSwatch: entry.uses_color
+                    effect: entry.effect; title: entry.name; color: entry.color; second: entry.second
                     active: root.plays(entry)
-                    onClicked: app.applyQuickLook(entry.index)
+                    onClicked: if(entry.index >= 0) { page.over = -1; app.applyQuickLook(entry.index) }
                     onHoveredChanged: if(hovered) page.over = index; else if(page.over === index) page.over = -1
                 }
             }
@@ -137,7 +141,7 @@ ScrollPage {
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10
                 Surface { look: SurfaceArt.Tile; hovered: every.containsMouse }
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; y: (parent.height - px(29) - height) / 2 + px(3); path: icons.right; size: px(34); stroke: 1.6; color: theme.text }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); text: "All Effects"; color: theme.text; font.family: theme.body; font.pixelSize: px(15.5); font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
+                Text { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: px(9); text: "All Effects"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold; font.letterSpacing: -0.2 }
                 Clickable { id: every; name: "All effects"; round: theme.r; anchors.fill: parent; onClicked: root.go("lighting") }
             }
         }
@@ -165,7 +169,7 @@ ScrollPage {
             PanelHead {
                 text: "Cooling Preset"
                 Icon { visible: root.fanRpm >= 0; path: icons.fan; size: px(26); stroke: 1.5; color: theme.text }
-                Text { visible: root.fanRpm >= 0; text: root.speed(root.fanRpm) + " RPM" + (root.fanPercent >= 0 ? "  \u00b7  " + root.fanPercent + " %" : ""); color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
+                Text { visible: root.fanRpm >= 0; text: root.speed(root.fanRpm) + " RPM" + (root.fanPercent >= 0 ? "  \u00b7  " + root.fanPercent + " %" : ""); color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.features: { "tnum": 1 } }
             }
             CurveEditor {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
@@ -177,12 +181,10 @@ ScrollPage {
                 percent: cooling.own ? cooling.own.percent : root.fanPercent
                 dimmed: !app.fansEnabled || !cooling.works
             }
-            Text {
+            ChartNote {
                 visible: !app.fansEnabled || !cooling.works
-                anchors.centerIn: parent; width: parent.width - px(102)
-                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                anchors.horizontalCenter: parent.horizontalCenter; y: px(61) + (parent.height - px(166) - height) / 2; most: parent.width - px(102)
                 text: app.fansProblem !== "" ? app.fansProblem : !cooling.works ? "No fans found yet" : "Fan control is off. Your motherboard runs the fans."
-                color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
             }
             RowLayout {
                 id: buttons
@@ -193,7 +195,7 @@ ScrollPage {
                 Repeater {
                     model: cooling.presets
                     /* Custom, once on, opens where the curves are shaped */
-                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(20); text: root.presetNames[modelData]; size: px(17); icon: buttons.width >= px(760) ? icons.preset(modelData) : ""; on: app.fanPreset === modelData; onClicked: if(!on) app.setFanPreset(modelData); else if(modelData === "custom") root.go("fans")
+                    Choice { Layout.fillWidth: true; Layout.preferredWidth: base + px(20); text: root.presetNames[modelData]; icon: buttons.width >= px(760) ? icons.preset(modelData) : ""; on: app.fanPreset === modelData; onClicked: if(!on) app.setFanPreset(modelData); else if(modelData === "custom") root.go("fans")
                         onHoveredChanged: if(hovered) cooling.looked = modelData; else if(cooling.looked === modelData) cooling.looked = "" }
                 }
             }
@@ -208,7 +210,7 @@ ScrollPage {
             PanelHead { text: "Temperature History"; WholeSpan { visible: past.part !== null; onClicked: past.part = null } SpanPicker { id: span; onMinutesChanged: past.part = null } }
             HistoryChart {
                 anchors.fill: parent; anchors.leftMargin: px(20); anchors.rightMargin: px(22); anchors.topMargin: px(61); anchors.bottomMargin: px(63)
-                minutes: span.minutes; ceiling: 100
+                minutes: span.minutes; zoom: true
                 part: past.part; onLooked: (part) => past.part = part
                 lines: root.temperatureLines
             }
@@ -227,12 +229,12 @@ ScrollPage {
                             spacing: px(10)
                             readonly property real most: { var l = parent.line; return past.part ? root.extremes(l.key, past.part.minutes, past.part.end)[1] : Math.max(l.value, root.extremes(l.key, span.minutes)[1]) }
                             LineKey { anchors.verticalCenter: parent.verticalCenter; line: parent.parent.line }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name + " Peak"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                            Text { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.line.name + " Peak"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                             Row {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: px(5)
-                                Text { id: degrees; text: root.shown(parent.parent.most); color: root.tone(parent.parent.parent.line.key, parent.parent.most); font.family: theme.display; font.pixelSize: px(25); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: degrees.color; font.family: theme.body; font.pixelSize: px(21) }
+                                Text { id: degrees; text: root.shown(parent.parent.most); color: root.tone(parent.parent.parent.line.key, parent.parent.most); font.family: theme.display; font.pixelSize: theme.fontValue; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+                                Text { visible: degrees.text !== "--"; anchors.baseline: degrees.baseline; text: root.degree; color: degrees.color; font.family: theme.body; font.pixelSize: theme.fontHead }
                             }
                         }
                     }

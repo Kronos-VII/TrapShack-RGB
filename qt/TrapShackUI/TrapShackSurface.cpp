@@ -55,8 +55,15 @@ namespace
         return(path);
     }
 
-    /* Light or shade falling off round the shape, never on it */
-    void Around(QPainter* p, const QRectF& r, qreal radius, qreal reach, const QColor& color, qreal strength, qreal down = 0.0)
+    /* How light it looks, 0 to 1, as text contrast is measured */
+    qreal Luminance(const QColor& c)
+    {
+        const auto part = [](qreal v) { return(v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4)); };
+        return(0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF()));
+    }
+
+    /* The shadow under it, falling off round the shape, never on it */
+    void Shadow(QPainter* p, const QRectF& r, qreal radius, qreal reach, qreal strength, qreal down)
     {
         const QRectF at = r.translated(0.0, down);
         QPainterPath all;
@@ -67,10 +74,17 @@ namespace
         for(int i = 1; i <= steps; i++)
         {
             const qreal grow = reach * i / steps;
-            p->fillPath(Round(at.adjusted(-grow, -grow, grow, grow), radius + grow), Faded(color, strength * 0.22 * (1.0 - (qreal)(i - 1) / steps)));
+            p->fillPath(Round(at.adjusted(-grow, -grow, grow, grow), radius + grow), Faded(Qt::black, strength * 0.22 * (1.0 - (qreal)(i - 1) / steps)));
         }
         p->restore();
     }
+}
+
+QColor AccentGround(const QColor& accent)
+{
+    qreal part = 0.72;
+    while(part > 0.3 && Luminance(Deep(accent, part)) > 0.14) part -= 0.02;
+    return(Deep(accent, part));
 }
 
 TrapShackSurfaceItem::TrapShackSurfaceItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
@@ -84,7 +98,7 @@ void TrapShackSurfaceItem::SetAccent(const QColor& color)
 {
     if(color == accent) return;
     accent = color;
-    if(look != Panel && look != Tile && look != Button && look != Field) emit Changed();
+    if(look != Panel && look != Tile && look != Button && look != Field && look != Frame && look != Dashed) emit Changed();
 }
 
 void TrapShackSurfaceItem::paint(QPainter* p)
@@ -111,18 +125,22 @@ void TrapShackSurfaceItem::paint(QPainter* p)
         p->fillPath(shape, Between(tl, bl, { { 0.0, QColor(top, top, top) }, { std::min(0.55, 90.0 / h), QColor((top + foot) / 2, (top + foot) / 2, (top + foot) / 2) }, { 1.0, QColor(foot, foot, foot) } }));
         line(Between(tl, bl, { { 0.0, White(0.42 * lift) }, { std::min(0.35, 26.0 / h), White(0.21 * lift) }, { 1.0, White(0.17 * lift) } }));
     };
-    const auto pool = [&](const QPointF& at, qreal wide, qreal high, qreal strength)
+    /* A faint light along the foot: a little on the metal, a little more on its edge */
+    const auto foot = [&](qreal strength, qreal high)
     {
         p->save();
         p->setClipPath(shape);
-        p->translate(at);
-        p->scale(1.0, high / wide);
-        QRadialGradient light(QPointF(0, 0), wide);
+        p->translate(r.center().x(), r.bottom());
+        p->scale(1.0, high / (w * 0.5));
+        QRadialGradient light(QPointF(0, 0), w * 0.5);
         light.setColorAt(0.0, Faded(accent, strength));
-        light.setColorAt(0.35, Faded(accent, strength * 0.42));
-        light.setColorAt(0.7, Faded(accent, strength * 0.10));
+        light.setColorAt(0.5, Faded(accent, strength * 0.35));
         light.setColorAt(1.0, Faded(accent, 0.0));
-        p->fillRect(QRectF(-wide, -wide, wide * 2.0, wide * 2.0), light);
+        p->fillRect(QRectF(-w * 0.5, -w * 0.5, w, w), light);
+        p->restore();
+        p->save();
+        p->setClipRect(QRectF(r.left() - 2, r.bottom() - 2, w + 4, 5));
+        line(Between(bl, br, { { 0.2, Faded(accent, 0.0) }, { 0.5, Lit(accent, 0.72, 0.40 + strength) }, { 0.8, Faded(accent, 0.0) } }));
         p->restore();
     };
 
@@ -133,59 +151,19 @@ void TrapShackSurfaceItem::paint(QPainter* p)
             break;
 
         case PanelLit:
-        {
-            metal(0x12, 0x03, 1.0);
-            p->save();
-            p->setClipRect(QRectF(r.left() - 12, r.bottom() - 34.0 * u, w + 24, 34.0 * u + 12));
-            Around(p, r, round, 7.0, accent, 0.10);
-            p->restore();
-            pool(bl, 96.0 * u, 52.0 * u, 0.66);
-            pool(br, 96.0 * u, 52.0 * u, 0.66);
-            pool(QPointF(r.center().x(), r.bottom()), w * 0.55, 16.0 * u, 0.20);
-            line(Between(bl - QPointF(0, std::min(h * 0.45, 130.0 * u)), bl, { { 0.0, Faded(accent, 0.0) }, { 1.0, Faded(accent, 0.80) } }), 1.3);
-            const qreal ends = std::min(0.3, 110.0 * u / w);
-            p->save();
-            p->setClipRect(QRectF(r.left() - 2, r.bottom() - round, w + 4, round + 3));
-            line(Between(bl, br, { { 0.0, Lit(accent, 0.20, 1.0) }, { ends * 0.5, Lit(accent, 0.36, 1.0) }, { ends, Lit(accent, 0.05, 0.50) }, { 0.5, Faded(accent, 0.18) }, { 1.0 - ends, Lit(accent, 0.05, 0.50) }, { 1.0 - ends * 0.5, Lit(accent, 0.36, 1.0) }, { 1.0, Lit(accent, 0.20, 1.0) } }), 1.8 * u);
-            p->restore();
+            metal(0x11, 0x04, hovered ? 1.5 : 1.0);
+            foot(0.12, 26.0 * u);
             break;
-        }
-
-        case Stat:
-        {
-            Around(p, r, round, 9.0, accent, 0.13);
-            metal(0x0E, 0x05, 1.0);
-            p->fillPath(shape, Between(tl, tl + QPointF(std::min(w * 0.62, 190.0 * u), 0), { { 0.0, Faded(accent, 0.30) }, { 0.35, Faded(accent, 0.10) }, { 1.0, Faded(accent, 0.0) } }));
-            pool(tl, 104.0 * u, 50.0 * u, 0.86);
-            pool(bl, 118.0 * u, 42.0 * u, 0.74);
-            pool(QPointF(r.left() + w * 0.72, r.bottom()), w * 0.36, 24.0 * u, 0.80);
-            pool(QPointF(r.left() + w * 0.30, r.bottom()), w * 0.36, 17.0 * u, 0.46);
-            line(Between(tl, tr, { { 0.0, Lit(accent, 0.24, 0.92) }, { 0.20, Lit(accent, 0.14, 0.62) }, { 0.60, Faded(accent, 0.0) } }), 1.4);
-            p->save();
-            p->setClipRect(QRectF(r.left() - 2, r.bottom() - round, w + 4, round + 3));
-            line(Between(bl, br, { { 0.0, Lit(accent, 0.24, 0.95) }, { 0.45, Lit(accent, 0.08, 0.85) }, { 0.72, Lit(accent, 0.66, 1.0) }, { 0.88, Lit(accent, 0.12, 0.90) }, { 1.0, Lit(accent, 0.14, 0.70) } }), 1.8 * u);
-            p->restore();
-            break;
-        }
 
         case Card:
-            Around(p, r, round, 4.0, Qt::black, 0.6, 1.0);
+            Shadow(p, r, round, 4.0, 0.6, 1.0);
             metal(0x10, 0x06, hovered ? 1.6 : 0.85);
-            pool(QPointF(r.center().x(), r.bottom()), w * 0.42, (hovered ? 34.0 : 22.0) * u, 0.80);
-            /* The light at its foot falls a little past it */
-            for(int i = 0; i < 5; i++)
-            {
-                p->fillRect(QRectF(r.left(), r.bottom() + 1.0 + i * 1.6, w, 1.6), Between(bl, br, { { 0.22, Faded(accent, 0.0) }, { 0.5, Faded(accent, 0.34 * (1.0 - i / 5.0)) }, { 0.78, Faded(accent, 0.0) } }));
-            }
-            p->save();
-            p->setClipRect(QRectF(r.left() - 2, r.bottom() - 2, w + 4, 5));
-            line(Between(bl, br, { { 0.12, Faded(accent, 0.0) }, { 0.36, Lit(accent, 0.05, 0.85) }, { 0.5, Lit(accent, 0.78, 1.0) }, { 0.64, Lit(accent, 0.05, 0.85) }, { 0.88, Faded(accent, 0.0) } }), 1.8);
-            p->restore();
+            foot(hovered ? 0.24 : 0.14, 22.0 * u);
             break;
 
         case Tile:
         case Button:
-            Around(p, r, round, 5.0, Qt::black, 0.5, 1.5);
+            Shadow(p, r, round, 5.0, 0.5, 1.5);
             metal(pressed ? 0x0C : hovered ? 0x20 : 0x16, pressed ? 0x0A : hovered ? 0x0C : 0x06, hovered ? 1.5 : 0.95);
             break;
 
@@ -195,40 +173,44 @@ void TrapShackSurfaceItem::paint(QPainter* p)
             break;
 
         case TileOn:
-        case RowOn:
         {
-            const bool row = look == RowOn;
-            Around(p, r, round, 9.0, accent, row ? 0.16 : 0.34);
-            p->fillPath(shape, QColor(0x08, 0x05, 0x06));
-            p->fillPath(shape, row ? Between(tl, bl, { { 0.0, Faded(accent, 0.30) }, { 0.4, Faded(accent, 0.16) }, { 0.75, Faded(accent, 0.18) }, { 1.0, Faded(accent, 0.46) } })
-                                   : Between(tl, bl, { { 0.0, Faded(accent, 0.66) }, { 0.45, Faded(accent, 0.36) }, { 0.8, Faded(accent, 0.34) }, { 1.0, Faded(accent, 0.62) } }));
-            line(Between(tl, bl, { { 0.0, Lit(accent, 0.40, 0.95) }, { 0.2, Lit(accent, 0.10, 0.85) }, { 0.8, Lit(accent, 0.08, 0.85) }, { 1.0, Lit(accent, 0.28, 1.0) } }), 1.5);
+            const QColor on = hovered ? AccentGround(accent).lighter(110) : AccentGround(accent);
+            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(on, 0.86) }, { 1.0, Deep(on, 0.43) } }));
+            line(Between(tl, bl, { { 0.0, Lit(accent, 0.35, 0.60) }, { 0.3, Lit(accent, 0.08, 0.50) }, { 1.0, Lit(accent, 0.12, 0.55) } }));
             break;
         }
 
+        case RowOn:
+            p->fillPath(shape, QColor(0x0B, 0x0A, 0x0A));
+            p->fillPath(shape, Faded(accent, hovered ? 0.09 : 0.04));
+            line(Lit(accent, 0.12, hovered ? 0.85 : 0.65));
+            break;
+
         case Bright:
         {
-            const qreal k = pressed ? 0.82 : hovered ? 1.14 : 1.0;
-            Around(p, r, round, 10.0, accent, hovered ? 0.46 : 0.36);
-            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(accent, 0.98 * k) }, { 0.30, Deep(accent, 0.70 * k) }, { 0.62, Deep(accent, 0.42 * k) }, { 0.82, Deep(accent, 0.45 * k) }, { 1.0, Deep(accent, 0.84 * k) } }));
-            line(Between(tl, bl, { { 0.0, Lit(accent, 0.70, 1.0) }, { 0.22, Lit(accent, 0.12, 0.8) }, { 0.8, Lit(accent, 0.12, 0.9) }, { 1.0, Lit(accent, 0.52, 1.0) } }), 1.3);
+            const qreal  k  = pressed ? 0.82 : hovered ? 1.12 : 1.0;
+            const QColor on = AccentGround(accent);
+            p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(on, k) }, { 0.30, Deep(on, 0.75 * k) }, { 0.62, Deep(on, 0.47 * k) }, { 0.82, Deep(on, 0.48 * k) }, { 1.0, Deep(on, 0.80 * k) } }));
+            line(Between(tl, bl, { { 0.0, Lit(accent, 0.55, 0.62) }, { 0.22, Lit(accent, 0.12, 0.45) }, { 0.8, Lit(accent, 0.12, 0.50) }, { 1.0, Lit(accent, 0.35, 0.62) } }));
             break;
         }
 
         case Badge:
-            Around(p, r, round, 5.0, Qt::black, 0.5, 2.0);
-            p->fillPath(shape, QColor(0x0C, 0x05, 0x06));
-            p->fillPath(shape, Between(tl, br, { { 0.0, Faded(accent, 0.56) }, { 0.5, Faded(accent, 0.20) }, { 1.0, Faded(accent, 0.36) } }));
-            line(Between(tl, br, { { 0.0, Lit(accent, 0.26, 0.92) }, { 0.5, Lit(accent, 0.12, 0.60) }, { 1.0, Lit(accent, 0.24, 0.85) } }), 1.2);
+            p->fillPath(shape, QColor(0x0C, 0x07, 0x08));
+            p->fillPath(shape, Between(tl, br, { { 0.0, Faded(accent, 0.28) }, { 0.5, Faded(accent, 0.13) }, { 1.0, Faded(accent, 0.17) } }));
+            line(Between(tl, br, { { 0.0, Lit(accent, 0.26, 0.55) }, { 0.5, Lit(accent, 0.12, 0.34) }, { 1.0, Lit(accent, 0.24, 0.45) } }));
             break;
+
+        case Dashed:
+        {
+            QPen pen(White(0.85), 1.0);
+            pen.setDashPattern({ 5.0, 3.0 });
+            p->strokePath(shape, pen);
+            break;
+        }
 
         case Frame:
             line(Between(tl, bl, { { 0.0, White(0.26) }, { 0.6, White(0.13) }, { 1.0, White(0.10) } }));
-            line(Between(tl, bl, { { 0.35, Faded(accent, 0.0) }, { 1.0, Faded(accent, 0.62) } }));
-            p->save();
-            p->setClipRect(QRectF(r.left(), r.bottom() - 2, w, 4));
-            line(Between(bl, br, { { 0.34, Faded(accent, 0.0) }, { 0.46, Lit(accent, 0.05, 0.9) }, { 0.5, Lit(accent, 0.55, 1.0) }, { 0.54, Lit(accent, 0.05, 0.9) }, { 0.66, Faded(accent, 0.0) } }), 2.0);
-            p->restore();
             break;
     }
 

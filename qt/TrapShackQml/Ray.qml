@@ -1,6 +1,6 @@
 import QtQuick
 
-/* A thin line of light, white in its middle */
+/* A thin line of light, only a hint of it */
 Item {
     id: ray
     height: px(14)
@@ -9,9 +9,9 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: theme.tint(0) }
-            GradientStop { position: 0.3; color: theme.tint(0.85) }
-            GradientStop { position: 0.5; color: Qt.tint(theme.bright, "#C0FFFFFF") }
-            GradientStop { position: 0.7; color: theme.tint(0.85) }
+            GradientStop { position: 0.3; color: theme.tint(0.3) }
+            GradientStop { position: 0.5; color: Qt.alpha(Qt.tint(theme.bright, "#80FFFFFF"), 0.55) }
+            GradientStop { position: 0.7; color: theme.tint(0.3) }
             GradientStop { position: 1.0; color: theme.tint(0) }
         }
     }
@@ -22,7 +22,7 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: theme.tint(0) }
-                GradientStop { position: 0.5; color: theme.tint(0.20) }
+                GradientStop { position: 0.5; color: theme.tint(0.07) }
                 GradientStop { position: 1.0; color: theme.tint(0) }
             }
         }

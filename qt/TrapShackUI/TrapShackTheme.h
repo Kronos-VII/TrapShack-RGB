@@ -52,7 +52,6 @@ public:
     \*-----------------------------------------------------*/
     QColor                  Accent() const;
     QColor                  AccentHover() const;
-    QColor                  AccentPressed() const;
     QColor                  AccentSoft(int alpha = 38) const;
     QColor                  AccentText() const;  /* text drawn on accent */
 

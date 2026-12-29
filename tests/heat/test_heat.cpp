@@ -33,6 +33,17 @@ int main()
         }
         expect(redder, "  never greener as it gets hotter");
         expect(smooth, "  no jumps on the way");
+
+        expect(same(Calm(*scale, 20), PLAIN) && same(Calm(*scale, scale->good), PLAIN), "  in the app's windows a normal one is white");
+        bool alike = true, steady = true;
+        for(double t = 20; t < 120; t += 0.5)
+        {
+            const Colour a = Calm(*scale, t), b = Calm(*scale, t + 0.5);
+            alike  = alike && (t < scale->warm || same(a, Paint(*scale, t)));
+            steady = steady && b.b <= a.b + 1 && a.g - b.g <= 30;
+        }
+        expect(alike, "  and from warm on it is the same as everywhere");
+        expect(steady, "  with no jumps on the way there");
     }
     expect(Of("liquid")->hot < Of("cpu")->good, "liquid is judged by its own scale");
     expect(Of("pump") == nullptr && Of("cpuLoad") == nullptr && Of("") == nullptr, "speeds and loads have no temperature colour");

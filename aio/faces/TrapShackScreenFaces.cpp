@@ -312,6 +312,17 @@ namespace
             }
             sheet.Pool({ 1600, 400 }, 200, 90, 0.8);
         }
+        else if(back == "pillars")
+        {
+            /* Narrow enough to stand between three readings */
+            for(const double x : { 1600.0 / 3, 3200.0 / 3 })
+            {
+                sheet.Plate({ { x + 12, 0 }, { x + 70, 0 }, { x - 12, 400 }, { x - 70, 400 } });
+                sheet.Beam({ x + 12, 0 }, { x - 70, 400 }, 0.2);
+                sheet.Beam({ x + 70, 0 }, { x - 12, 400 }, 0.55);
+                sheet.Pool({ x - 41, 400 }, 110, 26, 0.8);
+            }
+        }
         else
         {
             Silk(sheet);
@@ -617,7 +628,7 @@ namespace
     }
 
     /* What a reading is of, drawn in lines on a square of 24 */
-    void DrawSign(QPainter& p, const QRectF& box, const QString& kind, const QColor& color)
+    void DrawSign(QPainter& p, const QRectF& box, const QString& kind, const QColor& glow)
     {
         QPainterPath sign;
         if(kind == "coolant")
@@ -668,9 +679,12 @@ namespace
         p.save();
         p.translate(box.topLeft());
         p.scale(box.width() / 24.0, box.height() / 24.0);
-        QColor halo = color;
-        halo.setAlphaF(0.20f);
-        p.strokePath(sign, QPen(halo, 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if(glow.isValid())
+        {
+            QColor halo = glow;
+            halo.setAlphaF(0.20f);
+            p.strokePath(sign, QPen(halo, 4.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        }
         p.strokePath(sign, QPen(TEXT, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.restore();
     }
@@ -797,13 +811,29 @@ namespace
             return;
         }
 
-        if(style == "card")
+        if(style == "card" || style == "level")
         {
-            const double side = h * 0.34, left = box.left() + side * 1.32;
-            DrawSign(p, QRectF(box.left(), box.top() + h * 0.02, side, side), kind, light);
+            const bool   level = style == "level";
+            const double side  = h * 0.34, left = box.left() + side * 1.32;
+            DrawSign(p, QRectF(box.left(), box.top() + h * (level ? 0.15 : 0.02), side, side), kind, level ? QColor() : light);
             Text(p, QRectF(left, box.top(), box.right() - left, h * 0.22), metric.reading.label, Font(Body(), h * 0.19, QFont::Medium), TEXT, Qt::AlignLeft | Qt::AlignVCenter);
             DrawNumber(p, QRectF(left - h * 0.02, box.top() + h * 0.24, box.right() - left, h * 0.40), family, h * 0.42, metric.reading, figure, Qt::AlignLeft | Qt::AlignVCenter);
-            DrawPast(p, QRectF(box.left(), box.top() + h * 0.74, box.width(), h * 0.26), v.past, kind, metric.reading.share, light);
+            if(!level)
+            {
+                DrawPast(p, QRectF(box.left(), box.top() + h * 0.74, box.width(), h * 0.26), v.past, kind, metric.reading.share, light);
+                return;
+            }
+            const QRectF track(box.left(), box.top() + h * 0.84, box.width(), h * 0.035);
+            QRectF       full = track;
+            full.setWidth(qMax(track.height(), track.width() * qBound(0.0, metric.reading.share, 1.0)));
+            p.setPen(Qt::NoPen);
+            p.setBrush(TRACK);
+            p.drawRoundedRect(track, track.height() / 2, track.height() / 2);
+            if(metric.reading.share > 0)
+            {
+                p.setBrush(light);
+                p.drawRoundedRect(full, track.height() / 2, track.height() / 2);
+            }
             return;
         }
 
@@ -857,7 +887,7 @@ QRectF WidgetBox(const QJsonObject& widget, QSize size, const Values& values)
     {
         w = h * 2.2;
     }
-    else if(widget.value("style").toString() == "card")
+    else if(widget.value("style").toString() == "card" || widget.value("style").toString() == "level")
     {
         const Metric  metric = MetricOf(kind, TEXT, TEXT, values);
         const QString widest = metric.reading.unit.isEmpty() ? metric.widest : MetricOf("coolant", TEXT, TEXT, values).widest;       /* cards of temperatures are all as wide */
@@ -905,7 +935,9 @@ QVariantMap AsLayout(const QString& face, QSize size, bool cooling)
 
     if(face == "logo")
     {
-        add("wordmark", 500, 500, lying ? 62 : standing ? 28 : 40);
+        /* As large as it fits, with room at its sides */
+        const int fits = (int)(80.0 * size.width() / TrapShackWordmarkItem::Shape() / qMin(size.width(), size.height()));
+        add("wordmark", 500, 500, qMin(62, fits));
     }
     else if(face == "clock")
     {
@@ -955,7 +987,7 @@ QVariantList Templates(QSize size, bool cooling)
     if(size.width() > 2 * size.height())        /* a bar on its side, like the Turzx */
     {
         return(QVariantList {
-            start("Temperatures", "system",   { Widget("cpu_temp", 167, 500, 66, "card"), Widget("gpu_temp", 500, 500, 66, "card"), Widget(third, 833, 500, 66, "card") }, "triptych"),
+            start("Temperatures", "system",   { Widget("cpu_temp", 155, 500, 60, "level"), Widget("gpu_temp", 500, 500, 60, "level"), Widget(third, 845, 500, 60, "level") }, "pillars"),
             start("Rings",     "performance", { Widget("cpu_temp", 167, 500, 88, "ring"), Widget("gpu_temp", 500, 500, 88, "ring"), Widget(third, 833, 500, 88, "ring") }, "black"),
             start("Logo",      "minimal",     { Widget("cpu_temp", 190, 500, 62), Widget("logo", 500, 500, 78), Widget("gpu_temp", 810, 500, 62) }, "wave"),
             start("GPU first", "performance", { Widget("gpu_load", 250, 500, 84), Widget("cpu", 730, 310, 32), Widget("gpu", 730, 690, 32) }, "wave"),
@@ -969,7 +1001,7 @@ QVariantList Templates(QSize size, bool cooling)
     if(size.height() > 2 * size.width())        /* standing up */
     {
         return(QVariantList {
-            start("Temperatures", "system",   { Widget("cpu_temp", 500, 167, 56, "card"), Widget("gpu_temp", 500, 500, 56, "card"), Widget(third, 500, 833, 56, "card") }, "triptych"),
+            start("Temperatures", "system",   { Widget("cpu_temp", 500, 167, 56, "level"), Widget("gpu_temp", 500, 500, 56, "level"), Widget(third, 500, 833, 56, "level") }, "pillars"),
             start("Rings",     "performance", { Widget("cpu_temp", 500, 180, 78, "ring"), Widget("gpu_temp", 500, 500, 78, "ring"), Widget(third, 500, 820, 78, "ring") }, "black"),
             start("Logo",      "minimal",     { Widget("cpu_temp", 500, 200, 46), Widget("logo", 500, 500, 72), Widget("gpu_temp", 500, 800, 46) }, "wave"),
             start("GPU first", "performance", { Widget("gpu_load", 500, 270, 50), Widget("cpu", 500, 590, 18), Widget("gpu", 500, 700, 18) }, "wave"),

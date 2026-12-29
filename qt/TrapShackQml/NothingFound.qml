@@ -5,7 +5,7 @@ Column {
     property alias text: words.text
     anchors.centerIn: parent
     spacing: px(16)
-    Text { id: words; anchors.horizontalCenter: parent.horizontalCenter; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+    Text { id: words; anchors.horizontalCenter: parent.horizontalCenter; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText }
     Row {
         visible: !root.scanShown
         anchors.horizontalCenter: parent.horizontalCenter

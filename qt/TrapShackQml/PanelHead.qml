@@ -7,7 +7,6 @@ Item {
     id: head
     property alias text: name.text
     property alias icon: name.icon
-    property alias size: name.size
     property alias aside: name.aside
     property bool line: true
     default property alias tools: slot.data
