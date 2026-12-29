@@ -43,7 +43,7 @@ namespace TrapShackArtCompose
         int                 height = 0;
         std::vector<float>  base;               /* linear light, width x height           */
         std::vector<float>  cover;              /* how much of each pixel the part fills  */
-        std::vector<float>  glow[ZONES];        /* linear light from a white zone          */
+        std::vector<float>  glow[ZONES];        /* linear light from a white zone; empty where it throws none */
         std::vector<Direct> direct[2];          /* up to two lights seen in each pixel     */
     };
 
