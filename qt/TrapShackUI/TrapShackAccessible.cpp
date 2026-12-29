@@ -7,7 +7,7 @@
 |   describes it. A reader then stops at the first item.    |
 |   Qt also only learns where the items are on the screen   |
 |   when the widget moves, not when its window does. Here   |
-|   an item in a widget goes by that widget for both        |
+|   an item in a widget goes by that widget for all of it   |
 |                                                           |
 |   This file is part of the TrapShack RGB project          |
 |   SPDX-License-Identifier: GPL-2.0-or-later               |
@@ -49,6 +49,17 @@ namespace
                 area.moveTopLeft(View()->mapToGlobal(Item()->mapToScene(QPointF()).toPoint()));
             }
             return(area);
+        }
+
+        QAccessible::State state() const override
+        {
+            QAccessible::State now = QAccessibleQuickItem::state();
+
+            if(View() != nullptr)
+            {
+                now.offscreen = !QRect(View()->mapToGlobal(QPoint(0, 0)), View()->size()).intersects(rect());
+            }
+            return(now);
         }
 
     private:

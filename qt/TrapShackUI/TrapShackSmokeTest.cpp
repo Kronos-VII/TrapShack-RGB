@@ -390,12 +390,13 @@ void TrapShackSmokeTest::Run()
 
             /* Where the window is now, not where it was made */
             const QPoint before = window->pos();
-            window->move(before + QPoint(60, 40));
+            window->move(before + QPoint(600, 40));
             Settle(200);
             const QQuickItem* item  = first ? qobject_cast<QQuickItem*>(first->object()) : nullptr;
             const QPoint      where = item ? window->QuickView()->mapToGlobal(item->mapToScene(QPointF()).toPoint()) : QPoint();
             Step("and knows where on the screen it is", item != nullptr && (first->rect().topLeft() - where).manhattanLength() <= 2,
                  first ? QString("%1,%2 for %3,%4").arg(first->rect().x()).arg(first->rect().y()).arg(where.x()).arg(where.y()) : QString());
+            Step("and that it is in view", first != nullptr && !first->state().offscreen);
             window->move(before);
         }
 
