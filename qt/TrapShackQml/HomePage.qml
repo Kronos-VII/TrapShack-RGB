@@ -181,12 +181,10 @@ ScrollPage {
                 percent: cooling.own ? cooling.own.percent : root.fanPercent
                 dimmed: !app.fansEnabled || !cooling.works
             }
-            Text {
+            ChartNote {
                 visible: !app.fansEnabled || !cooling.works
-                anchors.centerIn: parent; width: parent.width - px(102)
-                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                anchors.horizontalCenter: parent.horizontalCenter; y: px(61) + (parent.height - px(166) - height) / 2; most: parent.width - px(102)
                 text: app.fansProblem !== "" ? app.fansProblem : !cooling.works ? "No fans found yet" : "Fan control is off. Your motherboard runs the fans."
-                color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.Medium
             }
             RowLayout {
                 id: buttons

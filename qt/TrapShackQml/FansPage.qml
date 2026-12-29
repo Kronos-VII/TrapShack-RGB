@@ -381,19 +381,12 @@ ScrollPage {
                 onEdited: (pts) => page.change(pts, -1, dragging)
                 onDraggingChanged: page.held = false
             }
-            Rectangle {
-                visible: runner.visible; anchors.centerIn: runner; width: runner.width + px(32); height: runner.height + px(20)
-                radius: theme.rSmall; color: theme.bg2; border.color: theme.lineHi
-            }
-            Text {
-                id: runner
+            ChartNote {
                 visible: page.handsOff || page.twoScales
-                anchors.horizontalCenter: parent.horizontalCenter; y: px(150); width: Math.min(implicitWidth, parent.width * 0.6)
-                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
+                anchors.horizontalCenter: parent.horizontalCenter; y: px(140); most: parent.width * 0.6 + px(32)
                 text: app.fansProblem !== "" ? app.fansProblem : page.driverOwned ? "The graphics card runs this fan on presets" : page.handsOff ? page.heldAlong ? "This " + page.partName + " is held at a safe speed" : page.part ? (page.cooler ? "Your cooler" : "Your motherboard") + " runs this " + page.partName
                     : "Your motherboard runs " + (page.fan ? "this fan" : "the fans")
                     : "These fans follow different temperatures. Pick one on the right, or a single fan, to shape a curve."
-                color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.Medium
             }
             RowLayout {
                 id: now

@@ -6,6 +6,7 @@
         <file>Btn.qml</file>
         <file>Card.qml</file>
         <file>ChartFrame.qml</file>
+        <file>ChartNote.qml</file>
         <file>Chip.qml</file>
         <file>Choice.qml</file>
         <file>Clickable.qml</file>
