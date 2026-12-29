@@ -21,7 +21,11 @@ FocusScope {
     property int look: -1
     readonly property var notes: app.conflicts.filter(function(c) { return !c.ignored && c.relevant })
     readonly property bool hasNotes: app.dynamicLighting || notes.length > 0
-    readonly property int steps: hasNotes || step === 4 ? 5 : 4
+    /* Only what this PC has a use for is asked: fans it can run, a service that isn't there yet, things in the way */
+    readonly property bool hasFans: app.fansProblem !== "" || app.fans.length > 0
+    readonly property bool asksService: app.settings.serviceSupported === true && app.settings.serviceOn !== true
+    readonly property var steps: [0, 1, 2, 3, 4].filter(function(s) { return s < 2 || s === step || (s === 2 ? hasFans : s === 3 ? asksService : hasNotes) })
+    readonly property int at: steps.indexOf(step)
 
     /* The first time it recommends; opened again it starts from how things are, and leaves the
        fans alone while they aren't known */
@@ -29,12 +33,12 @@ FocusScope {
         var again = app.settings.setupDone === true
         step = 0; look = -1
         fans = again && app.fansProblem !== "" ? "" : app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : again ? "bios" : "balanced"
-        service = app.settings.serviceSupported === true && (!again || app.settings.serviceOn === true)
+        service = !again
         opacity = 1; keys.on = true
     }
     function hide()  { opacity = 0; keys.on = false }
-    function finish(){ app.finishWelcome(service, fans); hide(); app.toast("You're all set") }
-    function next()  { if(step >= steps - 1) finish(); else step++ }
+    function finish(){ app.finishWelcome(service && asksService, hasFans ? fans : ""); hide(); app.toast("You're all set") }
+    function next()  { if(at >= steps.length - 1) finish(); else step = steps[at + 1] }
 
     Connections { target: app; function onWelcomeRequested() { welcome.open() } function onWelcomeDismissRequested() { welcome.hide() } }
 
@@ -61,10 +65,10 @@ FocusScope {
             RowLayout {
                 spacing: px(8)
                 Repeater {
-                    model: welcome.steps
+                    model: welcome.steps.length
                     Rectangle {
-                        implicitWidth: index === welcome.step ? px(33) : px(10); implicitHeight: px(10); radius: px(5)
-                        color: index <= welcome.step ? theme.accent : Qt.rgba(1, 1, 1, 0.12)
+                        implicitWidth: index === welcome.at ? px(33) : px(10); implicitHeight: px(10); radius: px(5)
+                        color: index <= welcome.at ? theme.accent : Qt.rgba(1, 1, 1, 0.12)
                         Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         Behavior on color { ColorAnimation { duration: 200 } }
                     }
@@ -89,7 +93,7 @@ FocusScope {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 lineHeight: 1.25
-                text: ["TrapShack RGB controls them all from one place. More can be added any time from Devices.",
+                text: [root.connected > 0 ? "TrapShack RGB runs your lights from one place. More can be added any time from Devices." : "Temperatures and fans work without any. Lights can be added any time from Devices.",
                        "It goes on every device at once. You can change it whenever you like.",
                        "Presets follow your CPU and GPU temperature. Fan & Pump then asks what is on each plug, so a pump is never run like a fan.",
                        "A tiny background service restores your lighting when the PC starts and after sleep, without the app open.",
@@ -186,7 +190,7 @@ FocusScope {
                             readonly property var look: app.quickLooks[index]
                             Layout.fillWidth: true; Layout.preferredWidth: px(128); Layout.preferredHeight: px(118)
                             effect: look.effect; color: look.color; second: look.second; title: look.name
-                            active: welcome.look === index
+                            active: welcome.look < 0 ? root.plays(look) : welcome.look === index
                             onClicked: { welcome.look = index; app.applyQuickLook(look.index) }
                         }
                     }
@@ -245,9 +249,9 @@ FocusScope {
                                 spacing: px(4)
                                 Text { text: "Restore Lighting at Startup"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
                                 Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
-                                    text: app.settings.serviceSupported === true ? "Also unlocks motherboard and RAM lighting. Windows asks for permission once." : "Not available on this system." }
+                                    text: "Also unlocks motherboard and RAM lighting. Windows asks for permission once." }
                             }
-                            Toggle { name: "Restore Lighting at Startup"; enabled: app.settings.serviceSupported === true; checked: welcome.service; onToggled: (on) => welcome.service = on }
+                            Toggle { name: "Restore Lighting at Startup"; checked: welcome.service; onToggled: (on) => welcome.service = on }
                         }
                     }
                 }
@@ -311,11 +315,11 @@ FocusScope {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: px(23)
-                Btn { visible: welcome.step > 0; text: "Back"; variant: "ghost"; Layout.leftMargin: -px(20); onClicked: welcome.step-- }
+                Btn { visible: welcome.step > 0; text: "Back"; variant: "ghost"; Layout.leftMargin: -px(20); onClicked: welcome.step = welcome.steps[welcome.at - 1] }
                 Item { Layout.fillWidth: true }
                 Btn {
                     variant: "primary"
-                    text: welcome.step === welcome.steps - 1 ? "Finish" : (welcome.step === 0 ? "Get Started" : "Continue")
+                    text: welcome.at === welcome.steps.length - 1 ? "Finish" : (welcome.step === 0 ? "Get Started" : "Continue")
                     onClicked: welcome.next()
                 }
             }

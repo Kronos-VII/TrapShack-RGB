@@ -39,7 +39,8 @@ private:
     void                    Step(const QString& name, bool ok, const QString& detail = QString());
     void                    Shot(QWidget* widget, const QString& name);
     void                    Settle(int ms);
-    QObject*                InterfaceItem(const QString& name) const;  /* by its objectName; null when not shown */
+    QObject*                InterfaceItem(const QString& name, bool hidden = false) const;  /* by its objectName; null when it isn't there, or is hidden and that wasn't asked for */
+    QObject*                Needed(const QString& name, bool hidden = false);               /* the same, and not finding it is a failure */
     void                    ScrollDown(const QString& name);
     void                    Record(int ms);
     void                    RecordDemo();

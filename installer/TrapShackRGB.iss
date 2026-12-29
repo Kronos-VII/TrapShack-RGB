@@ -115,6 +115,8 @@ Filename: "{app}\{#AppExe}"; Parameters: "--service-uninstall"; Flags: runhidden
 Type: filesandordirs; Name: "{app}\service_config"
 Type: files;          Name: "{userstartup}\TrapShack RGB.lnk"
 Type: filesandordirs; Name: "{commonappdata}\TrapShack RGB"
+; The service runs as Windows itself, and starts there before it goes to its own folder
+Type: filesandordirs; Name: "{sys}\config\systemprofile\AppData\Roaming\TrapShack RGB"
 
 [Code]
 {-----------------------------------------------------------------------------}

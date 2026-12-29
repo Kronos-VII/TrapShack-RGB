@@ -42,6 +42,7 @@ ComboBox {
         Behavior on rotation { NumberAnimation { duration: theme.move } }
     }
     delegate: ItemDelegate {
+        text: modelData.text            /* its name for a screen reader; the words are drawn below */
         width: box.popup.width - px(10)
         x: px(5)
         height: px(44)

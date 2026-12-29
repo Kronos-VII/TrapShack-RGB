@@ -146,39 +146,64 @@ namespace TrapShackArtCompose
     void Compose(const Layers& layers, const Rgb zones[ZONES], const Rgb lights[LIGHTS][PLACES], uint32_t* pixels)
     {
         const std::vector<uint8_t>& table = SrgbTable();
-        const size_t count = (size_t)layers.width * (size_t)layers.height;
+        const size_t                width = (size_t)layers.width;
 
         /* Zones that are dark cost nothing */
         int lit[ZONES], n = 0;
         for(int z = 0; z < ZONES; z++) if(zones[z].r > 0.0f || zones[z].g > 0.0f || zones[z].b > 0.0f) lit[n++] = z;
 
-        for(size_t i = 0; i < count; i++)
+        Rgb glowing[LIGHTS][PLACES];
+        for(int light = 0; light < LIGHTS; light++) for(int p = 0; p < PLACES; p++) glowing[light][p] = Glowing(lights[light][p]);
+
+        /* A row at a time, one simple step over the whole row after another: several pixels go at once */
+        std::vector<float> row(width * 3);
+        float* const       r = row.data();
+        float* const       g = r + width;
+        float* const       b = g + width;
+
+        for(int y = 0; y < layers.height; y++, pixels += width)
         {
-            const float cover = layers.cover[i];
-            if(cover <= 0.0f) { pixels[i] = 0; continue; }
-            float b = layers.base[i];
-            float r = b * METAL.r, g = b * METAL.g, bl = b * METAL.b;
+            const size_t start = (size_t)y * width;
+            const float* cover = layers.cover.data() + start;
+            const float* base  = layers.base.data() + start;
+
+            /* Nothing is worked out left and right of the part */
+            size_t from = 0, to = width;
+            while(from < width && cover[from] <= 0.0f) from++;
+            while(to > from && cover[to - 1] <= 0.0f) to--;
+            std::fill(pixels, pixels + from, 0u);
+            std::fill(pixels + to, pixels + width, 0u);
+
+            for(size_t x = from; x < to; x++) r[x] = base[x] * METAL.r;
+            for(size_t x = from; x < to; x++) g[x] = base[x] * METAL.g;
+            for(size_t x = from; x < to; x++) b[x] = base[x] * METAL.b;
             for(int k = 0; k < n; k++)
             {
-                const int   z = lit[k];
-                const float v = layers.glow[z][i] * SPILL;
-                r  += zones[z].r * v;
-                g  += zones[z].g * v;
-                bl += zones[z].b * v;
+                const Rgb&   c    = zones[lit[k]];
+                const float* glow = layers.glow[lit[k]].data() + start;
+                if(c.r > 0.0f) for(size_t x = from; x < to; x++) r[x] += c.r * (glow[x] * SPILL);
+                if(c.g > 0.0f) for(size_t x = from; x < to; x++) g[x] += c.g * (glow[x] * SPILL);
+                if(c.b > 0.0f) for(size_t x = from; x < to; x++) b[x] += c.b * (glow[x] * SPILL);
             }
-            for(int k = 0; k < 2; k++)
+
+            for(size_t x = from; x < to; x++)
             {
-                const Direct& d = layers.direct[k][i];
-                if(d.seen <= 0.0f) continue;
-                Rgb c = Glowing(lights[d.dev % LIGHTS][d.place % PLACES]);
-                r  += c.r * d.seen;
-                g  += c.g * d.seen;
-                bl += c.b * d.seen;
+                if(cover[x] <= 0.0f) { pixels[x] = 0; continue; }
+                float red = r[x], green = g[x], blue = b[x];
+                for(int k = 0; k < 2; k++)
+                {
+                    const Direct& d = layers.direct[k][start + x];
+                    if(d.seen <= 0.0f) continue;
+                    const Rgb& c = glowing[d.dev % LIGHTS][d.place % PLACES];
+                    red   += c.r * d.seen;
+                    green += c.g * d.seen;
+                    blue  += c.b * d.seen;
+                }
+                const float    level = Level(std::max({ red, green, blue }));
+                const uint32_t a     = (uint32_t)(std::min(1.0f, cover[x]) * 255.0f + 0.5f);
+                const auto     part  = [a](uint32_t v) { return((v * a + 127) / 255); };
+                pixels[x] = (a << 24) | (part(Byte(table, red * level)) << 16) | (part(Byte(table, green * level)) << 8) | part(Byte(table, blue * level));
             }
-            const float level = Level(std::max({ r, g, bl }));
-            const uint32_t a = (uint32_t)(std::min(1.0f, cover) * 255.0f + 0.5f);
-            const auto     part = [a](uint32_t v) { return((v * a + 127) / 255); };
-            pixels[i] = (a << 24) | (part(Byte(table, r * level)) << 16) | (part(Byte(table, g * level)) << 8) | part(Byte(table, bl * level));
         }
     }
 }

@@ -909,7 +909,13 @@ void ProfileManager::RefreshActiveProfileData(const std::string& profile_name, c
         delete controller;
     }
 
-    active_profile = profile_name;
+    /*-----------------------------------------------------*\
+    | Newly the one in use: the app is told as well         |
+    \*-----------------------------------------------------*/
+    if(profile_name != active_profile)
+    {
+        SetActiveProfile(profile_name);
+    }
 }
 
 bool ProfileManager::SaveProfileFromPlugin(std::string profile_name, std::string plugin_name, nlohmann::json plugin_data)

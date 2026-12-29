@@ -21,6 +21,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include "TrapShackQuickItems.h"
+#include "TrapShackAccessible.h"
 #include "TrapShackBridge.h"
 #include <QSlider>
 #include "TrapShackGlowPreview.h"
@@ -337,8 +338,10 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
             int   width     = (std::min)(1653, available.width() - 40);
             int   height    = (std::min)(930,  available.height() - 40);
 
-            resize(std::max(width, minimumWidth()), (std::max)(height, minimumHeight()));
-            move(available.center() - rect().center());
+            /* Its place too, not move(): that still counts the title bar this window doesn't have */
+            QRect place(0, 0, (std::max)(width, minimumWidth()), (std::max)(height, minimumHeight()));
+            place.moveCenter(available.center());
+            setGeometry(place);
         }
     }
 
@@ -364,6 +367,14 @@ TrapShackWindow::TrapShackWindow(QWidget* parent) : QMainWindow(parent)
     StandIn(this);
 
     NavigateTo(PAGE_HOME);
+
+    /* Restarted by itself: on the page it was on */
+    const QString before = TrapShackTheme::Settings()->value("window/page").toString();
+    TrapShackTheme::Settings()->remove("window/page");
+    if(quick != nullptr && !before.isEmpty())
+    {
+        emit bridge->pageRequested(before);
+    }
 }
 
 TrapShackWindow::~TrapShackWindow()
@@ -552,6 +563,7 @@ bool TrapShackWindow::BuildModernUi(QWidget* host)
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 
     TrapShackQuick::Register();
+    TrapShackAccessible::Register();
 
     games  = new TrapShackGames(this);
     bridge = new TrapShackBridge(this);
@@ -2497,6 +2509,14 @@ bool TrapShackWindow::SaveCurrentAsProfile(const std::string& raw_name, QString*
 
     ProfileManager* profile_manager = ResourceManager::get()->GetProfileManager();
 
+    /* It is how the PC is now, so it is the profile in use from here. The one it starts with is taken as that
+       when it is saved, without the lights being sent again. A game's own profile stays until the game closes */
+    if((profile_manager != nullptr) && ActiveProfile() != name.toStdString() && games->On().isEmpty())
+    {
+        profile_manager->ClearActiveProfile();
+        SetStartupProfile(name.toStdString());
+    }
+
     if((profile_manager == nullptr) || !profile_manager->SaveProfile(name.toStdString()))
     {
         if(error) *error = "The profile could not be saved.";
@@ -3541,9 +3561,16 @@ void TrapShackWindow::SetServiceEnabled(bool enabled)
 #endif
 }
 
-/* how: what the next one does first, once this one is gone */
+/* how: what the next one does first, once this one is gone. It opens on the page this one is on */
 void TrapShackWindow::RestartApplication(const QString& how)
 {
+    if(quick != nullptr && quick->rootObject() != nullptr)
+    {
+        /* A device's own page and the older pages are opened from Devices, with something in them */
+        const QString page = quick->rootObject()->property("page").toString();
+        TrapShackTheme::Settings()->setValue("window/page", page == "devices-detail" || page == "panel" ? QString("devices") : page);
+    }
+
     QProcess::startDetached(QCoreApplication::applicationFilePath(), { how, QString::number(QCoreApplication::applicationPid()) });
 
     ExitApplication();

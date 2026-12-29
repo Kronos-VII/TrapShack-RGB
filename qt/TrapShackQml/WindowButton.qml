@@ -10,12 +10,13 @@ Rectangle {
     Keys.onReturnPressed: btn.clicked()
     Keys.onEnterPressed: btn.clicked()
     Accessible.role: Accessible.Button
-    Accessible.name: btn.tip
+    Accessible.name: btn.name
     Accessible.onPressAction: btn.clicked()
     property string icon
     property bool danger: false
     property bool forcedHover: false
     property string tip: ""
+    property string name: tip
     readonly property bool hot: m.containsMouse || forcedHover
     signal clicked()
     implicitWidth: px(50); implicitHeight: px(47)

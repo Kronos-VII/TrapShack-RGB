@@ -41,6 +41,11 @@ Item {
             Item {
                 id: tab
                 readonly property bool active: seg.current === modelData.value
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.text
+                Accessible.selectable: true
+                Accessible.selected: active
+                Accessible.onPressAction: seg.picked(modelData.value)
                 height: seg.height
                 readonly property real natural: Math.max(seg.wide, label.implicitWidth + (modelData.icon ? px(45) : 0) + (seg.small ? px(26) : px(44)))
                 width: natural * (seg.implicitWidth > 0 ? Math.min(1, seg.width / seg.implicitWidth) : 1)

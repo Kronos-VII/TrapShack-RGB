@@ -25,7 +25,7 @@ public:
     enum Setting
     {
         Stacked,        /* RGB under TrapShack                        */
-        Upright         /* the same, standing straight: the side bar  */
+        Upright         /* the side bar: capitals, RGB between lines  */
     };
     Q_ENUM(Setting)
 
