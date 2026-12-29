@@ -14,7 +14,6 @@
 #include "TrapShackPaintedItem.h"
 
 #include <QColor>
-#include <QTimer>
 
 class TrapShackEffectLogoItem : public TrapShackPaintedItem
 {
@@ -44,5 +43,5 @@ private:
     QColor              color   = QColor(200, 16, 46);
     QColor              second  = Qt::transparent;
     bool                animate = false;
-    QTimer              timer;
+    QMetaObject::Connection beat;           /* there while it moves */
 };

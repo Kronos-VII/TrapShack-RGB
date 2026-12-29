@@ -14,7 +14,6 @@
 #include "TrapShackPaintedItem.h"
 
 #include <QColor>
-#include <QTimer>
 #include <QVector>
 #include <QElapsedTimer>
 
@@ -43,7 +42,7 @@ private:
     qreal               rpm     = 0.0;
     QColor              color   = QColor(255, 42, 61);
     qreal               angle   = 0.0;
-    QTimer              timer;
+    QMetaObject::Connection beat;           /* there while it moves */
     QElapsedTimer       clock;
 };
 
@@ -87,7 +86,7 @@ private:
     qreal               inner       = 0.76;     /* inner radius / outer radius     */
     qreal               inset       = 0.10;     /* room left for the glow          */
     bool                glow        = false;
-    QTimer              timer;
+    QMetaObject::Connection beat;           /* there while it moves */
 };
 
 /*---------------------------------------------------------*\

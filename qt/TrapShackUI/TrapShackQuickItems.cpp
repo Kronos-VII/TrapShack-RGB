@@ -15,6 +15,7 @@
 #include "TrapShackSurface.h"
 #include "TrapShackWordmark.h"
 #include "TrapShackTheme.h"
+#include "TrapShackFrameClock.h"
 #include "TrapShackGlowPreview.h"
 #include "TrapShackLighting.h"
 
@@ -32,9 +33,6 @@
 TrapShackFanItem::TrapShackFanItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    timer.setInterval(16);
-    timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { Tick(); });
     connect(this, &TrapShackFanItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged, this, [this]() { UpdateTimer(); });
 }
@@ -43,14 +41,14 @@ void TrapShackFanItem::UpdateTimer()
 {
     bool moving = isVisible() && rpm > 50.0;
 
-    if(moving && !timer.isActive())
+    if(moving && !beat)
     {
         clock.start();
-        timer.start();
+        beat = connect(&TrapShackFrameClock::Get(), &TrapShackFrameClock::Fast, this, [this]() { Tick(); });
     }
-    else if(!moving && timer.isActive())
+    else if(!moving && beat)
     {
-        timer.stop();
+        disconnect(std::exchange(beat, {}));
     }
 }
 
@@ -84,10 +82,6 @@ void TrapShackFanItem::paint(QPainter* painter)
 TrapShackEffectSwatchItem::TrapShackEffectSwatchItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
 {
     setAntialiasing(true);
-    /* A frame at the screen's pace while moving: smooth, never stepping */
-    timer.setInterval(16);
-    timer.setTimerType(Qt::PreciseTimer);
-    connect(&timer, &QTimer::timeout, this, [this]() { Repaint(); });
     connect(this, &TrapShackEffectSwatchItem::Changed, this, [this]() { UpdateTimer(); Repaint(); });
     connect(this, &QQuickItem::visibleChanged,         this, [this]() { UpdateTimer(); });
 }
@@ -96,8 +90,9 @@ void TrapShackEffectSwatchItem::UpdateTimer()
 {
     bool moving = animate && isVisible() && brightness > 0 && TrapShackGlowPreview::IsAnimated(effect);
 
-    if(moving && !timer.isActive())       timer.start();
-    else if(!moving && timer.isActive())  timer.stop();
+    /* A frame at the screen's pace while moving: smooth, never stepping */
+    if(moving && !beat)      beat = connect(&TrapShackFrameClock::Get(), &TrapShackFrameClock::Fast, this, [this]() { Repaint(); });
+    else if(!moving && beat) disconnect(std::exchange(beat, {}));
 }
 
 QVector<QColor> TrapShackEffectSwatchItem::Samples(double t) const
@@ -163,7 +158,7 @@ void TrapShackEffectSwatchItem::paint(QPainter* painter)
     painter->setRenderHint(QPainter::Antialiasing, true);
 
     const bool off   = (brightness <= 0) || (effect == EFFECT_OFF);
-    const double t   = timer.isActive() ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
+    const double t   = beat ? TrapShackGlowPreview::Now() : TrapShackGlowPreview::PosterTime(effect);
     QVector<QColor> samples = off ? QVector<QColor>(48, QColor(38, 38, 46)) : Samples(t);
 
     double ar = 0, ag = 0, ab = 0;

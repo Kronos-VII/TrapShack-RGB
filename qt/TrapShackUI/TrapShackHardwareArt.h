@@ -21,7 +21,6 @@
 #include <QMatrix4x4>
 #include <QPolygonF>
 #include <QSize>
-#include <QTimer>
 #include <memory>
 
 class TrapShackHardwareArtItem : public TrapShackPaintedItem
@@ -78,7 +77,7 @@ private:
     int                 speed       = 50;
     bool                animate     = true;
 
-    QTimer              timer;
+    QMetaObject::Connection beat;           /* there while the light moves */
     QSize               wanted;             /* the size being read, off the interface's thread */
     LayersPtr           layers;
     QImage              frame;
