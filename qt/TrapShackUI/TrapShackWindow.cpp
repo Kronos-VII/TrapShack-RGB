@@ -848,13 +848,18 @@ static json LookForProfile(QVariantMap look)
     return(json::parse(QJsonDocument(QJsonObject::fromVariantMap(look)).toJson(QJsonDocument::Compact).toStdString()));
 }
 
+/* Profiles read and found without one, so each is read once */
+static QSet<QString>& WithoutLook()
+{
+    static QSet<QString> none;
+    return(none);
+}
+
 QVariantMap TrapShackWindow::SavedLook(const std::string& name)
 {
-    static QSet<QString> none;      /* profiles without one, so each is read once */
-
     const QString key  = LookKey(name);
     QVariantMap   look = TrapShackTheme::Settings()->value(key).toMap();
-    if(!look.isEmpty() || none.contains(key) || IsHiddenProfile(name))
+    if(!look.isEmpty() || WithoutLook().contains(key) || IsHiddenProfile(name))
     {
         return(look);
     }
@@ -871,7 +876,7 @@ QVariantMap TrapShackWindow::SavedLook(const std::string& name)
         look = QJsonDocument::fromJson(QByteArray::fromStdString(profile[LOOK_IN_PROFILE].dump())).object().toVariantMap();
     }
 
-    if(look.isEmpty()) none.insert(key);
+    if(look.isEmpty()) WithoutLook().insert(key);
     else               TrapShackTheme::Settings()->setValue(key, look);
     return(look);
 }
@@ -2529,6 +2534,8 @@ static bool StoreProfile(nlohmann::json profile, const std::string& name)
 
 static void PutLookInProfile(const std::string& name, const QVariantMap& look)
 {
+    WithoutLook().remove(LookKey(name));
+
     json profile = ResourceManager::get()->GetProfileManager()->ReadProfileJSON(name);
     if(!profile.is_object() || !profile.contains("controllers")) return;
 
