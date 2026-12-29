@@ -9,6 +9,7 @@ Item {
     property string detail
     property string speed
     property real rpm: 0
+    property real part: -1          /* how hard it is driven, 0 to 1; -1: nothing says */
     property bool pump: false
     property bool selected: false
     property bool ticked: false
@@ -30,10 +31,14 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         Item {
             width: parent.width; height: name.implicitHeight
-            Text { id: name; width: parent.width - fast.implicitWidth - px(6); text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; elide: Text.ElideRight }
-            Text { id: fast; anchors.right: parent.right; anchors.baseline: name.baseline; text: row.speed; color: theme.text; font.family: theme.body; font.pixelSize: px(15.5); font.features: { "tnum": 1 } }
+            Text { id: name; width: parent.width - fast.implicitWidth - px(6); text: row.title; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold; elide: Text.ElideRight }
+            Text { id: fast; anchors.right: parent.right; anchors.baseline: name.baseline; text: row.speed; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.features: { "tnum": 1 } }
         }
-        Text { width: parent.width; text: row.detail; color: theme.soft; font.family: theme.body; font.pixelSize: px(13.5); elide: Text.ElideRight }
+        Item {
+            width: parent.width; height: under.implicitHeight
+            Text { id: under; width: parent.width - (bar.visible ? bar.width + px(8) : 0); text: row.detail; color: theme.soft; font.family: theme.body; font.pixelSize: theme.fontTiny; elide: Text.ElideRight }
+            Track { id: bar; visible: row.part >= 0; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: px(row.slim ? 50 : 74); height: px(5); part: row.part }
+        }
     }
     Icon { id: arrow; anchors.right: parent.right; anchors.rightMargin: px(6); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(21); stroke: 1.8; color: theme.text }
     Clickable { id: m; name: row.title; round: theme.rTile; anchors.fill: parent; onClicked: row.clicked() }

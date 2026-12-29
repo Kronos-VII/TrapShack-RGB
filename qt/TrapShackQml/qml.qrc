@@ -60,6 +60,7 @@
         <file>SpanPicker.qml</file>
         <file>Spark.qml</file>
         <file>StatCard.qml</file>
+        <file>StatRow.qml</file>
         <file>StatusDot.qml</file>
         <file>Surface.qml</file>
         <file>TempsPage.qml</file>
