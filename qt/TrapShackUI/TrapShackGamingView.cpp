@@ -62,7 +62,7 @@ static QColor Tone(const QString& heat, double celsius)
     {
         return(TrapShackTheme::TextPrimary());
     }
-    const TrapShackHeat::Colour colour = TrapShackHeat::Paint(*scale, celsius);
+    const TrapShackHeat::Colour colour = TrapShackHeat::Calm(*scale, celsius);
     return(QColor(colour.r, colour.g, colour.b));
 }
 

@@ -761,8 +761,8 @@ QVariantMap TrapShackBridge::heat(const QString& kind, double celsius) const
         return(QVariantMap());
     }
 
-    const TrapShackHeat::Colour colour = TrapShackHeat::Paint(*scale, celsius);
-    return(QVariantMap { { "color", QColor(colour.r, colour.g, colour.b) }, { "word", TrapShackHeat::Word(*scale, celsius) }, { "warm", scale->warm }, { "hot", scale->hot } });
+    const auto paint = [](const TrapShackHeat::Colour& colour) { return(QColor(colour.r, colour.g, colour.b)); };
+    return(QVariantMap { { "color", paint(TrapShackHeat::Calm(*scale, celsius)) }, { "screen", paint(TrapShackHeat::Paint(*scale, celsius)) }, { "word", TrapShackHeat::Word(*scale, celsius) }, { "warm", scale->warm }, { "hot", scale->hot } });
 }
 
 void TrapShackBridge::setTarget(const QString& key, bool included) { window->LightingPage()->SetDeviceIncluded(key, included); }

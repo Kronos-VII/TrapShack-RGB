@@ -37,7 +37,7 @@ Item {
     /* The colour a part has when it was given none: a temperature shows how warm it is */
     function usual(widget) {
         var key = { cpu_temp: "cpu", gpu_temp: "gpu", coolant: "liquid" }[widget.kind]
-        return widget.kind === "logo" || widget.kind === "wordmark" ? theme.accent : key ? root.tone(key, root.heat(key)) : theme.text
+        return widget.kind === "logo" || widget.kind === "wordmark" ? theme.accent : key && root.heat(key) > 0 ? app.heat(key, root.heat(key)).screen : theme.text
     }
     /* The same for its ring or bar. The line of a graph keeps the accent */
     function usualLight(widget) { return widget.colour || (["ring", "bar", "meter"].indexOf(widget.style) >= 0 && usualTip(widget) !== "The usual color" ? usual(widget) : theme.accent) }

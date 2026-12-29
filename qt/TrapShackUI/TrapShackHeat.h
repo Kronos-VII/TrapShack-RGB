@@ -28,6 +28,7 @@ namespace TrapShackHeat
     constexpr Colour MILD { 0xB4, 0xD0, 0x32 };     /* halfway to warm: mixed from the two it would be a dull olive */
     constexpr Colour WARM { 0xE6, 0xAC, 0x42 };
     constexpr Colour HOT  { 0xFF, 0x45, 0x45 };
+    constexpr Colour PLAIN { 0xF5, 0xF5, 0xF5 };    /* the text of the app */
 
     /* In degrees Celsius: green up to good, amber at warm, red from hot */
     struct Scale
@@ -65,6 +66,14 @@ namespace TrapShackHeat
 
         const double way = 2.0 * (celsius - scale.good) / (scale.warm - scale.good);
         return(way < 1.0 ? Mix(GOOD, MILD, way) : Mix(MILD, WARM, way - 1.0));
+    }
+
+    /* In the app's own windows: only what is getting warm stands out. A cooler's or display's screen uses Paint */
+    inline Colour Calm(const Scale& scale, double celsius)
+    {
+        if(celsius <= scale.good) return(PLAIN);
+        if(celsius >= scale.warm) return(Paint(scale, celsius));
+        return(Mix(PLAIN, WARM, (celsius - scale.good) / (scale.warm - scale.good)));
     }
 
     inline const char* Word(const Scale& scale, double celsius)
