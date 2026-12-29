@@ -42,6 +42,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <QAccessible>
 #include <QApplication>
 #include <QDateTime>
 #include <QDir>
@@ -175,9 +176,9 @@ void TrapShackSmokeTest::Shot(QWidget* widget, const QString& name)
 }
 
 /* By what is drawn inside what: items made by a Repeater have no other parent */
-static QQuickItem* FindItem(QQuickItem* in, const QString& name)
+static QQuickItem* FindItem(QQuickItem* in, const QString& name, bool hidden)
 {
-    if(!in->isVisible())
+    if(!hidden && !in->isVisible())
     {
         return(nullptr);
     }
@@ -188,7 +189,7 @@ static QQuickItem* FindItem(QQuickItem* in, const QString& name)
 
     for(QQuickItem* child : in->childItems())
     {
-        if(QQuickItem* found = FindItem(child, name))
+        if(QQuickItem* found = FindItem(child, name, hidden))
         {
             return(found);
         }
@@ -196,7 +197,7 @@ static QQuickItem* FindItem(QQuickItem* in, const QString& name)
     return(nullptr);
 }
 
-QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
+QObject* TrapShackSmokeTest::InterfaceItem(const QString& name, bool hidden) const
 {
     if(window->QuickView() == nullptr || window->QuickView()->rootObject() == nullptr)
     {
@@ -204,7 +205,18 @@ QObject* TrapShackSmokeTest::InterfaceItem(const QString& name) const
     }
 
     /* Pages left behind are still there, hidden, until this test is over */
-    return(FindItem(window->QuickView()->rootObject(), name));
+    return(FindItem(window->QuickView()->rootObject(), name, hidden));
+}
+
+/* Checks that need something can't be left out without a word because it wasn't found */
+QObject* TrapShackSmokeTest::Needed(const QString& name, bool hidden)
+{
+    QObject* item = InterfaceItem(name, hidden);
+    if(item == nullptr)
+    {
+        Step("find " + name, false);
+    }
+    return(item);
 }
 
 void TrapShackSmokeTest::ScrollDown(const QString& name)
@@ -331,31 +343,25 @@ void TrapShackSmokeTest::Run()
     Step("window built in under 5 seconds", window->BuildMs() < 5000, QString("%1 ms").arg(window->BuildMs()));
 
     /*-----------------------------------------------------*\
-    | Every page at every screen size, then stop. These     |
-    | runs reuse the first run's settings, so the one-time  |
-    | note is already gone or simply closed here            |
+    | Every page at every screen size, then stop            |
     \*-----------------------------------------------------*/
     if(!qEnvironmentVariableIsEmpty("TRAPSHACK_SMOKE_SIZES"))
     {
-        if(QObject* note = InterfaceItem("peripheralsNote"))
-        {
-            QMetaObject::invokeMethod(note, "close");
-            Settle(300);
-        }
         EverySize(qEnvironmentVariable("TRAPSHACK_SMOKE_SIZES"));
         Finish(failures == 0 ? 0 : 1);
         return;
     }
 
     /*-----------------------------------------------------*\
-    | The one-time note about keyboards and mice            |
+    | The one-time note about keyboards and mice is for who |
+    | had them on before, not for a first start             |
     \*-----------------------------------------------------*/
     {
-        QObject* note = InterfaceItem("peripheralsNote");
-        Step("note about keyboards and mice", note != nullptr);
-        Shot(window, "note-keyboards");
-        if(note != nullptr)
+        Step("a first start has no note about keyboards and mice", InterfaceItem("peripheralsNote") == nullptr);
+        if(QObject* note = Needed("peripheralsNote", true))
         {
+            QMetaObject::invokeMethod(note, "open");
+            Shot(window, "note-keyboards");
             QMetaObject::invokeMethod(note, "close");
         }
         Settle(300);
@@ -368,11 +374,30 @@ void TrapShackSmokeTest::Run()
 
     /* What reaches the devices, over RGB Lighting */
     window->NavigateTo(TrapShackWindow::PAGE_LIGHTING);
-    if(QObject* more = window->QuickView()->rootObject()->findChild<QObject*>("lightingMore"))
+    if(QObject* more = Needed("lightingMore", true))
     {
         QMetaObject::invokeMethod(more, "open");
         Settle(400);
         Shot(window, "page-lighting-advanced");
+
+        /* A screen reader goes from one thing in the interface to the next, and back */
+        {
+            QAccessibleInterface* shown  = QAccessible::queryAccessibleInterface(window->QuickView());
+            QAccessibleInterface* first  = (shown != nullptr && shown->childCount() > 1) ? shown->child(0) : nullptr;
+            QAccessibleInterface* around = first ? first->parent() : nullptr;
+            QAccessibleInterface* next   = around ? around->child(around->indexOfChild(first) + 1) : nullptr;
+            Step("a screen reader can go on from the first thing it reads", next != nullptr && next->object() == shown->child(1)->object());
+
+            /* Where the window is now, not where it was made */
+            const QPoint before = window->pos();
+            window->move(before + QPoint(60, 40));
+            Settle(200);
+            const QQuickItem* item  = first ? qobject_cast<QQuickItem*>(first->object()) : nullptr;
+            const QPoint      where = item ? window->QuickView()->mapToGlobal(item->mapToScene(QPointF()).toPoint()) : QPoint();
+            Step("and knows where on the screen it is", item != nullptr && (first->rect().topLeft() - where).manhattanLength() <= 2,
+                 first ? QString("%1,%2 for %3,%4").arg(first->rect().x()).arg(first->rect().y()).arg(where.x()).arg(where.y()) : QString());
+            window->move(before);
+        }
 
         /* The keyboard stays in a pop-up while it is open, and is let go after */
         QObject* root = window->QuickView()->rootObject();
@@ -458,7 +483,7 @@ void TrapShackSmokeTest::Run()
     /* A look under the mouse is only looked at: the lights keep theirs */
     window->NavigateTo(TrapShackWindow::PAGE_HOME);
     Settle(200);
-    if(QObject* page = InterfaceItem("homePage"))
+    if(QObject* page = Needed("homePage"))
     {
         const int before = window->Bridge()->property("effect").toInt();
         page->setProperty("over", 1);
@@ -471,7 +496,7 @@ void TrapShackSmokeTest::Run()
     Settle(200);
 
     /* All Fans names the temperature its fans really follow, or says they differ */
-    if(QObject* page = InterfaceItem("fansPage"))
+    if(QObject* page = Needed("fansPage"))
     {
         QSet<QString> followed;
         for(const QVariant& entry : window->Bridge()->Fans())
@@ -524,7 +549,7 @@ void TrapShackSmokeTest::Run()
         Step("undo in the middle of a drag loses nothing", shown() == -1 && !page->property("pending").toBool());
 
         /* A click on the line adds a point where the line is, a right click takes it away */
-        if(QObject* chart = InterfaceItem("fanCurve"))
+        if(QObject* chart = Needed("fanCurve"))
         {
             const auto points = [&]()
             {
@@ -555,7 +580,7 @@ void TrapShackSmokeTest::Run()
     /* Pointing at the chart reads the sample nearest in time, and nothing where there is none */
     emit window->Bridge()->pageRequested("temps");
     Settle(400);
-    if(QObject* chart = InterfaceItem("readings"))
+    if(QObject* chart = Needed("readings"))
     {
         QObject*       root    = window->QuickView()->rootObject();
         const QVariant history = root->property("history");
@@ -758,7 +783,7 @@ void TrapShackSmokeTest::Run()
     window->NavigateTo(TrapShackWindow::PAGE_DEVICES);
     ScrollDown("devicesPage");
     Shot(window, "page-devices-keyboards");
-    if(QObject* card = InterfaceItem("peripherals"))
+    if(QObject* card = Needed("peripherals"))
     {
         card->setProperty("expanded", true);
         card->setProperty("brand", "Razer");
@@ -870,7 +895,7 @@ void TrapShackSmokeTest::Run()
 
             window->ShowSetup();
             Settle(500);
-            if(QObject* welcome = InterfaceItem("welcome"))
+            if(QObject* welcome = Needed("welcome"))
             {
                 welcome->setProperty("step", 4);
                 Settle(500);
@@ -884,7 +909,7 @@ void TrapShackSmokeTest::Run()
         }
 
         /* An app you chose to ignore isn't brought up by the setup guide */
-        if(QObject* welcome = InterfaceItem("welcome"))
+        if(QObject* welcome = Needed("welcome", true))
         {
             const int listed = welcome->property("notes").toList().size();
             window->Bridge()->ignoreConflict("icue", true);
@@ -1205,7 +1230,7 @@ void TrapShackSmokeTest::Run()
 
         emit app->pageRequested("temps");
         Settle(400);
-        if(QObject* page = InterfaceItem("tempsPage"))
+        if(QObject* page = Needed("tempsPage"))
         {
             page->setProperty("tab", "sensors");
             Settle(400);
@@ -1398,6 +1423,8 @@ void TrapShackSmokeTest::Run()
     QString error;
     bool    saved = window->SaveCurrentAsProfile("Smoke Test", &error, true, true);
     Step("save profile", saved, error);
+    Step("and it is the one in use", window->ActiveProfile() == "Smoke Test" && !window->Bridge()->property("profileEdited").toBool(),
+         QString::fromStdString(window->ActiveProfile()));
 
     if(saved)
     {

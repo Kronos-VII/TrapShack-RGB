@@ -6,6 +6,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackFanClient.h"
+#include "TrapShackSmokeTest.h"
 
 #include <QJsonDocument>
 #include <QMetaObject>
@@ -104,7 +105,11 @@ void TrapShackFanClient::Run()
         std::string answer;
 
 #ifdef _WIN32
-        answer = TrapShackFanHost::Transact(request.toStdString(), 1500);
+        /* A self-test has sample fans: what it changes must never reach the ones in this PC */
+        if(!TrapShackSmokeTest::Enabled())
+        {
+            answer = TrapShackFanHost::Transact(request.toStdString(), 1500);
+        }
 #endif
 
         QJsonObject reply = QJsonDocument::fromJson(QByteArray::fromStdString(answer)).object();
