@@ -628,7 +628,11 @@ Item {
         title: "Keyboards & Mice"
         subtitle: "Keyboards and mice are now off until you turn them on in Devices."
         onClosed: app.setUiSetting("peripherals_note_seen", true)
-        Component.onCompleted: if(!app.uiSetting("peripherals_note_seen", false)) open()
+        /* For who had them on before. A first start has nothing to tell */
+        Component.onCompleted: {
+            if(app.uiSetting("peripherals_note_seen", false)) return
+            if(app.settings.setupDone === true) open(); else app.setUiSetting("peripherals_note_seen", true)
+        }
 
         RowLayout {
             Layout.fillWidth: true
