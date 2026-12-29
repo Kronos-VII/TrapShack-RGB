@@ -1503,6 +1503,25 @@ void TrapShackSmokeTest::Run()
             Settle(2500);
             Step("a change still on its way is dropped, and the profile stays the startup look", window->StartupProfile() == "Smoke Test", QString::fromStdString(window->StartupProfile()));
             Step("and putting it back clears that", !app->property("profileEdited").toBool() && app->Brightness() == level, QString::number(app->Brightness()));
+
+            /* Save on a changed profile keeps the change, and all it had */
+            const auto keep = [&](int brightness)
+            {
+                app->setBrightness(brightness);
+                Settle(2500);
+                const QVariantList profiles = app->Profiles();
+                for(const QVariant& profile : profiles)
+                {
+                    if(profile.toMap().value("active").toBool()) QMetaObject::invokeMethod(window->QuickView()->rootObject(), "keepProfile", Q_ARG(QVariant, profile));
+                }
+                Settle(600);
+            };
+            const QVariantMap had = TrapShackWindow::SavedLook("Smoke Test");
+            keep(level == 40 ? 60 : 40);
+            const QVariantMap now = TrapShackWindow::SavedLook("Smoke Test");
+            Step("a changed profile is saved in one click", !app->property("profileEdited").toBool() && now.value("brightness").toInt() == (level == 40 ? 60 : 40), now.value("brightness").toString());
+            Step("with its screens and fans", had.value("screens").toList().size() == now.value("screens").toList().size() && had.contains("fans") == now.contains("fans"));
+            keep(level);
         }
 
         /* A profile that comes on with a game, over changes nobody saved */

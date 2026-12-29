@@ -13,6 +13,6 @@ TextField {
     selectByMouse: true
     selectionColor: theme.tint(0.5); selectedTextColor: theme.text
     background: Item {
-        Surface { look: SurfaceArt.Field; hovered: field.hovered; edge: field.activeFocus ? theme.accent : "transparent" }
+        Surface { look: SurfaceArt.Field; hovered: field.hovered; edge: field.activeFocus ? theme.bright : "transparent" }
     }
 }

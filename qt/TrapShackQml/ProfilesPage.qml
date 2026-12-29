@@ -115,7 +115,7 @@ ScrollPage {
                             }
                         }
                         Btn { visible: !entry.p.active || entry.edited; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: entry.edited ? "Put Back" : "Apply"; tip: entry.edited ? "Back to how you saved it" : ""; onClicked: app.applyProfile(entry.p.name) }
-                        Btn { visible: entry.edited; variant: "primary"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: "Save"; tip: "Keeps your changes in this profile"; onClicked: root.saveLights() }
+                        Btn { visible: entry.edited; variant: "primary"; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: "Save"; tip: "Keeps your changes in this profile"; onClicked: root.keepProfile(entry.p) }
                         Small { id: rename; icon: icons.edit; tip: "Rename"; onClicked: sheets.rename(entry.p.name) }
                         Small { icon: icons.copy; tip: "Copy"; onClicked: app.copyProfile(entry.p.name) }
                         Small { icon: icons.trash; tip: "Delete"; onClicked: sheets.remove(entry.p.name) }

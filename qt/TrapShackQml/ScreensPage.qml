@@ -18,15 +18,7 @@ ScrollPage {
     LayoutDraft { id: draft; parent: page.parent || page; startChosen: true; desk: page.deskRef }
     ScreenSheets { id: sheets; desk: page.deskRef; ed: page.editRef }
 
-    EmptyState {
-        visible: !screens.reachable
-        Layout.minimumHeight: page.room - 1
-        icon: icons.alert
-        title: "The background service isn't running"
-        text: "Screens are run by TrapShack's background service, so they keep going with the app closed. Turn it on in Settings."
-        action: "Open Settings"
-        onActed: root.openSettings("service")
-    }
+    ServiceOff { what: "Screens"; Layout.minimumHeight: page.room - 1 }
     EmptyState {
         visible: screens.reachable && desk.cooler === null
         Layout.minimumHeight: page.room - 1

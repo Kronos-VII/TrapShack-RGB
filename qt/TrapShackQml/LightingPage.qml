@@ -276,15 +276,16 @@ ScrollPage {
                 RowLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     spacing: px(22)
-                    enabled: app.usesDirection; opacity: enabled ? 1 : 0.4
-                    Icon { path: icons.swap; size: px(32); stroke: 1.5; color: theme.text }
-                    Text { Layout.fillWidth: true; text: "Direction"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
+                    Icon { path: icons.swap; size: px(32); stroke: 1.5; color: theme.text; opacity: app.usesDirection ? 1 : 0.4 }
+                    Unused { visible: !app.usesDirection; Layout.fillWidth: true; title: "Direction" }
+                    Text { visible: app.usesDirection; Layout.fillWidth: true; text: "Direction"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                     Repeater {
                         model: [ { icon: icons.arrowBack, reverse: true, name: "Backwards" }, { icon: icons.arrow, reverse: false, name: "Forwards" } ]
                         Choice {
+                            visible: app.usesDirection
                             Layout.preferredWidth: px(76); implicitHeight: px(38)
                             name: modelData.name; icon: modelData.icon; tip: modelData.name
-                            on: app.usesDirection && app.reverse === modelData.reverse
+                            on: app.reverse === modelData.reverse
                             onClicked: app.setReverse(modelData.reverse)
                         }
                     }
@@ -326,6 +327,12 @@ ScrollPage {
         Tip { visible: pickOne.containsMouse; text: one.name; delay: 400 }
     }
 
+    /* What the effect playing has no use for says so, instead of only looking dim */
+    component Unused: RowLayout {
+        property string title
+        Text { Layout.fillWidth: true; text: parent.title; color: theme.muted; font.family: theme.body; font.pixelSize: theme.fontLarge }
+        Text { text: app.isOn ? "Not used" : "Lights off"; color: theme.muted; font.family: theme.body; font.pixelSize: theme.fontSmall }
+    }
     /* A named slider with its icon and its value */
     component Level: RowLayout {
         id: level
@@ -335,16 +342,17 @@ ScrollPage {
         signal moved(int value)
         Layout.fillWidth: true; Layout.fillHeight: true
         spacing: px(22)
-        opacity: enabled ? 1 : 0.4
-        Icon { path: level.icon; size: px(32); stroke: 1.5; color: theme.text }
+        Icon { path: level.icon; size: px(32); stroke: 1.5; color: theme.text; opacity: level.enabled ? 1 : 0.4 }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
+            Unused { visible: !level.enabled; Layout.fillWidth: true; title: level.title }
             RowLayout {
+                visible: level.enabled
                 Text { Layout.fillWidth: true; text: level.title; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                 Text { text: level.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.features: { "tnum": 1 } }
             }
-            AccentSlider { Layout.fillWidth: true; value: level.value; opacity: 1; Accessible.name: level.title; onMoved2: (v) => level.moved(v) }
+            AccentSlider { Layout.fillWidth: true; value: level.value; Accessible.name: level.title; onMoved2: (v) => level.moved(v) }
         }
     }
 }
