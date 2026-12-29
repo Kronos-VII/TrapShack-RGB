@@ -119,12 +119,14 @@ ScrollPage {
         visible: desk.cooler !== null
         Layout.fillWidth: true; implicitHeight: px(58)
         RowLayout {
-            anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(10)
-            spacing: px(12)
-            Icon { path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
-            Text { text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
+            id: feet
+            readonly property bool tight: width < px(1260)      /* a small window: every button still fits */
+            anchors.fill: parent; anchors.leftMargin: px(tight ? 10 : 18); anchors.rightMargin: px(10)
+            spacing: px(tight ? 9 : 12)
+            Icon { visible: !feet.tight; path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
+            Text { visible: !feet.tight; text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
             PickOne {
-                Layout.preferredWidth: px(258); Layout.leftMargin: px(8); implicitHeight: px(38)
+                Layout.fillWidth: true; Layout.minimumWidth: px(120); Layout.maximumWidth: px(258); Layout.preferredWidth: px(258); Layout.leftMargin: feet.tight ? 0 : px(8); implicitHeight: px(38)
                 name: "Which display"
                 options: root.bars.map(function(c, i) { return { text: (root.bars.length > 1 ? "Display " + (i + 1) : "Temp Display") + " (" + root.screenSize(c) + ")", value: c.key } }); value: desk.key
                 onChose: (v) => desk.selKey = v
@@ -133,10 +135,10 @@ ScrollPage {
             Tick { id: live; text: "Live Preview"; on: desk.live; tip: "The preview follows your readings, once a second"; onClicked: desk.live = !desk.live }
             Tick { id: grid; property bool shown: false; text: "Show Grid"; on: shown; onClicked: shown = !shown }
             Tick { text: "Snap to Grid"; on: draft.grid; tip: "Otherwise widgets snap to each other and the middle"; onClicked: draft.grid = !draft.grid }
-            Item { Layout.fillWidth: true }
-            Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(134); implicitHeight: px(40); onClicked: sheets.preview() }
-            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face"; onClicked: sheets.save() }
-            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.show() }
+            Item { Layout.fillWidth: true; Layout.preferredWidth: 0 }
+            Btn { text: "Preview"; icon: icons.playPlain; iconSize: px(22); implicitWidth: px(feet.tight ? 120 : 134); implicitHeight: px(40); onClicked: sheets.preview() }
+            Btn { text: "Save"; icon: icons.save; iconSize: px(24); implicitWidth: px(feet.tight ? 98 : 120); implicitHeight: px(40); tip: "Keep it as a template of your own"; enabled: desk.tab === "face"; onClicked: sheets.save() }
+            Btn { text: "Apply"; icon: icons.check; iconSize: px(24); variant: "primary"; implicitWidth: px(feet.tight ? 108 : 132); implicitHeight: px(40); enabled: desk.sendable; onClicked: desk.show() }
         }
     }
 

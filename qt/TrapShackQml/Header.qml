@@ -46,7 +46,7 @@ Item {
     ShellArt { anchors.fill: parent; part: ShellArt.Header; accent: theme.bright; unit: root.unit }
 
     Slashes { x: px(32); y: px(24); size: px(29) }
-    Text { x: px(84); y: px(27) - height / 2; width: Math.min(implicitWidth, row.x - x - px(16)); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontTitle; font.weight: Font.Bold; elide: Text.ElideRight }
+    Text { x: px(84); y: px(27) - height / 2; width: Math.min(implicitWidth, row.x - x - px(16)); text: bar.now[0]; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontTitle; fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(28); font.weight: Font.Bold; elide: Text.ElideRight }
     Text { x: px(86); y: px(51); width: row.x - x - px(16); text: bar.now[1]; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontTiny; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: px(row.x > px(700) ? 4.3 : 1.4); elide: Text.ElideRight }
 
     RowLayout {
