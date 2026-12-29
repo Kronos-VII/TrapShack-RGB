@@ -42,4 +42,5 @@ Item {
     }
     Icon { id: arrow; anchors.right: parent.right; anchors.rightMargin: px(6); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(21); stroke: 1.8; color: theme.text }
     Clickable { id: m; name: row.title; round: theme.rTile; anchors.fill: parent; onClicked: row.clicked() }
+    Tip { visible: m.containsMouse && name.truncated; text: row.title; delay: 600 }
 }

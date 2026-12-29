@@ -268,10 +268,10 @@ ScrollPage {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     spacing: px(22)
                     Icon { path: icons.refresh; size: px(32); stroke: 1.5; color: theme.text }
-                    Text { Layout.fillWidth: true; text: "Keep in Step"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
+                    Text { Layout.fillWidth: true; text: "Keep in Step"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge
+                        Tip { visible: overStep.hovered; width: px(400); text: "Moving effects play in time with each other on every device, whatever the brand. Uses a little CPU while one plays. Lian Li wireless devices keep their own timing." } }
                     Toggle { name: "Keep in Step"; checked: app.settings.syncEffects === true; onToggled: (on) => app.setSetting("syncEffects", on) }
                     HoverHandler { id: overStep }
-                    Tip { visible: overStep.hovered; width: px(400); delay: 400; text: "Moving effects play in time with each other on every device, whatever the brand. Uses a little CPU while one plays. Lian Li wireless devices keep their own timing." }
                 }
                 RowLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true

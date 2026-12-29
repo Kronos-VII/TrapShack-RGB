@@ -20,10 +20,12 @@ ComboBox {
     font.pixelSize: box.compact ? theme.fontSmall : theme.fontLarge; font.letterSpacing: box.compact ? -0.3 : -0.2
 
     background: Item {
-        Surface { look: box.look; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
+        Surface { look: box.look; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible ? theme.bright : box.visualFocus ? theme.text : "transparent" }
     }
     readonly property var current: model && currentIndex >= 0 && model[currentIndex] || null
+    Tip { visible: box.hovered && !box.popup.visible && words.truncated; text: box.displayText; delay: 600 }
     contentItem: Text {
+        id: words
         Text { id: extra; anchors.right: parent.right; anchors.rightMargin: px(box.compact ? 30 : 42); anchors.verticalCenter: parent.verticalCenter; text: box.current && box.current.aside || ""; color: box.current && box.current.shade || theme.text; font: box.font }
         leftPadding: box.icon !== "" ? px(box.compact ? 20 : 26) + box.iconSize * 1.35 : box.compact ? px(11) : px(18); rightPadding: px(box.compact ? 28 : 38) + (extra.text !== "" ? extra.implicitWidth + px(14) : 0)
         Icon { visible: box.icon !== ""; x: px(box.compact ? 14 : 20); anchors.verticalCenter: parent.verticalCenter; path: box.icon; size: box.iconSize; stroke: 1.6; color: theme.text }
@@ -46,7 +48,7 @@ ComboBox {
         highlighted: box.highlightedIndex === index
         contentItem: Text {
             text: modelData.text
-            color: box.currentIndex === index ? theme.accent : theme.text
+            color: theme.text
             font.family: theme.body; font.pixelSize: theme.fontLarge
             font.weight: box.currentIndex === index ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
@@ -56,9 +58,13 @@ ComboBox {
         background: Rectangle {
             radius: theme.rSmall
             color: parent.highlighted ? theme.lift : "transparent"
+            /* The one in use */
+            Rectangle { visible: box.currentIndex === index; width: px(3); height: px(20); radius: width / 2; anchors.verticalCenter: parent.verticalCenter; color: theme.bright }
         }
     }
     popup: Popup {
+        /* A wider list keeps the edge the box has: the right one on the right of the window */
+        x: visible && width > box.width && box.mapToItem(null, box.width / 2, 0).x > root.width / 2 ? box.width - width : 0
         y: box.height + px(8)
         width: box.menuWidth
         padding: px(5)

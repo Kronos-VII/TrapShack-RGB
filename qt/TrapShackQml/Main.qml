@@ -233,6 +233,7 @@ Item {
     }
     /* A screen's own page, on that screen: its desk takes it from here */
     property string wantedScreen: ""
+    property Item keysHeld: null        /* the pop-up that has the keyboard, see HoldKeys */
     function openScreen(p, key) { wantedScreen = key; go(p) }
     function saveLights() { saveSheet.open() }
     signal settingsAsked(string section)
@@ -286,7 +287,9 @@ Item {
         readonly property color text2:   "#C2C2C6"
         readonly property color soft:    "#E6E6E8"    /* names at rest: a breath under the text */
         readonly property color muted:   "#8E8E94"    /* labels: still 4.5:1 on the panels */
-        readonly property color bright:  Qt.lighter(accent, 1.09)      /* the accent as light: lines, dots, strokes */
+        /* The accent on black: a dark one, such as blue, is raised until it can be seen */
+        readonly property color seen:    Qt.tint(accent, Qt.rgba(1, 1, 1, Math.max(0, 0.12 - light(accent)) * 5.2))
+        readonly property color bright:  Qt.lighter(seen, 1.09)        /* the same as light: lines, dots, strokes */
         readonly property real  r:       px(10)       /* buttons and inputs */
         readonly property real  rSmall:  px(7)
         readonly property real  rTile:   px(11)       /* cards inside a panel */
@@ -560,7 +563,7 @@ Item {
         readonly property string replacing: taken ? taken.name : ""
         function suggest() { withScreens = taken ? taken.screens : true; withFans = taken ? taken.fans : false }
         onReplacingChanged: suggest()
-        function open() { problem = ""; opacity = 1; Qt.callLater(suggest); var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
+        onOpened: { problem = ""; Qt.callLater(suggest); var on = app.profiles.find(function(p) { return p.active }); profileName.text = on ? on.name : ""; profileName.forceActiveFocus(); profileName.selectAll() }
         readonly property var taken: app.profiles.find(function(p) { return p.name.toLowerCase() === profileName.text.trim().toLowerCase() }) || null
         function save() { problem = app.saveProfile(profileName.text, screens.any && withScreens, fansReady && withFans); if(problem === "") close() }
         Field { id: profileName; Layout.fillWidth: true; placeholderText: "Name, e.g. Night mode"; Accessible.name: "Profile name"; onAccepted: saveSheet.save() }

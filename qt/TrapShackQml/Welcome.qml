@@ -5,13 +5,15 @@ import TrapShack 1.0
 
 /* First start: a short guided setup over the app.
    Devices, a look, fans, startup, then anything worth knowing */
-Item {
+FocusScope {
     id: welcome
     anchors.fill: parent
     z: 200
     visible: opacity > 0
     opacity: 0
     Behavior on opacity { NumberAnimation { duration: theme.move; easing.type: Easing.OutCubic } }
+
+    HoldKeys { id: keys }
 
     property int step: 0
     property string fans: ""
@@ -28,12 +30,13 @@ Item {
         step = 0; look = -1
         fans = again && app.fansProblem !== "" ? "" : app.fansEnabled && app.fanPreset !== "" ? app.fanPreset : again ? "bios" : "balanced"
         service = app.settings.serviceSupported === true && (!again || app.settings.serviceOn === true)
-        opacity = 1
+        opacity = 1; keys.on = true
     }
-    function finish(){ app.finishWelcome(service, fans); opacity = 0; app.toast("You're all set") }
+    function hide()  { opacity = 0; keys.on = false }
+    function finish(){ app.finishWelcome(service, fans); hide(); app.toast("You're all set") }
     function next()  { if(step >= steps - 1) finish(); else step++ }
 
-    Connections { target: app; function onWelcomeRequested() { welcome.open() } function onWelcomeDismissRequested() { welcome.opacity = 0 } }
+    Connections { target: app; function onWelcomeRequested() { welcome.open() } function onWelcomeDismissRequested() { welcome.hide() } }
 
     Rectangle {
         anchors.fill: parent
@@ -67,7 +70,7 @@ Item {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                Btn { text: app.settings.setupDone === true ? "Close" : "Skip Setup"; variant: "ghost"; implicitHeight: px(41); Layout.rightMargin: -px(20); onClicked: { app.finishWelcome(false, ""); welcome.opacity = 0 } }
+                Btn { text: app.settings.setupDone === true ? "Close" : "Skip Setup"; variant: "ghost"; implicitHeight: px(41); Layout.rightMargin: -px(20); onClicked: { app.finishWelcome(false, ""); welcome.hide() } }
             }
 
             Text {

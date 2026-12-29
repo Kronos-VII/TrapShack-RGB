@@ -373,7 +373,12 @@ void TrapShackSmokeTest::Run()
         QMetaObject::invokeMethod(more, "open");
         Settle(400);
         Shot(window, "page-lighting-advanced");
+
+        /* The keyboard stays in a pop-up while it is open, and is let go after */
+        QObject* root = window->QuickView()->rootObject();
+        Step("a pop-up holds the keyboard", root->property("keysHeld").value<QObject*>() != nullptr);
         QMetaObject::invokeMethod(more, "close");
+        Step("and lets it go when it closes", root->property("keysHeld").value<QObject*>() == nullptr);
     }
 
     /* A favorite effect comes first, and goes back to its place */
