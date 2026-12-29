@@ -74,7 +74,7 @@ Card {
                     name: modelData.tip; tip: modelData.tip
                     on: bar.one[modelData.key] === true
                     onClicked: bar.ed.style(modelData.key, !on)
-                    Text { anchors.centerIn: parent; text: modelData.text; color: theme.text; font.family: index === 1 ? "Georgia" : theme.body; font.pixelSize: px(20); font.bold: index === 0; font.italic: index === 1; font.underline: index === 2 }
+                    Text { anchors.centerIn: parent; text: modelData.text; color: theme.text; font.family: index === 1 ? "Georgia" : theme.body; font.pixelSize: theme.fontHead; font.bold: index === 0; font.italic: index === 1; font.underline: index === 2 }
                 }
             }
             Pick {

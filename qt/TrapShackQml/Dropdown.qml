@@ -17,7 +17,7 @@ ComboBox {
     implicitWidth: px(192)
     padding: 0; leftPadding: 0; rightPadding: 0      /* the words keep their own room, the arrow lies over it */
     font.family: theme.body
-    font.pixelSize: px(box.compact ? 15 : 18); font.letterSpacing: box.compact ? -0.3 : -0.2
+    font.pixelSize: box.compact ? theme.fontSmall : theme.fontLarge; font.letterSpacing: box.compact ? -0.3 : -0.2
 
     background: Item {
         Surface { look: box.look; hovered: box.hovered; pressed: box.pressed; edge: box.popup.visible || box.activeFocus ? theme.accent : "transparent" }
@@ -47,7 +47,7 @@ ComboBox {
         contentItem: Text {
             text: modelData.text
             color: box.currentIndex === index ? theme.accent : theme.text
-            font.family: theme.body; font.pixelSize: px(18)
+            font.family: theme.body; font.pixelSize: theme.fontLarge
             font.weight: box.currentIndex === index ? Font.DemiBold : Font.Normal
             verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight
             rightPadding: more.text !== "" ? more.implicitWidth + px(12) : 0

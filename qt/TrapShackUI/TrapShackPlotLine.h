@@ -25,7 +25,6 @@ class TrapShackPlotLineItem : public TrapShackPaintedItem
     Q_PROPERTY(QColor       color     MEMBER color     NOTIFY Changed)
     Q_PROPERTY(qreal        lineWidth MEMBER lineWidth NOTIFY Changed)
     Q_PROPERTY(qreal        fill      MEMBER fill      NOTIFY Changed)     /* how strong the colour is under the line, at its top; 0: none */
-    Q_PROPERTY(qreal        halo      MEMBER halo      NOTIFY Changed)     /* how far the line shines round itself; it keeps that much room */
     Q_PROPERTY(bool         dashed    MEMBER dashed    NOTIFY Changed)
 
 public:
@@ -42,6 +41,5 @@ private:
     QColor              color     = QColor(0xE5, 0x09, 0x14);
     qreal               lineWidth = 2.0;
     qreal               fill      = 0.0;
-    qreal               halo      = 0.0;
     bool                dashed    = false;
 };

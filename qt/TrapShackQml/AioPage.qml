@@ -72,7 +72,7 @@ ScrollPage {
             implicitHeight: px(288)
             PanelHead {
                 id: how
-                text: "Display Settings"; icon: icons.settings; size: px(20)
+                text: "Display Settings"; icon: icons.settings
                 Btn { icon: icons.sliders; iconSize: px(22); variant: "ghost"; implicitWidth: px(30); implicitHeight: px(32); tip: "All settings of this display"; onClicked: sheets.settings() }
             }
             ScreenSettings { x: px(20); y: how.height + px(4); width: parent.width - px(34); brief: true; desk: page.deskRef }

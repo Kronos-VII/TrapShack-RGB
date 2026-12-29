@@ -16,7 +16,7 @@ Item {
         Item {
             y: px(10) + Math.round((1 - modelData.at) * plot.height)
             Rectangle { x: frame.gutter; width: plot.width; height: 1; color: theme.grid }
-            Text { width: frame.gutter - px(13); y: -height / 2; horizontalAlignment: Text.AlignRight; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+            Text { width: frame.gutter - px(13); y: -height / 2; horizontalAlignment: Text.AlignRight; text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: theme.fontSmall; font.features: { "tnum": 1 } }
         }
     }
     Repeater {
@@ -26,7 +26,7 @@ Item {
             Rectangle { y: px(10); width: 1; height: plot.height; color: theme.grid }
             Text {
                 x: -width / 2
-                y: plot.height + px(18); text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: plot.width < frame.xs.length * 52 ? px(14) : px(16); font.features: { "tnum": 1 }
+                y: plot.height + px(18); text: modelData.text; color: theme.soft; font.family: theme.body; font.pixelSize: plot.width < frame.xs.length * 52 ? theme.fontTiny : theme.fontSmall; font.features: { "tnum": 1 }
             }
         }
     }

@@ -20,7 +20,7 @@ Item {
     Accessible.role: Accessible.SpinBox
     Accessible.name: name + ": " + value + unit
     Surface { look: SurfaceArt.Field }
-    Text { width: parent.width - px(28); anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter; text: stepper.value + stepper.unit; color: theme.text; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+    Text { width: parent.width - px(28); anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter; text: stepper.value + stepper.unit; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; font.features: { "tnum": 1 } }
     Rectangle { x: parent.width - px(29); width: 1; height: parent.height; color: theme.line }
     WheelHandler { onWheel: (w) => stepper.turn(w.angleDelta.y > 0 ? 1 : -1) }
     Repeater {

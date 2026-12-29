@@ -20,7 +20,7 @@ Card {
         }
         Group {
             Tool { icon: icons.minus; tip: "Smaller  (Ctrl + scroll)"; enabled: canvas.zoom > 1; onClicked: canvas.zoom = Math.max(1, canvas.zoom - 0.25) }
-            Text { anchors.verticalCenter: parent.verticalCenter; width: px(56); horizontalAlignment: Text.AlignHCenter; text: Math.round(table.wide / canvas.desk.panelWidth * Screen.devicePixelRatio * 100) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(17); font.features: { "tnum": 1 } }
+            Text { anchors.verticalCenter: parent.verticalCenter; width: px(56); horizontalAlignment: Text.AlignHCenter; text: Math.round(table.wide / canvas.desk.panelWidth * Screen.devicePixelRatio * 100) + " %"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText; font.features: { "tnum": 1 } }
             Tool { icon: icons.plus; tip: "Larger  (Ctrl + scroll)"; enabled: canvas.zoom < 4; onClicked: canvas.zoom = Math.min(4, canvas.zoom + 0.25) }
         }
         Group { Tool { icon: icons.fit; tip: "All of it"; onClicked: canvas.zoom = 1 } }
@@ -29,7 +29,7 @@ Card {
         id: size
         x: px(238); y: px(15); width: Math.max(0, head.width - x - px(330)); visible: width > px(110)
         text: canvas.desk.hasScreen ? canvas.desk.screenOnly && canvas.desk.panelWidth > canvas.desk.panelHeight * 3.9 ? "8.8\" Panel (" + canvas.desk.panelWidth + " × " + canvas.desk.panelHeight + ")" : canvas.desk.panelWidth + " × " + canvas.desk.panelHeight : ""
-        color: theme.text; font.family: theme.body; font.pixelSize: px(17); elide: Text.ElideRight
+        color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText; elide: Text.ElideRight
     }
 
     Flickable {
@@ -51,14 +51,14 @@ Card {
             width: table.wide; height: table.high
             color: "#050506"
             Image { anchors.fill: parent; source: canvas.desk.source; cache: false; smooth: true; mipmap: true }
-            Text { visible: canvas.desk.source === ""; anchors.centerIn: parent; text: canvas.desk.tab === "builtin" ? "The screen is off" : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(18) }
+            Text { visible: canvas.desk.source === ""; anchors.centerIn: parent; text: canvas.desk.tab === "builtin" ? "The screen is off" : ""; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge }
             ScreenStage { anchors.fill: parent; visible: canvas.desk.hasScreen; desk: canvas.desk; ed: canvas.ed; still: canvas.pan; gridShown: canvas.gridShown }
             Rectangle { anchors.fill: parent; anchors.margins: -1; color: "transparent"; border.color: theme.bright; opacity: 0.75 }
         }
     }
     Text {
         x: px(20); width: parent.width - px(40); y: table.y + table.height - height; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-        text: canvas.desk.news; color: theme.text2; font.family: theme.body; font.pixelSize: px(15)
+        text: canvas.desk.news; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
     }
 
     Flow {

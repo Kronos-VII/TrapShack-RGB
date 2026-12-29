@@ -44,7 +44,7 @@ Card {
                     id: title
                     x: px(85); width: parent.width - px(170); anchors.verticalCenter: parent.verticalCenter
                     text: row.ground ? layers.ed.behind ? "Your picture or GIF" : "Background" : layers.ed.nameOf(row.widget)
-                    color: theme.text; opacity: row.seen ? 1 : 0.5; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight
+                    color: theme.text; opacity: row.seen ? 1 : 0.5; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight
                 }
                 Tool {
                     visible: !(row.ground && layers.ed.behind)
@@ -74,7 +74,7 @@ Card {
         anchors.left: list.left; anchors.right: list.right; anchors.verticalCenter: list.verticalCenter; anchors.margins: px(8)
         horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
         text: layers.desk.tab === "builtin" ? "The screen shows its own display. Add something to make a layout." : "Your picture or GIF fills the screen. Pick a template to see your readings again."
-        color: theme.text2; font.family: theme.body; font.pixelSize: px(16)
+        color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall
     }
 
     RowLayout {
@@ -120,7 +120,7 @@ Card {
         width: px(210); height: visible ? px(38) : 0
         opacity: enabled ? 1 : 0.4
         Rectangle { anchors.fill: parent; radius: theme.rSmall; color: lm.containsMouse ? theme.lift : "transparent" }
-        Text { x: px(12); anchors.verticalCenter: parent.verticalCenter; text: line.text; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+        Text { x: px(12); anchors.verticalCenter: parent.verticalCenter; text: line.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
         Clickable { id: lm; name: line.text; round: theme.rSmall; anchors.fill: parent; onClicked: { menu.close(); line.clicked() } }
     }
 }

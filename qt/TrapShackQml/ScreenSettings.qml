@@ -28,20 +28,20 @@ ColumnLayout {
     }
     Row_ {
         label: "Screen Power"; hint: "Whether the screen stays lit or goes dark when you shut down or the PC sleeps. It comes back on with the PC."
-        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); enabled: form.desk.controlled; name: "Screen power"; options: [ { text: "Always On", value: false }, { text: "Off with PC", value: true } ]; value: form.c.off_with_pc === true; onChose: (v) => screens.setScreen(form.desk.key, { off_with_pc: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: theme.fontSmall; enabled: form.desk.controlled; name: "Screen power"; options: [ { text: "Always On", value: false }, { text: "Off with PC", value: true } ]; value: form.c.off_with_pc === true; onChose: (v) => screens.setScreen(form.desk.key, { off_with_pc: v }) }
     }
     Row_ {
         label: "Orientation"
-        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Orientation"; options: [0, 90, 180, 270].map(function(t) { return { text: t + "°" + (t === 0 ? " (Normal)" : ""), value: t } }); value: form.c.turn || 0; onChose: (v) => screens.setScreen(form.desk.key, { turn: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: theme.fontSmall; name: "Orientation"; options: [0, 90, 180, 270].map(function(t) { return { text: t + "°" + (t === 0 ? " (Normal)" : ""), value: t } }); value: form.c.turn || 0; onChose: (v) => screens.setScreen(form.desk.key, { turn: v }) }
     }
     Row_ {
         label: "Temperature"
-        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Temperature unit"; options: [ { text: "Celsius", value: false }, { text: "Fahrenheit", value: true } ]; value: form.c.fahrenheit === true; onChose: (v) => screens.setScreen(form.desk.key, { fahrenheit: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: theme.fontSmall; name: "Temperature unit"; options: [ { text: "Celsius", value: false }, { text: "Fahrenheit", value: true } ]; value: form.c.fahrenheit === true; onChose: (v) => screens.setScreen(form.desk.key, { fahrenheit: v }) }
     }
     Row_ {
         visible: !form.brief
         label: "Clock"
-        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: px(16); name: "Clock"; options: [ { text: "24 hours", value: false }, { text: "12 hours", value: true } ]; value: form.c.clock12 === true; onChose: (v) => screens.setScreen(form.desk.key, { clock12: v }) }
+        PickOne { Layout.fillWidth: true; implicitHeight: px(34); font.pixelSize: theme.fontSmall; name: "Clock"; options: [ { text: "24 hours", value: false }, { text: "12 hours", value: true } ]; value: form.c.clock12 === true; onChose: (v) => screens.setScreen(form.desk.key, { clock12: v }) }
     }
     Row_ {
         label: "TrapShack Control"; small: true
@@ -55,9 +55,9 @@ ColumnLayout {
         hint: "While TrapShack runs this cooler. Otherwise Armoury Crate can take the screen and pump back. Nothing is disabled: switch this off and its services start again. You may have to open its window yourself."
         Toggle { name: "Pause Armoury Crate while TrapShack runs this cooler"; checked: form.c.pause_armoury === true; enabled: form.desk.controlled; opacity: enabled ? 1 : 0.4; onToggled: (on) => screens.pauseArmoury(form.desk.key, on) }
     }
-    Text { visible: !form.brief; Layout.fillWidth: true; Layout.topMargin: px(6); wrapMode: Text.WordWrap; text: form.desk.status + "."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+    Text { visible: !form.brief; Layout.fillWidth: true; Layout.topMargin: px(6); wrapMode: Text.WordWrap; text: form.desk.status + "."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
 
-    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: form.brief ? px(16) : px(18); elide: Text.ElideRight }
+    component Words: Text { color: theme.text; font.family: theme.body; font.pixelSize: form.brief ? theme.fontSmall : theme.fontLarge; elide: Text.ElideRight }
     component Row_: RowLayout {
         id: line
         property string label
@@ -75,7 +75,7 @@ ColumnLayout {
                 HoverHandler { id: over }
                 Tip { visible: form.brief && line.hint !== "" && over.hovered; text: line.hint; width: px(358) }
             }
-            Text { visible: !form.brief && line.hint !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: line.hint; color: theme.text2; font.family: theme.body; font.pixelSize: px(15) }
+            Text { visible: !form.brief && line.hint !== ""; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: line.hint; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
         }
         RowLayout { id: slot; Layout.fillWidth: false; Layout.preferredWidth: line.small ? px(56) : form.brief ? px(130) : px(200); Layout.maximumWidth: Layout.preferredWidth }
     }

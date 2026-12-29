@@ -52,8 +52,8 @@ Item {
         readonly property color shade: !app.serviceOn ? theme.muted : app.healthText !== "" ? theme.warn : theme.good
         Surface { look: SurfaceArt.Tile; radius: px(12); hovered: sm.containsMouse }
         Rectangle { x: side.compact ? (parent.width - width) / 2 : px(18); anchors.verticalCenter: side.compact ? parent.verticalCenter : words.verticalCenter; width: px(16); height: width; radius: width / 2; color: service.shade }
-        Text { id: words; visible: !side.compact; x: px(48); y: px(11); text: service.words; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-        Text { visible: !side.compact; x: px(48); y: px(35); width: parent.width - px(92); text: app.version; color: theme.text; font.family: theme.body; font.pixelSize: px(15); elide: Text.ElideRight }
+        Text { id: words; visible: !side.compact; x: px(48); y: px(11); text: service.words; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
+        Text { visible: !side.compact; x: px(48); y: px(35); width: parent.width - px(92); text: app.version; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight }
         Icon { visible: !side.compact; anchors.right: parent.right; anchors.rightMargin: px(11); anchors.verticalCenter: parent.verticalCenter; path: icons.info; size: px(26); stroke: 1.8; color: theme.text }
         Clickable { id: sm; name: service.words; round: px(12); anchors.fill: parent; onClicked: root.openSettings("service") }
         Tip { visible: sm.containsMouse; text: side.compact ? service.words + "  \u00b7  " + app.version : "What runs when the app is closed"; delay: 500 }
@@ -80,7 +80,7 @@ Item {
                 x: px(75); width: parent.width - x - px(6); anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -1
                 text: modelData.label
                 color: "#FFFFFF"; opacity: nav.active || nm.containsMouse ? 1 : 0.94
-                font.family: theme.body; font.pixelSize: px(16.2); font.weight: Font.DemiBold; font.letterSpacing: -0.35
+                font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold; font.letterSpacing: -0.35
             }
             Clickable { id: nm; name: modelData.label; round: theme.r; anchors.fill: parent; onClicked: root.go(modelData.page) }
             Tip { visible: side.compact && nm.containsMouse; text: modelData.label; delay: 300 }

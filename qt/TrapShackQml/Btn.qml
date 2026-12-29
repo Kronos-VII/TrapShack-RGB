@@ -24,8 +24,7 @@ Item {
 
     Tip { visible: btn.tip !== "" && mouse.containsMouse; text: btn.tip; delay: 400 }
 
-    readonly property bool bright: (0.2126 * theme.accent.r + 0.7152 * theme.accent.g + 0.0722 * theme.accent.b) > 0.6
-    readonly property color ink: variant === "primary" ? (bright ? "#0A0A0E" : "#FFFFFF")
+    readonly property color ink: variant === "primary" ? "#FFFFFF"
                                : variant === "danger"  ? theme.bad
                                : variant === "ghost"   ? (mouse.containsMouse ? theme.text : theme.text2)
                                : theme.text
@@ -52,7 +51,7 @@ Item {
             visible: btn.text !== ""
             text: btn.text
             color: btn.ink
-            font.family: theme.body; font.pixelSize: px(18); font.weight: Font.DemiBold
+            font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold
         }
     }
 

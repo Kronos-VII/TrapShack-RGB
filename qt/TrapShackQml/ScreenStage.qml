@@ -133,7 +133,7 @@ Item {
         Rectangle {
             visible: drop.containsDrag
             anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.6); border.color: theme.bright; border.width: 2
-            Text { anchors.centerIn: parent; text: "Drop it here"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+            Text { anchors.centerIn: parent; text: "Drop it here"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
         }
     }
 }

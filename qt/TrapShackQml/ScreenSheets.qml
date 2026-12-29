@@ -34,7 +34,7 @@ Item {
             implicitWidth: sheets.desk.panelWidth * alone.k; implicitHeight: sheets.desk.panelHeight * alone.k
             radius: px(8); color: "#000000"; border.color: theme.lineHi
             Image { anchors.fill: parent; anchors.margins: 1; cache: false; smooth: true; mipmap: true; source: alone.visible ? sheets.desk.source : "" }
-            Text { visible: sheets.desk.source === ""; anchors.centerIn: parent; text: sheets.desk.screenOnly ? "The screen is off" : "The cooler's own display"; color: theme.text2; font.family: theme.body; font.pixelSize: px(18) }
+            Text { visible: sheets.desk.source === ""; anchors.centerIn: parent; text: sheets.desk.screenOnly ? "The screen is off" : "The cooler's own display"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge }
         }
     }
     Sheet {
@@ -49,7 +49,7 @@ Item {
             close()
         }
         Field { id: name; Layout.fillWidth: true; maximumLength: 40; placeholderText: "Name of the template"; Accessible.name: "Name of the template"; onAccepted: keep.done() }
-        Text { visible: keep.there; Layout.fillWidth: true; text: "Replaces the template with this name."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+        Text { visible: keep.there; Layout.fillWidth: true; text: "Replaces the template with this name."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }

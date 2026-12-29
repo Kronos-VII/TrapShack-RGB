@@ -156,7 +156,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: px(13)
                 Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: px(9); implicitWidth: px(8); implicitHeight: px(8); radius: px(4); color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText; lineHeight: 1.2 }
             }
         }
         RowLayout {

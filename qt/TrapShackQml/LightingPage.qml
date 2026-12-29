@@ -39,7 +39,7 @@ ScrollPage {
             implicitHeight: px(307) + page.spare * 0.35
             PanelHead {
                 text: "Device Selection"; icon: icons.layers
-                Text { visible: text !== ""; text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : ""; color: page.none ? theme.warn : theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Text { visible: text !== ""; text: root.scanShown ? "Looking for devices…" : page.none ? "No device ticked" : ""; color: page.none ? theme.warn : theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
                 Choice { visible: app.targets.length > 1; implicitWidth: px(126); implicitHeight: px(36); text: "All Devices"; tip: page.all ? "Every device follows. Click one below to leave it out" : "Let every device follow"; on: page.all; onClicked: page.followAll() }
             }
             ListView {
@@ -74,8 +74,8 @@ ScrollPage {
                         }
                         Column {
                             x: px(page.narrow ? 212 : 226); anchors.verticalCenter: parent.verticalCenter; width: parent.width - x - px(48)
-                            Text { id: called; width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: px(19); font.weight: Font.Medium; elide: Text.ElideRight }
-                            Text { width: parent.width; text: row.device.leds + (row.device.leds === 1 ? " LED" : " LEDs"); color: theme.text; font.family: theme.body; font.pixelSize: px(16); elide: Text.ElideRight }
+                            Text { id: called; width: parent.width; text: row.target.name; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.Medium; elide: Text.ElideRight }
+                            Text { width: parent.width; text: row.device.leds + (row.device.leds === 1 ? " LED" : " LEDs"); color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight }
                         }
                         Clickable { id: pick; name: (row.target.included ? "Leave out " : "Light ") + row.target.name; round: theme.rTile; anchors.fill: parent; onClicked: app.setTarget(row.target.key, !row.target.included) }
                         Tip { visible: pick.containsMouse && called.truncated; text: row.target.name; delay: 600 }
@@ -106,7 +106,7 @@ ScrollPage {
                 visible: page.hovered >= 0 && (page.hoveredLook !== null || page.hovered !== app.effect)
                 x: px(16); y: px(14); width: only.implicitWidth + px(23); height: px(31); radius: theme.rSmall
                 color: theme.bg2; border.color: theme.lineHi
-                Text { id: only; anchors.centerIn: parent; text: "Preview"; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                Text { id: only; anchors.centerIn: parent; text: "Preview"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
             }
             Btn { visible: app.canUndoLook; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: px(14); implicitHeight: px(38); icon: icons.undo; text: "Undo"; tip: "Back to the lighting before the last change"; onClicked: app.undoLook() }
         }
@@ -154,7 +154,7 @@ ScrollPage {
                         effect: cell.look ? cell.entry.effect : cell.entry.id
                         title: cell.entry.name
                         detail: cell.look ? (starred ? "Comes first on Overview" : "Star it to have it first on Overview") : cell.entry.description
-                        swatch: cell.look ? cell.entry.color : "transparent"; second: cell.look ? cell.entry.second : "transparent"; plainSwatch: cell.look && cell.entry.uses_color
+                        color: cell.look ? cell.entry.color : page.previewColor; second: cell.look ? cell.entry.second : active && app.takesSecond ? app.second : "transparent"
                         active: cell.look ? root.plays(cell.entry) : app.isOn && app.effect === effect
                         canStar: true; starred: cell.entry.starred === true
                         onClicked: if(cell.look) app.applyQuickLook(cell.entry.index); else app.applyEffect(effect)
@@ -206,7 +206,7 @@ ScrollPage {
                 x: start + (parent.width - start - width) / 2
                 y: wheel.y + (wheel.height - height - (colors.tall ? 0 : exact.height + px(13))) / 2
                 spacing: px(6)
-                Text { text: "Presets"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                Text { text: "Presets"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
                 Grid {
                     columns: colors.tall ? 3 : 4; spacing: px(6)
                     Repeater { model: app.quickColors; ColorDot { swatch: modelData.color; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => colors.use(c) } }
@@ -218,12 +218,12 @@ ScrollPage {
                 y: colors.tall ? wheel.y + wheel.height + px(18) : swatches.y + swatches.height + px(13)
                 height: px(38); spacing: px(9)
                 Dropper { onPicked: (c) => colors.use(c) }
-                HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: px(17); value: colors.now; onPicked: (c) => colors.use(c) }
+                HexField { id: hex; width: px(92); height: px(38); leftPadding: px(9); rightPadding: px(6); font.pixelSize: theme.fontText; value: colors.now; onPicked: (c) => colors.use(c) }
                 Row {
                     visible: colors.tall
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: px(6); spacing: px(6)
-                    Text { visible: app.recentColors.length > 0; anchors.verticalCenter: parent.verticalCenter; rightPadding: px(3); text: "Recent"; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Text { visible: app.recentColors.length > 0; anchors.verticalCenter: parent.verticalCenter; rightPadding: px(3); text: "Recent"; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                     Repeater { model: colors.tall ? app.recentColors.slice(0, 4) : []; ColorDot { width: px(33); swatch: modelData; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => colors.use(c) } }
                 }
                 Item {
@@ -240,7 +240,7 @@ ScrollPage {
                         background: Rectangle { radius: theme.r; color: theme.bg2; border.color: theme.lineHi }
                         contentItem: Column {
                             spacing: px(9)
-                            Text { text: app.recentColors.length > 0 ? "Recent colors" : "Colors you use show up here."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                            Text { text: app.recentColors.length > 0 ? "Recent colors" : "Colors you use show up here."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                             Row { spacing: px(6); Repeater { model: app.recentColors; ColorDot { swatch: modelData; current: Qt.colorEqual(colors.now, swatch) && app.usesColor; onPicked: (c) => { colors.use(c); recents.close() } } } }
                         }
                     }
@@ -268,7 +268,7 @@ ScrollPage {
                     Layout.fillWidth: true; Layout.fillHeight: true
                     spacing: px(22)
                     Icon { path: icons.refresh; size: px(32); stroke: 1.5; color: theme.text }
-                    Text { Layout.fillWidth: true; text: "Keep in Step"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Text { Layout.fillWidth: true; text: "Keep in Step"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                     Toggle { name: "Keep in Step"; checked: app.settings.syncEffects === true; onToggled: (on) => app.setSetting("syncEffects", on) }
                     HoverHandler { id: overStep }
                     Tip { visible: overStep.hovered; width: px(400); delay: 400; text: "Moving effects play in time with each other on every device, whatever the brand. Uses a little CPU while one plays. Lian Li wireless devices keep their own timing." }
@@ -278,7 +278,7 @@ ScrollPage {
                     spacing: px(22)
                     enabled: app.usesDirection; opacity: enabled ? 1 : 0.4
                     Icon { path: icons.swap; size: px(32); stroke: 1.5; color: theme.text }
-                    Text { Layout.fillWidth: true; text: "Direction"; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
+                    Text { Layout.fillWidth: true; text: "Direction"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
                     Repeater {
                         model: [ { icon: icons.arrowBack, reverse: true, name: "Backwards" }, { icon: icons.arrow, reverse: false, name: "Forwards" } ]
                         Choice {
@@ -341,8 +341,8 @@ ScrollPage {
             Layout.fillWidth: true
             spacing: 0
             RowLayout {
-                Text { Layout.fillWidth: true; text: level.title; color: theme.text; font.family: theme.body; font.pixelSize: px(18) }
-                Text { text: level.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.features: { "tnum": 1 } }
+                Text { Layout.fillWidth: true; text: level.title; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
+                Text { text: level.value + " %"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.features: { "tnum": 1 } }
             }
             AccentSlider { Layout.fillWidth: true; value: level.value; opacity: 1; Accessible.name: level.title; onMoved2: (v) => level.moved(v) }
         }

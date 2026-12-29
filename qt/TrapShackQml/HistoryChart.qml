@@ -61,9 +61,16 @@ ChartFrame {
             color: chart.lines[index].color
             lineWidth: px(3)
             /* White lies over the colours under it, so it needs less */
-            fill: chart.lines[index].dashed ? 0 : chart.lines[index].color.hsvSaturation < 0.25 ? 0.09 : 0.15
+            fill: chart.lines[index].dashed ? 0 : chart.lines[index].color.hsvSaturation < 0.25 ? 0.04 : 0.07
             dashed: chart.lines[index].dashed === true
             points: visible ? root.series(chart.lines[index].key, chart.wide, chart.heat ? root.celsius(chart.low) : chart.low, chart.heat ? root.celsius(chart.high) : chart.high, chart.end) : []
+            /* Where it is now */
+            Rectangle {
+                readonly property real level: parent.points.length > 1 ? parent.points[parent.points.length - 1] : -1
+                visible: chart.part === null && level >= 0
+                x: parent.width - width / 2; y: (1 - level) * parent.height - height / 2
+                width: px(9); height: width; radius: width / 2; color: parent.color
+            }
         }
     }
 
@@ -108,7 +115,7 @@ ChartFrame {
             id: told
             x: px(13); y: px(9)
             spacing: 2
-            Text { text: chart.picked ? (new Date(chart.picked.sample.t).getDate() !== new Date().getDate() ? "Yesterday, " : "") + root.clock(chart.picked.sample.t) : ""; color: theme.text2; font.family: theme.body; font.pixelSize: px(16); font.features: { "tnum": 1 } }
+            Text { text: chart.picked ? (new Date(chart.picked.sample.t).getDate() !== new Date().getDate() ? "Yesterday, " : "") + root.clock(chart.picked.sample.t) : ""; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall; font.features: { "tnum": 1 } }
             Repeater {
                 model: chart.lines.length
                 Row {
@@ -118,16 +125,16 @@ ChartFrame {
                     visible: line.on
                     spacing: px(9)
                     LineKey { anchors.verticalCenter: parent.verticalCenter; line: entry.line }
-                    Text { text: root.real(entry.line.key, entry.value) ? root.figure(entry.line.key, entry.value) + chart.mark : "--"; color: root.tone(entry.line.key, entry.value); font.family: theme.body; font.pixelSize: px(16); font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                    Text { text: root.real(entry.line.key, entry.value) ? root.figure(entry.line.key, entry.value) + chart.mark : "--"; color: root.tone(entry.line.key, entry.value); font.family: theme.body; font.pixelSize: theme.fontSmall; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
                 }
             }
-            Text { visible: chart.part === null; text: "Drag to look closer"; color: theme.muted; font.family: theme.body; font.pixelSize: px(14) }
+            Text { visible: chart.part === null; text: "Drag to look closer"; color: theme.muted; font.family: theme.body; font.pixelSize: theme.fontTiny }
         }
     }
     Text {
         anchors.centerIn: parent
         visible: root.history.length < 2
         text: app.fansProblem !== "" ? "No readings right now" : "Collecting readings…"
-        color: theme.muted; font.family: theme.body; font.pixelSize: px(17)
+        color: theme.muted; font.family: theme.body; font.pixelSize: theme.fontText
     }
 }

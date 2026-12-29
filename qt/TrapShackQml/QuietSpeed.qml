@@ -30,7 +30,7 @@ Sheet {
             : quiet.now.reason === "blind"   ? "Stopped, because the CPU's temperature can't be read right now. The " + quiet.kind + " is back on its own setting."
             : quiet.now.reason === "pump"    ? "Stopped, because the " + quiet.kind + " reads 0 RPM. Check that it is spinning before you use a lower speed."
             : "Nothing was changed. The " + quiet.kind + " is back on its own setting."
-        color: theme.text2; font.family: theme.body; font.pixelSize: px(18)
+        color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge
     }
 
     ColumnLayout {
@@ -40,14 +40,14 @@ Sheet {
         Row {
             Layout.alignment: Qt.AlignHCenter
             spacing: px(8)
-            Text { id: big; text: quiet.fan ? Math.round(quiet.now.percent || 0) : ""; color: theme.text; font.family: theme.display; font.pixelSize: px(64); font.weight: Font.Bold; font.features: { "tnum": 1 } }
-            Text { anchors.baseline: big.baseline; text: "%"; color: theme.text; font.family: theme.body; font.pixelSize: px(28) }
+            Text { id: big; text: quiet.fan ? Math.round(quiet.now.percent || 0) : ""; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontTitle * 1.7; font.weight: Font.Bold; font.features: { "tnum": 1 } }
+            Text { anchors.baseline: big.baseline; text: "%"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontValue }
         }
         Track { Layout.fillWidth: true; Layout.preferredHeight: px(7); part: (quiet.now.percent || 0) / 100 }
         Text {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
             text: quiet.now.state === "lowest" ? "This is as slow as it safely goes. Keep it?" : "Listen. It slows down in small steps."
-            color: theme.text2; font.family: theme.body; font.pixelSize: px(18)
+            color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontLarge
         }
     }
 

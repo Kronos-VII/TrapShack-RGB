@@ -47,7 +47,7 @@ Item {
                     x: px(59); anchors.verticalCenter: parent.verticalCenter
                     width: box.width - x - px(20)
                     wrapMode: Text.WordWrap
-                    text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: px(18); font.weight: Font.Medium
+                    text: model.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.Medium
                 }
             }
             Timer { running: true; interval: model.bad ? 6000 : 2600; onTriggered: { for(var i = 0; i < items.count; i++) if(items.get(i).serial === model.serial) { items.remove(i); break } } }

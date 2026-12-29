@@ -26,8 +26,8 @@ Card {
             color: "transparent"; border.color: theme.line
             Icon { anchors.centerIn: parent; path: empty.icon; size: px(36); stroke: 1.7; color: theme.text2 }
         }
-        Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(8); text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
-        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: empty.text; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
+        Text { Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(8); text: empty.title; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontHead; font.weight: Font.Bold }
+        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: empty.text; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText; lineHeight: 1.2 }
         RowLayout {
             visible: empty.action !== ""
             Layout.alignment: Qt.AlignHCenter; Layout.topMargin: px(10)

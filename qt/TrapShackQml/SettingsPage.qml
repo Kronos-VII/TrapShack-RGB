@@ -59,7 +59,7 @@ Item {
                         Surface { visible: opacity > 0; opacity: item.sel ? 1 : 0; look: SurfaceArt.Bright; Behavior on opacity { NumberAnimation { duration: theme.move } } }
                         Rectangle { visible: !item.sel && sm.containsMouse; anchors.fill: parent; radius: theme.r; color: theme.hover }
                         Icon { x: px(18); anchors.verticalCenter: parent.verticalCenter; path: modelData.icon; size: px(26); stroke: 1.7; color: item.sel || sm.containsMouse ? theme.text : theme.soft }
-                        Text { x: px(59); width: parent.width - x - px(8); anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: px(18); font.weight: item.sel ? Font.DemiBold : Font.Medium; elide: Text.ElideRight }
+                        Text { x: px(59); width: parent.width - x - px(8); anchors.verticalCenter: parent.verticalCenter; text: modelData.name; color: item.sel || sm.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: item.sel ? Font.DemiBold : Font.Medium; elide: Text.ElideRight }
                         Clickable { id: sm; name: modelData.name; round: theme.r; anchors.fill: parent; onClicked: page.show(modelData.id) }
                     }
                 }
@@ -201,7 +201,7 @@ Item {
                             Layout.fillWidth: true; Layout.topMargin: px(18); Layout.bottomMargin: px(10)
                             wrapMode: Text.WordWrap
                             text: "Other RGB apps running now. Choose Ignore on one you want to keep and it won't be flagged again."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2
+                            color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText; lineHeight: 1.2
                         }
                         SettingRow {
                             visible: app.dynamicLighting
@@ -230,8 +230,8 @@ Item {
                                 color: "transparent"; border.color: theme.line
                                 Icon { anchors.centerIn: parent; path: icons.check; size: px(31); stroke: 2; color: theme.text }
                             }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No Conflicts"; color: theme.text; font.family: theme.display; font.pixelSize: px(21); font.weight: Font.Bold }
-                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No Conflicts"; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontHead; font.weight: Font.Bold }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: "No other RGB apps are running right now."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText }
                         }
                     }
 
@@ -269,7 +269,7 @@ Item {
                                     visible: modelData.ask === "asking"
                                     spacing: px(8)
                                     Text { text: parent.remaining > 90 ? "About 2 minutes left" : parent.remaining > 60 ? "About 1½ minutes left" : parent.remaining > 0 ? "About " + Math.ceil(parent.remaining / 10) * 10 + " seconds left" : "Waiting for ASUS…"
-                                           color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+                                           color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
                                     Track { Layout.preferredWidth: px(190); part: Math.min(0.97, screens.asusSeconds / 135) }
                                 }
                                 Btn { visible: modelData.ask === "ready" || modelData.ask === "done"; enabled: modelData.ask === "ready"; text: enabled ? "Check Now" : "Checked"; onClicked: app.askAsus() }
@@ -280,7 +280,7 @@ Item {
                             visible: app.firmware.length === 0 && !app.firmwareReading
                             Layout.fillWidth: true; Layout.bottomMargin: px(23)
                             text: "No fan controllers or coolers found."
-                            color: theme.text2; font.family: theme.body; font.pixelSize: px(17)
+                            color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText
                         }
                     }
 
@@ -306,10 +306,10 @@ Item {
                                 spacing: px(4)
                                 RowLayout {
                                     spacing: px(8)
-                                    Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
-                                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: px(31); font.weight: Font.Bold }
+                                    Text { text: "TrapShack"; color: theme.text; font.family: theme.display; font.pixelSize: theme.fontFigure; font.weight: Font.Bold }
+                                    Text { text: "RGB"; color: theme.accent; font.family: theme.display; font.pixelSize: theme.fontFigure; font.weight: Font.Bold }
                                 }
-                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: px(17) }
+                                Text { text: "One app for all your RGB.  ·  " + (page.s.version || ""); color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText }
                             }
                         }
                         SettingRow { title: "What's New"; text: "Every version and what changed in it. Opens in your browser."
@@ -377,14 +377,14 @@ Item {
                 Layout.fillWidth: true
                 spacing: px(13)
                 Rectangle { Layout.alignment: Qt.AlignTop; Layout.topMargin: px(9); implicitWidth: px(8); implicitHeight: px(8); radius: px(4); color: theme.accent }
-                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: px(17); lineHeight: 1.2 }
+                Text { Layout.fillWidth: true; text: modelData; wrapMode: Text.WordWrap; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText; lineHeight: 1.2 }
             }
         }
         Text {
             visible: updateSheet.problem !== ""
             Layout.fillWidth: true; wrapMode: Text.WordWrap
             text: updateSheet.problem
-            color: theme.warn; font.family: theme.body; font.pixelSize: px(17)
+            color: theme.warn; font.family: theme.body; font.pixelSize: theme.fontText
         }
         RowLayout {
             Layout.fillWidth: true

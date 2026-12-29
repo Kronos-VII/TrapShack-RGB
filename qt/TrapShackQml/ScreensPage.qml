@@ -46,7 +46,7 @@ ScrollPage {
                 spacing: page.gap
                 Card {
                     Layout.preferredWidth: px(230); Layout.fillHeight: true
-                    PanelHead { id: shelf; text: "Widget Library"; icon: icons.layers; size: px(21) }
+                    PanelHead { id: shelf; text: "Widget Library"; icon: icons.layers }
                     GridLayout {
                         x: px(16); y: shelf.height + px(12); width: parent.width - px(28); height: Math.min(parent.height - y - px(12), px(520))
                         columns: 2; columnSpacing: px(9); rowSpacing: px(9)
@@ -100,12 +100,12 @@ ScrollPage {
                     spacing: px(7)
                     WidgetForm { visible: draft.one !== null; Layout.fillWidth: true; desk: page.deskRef; ed: page.editRef }
                     ScreenSettings { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); brief: true; desk: page.deskRef }
-                    Text { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: px(16) }
+                    Text { visible: draft.one === null; Layout.fillWidth: true; Layout.margins: px(8); wrapMode: Text.WordWrap; text: "Click a widget on the canvas to change it. Drag one and it snaps into line."; color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontSmall }
                     Card {
                         Layout.fillWidth: true; implicitHeight: px(42)
                         look: SurfaceArt.Tile; hovered: am.containsMouse
                         Icon { x: px(12); anchors.verticalCenter: parent.verticalCenter; path: icons.settings; size: px(25); stroke: 1.6; color: theme.text }
-                        Text { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: "Advanced"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+                        Text { x: px(46); anchors.verticalCenter: parent.verticalCenter; text: "Advanced"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
                         Icon { anchors.right: parent.right; anchors.rightMargin: px(8); anchors.verticalCenter: parent.verticalCenter; path: icons.right; size: px(20); stroke: 2; color: theme.text }
                         Clickable { id: am; name: "Advanced: all settings of this display"; round: theme.rTile; anchors.fill: parent; onClicked: sheets.settings() }
                     }
@@ -121,7 +121,7 @@ ScrollPage {
             anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(10)
             spacing: px(12)
             Icon { path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
-            Text { text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: px(17) }
+            Text { text: "Display"; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontText }
             PickOne {
                 Layout.preferredWidth: px(258); Layout.leftMargin: px(8); implicitHeight: px(38)
                 name: "Which display"
@@ -147,7 +147,7 @@ ScrollPage {
         signal clicked()
         implicitWidth: words.x + words.implicitWidth + px(8); implicitHeight: px(38)
         CheckMark { x: px(4); anchors.verticalCenter: parent.verticalCenter; on: tick.on }
-        Text { id: words; x: px(37); anchors.verticalCenter: parent.verticalCenter; text: tick.text; color: theme.text; font.family: theme.body; font.pixelSize: px(16) }
+        Text { id: words; x: px(37); anchors.verticalCenter: parent.verticalCenter; text: tick.text; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
         Clickable { id: cm; name: tick.text; round: theme.rSmall; anchors.fill: parent; onClicked: tick.clicked(); Accessible.role: Accessible.CheckBox; Accessible.checkable: true; Accessible.checked: tick.on }
         Tip { visible: tick.tip !== "" && cm.containsMouse; text: tick.tip }
     }

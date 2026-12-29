@@ -32,7 +32,7 @@ namespace
     }
 
     /* The two colours a symbol runs between: a scene's own, or yours and a lighter one */
-    Pair Colours(int effect, const QColor& color)
+    Pair Colours(int effect, const QColor& color, const QColor& second)
     {
         switch(effect)
         {
@@ -56,7 +56,7 @@ namespace
                 color.getHslF(&h, &s, &l);
                 QColor base  = QColor::fromHslF(qMax(0.0f, h), s, qBound(0.52f, l, 0.92f));
                 QColor light = QColor::fromHslF(qMax(0.0f, h), s, qMin(0.97f, qMax(0.52f, l) + 0.20f));
-                return(Pair { light, base });
+                return(Pair { second.alpha() > 0 ? color : light, second.alpha() > 0 ? second : base });
             }
         }
     }
@@ -128,13 +128,13 @@ void TrapShackEffectLogoItem::UpdateTimer()
 
 void TrapShackEffectLogoItem::paint(QPainter* painter)
 {
-    Draw(painter, QRectF(0, 0, width(), height()), effect, color, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0, plain);
+    Draw(painter, QRectF(0, 0, width(), height()), effect, color, second, timer.isActive() ? TrapShackGlowPreview::Now() : 0.0);
 }
 
 /*---------------------------------------------------------*\
-| The symbol over its own light: the same picture blurred   |
+| The symbol in its own colours, in the middle of the area  |
 \*---------------------------------------------------------*/
-void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, double t, bool plain)
+void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, const QColor& color, const QColor& second, double t)
 {
     const double side = qMin(area.width(), area.height());
     const double dpr  = p->device() != nullptr ? p->device()->devicePixelRatioF() : 1.0;
@@ -147,32 +147,14 @@ void TrapShackEffectLogoItem::Draw(QPainter* p, const QRectF& area, int effect, 
     symbol.translate(dots / 2.0, dots / 2.0);
     symbol.scale(dots * 0.30, dots * 0.30);
     symbol.setPen(Qt::NoPen);
-    Symbol(&symbol, effect, Colours(effect, color), t, plain);
-    if(plain)
-    {
-        symbol.resetTransform();
-        symbol.setCompositionMode(QPainter::CompositionMode_SourceIn);
-        symbol.fillRect(picture.rect(), color);
-    }
+    Symbol(&symbol, effect, Colours(effect, color, second), t);
     symbol.end();
 
-    const QRectF at(area.center().x() - side / 2, area.center().y() - side / 2, side, side);
-    if(plain)
-    {
-        p->drawImage(at, picture);
-        return;
-    }
-    const QImage small = picture.scaled(qMax(1, dots / 4), qMax(1, dots / 4), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
-                                .scaled(qMax(1, dots / 9), qMax(1, dots / 9), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    p->save();
-    p->setRenderHint(QPainter::SmoothPixmapTransform);
-    p->drawImage(at, small.scaled(dots, dots, Qt::IgnoreAspectRatio, Qt::SmoothTransformation));
-    p->drawImage(at, picture);
-    p->restore();
+    p->drawImage(QRectF(area.center().x() - side / 2, area.center().y() - side / 2, side, side), picture);
 }
 
 /* In units of its radius, round the middle */
-void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, double t, bool plain)
+void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, double t)
 {
     QLinearGradient ink(QPointF(-0.8, -1), QPointF(0.8, 1));
     ink.setColorAt(0.0, c.from);
@@ -371,11 +353,6 @@ void TrapShackEffectLogoItem::Symbol(QPainter* p, int effect, const Pair& c, dou
             triangle.lineTo(0.94, 0.72); triangle.lineTo(-0.94, 0.72); triangle.closeSubpath();
             const QPainterPath ring = circle(QPointF(0, 0.14), 0.50);
             p->setOpacity(hum);
-            if(!plain)
-            {
-                line(triangle, Faded(c.from, 0.22), 0.34);
-                line(ring,     Faded(c.to, 0.22),   0.34);
-            }
             line(triangle, c.from, 0.12);
             line(ring,     c.to,   0.12);
             break;

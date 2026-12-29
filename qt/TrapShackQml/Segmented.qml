@@ -47,7 +47,7 @@ Item {
                 Rectangle { visible: index > 0 && !tab.active && seg.chosen !== index - 1; width: 1; height: parent.height - px(22); anchors.verticalCenter: parent.verticalCenter; color: theme.line }
                 Surface { visible: opacity > 0; opacity: tab.active ? 1 : 0; look: SurfaceArt.Bright; Behavior on opacity { NumberAnimation { duration: theme.move } } }
                 Icon { visible: modelData.icon !== undefined; anchors.right: label.left; anchors.rightMargin: px(12); anchors.verticalCenter: parent.verticalCenter; path: modelData.icon || ""; size: px(31); stroke: 1.5; color: theme.text }
-                Text { id: label; anchors.centerIn: parent; anchors.horizontalCenterOffset: modelData.icon ? px(22) : 0; width: Math.min(implicitWidth, tab.width - px(modelData.icon ? 55 : 10)); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? px(17) : px(20); font.weight: Font.DemiBold }
+                Text { id: label; anchors.centerIn: parent; anchors.horizontalCenterOffset: modelData.icon ? px(22) : 0; width: Math.min(implicitWidth, tab.width - px(modelData.icon ? 55 : 10)); elide: Text.ElideRight; text: modelData.text; color: tab.active || m.containsMouse ? theme.text : theme.soft; font.family: theme.body; font.pixelSize: seg.small ? theme.fontText : theme.fontHead; font.weight: Font.DemiBold }
                 MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: seg.picked(modelData.value) }
             }
         }
