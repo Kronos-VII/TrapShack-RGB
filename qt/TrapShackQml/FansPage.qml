@@ -76,6 +76,7 @@ ScrollPage {
     readonly property bool twoScales: mixed && followed.indexOf("liquid") >= 0
     readonly property string source: mode === "curve" && lead ? lead.source || "cpu" : root.leading(followed)
     /* A pump or VRM fan by its own switch, a plug once it is named */
+    readonly property bool idle: !app.fansEnabled || app.fansProblem !== ""        /* the PC runs its fans itself */
     readonly property bool adjustable: app.fansProblem !== "" ? false : part ? fan.on : app.fansEnabled && !(fan !== null && fan.unnamed && !fan.on)
     readonly property bool driverOwned: fan !== null && fan.gpu && fan.cardAuto && mode === "preset"
     readonly property bool handsOff: mode === "auto" || driverOwned || !adjustable
@@ -280,7 +281,7 @@ ScrollPage {
                     /* A few fans use the room there is */
                     height: Math.max(implicitHeight, Math.min(px(66), (ListView.view.height + ListView.view.spacing) / Math.max(1, page.channels.length) - ListView.view.spacing))
                     title: f.name
-                    detail: f.part && !f.on ? "Off" : f.gpu && f.cardAuto ? "Graphics driver" : f.mode === "curve" ? "Custom curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" || (f.unnamed && !f.on) ? "Motherboard" : f.part ? page.said(f) : f.gpu ? "Graphics card, preset" : "Follows preset"
+                    detail: f.part && !f.on ? "Off" : f.gpu && (f.cardAuto || page.idle) ? "Graphics driver" : !f.part && page.idle ? "Motherboard" : f.mode === "curve" ? "Custom curve" : f.mode === "fixed" ? "Fixed at " + Math.round(f.fixed) + " %" : f.mode === "auto" || (f.unnamed && !f.on) ? "Motherboard" : f.part ? page.said(f) : f.gpu ? "Graphics card, preset" : "Follows preset"
                     speed: f.hasRpm && f.rpm >= 0 ? root.speed(f.rpm) + " RPM" : "--"
                     rpm: f.rpm; part: f.percent >= 0 ? f.percent / 100 : -1; pump: f.role === "pump" || f.role === "aio"
                     selected: page.fan !== null && page.fan.id === f.id
