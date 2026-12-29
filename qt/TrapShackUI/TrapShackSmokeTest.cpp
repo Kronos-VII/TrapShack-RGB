@@ -436,12 +436,14 @@ void TrapShackSmokeTest::Run()
         Step("a pump without a reading does not", average({ 2000, -1 }) == 2000 && average({ -1 }) == -1);
     }
 
-    /* Temperatures are green, amber and red, by one scale on every page */
+    /* In the app a temperature stands out only once it gets warm. A cooler's own screen keeps green for good */
     {
         const auto heat = [this](const char* kind, double celsius) { return(window->Bridge()->heat(kind, celsius)); };
         const QColor good = heat("cpu", 45)["color"].value<QColor>(), warm = heat("cpu", 75)["color"].value<QColor>(), hot = heat("cpu", 92)["color"].value<QColor>();
 
-        Step("a good temperature is green", good.green() > 150 && good.red() < 80, good.name());
+        Step("a good temperature is white in the app", good.red() > 230 && good.green() > 230 && good.blue() > 230, good.name());
+        const QColor shown = heat("cpu", 45)["screen"].value<QColor>();
+        Step("and green on a cooler's screen", shown.green() > 150 && shown.red() < 80, shown.name());
         Step("a warm one is amber", warm.red() > 180 && warm.green() > 120 && warm.blue() < 120, warm.name());
         Step("a hot one is red and says so", hot.red() > 200 && hot.green() < 120 && heat("cpu", 92)["word"].toString() == "Hot", hot.name());
         Step("liquid is hot long before a chip is", heat("liquid", 46)["word"].toString() == "Hot" && heat("cpu", 46)["word"].toString() == "Good");

@@ -111,7 +111,7 @@ ScrollPage {
                                 anchors.centerIn: parent
                                 spacing: px(10)
                                 Icon { anchors.verticalCenter: parent.verticalCenter; path: icons.check; size: px(20); stroke: 2.2; color: activeWord.color }
-                                Text { id: activeWord; text: "Active"; color: rename.bright ? "#0A0A0E" : "#FFFFFF"; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
+                                Text { id: activeWord; text: "Active"; color: "#FFFFFF"; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
                             }
                         }
                         Btn { visible: !entry.p.active || entry.edited; Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 10; text: entry.edited ? "Put Back" : "Apply"; tip: entry.edited ? "Back to how you saved it" : ""; onClicked: app.applyProfile(entry.p.name) }
