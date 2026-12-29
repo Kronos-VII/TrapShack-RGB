@@ -123,8 +123,21 @@ namespace TrapShackFans
         const double KeepsForSeconds    = 300;  // after an update: what was already run is noted, then the new rules are complete
         const int FailedTicksAllowed  = 3;      // then the fans go back to the BIOS
         const int StallSecondsAllowed = 30;     // a tick this long means a driver hung
-        const string NoCpuTemperature = "The CPU temperature can't be read, so fans that depend on it are on automatic. "
-                                      + "Installing the PawnIO driver (Settings in TrapShack RGB) usually fixes this.";
+        // The driver that reads the motherboard's chips. Installed from the app's Devices page
+        static bool HasDriver
+        {
+            get { using(var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO")) return key != null; }
+        }
+        static string NoCpuTemperature(bool driver)
+        {
+            return "The CPU temperature can't be read, so fans that depend on it are on automatic. "
+                 + (driver ? "Restarting the PC can help." : "Installing the PawnIO driver from the Devices page usually fixes this.");
+        }
+        static string NoFans(bool driver)
+        {
+            return "No controllable fans found. "
+                 + (driver ? "This motherboard keeps running its fans itself." : "Motherboard fans need the PawnIO driver: install it from the Devices page.");
+        }
         const string NoGpuTemperature = "The graphics card temperature can't be read, so fans set to follow it are on automatic. "
                                       + "Set them to follow the CPU or the hotter of the two, or check the graphics driver.";
         const double HoldBand = 2.0;    // % : smaller drops than this are ignored
@@ -333,7 +346,7 @@ namespace TrapShackFans
 
                 if(fans.Count == 0 && string.IsNullOrEmpty(error))
                 {
-                    error = "No controllable fans found. Motherboard fans need the PawnIO driver (Settings in TrapShack RGB can install it).";
+                    error = NoFans(HasDriver);
                 }
             }
 
@@ -929,6 +942,9 @@ namespace TrapShackFans
                 }
             };
             cleanup();
+
+            check(NoFans(false).Contains("install it") && NoCpuTemperature(false).Contains("Installing")
+                  && !NoFans(true).Contains("driver") && !NoCpuTemperature(true).Contains("driver"), "the driver is only asked for where it is missing");
 
             string busyPath = config + ".log";
             var    busy     = new Log(busyPath);
@@ -2632,7 +2648,7 @@ namespace TrapShackFans
                     ["cpu_name"]  = cpuName,
                     ["gpu_name"]  = gpuName,
                     ["critical"]  = (!double.IsNaN(cpuTemp) && cpuTemp >= CpuCritical) || (!double.IsNaN(gpuTemp) && gpuTemp >= GpuCritical),
-                    ["error"]     = error.Length > 0 ? error : blind ? NoCpuTemperature : gpuBlind ? NoGpuTemperature : "",
+                    ["error"]     = error.Length > 0 ? error : blind ? NoCpuTemperature(HasDriver) : gpuBlind ? NoGpuTemperature : "",
                     ["fans"]      = list,
                 };
             }

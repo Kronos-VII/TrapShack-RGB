@@ -193,7 +193,7 @@ ScrollPage {
 
     /* A problem, or something worth knowing */
     Card {
-        visible: app.fansProblem !== "" || app.fansNote !== ""
+        visible: app.fansProblem !== "" || (app.fansNote !== "" && app.fans.length > 0)      /* without fans the page itself says it */
         Layout.fillWidth: true
         implicitHeight: note.implicitHeight + px(36)
         edge: Qt.alpha(theme.warn, 0.4)
@@ -244,7 +244,7 @@ ScrollPage {
         Layout.minimumHeight: Math.max(0, page.room - y - 1)
         icon: page.coolerTab ? icons.cooler : icons.fan
         title: page.coolerTab ? "No pump or VRM fan yet" : "No fans found yet"
-        text: !page.coolerTab ? "Fans show up here once the background service has read them, usually within a few seconds."
+        text: !page.coolerTab ? app.fansNote || "Fans show up here once the background service has read them, usually within a few seconds."
             : asleep ? "Switch on TrapShack Control for your cooler on its AIO Display page. Its pump and VRM fan then show up here, both off until you turn them on."
             : page.plugs.length > 0 ? "Say what is on each motherboard plug, and a pump or VRM fan among them shows up here, off until you turn it on."
             : "They show up here when a supported cooler is connected."
