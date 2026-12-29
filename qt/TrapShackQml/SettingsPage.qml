@@ -303,21 +303,24 @@ Item {
                                     title: modelData.name
                                     text: modelData.text
                                     divider: index < app.firmware.length - 1
-                                    StatusDot {
-                                        text: modelData.standing === "older" ? "Update Available" : modelData.standing === "current" ? "Up to Date" : "Can't Compare"
-                                        shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
-                                    }
-                                    Btn { visible: modelData.page !== "" && modelData.update === ""; text: "Maker's Page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
+                                    /* The dots and the buttons stand under each other */
                                     ColumnLayout {
+                                        id: standing
                                         readonly property int remaining: 135 - screens.asusSeconds     // ASUS's checker answers about then
-                                        visible: modelData.ask === "asking"
+                                        Layout.preferredWidth: px(150); Layout.maximumWidth: px(150)
                                         spacing: px(8)
-                                        Text { text: parent.remaining > 90 ? "About 2 minutes left" : parent.remaining > 60 ? "About 1½ minutes left" : parent.remaining > 0 ? "About " + Math.ceil(parent.remaining / 10) * 10 + " seconds left" : "Waiting for ASUS…"
+                                        StatusDot {
+                                            text: modelData.standing === "older" ? "Update Available" : modelData.standing === "current" ? "Up to Date" : "Can't Compare"
+                                            shade: modelData.standing === "older" ? theme.warn : modelData.standing === "current" ? theme.good : theme.muted
+                                        }
+                                        Text { visible: modelData.ask === "asking"
+                                               text: standing.remaining > 90 ? "About 2 minutes left" : standing.remaining > 60 ? "About 1½ minutes left" : standing.remaining > 0 ? "About " + Math.ceil(standing.remaining / 10) * 10 + " seconds left" : "Waiting for ASUS…"
                                                color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall }
-                                        Track { Layout.preferredWidth: px(190); part: Math.min(0.97, screens.asusSeconds / 135) }
+                                        Track { visible: modelData.ask === "asking"; Layout.fillWidth: true; part: Math.min(0.97, screens.asusSeconds / 135) }
                                     }
-                                    Btn { visible: modelData.ask === "ready" || modelData.ask === "done"; enabled: modelData.ask === "ready"; text: enabled ? "Check Now" : "Checked"; onClicked: app.askAsus() }
-                                    Btn { visible: modelData.update !== ""; text: modelData.standing === "older" ? "Update…" : "Find Update…"; variant: modelData.standing === "older" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
+                                    Btn { visible: modelData.page !== "" && modelData.update === ""; Layout.preferredWidth: px(156); text: "Maker's Page"; variant: "ghost"; onClicked: Qt.openUrlExternally(modelData.page) }
+                                    Btn { visible: modelData.ask === "ready" || modelData.ask === "done"; enabled: modelData.ask === "ready"; Layout.preferredWidth: px(156); text: enabled ? "Check Now" : "Checked"; onClicked: app.askAsus() }
+                                    Btn { visible: modelData.update !== ""; Layout.preferredWidth: px(156); text: modelData.standing === "older" ? "Update…" : "Find Update…"; variant: modelData.standing === "older" ? "primary" : "secondary"; onClicked: { updateSheet.device = modelData; updateSheet.look(); updateSheet.open() } }
                                 }
                             }
                         }

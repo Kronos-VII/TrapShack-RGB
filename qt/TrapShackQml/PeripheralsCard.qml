@@ -23,7 +23,7 @@ Card {
     })
     readonly property var others: expanded && brand !== "" ? all.filter(function(p) { return p.brand === card.brand && !p.on && !p.found }) : []
 
-    implicitHeight: col.implicitHeight + px(51)
+    implicitHeight: head.height + col.implicitHeight + px(34)
 
     component PeripheralRow: SettingRow {
         property var entry
@@ -32,29 +32,28 @@ Card {
         Toggle { name: entry.name; checked: entry.on; onToggled: (on) => app.setPeripheral(entry.name, on) }
     }
 
+    PanelHead {
+        id: head
+        text: "Keyboards & Mice"
+        Field {
+            id: search
+            objectName: "peripheralSearch"
+            Layout.preferredWidth: px(330); implicitHeight: px(36)
+            leftPadding: px(44); font.pixelSize: theme.fontText
+            placeholderText: "Search by name or brand"
+            Accessible.name: "Search keyboards and mice"
+            Keys.onEscapePressed: clear()
+            Icon { x: px(13); anchors.verticalCenter: parent.verticalCenter; path: icons.search; size: px(22); color: theme.soft }
+        }
+    }
     ColumnLayout {
         id: col
-        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-        anchors.leftMargin: px(33); anchors.rightMargin: px(33); anchors.topMargin: px(28)
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: head.bottom
+        anchors.leftMargin: px(22); anchors.rightMargin: px(22); anchors.topMargin: px(12)
         spacing: 0
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: px(18)
-            Heading { Layout.fillWidth: true; text: "Keyboards & Mice" }
-            Field {
-                id: search
-                objectName: "peripheralSearch"
-                Layout.preferredWidth: px(330); implicitHeight: px(42)
-                leftPadding: px(44); font.pixelSize: theme.fontText
-                placeholderText: "Search by name or brand"
-                Accessible.name: "Search keyboards and mice"
-                Keys.onEscapePressed: clear()
-                Icon { x: px(13); anchors.verticalCenter: parent.verticalCenter; path: icons.search; size: px(22); color: theme.soft }
-            }
-        }
         Text {
-            Layout.fillWidth: true; Layout.topMargin: px(8)
+            Layout.fillWidth: true
             wrapMode: Text.WordWrap; lineHeight: 1.2
             text: "Off until you switch one on: TrapShack doesn't open it or send it anything. Mousepads, headsets, keypads, game controllers and laptop keyboards too."
             color: theme.text2; font.family: theme.body; font.pixelSize: theme.fontText

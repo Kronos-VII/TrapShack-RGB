@@ -65,8 +65,8 @@ ScrollPage {
         PanelHead {
             text: "Connected Hardware"; line: false
             Btn {
-                readonly property int all: Math.max(page.hardware.length, root.connected)
-                visible: all > connected.shown
+                readonly property int all: root.connected       /* what is on the page it opens */
+                visible: all > 0 && Math.max(all, page.hardware.length) > connected.shown
                 implicitHeight: px(36); text: "View All (" + all + ")"; onClicked: root.go("devices")
             }
         }

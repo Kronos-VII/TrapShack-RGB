@@ -241,6 +241,7 @@ ScrollPage {
     EmptyState {
         readonly property bool asleep: page.coolerTab && root.aios.some(function(c) { return !c.control })
         visible: page.channels.length === 0 && (page.coolerTab || app.fansProblem === "")
+        Layout.minimumHeight: Math.max(0, page.room - y - 1)
         icon: page.coolerTab ? icons.cooler : icons.fan
         title: page.coolerTab ? "No pump or VRM fan yet" : "No fans found yet"
         text: !page.coolerTab ? "Fans show up here once the background service has read them, usually within a few seconds."
@@ -410,7 +411,7 @@ ScrollPage {
                 title: "Temperature Source"; icon: icons.temp
                 implicitHeight: px(80); Layout.fillHeight: page.narrow
                 PickOne {
-                    x: px(52); y: px(35); width: parent.width - px(66); height: px(35)
+                    x: px(54); y: px(35); width: parent.width - px(68); height: px(35)
                     enabled: (page.mode === "preset" && page.partName !== "pump" || page.mode === "curve") && !page.fullOnly && !page.handsOff && !(page.fan === null && page.preset === "full")
                     name: "Temperature it follows"
                     options: page.sources; value: page.mixed ? "mixed" : page.source
@@ -422,7 +423,7 @@ ScrollPage {
                 implicitHeight: px(110); Layout.fillHeight: page.narrow
                 Column {
                     visible: page.mode !== "fixed"
-                    x: px(42); y: px(37); width: parent.width - px(56)
+                    x: px(54); y: px(37); width: parent.width - px(68)
                     spacing: px(4)
                     enabled: page.curved; opacity: enabled ? 1 : 0.5
                     Duty { title: "Minimum Duty"; value: Math.round(page.least); least: page.floor; most: Math.round(page.most); tip: "The slowest the curve lets it run"; onAsked: (v) => page.limit(v, Math.max(v, page.most)) }
@@ -430,7 +431,7 @@ ScrollPage {
                 }
                 RowLayout {
                     visible: page.mode === "fixed"
-                    x: px(42); y: px(44); width: parent.width - px(56); height: px(44)
+                    x: px(54); y: px(44); width: parent.width - px(68); height: px(44)
                     spacing: px(12)
                     AccentSlider {
                         id: fixedSlider

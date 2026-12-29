@@ -20,6 +20,7 @@ ScrollPage {
 
     EmptyState {
         visible: !screens.reachable
+        Layout.minimumHeight: page.room - 1
         icon: icons.alert
         title: "The background service isn't running"
         text: "Screens are run by TrapShack's background service, so they keep going with the app closed. Turn it on in Settings."
@@ -28,6 +29,7 @@ ScrollPage {
     }
     EmptyState {
         visible: screens.reachable && desk.cooler === null
+        Layout.minimumHeight: page.room - 1
         icon: icons.barscreen
         title: "No temperature display found"
         text: "TrapShack runs the Turzx 8.8\" screen today, and more are on the way. Plugged one in just now? It shows up within 30 seconds."

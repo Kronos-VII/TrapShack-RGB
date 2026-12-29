@@ -74,7 +74,7 @@ Item {
                 Layout.topMargin: px(26)
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
-                text: [app.scanning ? "Looking for your RGB…" : (app.deviceCount === 1 ? "We found 1 device" : app.deviceCount > 0 ? "We found " + app.deviceCount + " devices" : "No devices found yet"),
+                text: [app.scanning ? "Looking for your RGB…" : (root.connected === 1 ? "We found 1 device" : root.connected > 0 ? "We found " + root.connected + " devices" : "No devices found yet"),
                        "Pick a look to start with",
                        "How should your fans run?",
                        "Keep your lighting after restarts",
@@ -122,21 +122,25 @@ Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     visible: welcome.step === 0
                     spacing: px(13)
-                    Repeater {
-                        model: app.devices
-                        Item {
-                            height: px(67); width: Math.min(px(384), dRow.implicitWidth + px(41))
-                            Surface { look: SurfaceArt.Tile }
-                            NumberAnimation on opacity { from: 0; to: 1; duration: 160 + index * 40 }
-                            RowLayout {
-                                id: dRow
-                                anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(20)
-                                spacing: px(15)
-                                Icon { path: icons.device(modelData.kind); size: px(28); stroke: 1.5; color: theme.text }
-                                Text { Layout.maximumWidth: px(282); text: modelData.title; elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
-                            }
+                    component Found: Item {
+                        property alias icon: sign.path
+                        property alias text: called.text
+                        property int place: 0
+                        height: px(67); width: Math.min(px(384), dRow.implicitWidth + px(41))
+                        Surface { look: SurfaceArt.Tile }
+                        NumberAnimation on opacity { from: 0; to: 1; duration: 160 + place * 40 }
+                        RowLayout {
+                            id: dRow
+                            anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(20)
+                            spacing: px(15)
+                            Icon { id: sign; size: px(28); stroke: 1.5; color: theme.text }
+                            Text { id: called; Layout.maximumWidth: px(282); elide: Text.ElideRight; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge; font.weight: Font.DemiBold }
                         }
                     }
+                    /* By count: their readings change every few seconds, and the tiles stay */
+                    Repeater { model: root.aios.length; Found { icon: icons.cooler; text: root.aios[index] ? root.realName(root.aios[index]) : ""; place: index } }
+                    Repeater { model: root.bars.length; Found { icon: icons.barscreen; text: root.bars[index] ? root.realName(root.bars[index]) : ""; place: root.aios.length + index } }
+                    Repeater { model: app.devices; Found { icon: icons.device(modelData.kind); text: modelData.title; place: root.aios.length + root.bars.length + index } }
                     Rectangle {
                         visible: app.scanning
                         width: px(205); height: px(67); radius: theme.r
@@ -150,7 +154,7 @@ Item {
                 Item {
                     anchors.left: parent.left; anchors.right: parent.right
                     height: none.implicitHeight + px(52)
-                    visible: welcome.step === 0 && !app.scanning && app.deviceCount === 0
+                    visible: welcome.step === 0 && !app.scanning && root.connected === 0
                     Surface { look: SurfaceArt.Tile }
                     RowLayout {
                         id: none

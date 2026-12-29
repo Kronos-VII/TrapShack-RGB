@@ -36,7 +36,7 @@ Item {
                 height: Math.max(px(51), words.height + px(26)); radius: theme.r
                 anchors.right: parent.right
                 width: Math.min(parent.width, words.x + words.implicitWidth + px(24))
-                color: Qt.alpha(theme.bg2, 0.97)
+                color: theme.bg2
                 border.color: theme.lineHi
                 Icon { x: px(18); anchors.verticalCenter: parent.verticalCenter; path: model.bad ? icons.alert : icons.check; size: px(22); stroke: 2; color: model.bad ? theme.warn : theme.text }
                 Text {
