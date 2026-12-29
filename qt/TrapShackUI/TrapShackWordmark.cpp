@@ -7,14 +7,15 @@
 
 #include "TrapShackWordmark.h"
 
-#include <QFont>
 #include <QLinearGradient>
+#include <QList>
 #include <QPainter>
 #include <QPainterPath>
 #include <QTransform>
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace
@@ -95,24 +96,113 @@ namespace
     const QRectF NAME(23, -CAP, 1254, CAP);             /* as it leans, without the tail of the p */
     const QRectF INITIALS(1298, -CAP, 584, CAP);
     const qreal  UNDER = 206.0;                         /* from one line to the next */
-    const qreal  STRAIGHT_UNDER = 206.0;
 
-    /* TrapShack or RGB in the interface's own letters */
-    const QPainterPath& Straight(int which)
+    /*-----------------------------------------------------*\
+    | The side bar's own capitals: square, with cut corners |
+    | like the slashes beside the titles. 100 high, from a  |
+    | line at 0 and going up                                |
+    \*-----------------------------------------------------*/
+    const qreal TALL = 100.0;
+
+    struct Capital
     {
-        static const auto made = [](const char* text)
+        qreal                                 wide;
+        std::initializer_list<QList<QPointF>> outlines;
+    };
+
+    const Capital& Of(char letter)
+    {
+        static const Capital T = { 92,  { { { 0, 100 }, { 92, 100 }, { 92, 80 }, { 57, 80 }, { 57, 0 }, { 35, 0 }, { 35, 80 }, { 0, 80 } } } };
+        static const Capital R = { 96,  { { { 0, 0 }, { 0, 100 }, { 76, 100 }, { 94, 82 }, { 94, 52 }, { 78, 36 }, { 73, 36 }, { 97, 0 }, { 70, 0 }, { 47, 34 }, { 22, 34 }, { 22, 0 } },
+                                          { { 22, 54 }, { 22, 80 }, { 66, 80 }, { 72, 74 }, { 72, 60 }, { 66, 54 } } } };
+        static const Capital A = { 108, { { { 0, 0 }, { 38, 100 }, { 70, 100 }, { 108, 0 }, { 84, 0 }, { 76, 22 }, { 32, 22 }, { 24, 0 } }, { { 39, 41 }, { 69, 41 }, { 54, 81 } } } };
+        static const Capital P = { 90,  { { { 0, 0 }, { 0, 100 }, { 72, 100 }, { 90, 82 }, { 90, 46 }, { 72, 28 }, { 22, 28 }, { 22, 0 } },
+                                          { { 22, 48 }, { 22, 80 }, { 62, 80 }, { 68, 74 }, { 68, 54 }, { 62, 48 } } } };
+        static const Capital S = { 90,  { { { 0, 0 }, { 72, 0 }, { 90, 18 }, { 90, 42 }, { 72, 60 }, { 28, 60 }, { 22, 66 }, { 22, 74 }, { 28, 80 }, { 87, 80 }, { 87, 100 }, { 18, 100 }, { 0, 82 },
+                                            { 0, 58 }, { 18, 40 }, { 62, 40 }, { 68, 34 }, { 68, 26 }, { 62, 20 }, { 0, 20 } } } };
+        static const Capital H = { 94,  { { { 0, 0 }, { 0, 100 }, { 22, 100 }, { 22, 60 }, { 72, 60 }, { 72, 100 }, { 94, 100 }, { 94, 0 }, { 72, 0 }, { 72, 40 }, { 22, 40 }, { 22, 0 } } } };
+        static const Capital C = { 88,  { { { 88, 100 }, { 18, 100 }, { 0, 82 }, { 0, 18 }, { 18, 0 }, { 88, 0 }, { 88, 20 }, { 28, 20 }, { 22, 26 }, { 22, 74 }, { 28, 80 }, { 88, 80 } } } };
+        static const Capital K = { 96,  { { { 0, 0 }, { 0, 100 }, { 22, 100 }, { 22, 60 }, { 34, 60 }, { 66, 100 }, { 94, 100 }, { 54, 51 }, { 96, 0 }, { 67, 0 }, { 34, 40 }, { 22, 40 }, { 22, 0 } } } };
+        static const Capital G = { 92,  { { { 92, 100 }, { 18, 100 }, { 0, 82 }, { 0, 18 }, { 18, 0 }, { 92, 0 }, { 92, 56 }, { 48, 56 }, { 48, 38 }, { 70, 38 }, { 70, 20 }, { 28, 20 }, { 22, 26 }, { 22, 74 },
+                                            { 28, 80 }, { 92, 80 } } } };
+        static const Capital B = { 92,  { { { 0, 0 }, { 0, 100 }, { 72, 100 }, { 88, 84 }, { 88, 62 }, { 80, 52 }, { 92, 42 }, { 92, 18 }, { 74, 0 } },
+                                          { { 22, 60 }, { 22, 80 }, { 60, 80 }, { 66, 74 }, { 66, 66 }, { 60, 60 } }, { { 22, 20 }, { 22, 42 }, { 64, 42 }, { 70, 36 }, { 70, 26 }, { 64, 20 } } } };
+        switch(letter)
         {
-            QFont font;
-            font.setFamilies({ QStringLiteral("Segoe UI"), QStringLiteral("Inter") });
-            font.setWeight(QFont::Bold);
-            font.setPixelSize(210);
-            QPainterPath path;
-            path.addText(0, 0, font, QLatin1String(text));
-            path.setFillRule(Qt::WindingFill);
-            return(path);
-        };
-        static const QPainterPath words[] = { made("TrapShack"), made("RGB") };
-        return(words[which]);
+            case 'T': return(T);
+            case 'R': return(R);
+            case 'A': return(A);
+            case 'P': return(P);
+            case 'S': return(S);
+            case 'H': return(H);
+            case 'C': return(C);
+            case 'K': return(K);
+            case 'G': return(G);
+            default:  return(B);
+        }
+    }
+
+    /* Letters and the room after each one, set by eye */
+    QPainterPath Capitals(std::initializer_list<std::pair<char, qreal>> letters)
+    {
+        QPainterPath path;
+        qreal        x = 0.0;
+        for(const auto& [letter, room] : letters)
+        {
+            const Capital& capital = Of(letter);
+            for(const QList<QPointF>& outline : capital.outlines)
+            {
+                QPolygonF corners;
+                for(const QPointF& c : outline) corners << QPointF(x + c.x(), -c.y());
+                path.addPolygon(corners);
+                path.closeSubpath();
+            }
+            x += capital.wide + room;
+        }
+        return(path);
+    }
+
+    /* TRAPSHACK, and under it RGB between two lines that fade out */
+    void DrawUpright(QPainter* p, const QRectF& area, const QColor& accent)
+    {
+        static const QPainterPath name     = Capitals({ { 'T', 8 }, { 'R', 0 }, { 'A', 4 }, { 'P', 12 }, { 'S', 14 }, { 'H', 6 }, { 'A', 2 }, { 'C', 12 }, { 'K', 0 } });
+        static const QPainterPath initials = Capitals({ { 'R', 66 }, { 'G', 66 }, { 'B', 0 } });
+        const qreal               small    = 0.72;
+        const QRectF              first    = name.boundingRect(), second = initials.boundingRect();
+        const QRectF              whole    = first.adjusted(0, 0, 0, 36.0 + TALL * small);
+        const qreal               k        = std::min(area.width() / whole.width(), area.height() / whole.height());
+        if(k <= 0.0) return;
+
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->translate(area.center());
+        p->scale(k, k);
+        p->translate(-whole.center());
+
+        QLinearGradient silver(0, -TALL, 0, 0);
+        silver.setColorAt(0.0, QColor(0xFF, 0xFF, 0xFF));
+        silver.setColorAt(1.0, QColor(0xB8, 0xB8, 0xBC));
+        p->fillPath(name, silver);
+
+        p->translate(first.center().x(), whole.bottom());
+        QColor none = accent;
+        none.setAlpha(0);
+        const qreal from = second.width() * small / 2.0 + 46.0, to = first.width() / 2.0, thick = std::max(6.0, 1.0 / k);
+        for(const qreal side : { -1.0, 1.0 })
+        {
+            QLinearGradient fading(side * from, 0, side * to, 0);
+            fading.setColorAt(0.0, accent);
+            fading.setColorAt(1.0, none);
+            p->fillRect(QRectF(QPointF(side * from, -(TALL * small + thick) / 2.0), QPointF(side * to, -(TALL * small - thick) / 2.0)).normalized(), fading);
+        }
+
+        p->scale(small, small);
+        p->translate(-second.center().x(), 0);
+        QLinearGradient lit(0, -TALL, 0, 0);
+        lit.setColorAt(0.0, accent.lighter(112));
+        lit.setColorAt(1.0, accent);
+        p->fillPath(initials, lit);
+        p->restore();
     }
 
     QColor Mixed(const QColor& c, qreal white)
@@ -158,14 +248,14 @@ qreal TrapShackWordmarkItem::Shape()
 
 void TrapShackWordmarkItem::Draw(QPainter* p, const QRectF& area, Setting setting, const QColor& accent)
 {
-    const bool          upright  = setting == Upright;
-    const QPainterPath& name     = upright ? Straight(0) : Name();
-    const QPainterPath& initials = upright ? Straight(1) : Initials();
-    const QRectF        first    = upright ? QRectF(name.boundingRect().x(), -CAP, name.boundingRect().width(), CAP) : NAME;
-    const QRectF        second   = upright ? QRectF(initials.boundingRect().x(), -CAP, initials.boundingRect().width(), CAP) : INITIALS;
-    const qreal         under    = upright ? STRAIGHT_UNDER : UNDER;
-    const QRectF        whole    = first.adjusted(0, 0, 0, under);
-    const qreal         k        = std::min(area.width() / whole.width(), area.height() / whole.height());
+    if(setting == Upright)
+    {
+        DrawUpright(p, area, accent);
+        return;
+    }
+
+    const QRectF whole = NAME.adjusted(0, 0, 0, UNDER);
+    const qreal  k     = std::min(area.width() / whole.width(), area.height() / whole.height());
     if(k <= 0.0) return;
 
     p->save();
@@ -174,8 +264,8 @@ void TrapShackWordmarkItem::Draw(QPainter* p, const QRectF& area, Setting settin
     p->scale(k, k);
     p->translate(-whole.center());
     const qreal line = std::clamp(0.7 / k, 1.5, 6.0);       /* a hair of light, whatever the size */
-    Letters(p, name, QColor(0xF4, 0xF4, 0xF5), QColor(0xC2, 0xC2, 0xC4), QColor(0x8E, 0x8E, 0x91), QColor(255, 255, 255, 150), line);
-    p->translate(first.center().x() - second.center().x(), under);
-    Letters(p, initials, Mixed(accent, 0.08), accent, accent.darker(112), Mixed(accent, 0.35), line);
+    Letters(p, Name(), QColor(0xF4, 0xF4, 0xF5), QColor(0xC2, 0xC2, 0xC4), QColor(0x8E, 0x8E, 0x91), QColor(255, 255, 255, 150), line);
+    p->translate(NAME.center().x() - INITIALS.center().x(), UNDER);
+    Letters(p, Initials(), Mixed(accent, 0.08), accent, accent.darker(112), Mixed(accent, 0.35), line);
     p->restore();
 }

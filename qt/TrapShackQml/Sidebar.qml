@@ -29,10 +29,9 @@ Item {
         visible: !side.compact
         setting: WordmarkArt.Upright; accent: theme.seen
         anchors.horizontalCenter: parent.horizontalCenter
-        y: px(112); width: px(200); height: px(60)
+        y: px(120); width: px(202); height: px(46)
         Accessible.role: Accessible.Heading; Accessible.name: "TrapShack RGB"
     }
-    Ray { visible: !side.compact; y: px(193) - height / 2; anchors.horizontalCenter: parent.horizontalCenter; width: px(196) }
 
     ColumnLayout {
         anchors.left: parent.left; anchors.right: parent.right
@@ -53,7 +52,7 @@ Item {
         Surface { look: SurfaceArt.Tile; radius: px(12); hovered: sm.containsMouse }
         Rectangle { x: side.compact ? (parent.width - width) / 2 : px(18); anchors.verticalCenter: side.compact ? parent.verticalCenter : words.verticalCenter; width: px(16); height: width; radius: width / 2; color: service.shade }
         Text { id: words; visible: !side.compact; x: px(48); y: px(11); text: service.words; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontLarge }
-        Text { visible: !side.compact; x: px(48); y: px(35); width: parent.width - px(92); text: app.version; color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; elide: Text.ElideRight }
+        Text { visible: !side.compact; x: px(48); y: px(35); width: parent.width - px(92); text: app.version.replace("Version ", ""); color: theme.text; font.family: theme.body; font.pixelSize: theme.fontSmall; fontSizeMode: Text.HorizontalFit; minimumPixelSize: px(12) }
         Icon { visible: !side.compact; anchors.right: parent.right; anchors.rightMargin: px(11); anchors.verticalCenter: parent.verticalCenter; path: icons.info; size: px(26); stroke: 1.8; color: theme.text }
         Clickable { id: sm; name: service.words; round: px(12); anchors.fill: parent; onClicked: root.openSettings("service") }
         Tip { visible: sm.containsMouse; text: side.compact ? service.words + "  \u00b7  " + app.version : "What runs when the app is closed"; delay: 500 }
