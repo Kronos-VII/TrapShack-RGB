@@ -63,7 +63,7 @@ public:
     int                 AsusSeconds() const { return(asus_seconds); }
     void                AskAsus();
     bool                Any() const;
-    bool                Cooling() const     { return(Has(true)); }
+    bool                Cooling() const     { return(reachable ? Has(true) : cooled); }
     bool                Monitor() const     { return(Has(false)); }
     int                 Preparing() const   { return(preparing); }
     QVariantList        Faces() const;
@@ -191,6 +191,7 @@ private:
     QJsonObject         Cooler(const QString& key) const;
 
     QVariantList            coolers;
+    bool                    cooled = false;             /* one of them cooled when they were last read, also before this start */
     void                    Tell();                     /* coolers or reachable changed */
     mutable QJSValue        coolers_script;
     class QJSEngine*        engine = nullptr;           /* the interface's */

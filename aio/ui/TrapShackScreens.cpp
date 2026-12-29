@@ -141,6 +141,7 @@ TrapShackScreens::TrapShackScreens(QObject* parent) : QObject(parent)
     QSettings* settings = TrapShackTheme::Settings();
     saved  = QJsonDocument::fromJson(settings->value("screens/templates").toByteArray()).array();
     recent = QJsonDocument::fromJson(settings->value("screens/recent").toByteArray()).array();
+    cooled = settings->value("screens/cooled", false).toBool();
     settings->beginGroup("screens/layouts");
     for(const QString& key : settings->childKeys())
     {
@@ -350,7 +351,9 @@ void TrapShackScreens::Replied(const QJsonObject& request, const QJsonObject& re
         asus_check    = asus;
         if(reachable)
         {
+            cooled = Has(true);
             TrapShackTheme::Settings()->setValue("screens/any", !coolers.isEmpty());
+            TrapShackTheme::Settings()->setValue("screens/cooled", cooled);
         }
         Tell();
     }
