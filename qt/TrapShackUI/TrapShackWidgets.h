@@ -34,6 +34,7 @@ typedef QEvent QEnterEvent_t;
 class QPainter;
 class QHBoxLayout;
 class QVBoxLayout;
+class QPushButton;
 
 /*---------------------------------------------------------*\
 | Layout helpers                                            |
@@ -51,7 +52,11 @@ namespace TrapShackUi
     QLabel*         MakeCardHeading(const QString& text, QWidget* parent = nullptr);   /* a card's title */
     QLabel*         MakeIconLabel(int glyph, int pixel_size, QWidget* parent = nullptr);
     QFrame*         MakeDivider(QWidget* parent = nullptr);
+    QVBoxLayout*    MakeGroup(QVBoxLayout* into, const QString& title, QWidget* parent);    /* a box of rows under its title; gives the box's layout */
     void            SetVariant(QWidget* widget, const char* variant);
+
+    /* A page of widgets in the app's own frame: Back, the two strokes, its name, a word on it. Gives the Back button */
+    QPushButton*    FillPanel(QWidget* panel, const QString& title, const QString& note, QWidget* content);
     QPixmap         LoadLogo(int logical_size, qreal device_pixel_ratio, bool small_variant = false);
 
     /*-----------------------------------------------------*\

@@ -8,15 +8,17 @@ ScrollPage {
     /* Fans, the screens the service runs, then the other lit devices */
     readonly property var parts: {
         var out = [], fans = 0, i
-        for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: root.aioName(root.aios[i].key), detail: "LCD screen + pump", made: root.aios[i].name, heat: root.aios.length === 1 ? "liquid" : "", cooler: root.aios[i].key, open: "aio" })
-        for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: root.barName(root.bars[i].key), detail: root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
+        for(i = 0; i < root.aios.length; i++) out.push({ picture: "cooler", name: root.realName(root.aios[i]), detail: (alike(root.aios, i) ? root.aioName(root.aios[i].key) + "  \u00b7  " : "") + "LCD screen + pump", made: root.aios[i].name, heat: root.aios.length === 1 ? "liquid" : "", cooler: root.aios[i].key, open: "aio" })
+        for(i = 0; i < root.bars.length; i++) out.push({ picture: "panel", name: root.realName(root.bars[i]), detail: (alike(root.bars, i) ? root.barName(root.bars[i].key) + "  \u00b7  " : "") + root.screenSize(root.bars[i]) + " LCD panel", made: root.bars[i].name, cooler: root.bars[i].key, open: "screens" })
         for(i = 0; i < app.devices.length; i++) {
             var d = app.devices[i]
-            var card = { picture: root.pictureOf(d), name: root.pictureOf(d) === "fans" ? d.title.replace(d.type, "RGB Fans") : d.title, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + root.lightsOf(i), light: app.isOn && root.showsLook(i), made: d.name, heat: d.kind === "gpu" ? "gpu" : d.kind === "board" ? "vrm" : "", device: d.index, findable: d.findable }
+            var card = { picture: root.pictureOf(d), name: d.name, detail: d.leds + (d.leds === 1 ? " LED" : " LEDs") + "  \u00b7  " + root.lightsOf(i), light: app.isOn && root.showsLook(i), made: d.name === d.title ? d.name : d.name + "  \u00b7  " + d.title, heat: d.kind === "gpu" ? "gpu" : d.kind === "board" ? "vrm" : "", device: d.index, findable: d.findable }
             if(card.picture === "fans") out.splice(fans++, 0, card); else out.push(card)
         }
         return out
     }
+    /* Two of the same: their names don't tell them apart */
+    function alike(list, at) { return list.some(function(c, i) { return i !== at && c.name === list[at].name }) }
 
     /* What keeps some lights from working, and what to do about it. It goes
        away by itself once that is solved */

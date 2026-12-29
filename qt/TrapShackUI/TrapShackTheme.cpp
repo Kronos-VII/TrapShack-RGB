@@ -8,6 +8,7 @@
 \*---------------------------------------------------------*/
 
 #include "TrapShackTheme.h"
+#include "TrapShackSurface.h"
 #include <QHash>
 #include <QImage>
 #include "ResourceManager.h"
@@ -160,11 +161,6 @@ QColor TrapShackTheme::Accent() const
 QColor TrapShackTheme::AccentHover() const
 {
     return(accent.lighter(118));
-}
-
-QColor TrapShackTheme::AccentPressed() const
-{
-    return(accent.darker(125));
 }
 
 QColor TrapShackTheme::AccentSoft(int alpha) const
@@ -462,8 +458,8 @@ QPushButton#StatusAction:hover {
 }
 
 QLabel#PairIcon {
-    background: {ACCENT_SOFT};
-    color: {ACCENT};
+    background: {RAISED};
+    color: {TEXT};
     border-radius: 11px;
 }
 
@@ -486,18 +482,18 @@ QLabel#SectionLabel {
 }
 
 QLabel#CardTitle {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
     color: {TEXT};
 }
 
 QLabel#CardText, QLabel#Muted {
-    font-size: 13px;
+    font-size: 15px;
     color: {TEXT2};
 }
 
 QLabel#Hint {
-    font-size: 11px;
+    font-size: 13px;
     color: {MUTED};
 }
 
@@ -517,9 +513,29 @@ QFrame#Card QDialog {
 }
 
 QFrame#Card {
-    background: rgba(255, 255, 255, 0.032);
-    border: 1px solid rgba(255, 255, 255, 0.065);
-    border-radius: 20px;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #121212, stop:0.4 #0A0A0A, stop:1 #040404);
+    border: 1px solid {BORDER};
+    border-radius: 14px;
+}
+
+/* Rows that belong together, in a box under what they are about */
+QFrame#Group {
+    background: transparent;
+    border: 1px solid {BORDER};
+    border-radius: 11px;
+}
+
+QLabel#GroupLabel {
+    font-size: 15px;
+    font-weight: 600;
+    color: {MUTED};
+}
+
+QLabel#PanelTitle {
+    font-family: "{DISPLAY}";
+    font-size: 22px;
+    font-weight: 700;
+    color: {TEXT};
 }
 
 QWidget#PageColumn {
@@ -669,7 +685,7 @@ QPushButton, QToolButton {
     border-radius: 10px;
     padding: 8px 18px;
     min-height: 20px;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
 }
 
@@ -689,20 +705,19 @@ QPushButton:disabled, QToolButton:disabled {
 }
 
 QPushButton[variant="primary"] {
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {ACCENT_HOVER}, stop:1 {ACCENT});
-    color: {ACCENT_TEXT};
-    border: 1px solid {ACCENT};
-    font-weight: 700;
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {GROUND}, stop:0.6 {GROUND_LOW}, stop:1 {GROUND});
+    color: #FFFFFF;
+    border: 1px solid {ACCENT_BORDER};
 }
 
 QPushButton[variant="primary"]:hover {
-    background: {ACCENT_HOVER};
-    border-color: {ACCENT_HOVER};
+    background: {GROUND};
+    border-color: {ACCENT};
 }
 
 QPushButton[variant="primary"]:pressed {
-    background: {ACCENT_PRESSED};
-    border-color: {ACCENT_PRESSED};
+    background: {GROUND_LOW};
+    border-color: {ACCENT_BORDER};
 }
 
 QPushButton[variant="primary"]:disabled {
@@ -769,7 +784,7 @@ QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextEdit {
     border: 1px solid #2C2C2E;
     border-radius: 10px;
     padding: 8px 12px;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 QLineEdit:hover, QSpinBox:hover, QComboBox:hover {
@@ -830,7 +845,7 @@ QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSp
 
 QCheckBox, QRadioButton {
     spacing: 8px;
-    font-size: 13px;
+    font-size: 15px;
 }
 
 QCheckBox::indicator, QRadioButton::indicator, QTableView::indicator {
@@ -1036,6 +1051,10 @@ QGroupBox {
     font-weight: 600;
 }
 
+QGroupBox, QGroupBox QLabel, QTableView, QHeaderView::section {
+    font-size: 15px;
+}
+
 QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
@@ -1076,7 +1095,8 @@ QMessageBox QLabel {
     qss.replace("{SUCCESS}",        Success().name());
     qss.replace("{WARNING}",        Warning().name());
     qss.replace("{ACCENT_HOVER}",   AccentHover().name());
-    qss.replace("{ACCENT_PRESSED}", AccentPressed().name());
+    qss.replace("{GROUND_LOW}",     AccentGround(accent).darker(200).name());
+    qss.replace("{GROUND}",         AccentGround(accent).name());
     qss.replace("{ACCENT_TEXT}",    AccentText().name());
     qss.replace("{TICK}",           AccentText().lightness() > 127 ? "tick" : "tick_dark");
     qss.replace("{ACCENT_SOFT}",    QString("rgba(%1, %2, %3, 0.15)").arg(accent.red()).arg(accent.green()).arg(accent.blue()));

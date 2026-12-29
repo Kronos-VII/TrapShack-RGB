@@ -104,11 +104,12 @@ public:
 
     /*-----------------------------------------------------*\
     | A page-sized panel inside the app (instead of a       |
-    | separate window) with Back and Done; on_close runs    |
+    | separate window) with Back; on_close runs             |
     | when it goes. Falls back to a window in the old look  |
     \*-----------------------------------------------------*/
     void                            ShowPanel(const QString& title, QWidget* content, std::function<void()> on_close = nullptr, const QString& return_page = QString(), bool own_buttons = false,
-                                              std::function<void()> on_leave = nullptr);     /* on_leave: while the content is still there */
+                                              std::function<void()> on_leave = nullptr,      /* on_leave: while the content is still there */
+                                              const QString& note = QString());               /* a word on it, beside its name */
     void                            ClosePanel();
 
     /*-----------------------------------------------------*\

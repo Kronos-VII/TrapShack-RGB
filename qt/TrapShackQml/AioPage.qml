@@ -7,6 +7,7 @@ import TrapShack 1.0
 ScrollPage {
     id: page
     objectName: "aioPage"
+    readonly property real footButtons: desk.hasScreen ? px(42) : 0      /* messages stay above them */
     spacing: px(14)
     readonly property var deskRef: desk
     readonly property var editRef: draft

@@ -358,6 +358,7 @@ Item {
         readonly property string star:     "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.9L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z"
         readonly property string undo:     "M9 7L4 12L9 17M4 12H15C18 12 20 14 20 17V18"
         readonly property string copy:     "M9 9h11v11H9zM5 15H4V4h11v1"
+        readonly property string search:   "M10.5 4A6.5 6.5 0 1 1 10.5 17A6.5 6.5 0 1 1 10.5 4M15.2 15.2L20.5 20.5"
         readonly property string info:     "M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 8L12 8.01M12 11L12 16"
         readonly property string right:    "M9 6l6 6-6 6"
         readonly property string up:       "M6 15l6-6 6 6"
@@ -507,10 +508,11 @@ Item {
     /* The edge of the window catches the light */
     Surface { visible: app.customFrame && !app.maximized; look: SurfaceArt.Frame; radius: 8 }
 
-    /* Confirmations, at the top right */
+    /* Confirmations, at the bottom right, over the buttons a page has there */
     Toasts {
-        anchors.right: contentArea.right; anchors.rightMargin: px(26)
-        anchors.top: header.bottom; anchors.topMargin: px(20)
+        readonly property Item shown: { for(var i = 0; i < pages.count; i++) if(pages.itemAt(i) && pages.itemAt(i).current) return pages.itemAt(i).item; return null }
+        anchors.right: contentArea.right; anchors.rightMargin: px(36)
+        anchors.bottom: contentArea.bottom; anchors.bottomMargin: root.pageFoot + px(18) + (shown && shown.footButtons ? shown.footButtons : 0)
         z: 50
     }
 

@@ -609,7 +609,7 @@ void TrapShackDevicesPage::CloseDevice()
 
 void TrapShackDevicesPage::ShowPairing()
 {
-    window->ShowPanel("Lian Li Wireless", new TrapShackPairingDialog(window), [this]() { UpdateNotice(); }, "devices", true);
+    window->ShowPanel("Lian Li Wireless", new TrapShackPairingDialog(window), [this]() { UpdateNotice(); }, "devices");
 }
 
 void TrapShackDevicesPage::ShowSmartLights()
@@ -622,7 +622,7 @@ void TrapShackDevicesPage::ShowSmartLights()
 
     TrapShackSmartLightsDialog* lights = new TrapShackSmartLightsDialog(actions, window);
     connect(window, &TrapShackWindow::DevicesChanged, lights, &TrapShackSmartLightsDialog::DevicesChanged);
-    window->ShowPanel("Smart Lights", lights, nullptr, "devices", true);
+    window->ShowPanel("Smart Lights", lights, nullptr, "devices", false, nullptr, "Strips and room lights take the same colors as your PC");
 }
 
 void TrapShackDevicesPage::ShowDeviceInfo()

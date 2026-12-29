@@ -16,6 +16,9 @@
 #include <QColor>
 #include <QString>
 
+/* The accent as a ground for white words: deep enough to read them on, whatever the accent */
+QColor AccentGround(const QColor& accent);
+
 class TrapShackSurfaceItem : public TrapShackPaintedItem
 {
     Q_OBJECT

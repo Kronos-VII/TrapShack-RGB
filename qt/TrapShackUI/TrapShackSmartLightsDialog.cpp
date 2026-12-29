@@ -53,6 +53,46 @@ static void Save(const json& wled)
     }
 }
 
+static const char* ABOUT_WLED = "WLED lights on your network are found by themselves. Add one here only if it is missing.";
+
+/*---------------------------------------------------------*\
+| A name with a line under it, how it is doing, its button  |
+\*---------------------------------------------------------*/
+static QWidget* MakeRow(const QString& name, const QString& text, const char* state, const QString& word, QPushButton* button)
+{
+    QWidget*     row    = new QWidget();
+    QHBoxLayout* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
+
+    QVBoxLayout* texts = new QVBoxLayout();
+    texts->setSpacing(2);
+    for(const auto& line : { std::make_pair(name, "CardTitle"), std::make_pair(text, "CardText") })
+    {
+        QLabel* label = TrapShackUi::MakeLabel(line.first, line.second, row);
+        label->setWordWrap(true);
+        texts->addWidget(label);
+    }
+    layout->addLayout(texts, 1);
+
+    if(state != nullptr)
+    {
+        QLabel* dot = TrapShackUi::MakeLabel(QString(), "StatusDot", row);
+        dot->setFixedSize(9, 9);
+        dot->setProperty("state", state);
+        layout->addWidget(dot, 0, Qt::AlignVCenter);
+
+        QLabel* status = TrapShackUi::MakeLabel(word, "CardText", row);
+        status->setMinimumWidth(110);
+        layout->addWidget(status, 0, Qt::AlignVCenter);
+    }
+    if(button != nullptr)
+    {
+        layout->addWidget(button, 0, Qt::AlignVCenter);
+    }
+    return(row);
+}
+
 static QString Address(const json& device)
 {
     return(device.is_object() && device.contains("ip") && device["ip"].is_string() ? QString::fromStdString(device["ip"].get<std::string>()) : QString());
@@ -63,99 +103,51 @@ TrapShackSmartLightsDialog::TrapShackSmartLightsDialog(const Actions& given, QWi
     actions(given)
 {
     setWindowTitle("Smart Lights");
-    setMinimumWidth(540);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(28, 26, 28, 24);
-    layout->setSpacing(6);
-
-    QLabel* intro = TrapShackUi::MakeLabel("Light strips and room lights on your network take the same colors and effects as your PC.", "PageSubtitle", this);
-    intro->setWordWrap(true);
-    layout->addWidget(intro);
-    layout->addSpacing(14);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(8);
 
     /*-----------------------------------------------------*\
     | WLED                                                  |
     \*-----------------------------------------------------*/
-    QFrame*      wled_card   = TrapShackUi::MakeCard(this);
-    QVBoxLayout* wled_layout = new QVBoxLayout(wled_card);
-    wled_layout->setContentsMargins(20, 18, 20, 18);
-    wled_layout->setSpacing(6);
-
-    wled_layout->addWidget(TrapShackUi::MakeCardHeading("WLED", wled_card));
-
-    QLabel* wled_text = TrapShackUi::MakeLabel("WLED lights on your network are found automatically, and effects run on the "
-                                               "lights themselves. If one isn't found (some routers block discovery), add it by its address.",
-                                               "CardText", wled_card);
-    wled_text->setWordWrap(true);
-    wled_layout->addWidget(wled_text);
-    wled_layout->addSpacing(6);
-
-    QWidget* found_host = new QWidget(wled_card);
-    found_layout = new QVBoxLayout(found_host);
-    found_layout->setContentsMargins(0, 0, 0, 0);
-    found_layout->setSpacing(4);
-    wled_layout->addWidget(found_host);
+    QVBoxLayout* wled = TrapShackUi::MakeGroup(layout, "WLED", this);
+    found_layout = new QVBoxLayout();
+    found_layout->setSpacing(12);
+    wled->addLayout(found_layout);
 
     QHBoxLayout* add_row = new QHBoxLayout();
-    add_row->setSpacing(10);
-    address_edit = new QLineEdit(wled_card);
+    add_row->setSpacing(12);
+    address_edit = new QLineEdit(this);
     address_edit->setPlaceholderText("IP address, for example 192.168.1.50");
     connect(address_edit, &QLineEdit::returnPressed, this, &TrapShackSmartLightsDialog::AddByAddress);
     add_row->addWidget(address_edit, 1);
 
-    QPushButton* add = new QPushButton("Add", wled_card);
+    QPushButton* add = new QPushButton("Add", this);
     TrapShackUi::SetVariant(add, "primary");
     add->setCursor(Qt::PointingHandCursor);
     connect(add, &QPushButton::clicked, this, &TrapShackSmartLightsDialog::AddByAddress);
     add_row->addWidget(add);
-    wled_layout->addSpacing(6);
-    wled_layout->addLayout(add_row);
+    wled->addLayout(add_row);
 
-    status_label = TrapShackUi::MakeLabel("", "Hint", wled_card);
+    status_label = TrapShackUi::MakeLabel(ABOUT_WLED, "CardText", this);
     status_label->setWordWrap(true);
-    wled_layout->addWidget(status_label);
-
-    layout->addWidget(wled_card);
+    wled->addWidget(status_label);
     layout->addSpacing(10);
 
     /*-----------------------------------------------------*\
     | Everything else                                       |
     \*-----------------------------------------------------*/
-    QFrame*      other_card   = TrapShackUi::MakeCard(this);
-    QHBoxLayout* other_layout = new QHBoxLayout(other_card);
-    other_layout->setContentsMargins(20, 18, 20, 18);
-    other_layout->setSpacing(16);
-
-    QVBoxLayout* other_text = new QVBoxLayout();
-    other_text->setSpacing(4);
-    other_text->addWidget(TrapShackUi::MakeCardHeading("Other smart lights", other_card));
-    QLabel* other_label = TrapShackUi::MakeLabel("Philips Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight, and E1.31 or DDP devices.",
-                                                 "CardText", other_card);
-    other_label->setWordWrap(true);
-    other_text->addWidget(other_label);
-    other_layout->addLayout(other_text, 1);
-
-    QPushButton* setup = new QPushButton("Set Up", other_card);
+    QVBoxLayout* other     = TrapShackUi::MakeGroup(layout, "Other brands", this);
+    QPushButton* setup     = new QPushButton("Set Up", this);
     setup->setCursor(Qt::PointingHandCursor);
     connect(setup, &QPushButton::clicked, this, [this]()
     {
         /* That page takes the place of this one: not before the click is over */
         QTimer::singleShot(0, parentWidget(), actions.others);
     });
-    other_layout->addWidget(setup, 0, Qt::AlignVCenter);
-
-    layout->addWidget(other_card);
+    other->addWidget(MakeRow("Hue, Nanoleaf, LIFX, Govee, Elgato, Yeelight", "Also E1.31 and DDP devices", nullptr, QString(), setup));
     layout->addStretch(1);
-    layout->addSpacing(12);
-
-    QHBoxLayout* footer = new QHBoxLayout();
-    footer->addStretch(1);
-    QPushButton* done = new QPushButton("Done", this);
-    done->setCursor(Qt::PointingHandCursor);
-    connect(done, &QPushButton::clicked, this, &QDialog::accept);
-    footer->addWidget(done);
-    layout->addLayout(footer);
 
     Refresh();
 }
@@ -164,7 +156,7 @@ void TrapShackSmartLightsDialog::DevicesChanged()
 {
     if(!added.isEmpty() && !actions.looking())
     {
-        status_label->clear();
+        status_label->setText(ABOUT_WLED);
         added.clear();
     }
     Refresh();
@@ -182,8 +174,28 @@ void TrapShackSmartLightsDialog::Refresh()
         delete item;
     }
 
-    int         found = 0;
+    const json wled = Settings();
+    QStringList saved;
     QStringList answering;
+
+    for(const json& device : wled["devices"])
+    {
+        if(!Address(device).isEmpty()) saved << Address(device);
+    }
+
+    /* One added here can be taken away again */
+    const auto show = [this, &saved](const QString& name, const QString& text, const char* state, const QString& word, const QString& address)
+    {
+        QPushButton* remove = nullptr;
+        if(saved.contains(address))
+        {
+            remove = new QPushButton("Remove", this);
+            remove->setCursor(Qt::PointingHandCursor);
+            connect(remove, &QPushButton::clicked, this, [this, address]() { Remove(address); });
+        }
+        found_layout->addWidget(MakeRow(name, text, state, word, remove));
+        found_layout->addWidget(TrapShackUi::MakeDivider(this));
+    };
 
     for(RGBController* controller : actions.devices())
     {
@@ -192,40 +204,26 @@ void TrapShackSmartLightsDialog::Refresh()
             continue;
         }
 
-        QString text = QString("%1  ·  %2 LEDs").arg(TrapShackNames::Name(controller)).arg(controller->GetLEDCount());
-        found_layout->addWidget(TrapShackUi::MakeLabel(QString::fromUtf8("✓  ") + text, "CardTitle", this));
-        answering << QString::fromStdString(controller->GetDescription());
-        found++;
+        const QString address = QString::fromStdString(controller->GetDescription()).remove("WLED at ");
+        const auto    leds    = controller->GetLEDCount();
+        answering << address;
+        show(TrapShackNames::Name(controller), QString("%1, %2 LED%3").arg(address).arg(leds).arg(leds == 1 ? "" : "s"), "on", "Connected", address);
     }
 
-    if(found == 0)
+    for(const QString& address : saved)
     {
-        found_layout->addWidget(TrapShackUi::MakeLabel("No WLED lights found yet.", "Hint", this));
-    }
-
-    const json wled = Settings();
-
-    for(const json& device : wled["devices"])
-    {
-        const QString address = Address(device);
-        if(address.isEmpty())
+        if(answering.contains(address))
         {
             continue;
         }
 
-        QWidget*     row        = new QWidget(this);
-        QHBoxLayout* row_layout = new QHBoxLayout(row);
-        row_layout->setContentsMargins(0, 0, 0, 0);
-        row_layout->addWidget(TrapShackUi::MakeLabel(QString("%1  ·  %2").arg(address, answering.contains("WLED at " + address) ? "Connected"
-                                                      : address == added || actions.looking() ? "Looking for it…" : "No answer. Check that it is on and the address is right."),
-                                                      "CardText", row), 1);
+        const bool looking = address == added || actions.looking();
+        show(address, looking ? "Its name shows here once it answers" : "Check that it is on and the address is right", "warn", looking ? "Looking for it" : "No answer", address);
+    }
 
-        QPushButton* remove = new QPushButton("Remove", row);
-        TrapShackUi::SetVariant(remove, "ghost");
-        remove->setCursor(Qt::PointingHandCursor);
-        connect(remove, &QPushButton::clicked, this, [this, address]() { Remove(address); });
-        row_layout->addWidget(remove);
-        found_layout->addWidget(row);
+    if(found_layout->count() == 0)
+    {
+        found_layout->addWidget(TrapShackUi::MakeLabel(actions.looking() ? "Looking for WLED lights\u2026" : "No WLED lights found yet.", "CardText", this));
     }
 }
 

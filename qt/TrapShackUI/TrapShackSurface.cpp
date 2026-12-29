@@ -62,14 +62,6 @@ namespace
         return(0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF()));
     }
 
-    /* The accent as a ground for white words: deep enough to read them on, whatever the accent */
-    QColor Ground(const QColor& accent)
-    {
-        qreal part = 0.72;
-        while(part > 0.3 && Luminance(Deep(accent, part)) > 0.14) part -= 0.02;
-        return(Deep(accent, part));
-    }
-
     /* The shadow under it, falling off round the shape, never on it */
     void Shadow(QPainter* p, const QRectF& r, qreal radius, qreal reach, qreal strength, qreal down)
     {
@@ -86,6 +78,13 @@ namespace
         }
         p->restore();
     }
+}
+
+QColor AccentGround(const QColor& accent)
+{
+    qreal part = 0.72;
+    while(part > 0.3 && Luminance(Deep(accent, part)) > 0.14) part -= 0.02;
+    return(Deep(accent, part));
 }
 
 TrapShackSurfaceItem::TrapShackSurfaceItem(QQuickItem* parent) : TrapShackPaintedItem(parent)
@@ -175,7 +174,7 @@ void TrapShackSurfaceItem::paint(QPainter* p)
 
         case TileOn:
         {
-            const QColor on = hovered ? Ground(accent).lighter(110) : Ground(accent);
+            const QColor on = hovered ? AccentGround(accent).lighter(110) : AccentGround(accent);
             p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(on, 0.86) }, { 1.0, Deep(on, 0.43) } }));
             line(Between(tl, bl, { { 0.0, Lit(accent, 0.35, 0.60) }, { 0.3, Lit(accent, 0.08, 0.50) }, { 1.0, Lit(accent, 0.12, 0.55) } }));
             break;
@@ -190,7 +189,7 @@ void TrapShackSurfaceItem::paint(QPainter* p)
         case Bright:
         {
             const qreal  k  = pressed ? 0.82 : hovered ? 1.12 : 1.0;
-            const QColor on = Ground(accent);
+            const QColor on = AccentGround(accent);
             p->fillPath(shape, Between(tl, bl, { { 0.0, Deep(on, k) }, { 0.30, Deep(on, 0.75 * k) }, { 0.62, Deep(on, 0.47 * k) }, { 0.82, Deep(on, 0.48 * k) }, { 1.0, Deep(on, 0.80 * k) } }));
             line(Between(tl, bl, { { 0.0, Lit(accent, 0.55, 0.62) }, { 0.22, Lit(accent, 0.12, 0.45) }, { 0.8, Lit(accent, 0.12, 0.50) }, { 1.0, Lit(accent, 0.35, 0.62) } }));
             break;

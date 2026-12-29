@@ -40,14 +40,13 @@ json TrapShackPairingDialog::ReadState()
 TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent)
 {
     setWindowTitle("Lian Li Wireless");
-    setMinimumSize(560, 500);
 
     QVBoxLayout* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(28, 26, 28, 24);
+    layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(6);
 
     QLabel* intro = TrapShackUi::MakeLabel("Pair Lian Li wireless fans and Strimers to this PC. Paired devices pick up "
-                                           "your lighting straight away and remember this PC from then on.", "PageSubtitle", this);
+                                           "your lighting straight away and remember this PC from then on.", "CardText", this);
     intro->setWordWrap(true);
     layout->addWidget(intro);
     layout->addSpacing(14);
@@ -65,7 +64,6 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     list_layout = new QVBoxLayout(host);
     list_layout->setContentsMargins(0, 0, 0, 0);
     list_layout->setSpacing(8);
-    list_layout->addStretch(1);
     scroll->setWidget(host);
     layout->addWidget(scroll, 1);
 
@@ -84,7 +82,6 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     footer->addWidget(status_label, 1);
 
     pair_all = new QPushButton("Pair All", this);
-    TrapShackUi::SetVariant(pair_all, "ghost");
     pair_all->setCursor(Qt::PointingHandCursor);
     pair_all->setVisible(false);
     connect(pair_all, &QPushButton::clicked, this, [this]()
@@ -95,11 +92,6 @@ TrapShackPairingDialog::TrapShackPairingDialog(QWidget* parent) : QDialog(parent
     });
     footer->addWidget(pair_all, 0, Qt::AlignBottom);
 
-    QPushButton* done = new QPushButton("Done", this);
-    TrapShackUi::SetVariant(done, "primary");
-    done->setCursor(Qt::PointingHandCursor);
-    connect(done, &QPushButton::clicked, this, &QDialog::accept);
-    footer->addWidget(done, 0, Qt::AlignBottom);
     layout->addLayout(footer);
 
     /*-----------------------------------------------------*\
@@ -188,13 +180,6 @@ void TrapShackPairingDialog::Refresh()
     Rebuild(state);
 }
 
-QWidget* TrapShackPairingDialog::MakeGroupLabel(const QString& text)
-{
-    QLabel* label = TrapShackUi::MakeSectionLabel(text, nullptr);
-    label->setContentsMargins(2, 10, 0, 2);
-    return(label);
-}
-
 void TrapShackPairingDialog::PairNextQueued()
 {
     while(!pair_queue.isEmpty())
@@ -215,9 +200,9 @@ void TrapShackPairingDialog::PairNextQueued()
 void TrapShackPairingDialog::Rebuild(const json& state)
 {
     /*-----------------------------------------------------*\
-    | Clear rows (the stretch stays last)                   |
+    | Clear rows                                            |
     \*-----------------------------------------------------*/
-    while(list_layout->count() > 1)
+    while(list_layout->count() > 0)
     {
         QLayoutItem* item = list_layout->takeAt(0);
         if(item->widget() != nullptr)
@@ -273,7 +258,7 @@ void TrapShackPairingDialog::Rebuild(const json& state)
             break;
         }
 
-        bool titled = false;
+        QVBoxLayout* rows = nullptr;
 
         for(const json& device : state["devices"])
         {
@@ -283,10 +268,13 @@ void TrapShackPairingDialog::Rebuild(const json& state)
                 continue;
             }
 
-            if(!titled)
+            if(rows == nullptr)
             {
-                list_layout->insertWidget(list_layout->count() - 1, MakeGroupLabel(group.title));
-                titled = true;
+                rows = TrapShackUi::MakeGroup(list_layout, group.title, scroll->widget());
+            }
+            else
+            {
+                rows->addWidget(TrapShackUi::MakeDivider(scroll->widget()));
             }
 
             std::string mac  = device.value("mac", std::string());
@@ -299,9 +287,9 @@ void TrapShackPairingDialog::Rebuild(const json& state)
                 available_macs.append(QString::fromStdString(mac));
             }
 
-            QFrame*      row        = TrapShackUi::MakeCard(nullptr);
+            QWidget*     row        = new QWidget();
             QHBoxLayout* row_layout = new QHBoxLayout(row);
-            row_layout->setContentsMargins(16, 12, 14, 12);
+            row_layout->setContentsMargins(0, 0, 0, 0);
             row_layout->setSpacing(14);
 
             /*---------------------------------------------*\
@@ -323,13 +311,12 @@ void TrapShackPairingDialog::Rebuild(const json& state)
 
             QString meta = (fans > 0) ? QString("%1 fan%2  ·  %3 LEDs").arg(fans).arg(fans == 1 ? QString() : QString("s")).arg(leds)
                                       : QString("%1 LEDs").arg(leds);
-            text->addWidget(TrapShackUi::MakeLabel(meta, "Hint", row));
+            text->addWidget(TrapShackUi::MakeLabel(meta, "CardText", row));
             row_layout->addLayout(text, 1);
 
             if(pair_state == "paired")
             {
                 QPushButton* unpair = new QPushButton("Unpair", row);
-                TrapShackUi::SetVariant(unpair, "ghost");
                 unpair->setCursor(Qt::PointingHandCursor);
                 unpair->setEnabled(!busy);
                 connect(unpair, &QPushButton::clicked, this, [this, mac, name]()
@@ -358,16 +345,18 @@ void TrapShackPairingDialog::Rebuild(const json& state)
             }
             else
             {
-                QLabel* other = TrapShackUi::MakeLabel("Unpair it there first", "Hint", row);
+                QLabel* other = TrapShackUi::MakeLabel("Unpair it there first", "CardText", row);
                 row->setToolTip("This device is paired to another Lian Li receiver that is switched on. "
                                 "Unpair it on that PC, or switch that PC off, and it will move to Ready to pair.");
                 row_layout->addWidget(other, 0, Qt::AlignVCenter);
             }
 
-            list_layout->insertWidget(list_layout->count() - 1, row);
+            rows->addWidget(row);
             shown++;
         }
     }
+
+    list_layout->addStretch(1);
 
     pair_all->setVisible(available_macs.size() > 1);
     pair_all->setEnabled(!busy);

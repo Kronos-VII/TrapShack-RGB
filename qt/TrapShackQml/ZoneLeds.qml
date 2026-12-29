@@ -25,32 +25,40 @@ Item {
         return (hit && hit.ledIndex !== undefined) ? hit.ledIndex : -1
     }
     property int lastPainted: -1
-    function led(i) { var c = leds[start + i]; return (!c || c === "#000000") ? theme.bg2 : c }
+    function lit(i) { var c = leds[start + i]; return c !== undefined && c !== "#000000" }
+    function led(i) { var c = leds[start + i]; return lit(i) ? c : theme.bg2 }
 
-    implicitHeight: shape === "ring" ? ring.height : shape === "matrix" ? grid.implicitHeight : shape === "single" ? px(82) : strip.implicitHeight
+    implicitHeight: shape === "ring" ? ring.height : shape === "matrix" ? grid.implicitHeight : shape === "single" ? px(34) : strip.implicitHeight
+
+    component Halo: Rectangle {
+        anchors.centerIn: parent
+        width: parent.width * 1.3; height: width; radius: width / 2; z: -1
+        color: parent.color; opacity: 0.20
+    }
 
     /* Strip, in even rows: the largest lights that fit */
     Grid {
         id: strip
         readonly property var fit: {
-            for(var size = px(58); ; size -= 1) {
-                var gap = Math.round(size * 0.42), most = Math.max(1, Math.floor((zone.width + gap) / (size + gap))), rows = Math.max(1, Math.ceil(zone.count / most))
-                if(size <= px(18) || rows * (size + gap) - gap <= zone.room) return { size: size, gap: gap, columns: Math.max(1, Math.ceil(zone.count / rows)) }
+            for(var size = px(28); ; size -= 1) {
+                var gap = Math.round(size * 0.6), most = Math.max(1, Math.floor((zone.width + gap) / (size + gap))), rows = Math.max(1, Math.ceil(zone.count / most))
+                if(size <= px(12) || rows * (size + gap) - gap <= zone.room) return { size: size, gap: gap, columns: Math.max(1, Math.ceil(zone.count / rows)) }
             }
         }
         visible: zone.shape === "linear"
         anchors.horizontalCenter: parent.horizontalCenter
         columns: fit.columns
         rowSpacing: fit.gap
-        columnSpacing: columns > 1 ? Math.min(fit.gap * 1.6, (zone.width - columns * fit.size) / (columns - 1)) : 0
+        columnSpacing: columns > 1 ? Math.min(fit.gap * 1.3, (zone.width - columns * fit.size) / (columns - 1)) : 0
         Repeater {
             model: zone.shape === "linear" ? zone.count : 0
             Rectangle {
                 readonly property int ledIndex: zone.start + index
                 width: strip.fit.size; height: width; radius: width / 2
                 color: zone.led(index)
-                border.color: Qt.rgba(1, 1, 1, 0.16)
-                Rectangle { anchors.centerIn: parent; width: parent.width * 1.36; height: width; radius: width / 2; z: -1; color: parent.color; opacity: 0.18 }
+                border.color: Qt.rgba(1, 1, 1, 0.10)
+                Halo { }
+                Image { visible: zone.lit(index); anchors.fill: parent; source: "qrc:/images/ui/glint.png"; smooth: true }
             }
         }
     }
@@ -60,7 +68,7 @@ Item {
         id: ring
         visible: zone.shape === "ring"
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(zone.width, Math.max(px(218), Math.min(px(340), zone.room))); height: width
+        width: Math.min(zone.width, Math.max(px(200), Math.min(px(340), zone.room))); height: width
         readonly property real reach: width * 0.42          /* from the middle to its lights */
         Rectangle { anchors.centerIn: parent; width: ring.reach * 2; height: width; radius: width / 2; color: theme.bg0; border.color: theme.line }
         Repeater {
@@ -102,10 +110,11 @@ Item {
     Rectangle {
         id: single
         visible: zone.shape === "single"
-        width: px(61); height: px(61); radius: px(31)
+        anchors.centerIn: parent; width: px(28); height: width; radius: width / 2
         color: zone.led(0)
         border.color: Qt.rgba(1, 1, 1, 0.14)
-        Rectangle { anchors.centerIn: parent; width: px(82); height: px(82); radius: px(41); z: -1; color: zone.led(0); opacity: 0.18 }
+        Halo { }
+        Image { visible: zone.lit(0); anchors.fill: parent; source: "qrc:/images/ui/glint.png"; smooth: true }
     }
 
     MouseArea {

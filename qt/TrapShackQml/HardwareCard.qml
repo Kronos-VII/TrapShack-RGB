@@ -23,12 +23,12 @@ Card {
 
     HardwarePicture {
         id: picture
-        /* The hoses of a cooler run off the top of the card */
+        /* Beside the words, the hoses of a cooler run off the top of the card */
         readonly property bool hung: model === "cooler"
-        x: px(hung ? 26 : 16); y: hung ? 1 : px(14)
+        x: px(hung ? 26 : 16); y: hung ? 1 : px(model === "pump" ? 9 : 14)
         width: card.tall ? parent.width - px(24) : Math.min(parent.width - px(190), px(272))
         height: (card.tall ? parent.height - px(104) : parent.height - px(hung ? 6 : 14)) - y
-        model: card.part ? card.part.picture : ""
+        model: !card.part ? "" : card.tall && card.part.picture === "cooler" ? "pump" : card.part.picture
         screen: card.cooler
         tick: root.samples
         effect: card.preview ? card.preview.effect : app.effect; second: card.preview ? card.preview.second : app.second
