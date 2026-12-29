@@ -651,6 +651,7 @@ void TrapShackSmokeTest::Run()
 
             /* By its right handle: half the size, the left side where it was */
             const auto left = [&]() { return(editor->property("boxes").toList().value(1).toMap().value("x").toDouble()); };
+            const double   whole = editor->property("widgets").toList().value(1).toMap().value("size").toDouble();
             const QVariant was   = editor->property("one");
             const QVariant box   = editor->property("boxes").toList().value(1);
             const double   start = left();
@@ -659,7 +660,7 @@ void TrapShackSmokeTest::Run()
             const int      half  = editor->property("widgets").toList().value(1).toMap().value("size").toInt();
             const double   held  = left();
             QMetaObject::invokeMethod(editor, "undo");
-            Step("a widget gets another size by its handle", half == 33 && qAbs(held - start) < 12, QString("%1, %2 and %3").arg(half).arg(start).arg(held));
+            Step("a widget gets another size by its handle", half == qRound(whole / 2) && qAbs(held - start) < 12, QString("%1, %2 and %3").arg(half).arg(start).arg(held));
 
             /* The picture behind a layout leaves the preview, and the screen only once applied */
             QObject* desk = editor->property("desk").value<QObject*>();

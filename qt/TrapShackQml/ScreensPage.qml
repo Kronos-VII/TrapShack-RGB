@@ -120,7 +120,7 @@ ScrollPage {
         Layout.fillWidth: true; implicitHeight: px(58)
         RowLayout {
             id: feet
-            readonly property bool tight: width < px(1260)      /* a small window: every button still fits */
+            readonly property bool tight: parent.width < px(1288)      /* a small window: every button still fits */
             anchors.fill: parent; anchors.leftMargin: px(tight ? 10 : 18); anchors.rightMargin: px(10)
             spacing: px(tight ? 9 : 12)
             Icon { visible: !feet.tight; path: icons.screen; size: px(30); stroke: 1.5; color: theme.text }
