@@ -57,6 +57,7 @@
         <file>SettingRow.qml</file>
         <file>Slashes.qml</file>
         <file>SettingsPage.qml</file>
+        <file>ServiceOff.qml</file>
         <file>Sheet.qml</file>
         <file>Shimmer.qml</file>
         <file>Sidebar.qml</file>

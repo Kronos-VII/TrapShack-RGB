@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 import TrapShack 1.0
 
 /* One device: its lights live in their real layout, and its own
@@ -31,7 +30,12 @@ ScrollPage {
     function stroke() { strokes = strokes.slice(-29).concat([leds.slice()]) }
     function undo() { var last = strokes[strokes.length - 1]; strokes = strokes.slice(0, -1); app.showLeds(last); leds = last }
     onPaintingChanged: strokes = []
-    onKeyChanged: strokes = []
+    onKeyChanged: { strokes = []; painting = false }
+    /* The one before or after it, round and round */
+    function step(by) {
+        var n = app.targets.length, at = app.targets.findIndex(function(t) { return t.key === page.key })
+        if(at >= 0) app.openDevice((at + by + n) % n)
+    }
     readonly property var zones: d.zones || []
     /* The height the picture and the lights may take, and each zone's part of it */
     readonly property real lightRoom: Math.max(px(240), room - body.y - px(51) - liveHead.height - px(41) - (painting ? px(61) : 0))
@@ -57,7 +61,9 @@ ScrollPage {
     RowLayout {
         Layout.fillWidth: true
         spacing: px(10)
-        Btn { text: "All Devices"; icon: icons.left; onClicked: root.go("devices") }
+        Btn { text: "All Devices"; onClicked: root.go("devices") }
+        Btn { visible: app.targets.length > 1; icon: icons.left; tip: "Previous device"; onClicked: page.step(-1) }
+        Btn { visible: app.targets.length > 1; icon: icons.right; tip: "Next device"; onClicked: page.step(1) }
         Item { Layout.fillWidth: true }
         Btn {
             readonly property bool blinks: page.d.index !== undefined && app.finding === page.d.index
@@ -275,24 +281,7 @@ ScrollPage {
         parent: page.parent ? page.parent : page
         title: "Rename Device"
         subtitle: "Give it a name you'll recognize. Leave it empty to go back to " + (page.d.originalName || "its original name") + "."
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: px(59); radius: theme.r
-            color: Qt.rgba(1, 1, 1, 0.05)
-            border.color: renameField.activeFocus ? theme.accent : theme.line
-            TextField {
-                id: renameField
-                anchors.fill: parent; anchors.leftMargin: px(18); anchors.rightMargin: px(18)
-                placeholderText: page.d.originalName || ""
-                placeholderTextColor: theme.muted
-                color: theme.text
-                font.family: theme.body; font.pixelSize: theme.fontLarge
-                background: null
-                selectByMouse: true
-                maximumLength: 48
-                onAccepted: { app.renameDevice(text.trim()); renameSheet.close() }
-            }
-        }
+        Field { id: renameField; Layout.fillWidth: true; maximumLength: 48; placeholderText: page.d.originalName || ""; Accessible.name: "Device name"; onAccepted: { app.renameDevice(text.trim()); renameSheet.close() } }
         RowLayout {
             Layout.fillWidth: true
             Btn { text: "Reset Name"; variant: "ghost"; onClicked: { app.renameDevice(""); renameSheet.close() } }

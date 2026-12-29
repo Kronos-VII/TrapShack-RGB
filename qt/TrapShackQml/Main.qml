@@ -236,6 +236,12 @@ Item {
     property Item keysHeld: null        /* the pop-up that has the keyboard, see HoldKeys */
     function openScreen(p, key) { wantedScreen = key; go(p) }
     function saveLights() { saveSheet.open() }
+    /* A changed profile, saved with what it had. The window opens where part of that can't be saved now */
+    function keepProfile(p) {
+        if((p.screens && !screens.any) || (p.fans && !saveSheet.fansReady)) { saveLights(); return }
+        var problem = app.saveProfile(p.name, p.screens, p.fans)
+        if(problem !== "") app.problem(problem)
+    }
     signal settingsAsked(string section)
     function openSettings(section) { app.setUiSetting("settings_section", section); settingsAsked(section); go("settings") }
 
