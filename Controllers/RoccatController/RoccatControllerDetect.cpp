@@ -57,6 +57,7 @@
 #define ROCCAT_KONE_XP_PID              0x2C8B
 #define ROCCAT_KONE_XTD_PID             0x2E22
 #define ROCCAT_KOVA_PID                 0x2CEE
+#define ROCCAT_KOVA_WHITE_PID           0x2CEF
 
 /*-----------------------------------------------------------------*\
 | MOUSEMATS                                                         |
@@ -131,6 +132,7 @@ DetectedControllers DetectRoccatVulcanKeyboardControllers(hid_device_info* info,
         case ROCCAT_VULCAN_TKL_PRO_PID:
         case ROCCAT_PYRO_PID:
         case ROCCAT_MAGMA_PID:
+        case TURTLE_BEACH_MAGMA_PID:
         case ROCCAT_MAGMA_MINI_PID:
         case ROCCAT_VULCAN_II_PID:
         case ROCCAT_VULCAN_II_MINI_PID:
@@ -424,6 +426,7 @@ REGISTER_HID_DETECTOR_IP ("Roccat Vulcan II Mini",              DetectRoccatVulc
 REGISTER_HID_DETECTOR_IP ("Turtle Beach Vulcan II",             DetectRoccatVulcanKeyboardControllers,      TURTLE_BEACH_VID, TURTLE_BEACH_VULCAN_II_PID,           1,          0xFF01);
 REGISTER_HID_DETECTOR_IP ("Turtle Beach Vulcan II TKL",         DetectRoccatVulcanKeyboardControllers,      TURTLE_BEACH_VID, TURTLE_BEACH_VULCAN_II_TKL_PID,       1,          11);
 REGISTER_HID_DETECTOR_IP ("Turtle Beach Vulcan II TKL Pro",     DetectRoccatVulcanKeyboardControllers,      TURTLE_BEACH_VID, TURTLE_BEACH_VULCAN_II_TKL_PRO_PID,   1,          0x0001);
+REGISTER_HID_DETECTOR_IP ("Turtle Beach Magma",                 DetectRoccatVulcanKeyboardControllers,      TURTLE_BEACH_VID, TURTLE_BEACH_MAGMA_PID,               1,          0xFF01);
 
 /*-----------------------------------------------------------------*\
 |  MICE                                                             |
@@ -443,6 +446,7 @@ REGISTER_HID_DETECTOR_IPU("Roccat Kone XP",                 DetectRoccatKoneXPCo
 REGISTER_HID_DETECTOR_IPU("Roccat Kone XTD",                DetectRoccatKoneXTDControllers,             ROCCAT_VID, ROCCAT_KONE_XTD_PID,           0, 0x0B,    0 );
 
 REGISTER_HID_DETECTOR_IPU("Roccat Kova",                    DetectRoccatKovaControllers,                ROCCAT_VID, ROCCAT_KOVA_PID,               0, 0x0B,    0 );
+REGISTER_HID_DETECTOR_IPU("Roccat Kova White",              DetectRoccatKovaControllers,                ROCCAT_VID, ROCCAT_KOVA_WHITE_PID,         0, 0x0B,    0 );
 
 /*-----------------------------------------------------------------*\
 | MOUSEMATS                                                         |
