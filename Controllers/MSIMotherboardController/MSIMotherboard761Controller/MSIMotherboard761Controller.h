@@ -40,7 +40,8 @@ public:
                     MSI_MODE        mode,
                     MSI_SPEED       speed,
                     MSI_BRIGHTNESS  brightness,
-                    bool            rainbow_color
+                    bool            rainbow_color,
+                    bool            direction = false
                     );
 
     MSI_MODE    GetMode();
@@ -64,6 +65,12 @@ public:
                     unsigned char   red2,
                     unsigned char   grn2,
                     unsigned char   blu2
+                    );
+
+    void        SetZoneColors
+                    (
+                    MSI_ZONE                    zone,
+                    const std::vector<Color>&   colors
                     );
 
     void        SetLedColor
@@ -115,7 +122,8 @@ public:
     {
         DIRECT_MODE_DISABLED,
         DIRECT_MODE_PER_LED,
-        DIRECT_MODE_ZONE_BASED
+        DIRECT_MODE_ZONE_BASED,
+        DIRECT_MODE_SELECT_ALL
     };
 
     DIRECT_MODE     GetSupportedDirectMode()
@@ -140,11 +148,24 @@ private:
     FeaturePacket_761* data;
     unsigned char*                                          setup_data;
     bool                                                    setup_dirty;
+    bool                                                    direct_mode;
+    bool                                                    gen1_initialized[4];
+    bool                                                    gen1_pending[4];
+    bool                                                    global_switch_checked;
+    MSI_MODE                                                current_mode;
     int                                                     numof_pipe1_leds;
+    int                                                     numof_pipe3_leds;
+    DIRECT_MODE                                             per_led_mode;
+    bool                                                    select_all_active;
 
     bool            ReadSettings();
     bool            ReadFwVersion();
     void            ReadName();
+    bool            EnsureGlobalSwitch();
+    bool            DisableGen2OnPort(unsigned char port);
+    void            MarkPortPending(MSI_ZONE zone);
+    bool            EnsureGen1PortsReady();
+    bool            HasZone(MSI_ZONE zone);
 
     ZoneData* GetZoneData
             (
@@ -156,5 +177,7 @@ private:
             (
             MSI_ZONE zone
             );
+    FeaturePacket_Zone_761* GetZonePacket(MSI_ZONE zone);
+    void            UpdateSelectAll();
     void            SelectPerLedProtocol();
 };
